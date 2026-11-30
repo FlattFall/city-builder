@@ -441,9 +441,9 @@ function check(cond, msg) {
     let maxCars = 0;
     for (let i = 0; i < 60 * 20; i++) { simUpdate(0.05); maxCars = Math.max(maxCars, vehicles.length); }
     const hs = [...game.buildings.values()].filter(b => b.kind === 'house');
-    return { pop: game.population, res: hs.map(b => b.residents), cars: maxCars, lonely: hs[3].unreachable === true || accessTiles(hs[3]).length === 0 };
+    return { cap: HOUSE_CAPACITY, pop: game.population, res: hs.map(b => b.residents), cars: maxCars, lonely: hs[3].unreachable === true || accessTiles(hs[3]).length === 0 };
   });
-  check(pop.pop === 3 * 4 && pop.cars > 0, `abitanti arrivati in auto: ${pop.pop} (${pop.res.join(', ')})`);
+  check(pop.pop === 3 * pop.cap && pop.cars > 0, `abitanti arrivati in auto: ${pop.pop} (${pop.res.join(', ')})`);
   check(pop.res[3] === 0 && pop.lonely, 'una casa senza strada resta vuota');
   check(await page.evaluate(() => document.getElementById('population').textContent) === String(pop.pop), 'contatore abitanti aggiornato');
 
@@ -855,7 +855,7 @@ function check(cond, msg) {
     for (let i = 0; i < 400 && h2.residents < 3; i++) simUpdate(0.1);
     r.moved = h2.residents === 3 && game.population === pop0;
     // un'auto diretta a una casa demolita non sparisce: se non c'è posto esce dalla mappa
-    clearVehicles(); h2.residents = 4; h2.incoming = 0;
+    clearVehicles(); h2.residents = houseCap(h2); h2.incoming = 0;
     useTool('house', 60, c - 1);
     const h3 = [...game.buildings.values()].find(b => b.ax === 60);
     const route = findRoute(entryTiles(), accessTiles(h3));
@@ -1928,7 +1928,7 @@ function check(cond, msg) {
     for (let x = 40; x <= 46; x++) useTool('house', x, c - 1);
     for (let i = 0; i < 30; i++) simUpdate(0.1);
     const h = game.map[c - 1][42].building;
-    r.dry = buildingStatus(h) === 'noWater' && houseCap(h) === WATER.dryHouse;
+    r.dry = buildingStatus(h) === 'noWater' && houseCap(h) === Math.max(WATER.dryHouse, HOUSE_CAPACITY / 2);
     const realGw = groundwaterAt; groundwaterAt = () => 1;
     r.well = useTool('waterWell', 48, c - 1).ok;
     groundwaterAt = realGw;

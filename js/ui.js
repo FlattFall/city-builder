@@ -13,8 +13,10 @@ const TOOL_INFO = {
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni (i treni arriveranno più avanti).' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
   house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
-  houseMid:  { label: 'Casa media', cost: BUILDINGS.houseMid.cost, desc: 'Villetta con il giardino e il garage: ci abitano fino a ' + HOUSE_LEVEL_CAP[1] + ' persone e ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
-  apartments: { label: 'Condominio (2x2)', cost: BUILDINGS.apartments.cost, desc: 'Palazzo di sei piani con il cortile: ci abitano fino a ' + CONDO_CAP + ' persone. Tanta gente in poco spazio, ma anche tanto traffico.' },
+  houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
+  condoPop:  { label: 'Condominio popolare (3x3)', cost: BUILDINGS.condoPop.cost, desc: 'Palazzo popolare: ci abitano fino a ' + HOME_CAP.condoPop + ' persone. Costa poco, ma porta tanto traffico.' },
+  condoLux:  { label: 'Condominio di lusso (3x3)', cost: BUILDINGS.condoLux.cost, desc: 'Ci abitano fino a ' + HOME_CAP.condoLux + ' persone ricche: nei negozi spendono il doppio (più tasse), ma vogliono un parco vicino.' },
+  apartments: { label: 'Condominio (2x2)', cost: BUILDINGS.apartments.cost, desc: 'Palazzo di sei piani con il cortile: ci abitano fino a ' + CONDO_CAP + ' persone.' },
   farm:      { label: 'Fattoria (2x2)', cost: BUILDINGS.farm.cost, desc: 'Coltiva i campi che scegli intorno (grano, carote, patate, mais, pomodori, cavoli, cotone). Le verdure si vendono anche fresche al supermercato; il cotone va alla fabbrica tessile.' },
   warehouse: { label: 'Magazzino alimenti (2x2)', cost: BUILDINGS.warehouse.cost, desc: 'Conserva cibo e animali: scegli cosa accetta e dove mandarlo (uscita). Fabbriche alimentari e supermercati vengono a prendere qui quello che gli serve.' },
   goodsWarehouse: { label: 'Magazzino merci (2x2)', cost: BUILDINGS.goodsWarehouse.cost, desc: 'Conserva tutto quello che non è cibo: legno, mobili, cotone, lana, tessuti, vestiti ed energia. Scegli cosa accetta e dove mandarlo; segheria, fabbriche e negozi vengono a prendere qui quello che gli serve.' },
@@ -67,7 +69,7 @@ const TOOL_INFO = {
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'apartments', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'condoLux', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { key: '4', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
   { key: '5', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
@@ -338,8 +340,10 @@ function buildIcons() {
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
-  ICONS.houseMid = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 1, 0, 2); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#6fbd57');
+  ICONS.houseMid = bigIcon(c => drawMidHouse(c, 0, 0, 0, 0, 0), '#72c05c');
+  ICONS.condoPop = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoPop', 0), '#7fb85a', 3);
+  ICONS.condoLux = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoLux', 0), '#e2ded5', 3);
   ICONS.farm = bigIcon(c => drawFarm(c, 0, 0, 0, 0), GROUND.farm);
   ICONS.warehouse = bigIcon(c => drawWarehouse(c, 0, 0, 0, 0), GROUND.warehouse);
   ICONS.factory = bigIcon(c => drawFactory(c, 0, 0, 0, 0), GROUND.factory);
@@ -608,7 +612,7 @@ function updateInfo() {
   if (t.building) {
     const b = t.building;
     s += ' - ' + buildingName(b);
-    if (isHome(b)) s += ' (' + b.residents + '/' + HOUSE_CAPACITY + ')';
+    if (isHome(b)) s += ' (' + b.residents + '/' + houseCap(b) + ')';
   }
   el.textContent = s;
 }

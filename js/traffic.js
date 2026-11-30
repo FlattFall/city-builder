@@ -210,6 +210,7 @@ function boxClear(v, a) {
 function canEnter(v, a) {
   const J = a.J;
   if ((v.jWait || 0) > JUNC.maxWait && !J.inside) return true;   // aspetta da troppo e l'incrocio è vuoto: passa
+  if ((v.jWait || 0) > JUNC.maxWait * 3) return true;   // ingorgo a griglia che non si scioglie: dopo 45 s passa comunque
   if (!exitFree(v, a) || !boxClear(v, a)) return false;
   if (J.box) for (const h of J.holders) if (h !== v && h.jDir !== a.d) return false;   // quadrato di due viali: una direzione alla volta
   if (J.type === 'light') return J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2;

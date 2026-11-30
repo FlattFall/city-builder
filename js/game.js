@@ -211,7 +211,8 @@ function roadLinked(x, y, d) {
 // costruisce si devono poter scegliere anche i tile dietro un edificio.
 function topHeightPx(x, y, withBuildings) {
   const t = game.map[y][x];
-  const b = withBuildings && t.building ? (t.building.kind === 'house' && t.building.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(t.building.hlevel === 3 ? 3 : 6) : BUILDINGS[t.building.kind].height) : 0;
+  const tb = t.building;
+  const b = withBuildings && tb ? (tb.kind === 'house' && tb.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(tb.hlevel === 3 ? 3 : 6) : tb.kind === 'condoLux' && tb.look === 1 ? 60 : tb.kind === 'house' && tb.look ? 34 : BUILDINGS[tb.kind].height) : 0;
   const over = withBuildings && bridgeOver(t);
   const deck = over ? Math.max(...over.e) * STEP + 3 : 0;
   return Math.max(Math.max(...cornerHeights(x, y)) * STEP + b, deck);
@@ -338,14 +339,27 @@ function buildVariant(kind, x, y) { return BUILDINGS[kind].green ? nextParkVaria
 // Dati iniziali di un edificio appena costruito
 // strumento che costruisce una casa (piccola, media o condominio): il suo livello, altrimenti 0
 function houseToolLevel(tool) { return tool === 'house' ? 1 : (BUILDINGS[tool] && BUILDINGS[tool].houseLevel) || 0; }
+// aspetto della prossima casa di quel tipo (come i parchi: deciso prima, l'anteprima mostra quello che si costruisce)
+function nextLook(kind) {
+  if (!HOME_LOOKS[kind]) return undefined;
+  if (!game.lookNext) game.lookNext = {};
+  if (game.lookNext[kind] == null) game.lookNext[kind] = Math.floor(Math.random() * HOME_LOOKS[kind]);
+  return game.lookNext[kind];
+}
 function newBuilding(kind, x, y) {
   const hl = houseToolLevel(kind);
   const b = { id: game.nextId++, kind, variant: buildVariant(kind, x, y), ax: x, ay: y, rot: game.rotation || 0 };
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (PARK_VARIANTS - 1))) % PARK_VARIANTS;   // il prossimo parco avrà un aspetto diverso
-  if (kind === 'house' || kind === 'apartments') { b.residents = 0; b.incoming = 0; }
-  if (kind === 'apartments') b.hlevel = 4;
+  if (isHome(b)) { b.residents = 0; b.incoming = 0; }
+  if (kind === 'apartments' || kind === 'condoPop' || kind === 'condoLux') b.hlevel = 4;
+  if (kind === 'houseMid') b.hlevel = 2;
+  if (HOME_LOOKS[kind]) {   // aspetto scelto prima; il prossimo sarà diverso
+    b.look = nextLook(kind);
+    const n = HOME_LOOKS[kind];
+    game.lookNext[kind] = (b.look + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  }
   if (kind === 'farm') { b.crop = 'wheat'; b.growth = 0; b.fields = 0; }
   if (kind === 'livestock') { b.animal = defaultAnimal(x, y); b.growth = 0; }
   return initEconomy(b);

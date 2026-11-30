@@ -138,7 +138,7 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
   check(av && av.pop > 60 && av.stuck === 0 && av.unreach === 0, 'viale: la gente arriva, nessuno bloccato: ' + JSON.stringify(av));
   // ---- tanto traffico: deve diventare rosso, ma senza blocchi per sempre ----
   const jam = await page.evaluate(() => {
-    TRIPS.cycle = 25;
+    TRIPS.cycle = 25 * HOUSE_CAPACITY / 4;   // stessa quantità di viaggi di prima (le case piccole ora hanno più abitanti)
     let maxRed = 0, done = 0, stuck = 0, maxCars = 0, overlap = 0;
     const arrive0 = new Set();
     for (let i = 0; i < 3000; i++) {
@@ -253,9 +253,9 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     h.residents = 4; h.powered = 1; h.happy = 80; h.happyWhy = { shops: 6 };
     houseLevelTick(h, 1000);
     const grew = h.hlevel !== 1;
-    const m0 = game.money, ok = [['house', 1, 4, 'house'], ['houseMid', 2, 8, 'house'], ['apartments', 4, 48, 'apartments']].every(([tool, L, cap, kind], i) => {
-      const x = x0 - 2 + i, y = y0 + 11; const r = useTool(tool, x, y); const b = game.map[y][x].building;
-      return r.ok && b && b.kind === kind && isHome(b) && b.hlevel === L && houseCap(b) === cap;
+    const m0 = game.money, ok = [['house', 1, HOUSE_CAPACITY, 'house', x0 - 2, y0 + 11], ['houseMid', 2, 4, 'houseMid', x0 - 1, y0 + 11], ['condoPop', 4, 60, 'condoPop', x0 + 9, y0 + 10]].every(([tool, L, cap, kind, x, y]) => {
+      const r = useTool(tool, x, y); const b = game.map[y][x].building;
+      return r.ok && b && b.kind === kind && isHome(b) && b.hlevel === L && houseCap(b) === cap && b.look != null;
     });
     const mid = game.map[y0 + 11][x0 - 1].building; houseHappiness(mid, { shops: [], police: [], noisy: [], hall: false, parks: [] });
     const comfort = mid.happyWhy.comfort === HOUSE_COMFORT;
@@ -264,7 +264,7 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     window.__noIcons = true; requestDraw(); drawFrame();
     return { n, grew, ok, spent, comfort, top: topHeightPx(x0 + 8, y0 + 1, true) };
   });
-  check(lv.n === 16 && !lv.grew && lv.ok && lv.spent === 2800 && lv.comfort && lv.top > 60, 'case scelte dal giocatore (piccola, media, condominio), niente crescita: ' + JSON.stringify(lv));
+  check(lv.n === 16 && !lv.grew && lv.ok && lv.spent === 3200 && lv.comfort && lv.top > 60, 'case scelte dal giocatore (piccola, media, condominio), niente crescita: ' + JSON.stringify(lv));
   await page.waitForTimeout(150);
   await page.screenshot({ path: SHOTS + '/house-levels.png' });
   check(errors.length === 0, 'nessun errore: ' + errors.slice(0, 5).join(' | '));

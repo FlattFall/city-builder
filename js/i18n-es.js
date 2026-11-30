@@ -590,6 +590,10 @@ DICT.es = {
   "Casa media": "Casa mediana",
   "Casa con il giardino": "Casa con jardín",
   "Condominio (2x2)": "Bloque de pisos (2x2)",
+  "Le case le scegli tu nel gruppo Città: <b>casa piccola</b> del centro ({c1} abitanti), <b>casa media</b> con il giardino ({c2}, ma ci si vive meglio), <b>condominio popolare</b> ({c3}) o <b>di lusso</b> ({c4}: spendono il doppio nei negozi e vogliono un parco vicino). Più gente nello stesso posto vuol dire anche più traffico sulle strade intorno.": "Las casas las eliges tú en el grupo Ciudad: <b>casa pequeña</b> del centro ({c1} habitantes), <b>casa mediana</b> con jardín ({c2}, pero se vive mejor), <b>bloque popular</b> ({c3}) o <b>de lujo</b> ({c4}: gastan el doble en las tiendas y quieren un parque cerca). Más gente en el mismo sitio significa también más tráfico en las calles de alrededor.",
+  "Condominio popolare": "Bloque popular",
+  "Condominio di lusso": "Bloque de lujo",
+  "Parco vicino al condominio di lusso": "Parque cerca del bloque de lujo",
 };
 
 TOOL_TEXT.es = {
@@ -605,7 +609,9 @@ TOOL_TEXT.es = {
   dirt: { label: 'Camino de tierra', desc: 'Cuesta poco, pero los coches van más despacio.' },
   rail: { label: 'Vías de tren', desc: 'Vías para los trenes (los trenes llegarán más adelante).' },
   field: { label: 'Campo de cultivo', desc: 'Campo de la granja.' },
-  houseMid: { label: 'Casa mediana', desc: `Chalet con jardín y garaje: viven hasta ${HOUSE_LEVEL_CAP[1]} personas y se vive mejor (+${HOUSE_COMFORT} de felicidad).` },
+  houseMid: { label: 'Casa mediana (2x2)', desc: `Chalet familiar con jardín: viven hasta ${HOME_CAP.houseMid} personas, pero se vive mejor (+${HOUSE_COMFORT} de felicidad).` },
+  condoPop: { label: 'Bloque popular (3x3)', desc: `Viven hasta ${HOME_CAP.condoPop} personas. Cuesta poco, pero trae mucho tráfico.` },
+  condoLux: { label: 'Bloque de lujo (3x3)', desc: `Viven hasta ${HOME_CAP.condoLux} personas ricas: gastan el doble en las tiendas (más impuestos), pero quieren un parque cerca.` },
   apartments: { label: 'Bloque de pisos (2x2)', desc: `Edificio de seis plantas con patio: viven hasta ${CONDO_CAP} personas. Mucha gente en poco espacio, pero también mucho tráfico.` },
   house: { label: 'Casa pequeña', desc: `Viven hasta ${HOUSE_CAPACITY} personas, que llegan en coche por la carretera principal. Trabajan en los negocios a menos de ${JOB_RADIUS} casillas y compran en las tiendas cercanas.` },
   farm: { label: 'Granja (2x2)', desc: 'Cultiva los campos que elijas alrededor (trigo, zanahorias, patatas, maíz, tomates, coles, algodón). Las verduras también se venden frescas en el supermercado; el algodón va a la fábrica textil.' },

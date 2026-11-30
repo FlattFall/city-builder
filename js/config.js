@@ -49,8 +49,10 @@ const BUILDINGS = {
   house:     { name: 'Casa', w: 1, h: 1, cost: 100, height: 22, group: 'homes' },
   // case più grandi: le sceglie il giocatore (richiesta dell'utente: niente crescita da sole). Diventano case
   // (kind 'house') con il loro livello `hlevel` (city.js: HOUSE_LEVEL_CAP)
-  houseMid:  { name: 'Casa media', w: 1, h: 1, cost: 300, height: 30, group: 'homes', houseLevel: 2 },
-  apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // 2x2, kind 'apartments' (isHome)
+  houseMid:  { name: 'Casa media', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa 2x2 con il giardino
+  condoPop:  { name: 'Condominio popolare', w: 3, h: 3, cost: 2500, height: 64, group: 'homes', anySide: true },
+  condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 130, group: 'homes', anySide: true },
+  apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // vecchio condominio 2x2 (solo salvataggi)
   farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 34, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
   warehouse: { name: 'Magazzino alimenti', w: 2, h: 2, cost: 400, height: 20, group: 'industry' },
@@ -112,7 +114,7 @@ const BUS = { walk: 6, boost: 0.15, every: 25, perDepot: 2, speed: 1.3,
   stopTime: 2.2, maxWait: 5, maxOff: 5 };   // sosta alla fermata (s), quanti aspettano al massimo, quanti scendono al massimo
 
 // ---------- Abitanti ----------
-const HOUSE_CAPACITY = 4;      // abitanti per casa
+const HOUSE_CAPACITY = 6;      // abitanti per casa piccola (del centro: più gente della casa media, richiesta dell'utente)
 const MOVE_IN_EVERY = 1.2;     // secondi tra l'arrivo di un'auto e la successiva
 const MAX_CARS = 150;          // veicoli in giro al massimo (per le prestazioni; prima 40, ora la gente usa l'auto ogni giorno)
 const CAR_SPEED = 1.8;         // tile al secondo
@@ -401,4 +403,7 @@ const COSTS = {
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')
-function isHome(b) { return !!b && (b.kind === 'house' || b.kind === 'apartments'); }
+const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments'];
+function isHome(b) { return !!b && HOME_KINDS.includes(b.kind); }
+// quanti aspetti ha ogni tipo di casa (b.look, scelto prima di costruire come i parchi)
+const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2 };

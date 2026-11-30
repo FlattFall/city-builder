@@ -590,6 +590,10 @@ DICT.en = {
   "Casa media": "Medium house",
   "Casa con il giardino": "House with a garden",
   "Condominio (2x2)": "Apartment block (2x2)",
+  "Le case le scegli tu nel gruppo Città: <b>casa piccola</b> del centro ({c1} abitanti), <b>casa media</b> con il giardino ({c2}, ma ci si vive meglio), <b>condominio popolare</b> ({c3}) o <b>di lusso</b> ({c4}: spendono il doppio nei negozi e vogliono un parco vicino). Più gente nello stesso posto vuol dire anche più traffico sulle strade intorno.": "You choose the houses in the City group: a <b>small</b> town house ({c1} residents), a <b>medium house</b> with a garden ({c2}, but life is better), a <b>council block</b> ({c3}) or a <b>luxury block</b> ({c4}: they spend twice as much in shops and want a park nearby). More people in the same place also means more traffic on the roads around.",
+  "Condominio popolare": "Council block",
+  "Condominio di lusso": "Luxury block",
+  "Parco vicino al condominio di lusso": "Park near the luxury block",
 };
 
 // Strumenti: etichetta e descrizione (con i numeri del gioco)
@@ -606,7 +610,9 @@ TOOL_TEXT.en = {
   dirt: { label: 'Dirt road', desc: 'Cheap, but cars go slower.' },
   rail: { label: 'Railway', desc: 'Tracks for trains (trains are coming later).' },
   field: { label: 'Farm field', desc: 'A field of the farm.' },
-  houseMid: { label: 'Medium house', desc: `Villa with garden and garage: up to ${HOUSE_LEVEL_CAP[1]} people live here and life is better (+${HOUSE_COMFORT} happiness).` },
+  houseMid: { label: 'Medium house (2x2)', desc: `Family villa with a garden: up to ${HOME_CAP.houseMid} people live here, but life is better (+${HOUSE_COMFORT} happiness).` },
+  condoPop: { label: 'Council block (3x3)', desc: `Up to ${HOME_CAP.condoPop} people live here. It's cheap, but brings a lot of traffic.` },
+  condoLux: { label: 'Luxury block (3x3)', desc: `Up to ${HOME_CAP.condoLux} rich people live here: they spend twice as much in shops (more taxes), but they want a park nearby.` },
   apartments: { label: 'Apartment block (2x2)', desc: `Six-storey building with a courtyard: up to ${CONDO_CAP} people live here. Lots of people in little space, but also lots of traffic.` },
   house: { label: 'Small house', desc: `Up to ${HOUSE_CAPACITY} people live here; they arrive by car from the main road. They work in businesses within ${JOB_RADIUS} tiles and shop in nearby stores.` },
   farm: { label: 'Farm (2x2)', desc: 'Grows the fields you choose around it (wheat, carrots, potatoes, corn, tomatoes, cabbages, cotton). Vegetables also sell fresh at the supermarket; cotton goes to the textile mill.' },

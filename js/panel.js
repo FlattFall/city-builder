@@ -55,10 +55,10 @@ function goodsList(mapFn, emptyText) {
 function panelShapeOf(b) {
   if (!b) return '';
   const others = [...game.buildings.values()].filter(w => !isHome(w)).map(w => w.id).join(',');
-  return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, b.residents >= HOUSE_CAPACITY, !!b.unreachable, accessTiles(b).length,
+  return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0].join('|');
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0].join('|');
 }
 
 function openBuildingPanel(b) {

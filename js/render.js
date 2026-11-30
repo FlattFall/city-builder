@@ -929,7 +929,8 @@ function drawBuildingOn(c, x, y, b) {
   const def = BUILDINGS[b.kind];
   if (b.kind === 'house') {
     const t = game.map[y][x];
-    drawHouse(c, x, y, t.elev, b.variant, b.rot, b.hlevel || 1);
+    if ((b.hlevel || 1) === 1 && b.look && typeof TOWN_LOOKS !== 'undefined' && TOWN_LOOKS[b.look]) TOWN_LOOKS[b.look](c, x, y, t.elev, b.rot || 0);   // casa del centro
+    else drawHouse(c, x, y, t.elev, b.variant, b.rot, b.hlevel || 1);
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
@@ -964,6 +965,8 @@ function drawBuildingOn(c, x, y, b) {
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
+  else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
+  else if (b.kind === 'condoPop' || b.kind === 'condoLux') drawCondo3(c, b.ax, b.ay, base, b.rot || 0, b.kind, b.look);
   else if (b.kind === 'school') drawSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
@@ -1405,7 +1408,7 @@ function withPreview(p, draw) {
   else if (tool === 'pipe' && !checkTool('pipe', p.x, p.y)) t.pipe = true;
   else if (BUILDINGS[tool]) {
     const hl = houseToolLevel(tool);
-    const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
+    const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, look: nextLook(tool), variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
     for (const [q] of saved) game.map[q.y][q.x].building = b;
   }
   try { draw(); } finally {
