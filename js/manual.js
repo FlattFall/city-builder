@@ -89,7 +89,8 @@ const MANUAL = [
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {
     b.appendChild(mEl('p', null, TR('Le auto e i furgoni si muovono solo sulle strade collegate. Trascina con il mouse per costruire. Le strade salgono da sole sulle colline con le rampe (un livello alla volta, in linea retta).')));
-    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'highway', 'motorway', 'bridge', 'hwBridge', 'tunnel', 'rail']) b.appendChild(item(id));
+    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel', 'rail']) b.appendChild(item(id));
+    b.appendChild(mEl('p', null, TR('Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell\'altra direzione. Mentre trascini vedi l\'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l\'acqua, sopra i binari e dove l\'autostrada a carreggiate incrocia un\'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.')));
     b.appendChild(mEl('div', 'man-tip', TR('Per trasformare una strada (es. in autostrada) inizia il trascinamento sopra una strada.')));
     b.appendChild(mEl('h4', null, TR('Traffico e incroci')));
     b.appendChild(mEl('p', null, TR('Gli abitanti vanno ogni giorno al lavoro, a scuola, a fare la spesa e al parco. Se la meta è vicina (entro {w} tile) vanno a piedi, se c\'è una fermata del bus vicino a casa e una vicino alla meta prendono il bus, altrimenti l\'auto. Ogni tanto arriva un\'ondata: tutti escono insieme.', { w: TRIPS.walk })));

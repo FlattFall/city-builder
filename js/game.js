@@ -136,7 +136,10 @@ function rampDir(x, y) {
   // La strada principale decide le sue rampe guardando solo se stessa: una strada collegata di lato
   // (o un'altra strada accanto alla salita) non deve mai spianarla o romperla (segnalazione dell'utente:
   // collegando una strada prima di una salita o dopo una discesa la principale si spezzava).
-  const same = t.main ? (nx, ny) => inMap(nx, ny) && game.map[ny][nx].main && sameNet(x, y, nx, ny) : (nx, ny) => sameNet(x, y, nx, ny);
+  const same0 = t.main ? (nx, ny) => inMap(nx, ny) && game.map[ny][nx].main && sameNet(x, y, nx, ny) : (nx, ny) => sameNet(x, y, nx, ny);
+  // viale e autostrada a carreggiate: la fila accanto (che va al contrario) non conta, ogni fila fa le sue rampe
+  const pair = PATHS[t.path] && PATHS[t.path].pair && typeof pairedSide === 'function';
+  const same = (nx, ny) => same0(nx, ny) && !(pair && pairedSide(x, y, DIRS.findIndex(D => D.dx === nx - x && D.dy === ny - y)));
   let dir = -1;
   for (let i = 0; i < 4; i++) {
     const nx = x + DIRS[i].dx, ny = y + DIRS[i].dy;

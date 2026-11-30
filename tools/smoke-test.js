@@ -121,14 +121,15 @@ function check(cond, msg) {
   const roads = await page.evaluate(() => game.roads);
   check(roads - roads0 === 6, `strade costruite trascinando: ${roads - roads0} (attese 6)`);
 
-  // 4. una strada diagonale trascinata deve restare collegata (percorso a 4 direzioni)
-  const c = await screenOf(run.x, run.y), d = await screenOf(run.x + 3, run.y + 3);
+  // 4. trascinando in diagonale la strada resta dritta (richiesta dell'utente del 30/11: un asse per passata)
+  const c = await screenOf(run.x, run.y), d = await screenOf(run.x + 1, run.y + 3);
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   await page.mouse.move(d.x, d.y, { steps: 12 });
   await page.mouse.up();
   const roads2 = await page.evaluate(() => game.roads);
-  check(roads2 > roads, `strada diagonale: ora ${roads2} strade`);
+  const straight = await page.evaluate(r => [1, 2, 3].every(k => game.map[r.y + k][r.x].path === 'road') && !game.map[r.y + 1][r.x + 1].path, run);
+  check(roads2 - roads === 3 && straight, `strada trascinata in diagonale: resta dritta (${roads2 - roads} tile)`);
 
   // 5. soldi scalati
   const money1 = await page.evaluate(() => game.money);
@@ -1113,8 +1114,8 @@ function check(cond, msg) {
     for (let y = c - 10; y < c + 10; y++) for (let x = c - 10; x < c + 10; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, rb: null, elev: 2 });
     recount();
     r.start = !toolLocked('road') && !toolLocked('house') && !toolLocked('farm') && !toolLocked('warehouse') && !toolLocked('supermarket') && !toolLocked('demolish');
-    r.locked = toolLocked('factory') && toolLocked('highway') && toolLocked('textileMill') && cropLocked('cotton') && cropLocked('corn') && !cropLocked('wheat');
-    r.noBuild = !useTool('factory', c, c).ok && !useTool('highway', c - 5, c - 5).ok;
+    r.locked = toolLocked('factory') && toolLocked('motorway') && toolLocked('textileMill') && cropLocked('cotton') && cropLocked('corn') && !cropLocked('wheat');
+    r.noBuild = !useTool('factory', c, c).ok && !useTool('motorway', c - 5, c - 5).ok;
     r.lockIcon = document.getElementById('group-wood').classList.contains('locked') && !document.getElementById('group-homes').classList.contains('locked');
     r.needs = !buyUnlock('bakery').ok;                               // prima la fabbrica alimentare
     game.money = 3000; r.poor = !buyUnlock('factory').ok && game.money === 3000;
@@ -1126,12 +1127,12 @@ function check(cond, msg) {
     game.saveId = null; saveGame(); const id = game.saveId;
     const before = [...game.unlocked].sort().join(',');
     loadGame(id);
-    r.saved = [...game.unlocked].sort().join(',') === before && toolLocked('highway');
+    r.saved = [...game.unlocked].sort().join(',') === before && toolLocked('motorway');
     // un salvataggio di prima (senza "unlocked") ha tutto sbloccato
     const list = readSaves(), e = list.find(x => x.id === id);
     delete e.data.unlocked; writeSaves(list);
     loadGame(id);
-    r.old = !toolLocked('highway') && !toolLocked('clothingStore') && !cropLocked('cotton');
+    r.old = !toolLocked('motorway') && !toolLocked('clothingStore') && !cropLocked('cotton');
     deleteSave(id);
     __newGame(2, 128); refreshLocks();
     r.reset = toolLocked('factory') && game.unlocked.size === 0;
@@ -1268,11 +1269,11 @@ function check(cond, msg) {
     r.hw = b && b.path === 'highway' && game.map[c][c - 4].path === 'highway';
     game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
     r.saved = bridgeAt(c, c) && bridgeAt(c, c).path === 'highway';
-    r.tool = !toolLocked('hwBridge') && TOOL_GROUPS[1].tools.includes('hwBridge');
+    r.tool = !['highway', 'bridge', 'hwBridge'].some(t => TOOL_GROUPS[1].tools.includes(t));   // i ponti si fanno da soli, niente autostrada a una carreggiata (30/11)
     return r;
   });
   check(hb.found && hb.main && hb.speed, 'il ponte della strada principale è un ponte autostrada (teste autostrada, auto veloci)');
-  check(hb.built && hb.hw && hb.saved && hb.tool, 'strumento Ponte autostrada: costa di più, si salva '+ '');
+  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; i ponti non sono più strumenti '+ '');
 
   // 45. energia e petrolio: carbonaia -> centrale a carbone, solare, eolica, bollette;
   //     pozzo e piattaforma -> nave -> porto -> raffineria -> distributore

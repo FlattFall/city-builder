@@ -9,12 +9,9 @@ const START_CROPS = ['wheat', 'carrot', 'potato'];
 const UNLOCKS = [
   // strade
   { id: 'oneway', sector: 'Strade', tools: ['oneway'], cost: 1500 },
-  { id: 'bridge', sector: 'Strade', tools: ['bridge'], cost: 4000 },
-  { id: 'highway', sector: 'Strade', tools: ['highway'], cost: 6000 },
   { id: 'avenue', sector: 'Strade', tools: ['avenue'], cost: 2500, desc: 'Viale a 2 corsie per senso: il doppio delle auto, semafori agli incroci tra viali.' },
-  { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, needs: ['highway'], desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
-  { id: 'hwBridge', sector: 'Strade', tools: ['hwBridge'], cost: 6000, needs: ['bridge', 'highway'] },
-  { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000, needs: ['bridge'] },
+  { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
+  { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000 },
   { id: 'rail', sector: 'Strade', tools: ['rail'], cost: 5000 },
   { id: 'bus', sector: 'Strade', tools: ['busStop', 'busDepot'], cost: 3000, desc: 'Fermate e deposito dei bus: la gente va a lavorare anche lontano da casa.' },
   { id: 'highSchool', sector: 'Istruzione', tools: ['highSchool'], cost: 6000, desc: 'Scuola superiore: le case vicine sono più felici.' },

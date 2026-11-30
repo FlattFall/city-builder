@@ -1301,7 +1301,7 @@ function drawBridgeSpan(c, x, y, b, i) {
   // fianco davanti (quello che si vede) e fine dell'impalcato verso le teste
   if (alongU) poly(c, [P(0, 1), P(1, 1), Pd(1, 1, DECK_T), Pd(0, 1, DECK_T)], DECK.l);
   else poly(c, [P(1, 0), P(1, 1), Pd(1, 1, DECK_T), Pd(1, 0, DECK_T)], DECK.r);
-  const hw = bridgePath(b) === 'highway';
+  const hw = bridgePath(b) === 'highway' || bridgePath(b) === 'motorway';
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
   if (hw) drawHighway(c, P, links, x, y, DETAIL); else drawRoad(c, P, links, x, y, true);
@@ -1372,7 +1372,7 @@ function isBuildTool(tool) { return !!(PATHS[tool] || BUILDINGS[tool] || tool ==
 
 function previewTile() {
   const h = game.hover;
-  if (!h || !isBuildTool(game.tool)) return null;
+  if (!h || !isBuildTool(game.tool) || PATHS[game.tool]) return null;   // strade: anteprima della linea (roadline.js)
   return canUseTool(game.tool, h.x, h.y) ? h : null;
 }
 
@@ -1541,7 +1541,13 @@ function paintTiles(N, y0, y1, rowA, rowB, visible, foot, drawNode) {
   }
 }
 
+// strade in linea retta (roadline.js): durante il fotogramma la linea c'è già (anteprima vera, con rampe e
+// collegamenti), poi si rimette tutto com'era
 function drawFrame() {
+  const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
+  if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
+}
+function drawFrameInner(linePlan) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a1c2c';
   ctx.fillRect(0, 0, view.w, view.h);
@@ -1564,8 +1570,10 @@ function drawFrame() {
   const sel = game.selected && game.buildings.get(game.selected);
   const selFront = sel ? [sel.ax + BUILDINGS[sel.kind].w - 1, sel.ay + BUILDINGS[sel.kind].h - 1] : null;
   const plan = game.bridgePlan;
+  const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
-  const planKeys = plan ? new Map(plan.tiles.map((p, i) => [p.y * game.size + p.x, i])) : null;
+  let planKeys = null;   // tile dei ponti in anteprima -> [piano, indice]
+  for (const pl of planList) for (let i = 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
 
   // zona visibile in coordinate mondo (con margine per pareti, alberi ed edifici alti)
   const left = -cam.x / z - TW, right = (view.w - cam.x) / z + TW;
@@ -1641,7 +1649,7 @@ function drawFrame() {
       else if (tb.i === 1) drawPortal(ctx, x, y, (br.d + 2) % 4, br.e[0]);           // bocca verso la prima testa
       if (isTunnel(br) && tb.i === br.n - 1) drawPortal(ctx, x, y, br.d, br.e[br.n - 1]);  // e verso l'altra
     }
-    if (planKeys && planKeys.has(y * N + x)) drawBridgePlanTile(ctx, x, y, plan, planKeys.get(y * N + x));
+    if (planKeys && planKeys.has(y * N + x)) { const [pl, i] = planKeys.get(y * N + x); drawBridgePlanTile(ctx, x, y, pl, i); }
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
   };
@@ -1656,7 +1664,8 @@ function drawFrame() {
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
     }
     if (pv) { ctx.globalAlpha = 0.75; for (const p of pvList) if (inMap(p.x, p.y)) withPreview(pv, () => drawTile(ctx, p.x, p.y, false, true)); ctx.globalAlpha = 1; }
-    if (planKeys) for (const [k, i] of planKeys) { const x = k % N; drawBridgePlanTile(ctx, x, (k - x) / N, plan, i); }
+    if (linePlan) for (const row of linePlan.rows) for (const p of row) if (!p.bridge && !p.bad && !p.skip && inMap(p.x, p.y)) drawTile(ctx, p.x, p.y, false, true);
+    if (planKeys) for (const [k, [pl, i]] of planKeys) { const x = k % N; drawBridgePlanTile(ctx, x, (k - x) / N, pl, i); }
     if (ha) drawHover(ctx);
     if (sel) drawSelection(ctx, sel);
     const vs = [];
@@ -1664,6 +1673,7 @@ function drawFrame() {
     vs.sort((a, b) => (a.pos.mx + a.pos.my) - (b.pos.mx + b.pos.my));
     for (const v of vs) drawVehicle(ctx, v);
   } else paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode);
+  if (linePlan) drawLineMarks(ctx, linePlan);   // contorni verdi/rossi della strada in anteprima
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)

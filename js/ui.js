@@ -64,7 +64,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'highway', 'motorway', 'bridge', 'hwBridge', 'tunnel', 'dirt', 'rail'] },
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'dirt', 'rail'] },   // ponti automatici, niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { key: '4', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
@@ -550,9 +550,9 @@ function setTool(id, groupId) {
   if (typeof bridgeStart !== 'undefined' && !isBridgeTool(id)) bridgeStart = null;
   game.bridgePlan = null;
   if (isDir) game.pathDir = rotationDir();
-  const hint = isDir ? '  |  ' + TR('trascina nel senso di marcia, R: gira la freccia')
+  const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint;
   const pm = document.createElement('span'); pm.id = 'planmsg'; tn.appendChild(pm);

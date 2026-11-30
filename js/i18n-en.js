@@ -578,6 +578,11 @@ DICT.en = {
   "Prendi la <b>Sottostazione</b>": "Take the <b>Substation</b>",
   "Mettila vicino a un traliccio e accanto alla strada": "Put it near a pylon and next to the road",
   "Nelle mappe nuove c'è già una linea di tralicci lungo la strada principale, collegata fuori dalla mappa: basta una sottostazione vicino a un traliccio per avere la corrente.": "New maps already have a line of pylons along the main road, connected outside the map: a substation near a pylon is enough to get power.",
+  "Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell'altra direzione. Mentre trascini vedi l'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l'acqua, sopra i binari e dove l'autostrada a carreggiate incrocia un'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.": "Roads are always dragged in a straight line: for a bend, release the button and start again in the other direction. While dragging you see a preview of the whole road and its cost. <b>Bridges</b> are built by themselves: over water, over railways and where the dual motorway crosses another road (there are no crossings there). A bridge rises one level per tile: to pass over a road it needs a couple of tiles before and after.",
+  "Il ponte deve finire sulla terraferma: trascina fino all'altra sponda": "The bridge must end on dry land: drag to the other bank",
+  "Qui il ponte non ci sta: allunga la strada di qualche tile prima e dopo": "The bridge does not fit here: make the road a few tiles longer before and after",
+  "trascina in linea retta: i ponti si fanno da soli": "drag in a straight line: bridges are built by themselves",
+  "trascina in linea retta nel senso di marcia, R: gira la freccia": "drag in a straight line in the direction of travel, R: turn the arrow",
 };
 
 // Strumenti: etichetta e descrizione (con i numeri del gioco)

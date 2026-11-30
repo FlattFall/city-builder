@@ -142,41 +142,66 @@ function generateMainRoad() {
 }
 
 // Linea elettrica già pronta (richiesta dell'utente del 30/11: come l'autostrada, così non si deve portare
-// la corrente da fuori mappa): tralicci lungo la strada principale, a 2 tile di lato, uno ogni
-// ELEC.pylonSpacing circa; il primo e l'ultimo sul bordo della mappa (= collegata fuori: compra e vende).
-// Al giocatore basta una sottostazione vicino a un traliccio (ELEC.linkRange) accanto a una strada asfaltata.
+// la corrente da fuori mappa). Seconda versione (richiesta dell'utente: non proprio di fianco alla strada, e a
+// volte c'erano tralicci "che non andavano da nessuna parte"): i tralicci corrono a circa POWERLINE.off tile
+// dalla strada principale, sempre dallo stesso lato (quello con più terra), uno ogni POWERLINE.step tile di
+// strada e mai più lontani di ELEC.pylonRange; sul bordo della mappa ce n'è SOLO uno a ogni capo (= fuori
+// mappa: compra e vende). Al giocatore basta una sottostazione vicino a un traliccio.
+const POWERLINE = { off: 6, step: 5.5, minRoad: 3, smooth: 6 };
 function generatePowerLine() {
   const path = game.mainPath, N = game.size;
-  if (!path || path.length < 4) return 0;
+  if (!path || path.length < 8) return 0;
   const money = game.money, rot = game.rotation;
-  const free = (x, y) => inMap(x, y) && !game.map[y][x].path && !game.map[y][x].building && !game.map[y][x].bridge && checkTool('pylon', x, y) === null;
-  const put = (x, y) => { if (!free(x, y)) return false; game.money = 1e9; const ok = useTool('pylon', x, y).ok; game.money = money; return ok; };
   const border = (x, y) => x === 0 || y === 0 || x === N - 1 || y === N - 1;
-  let n = 0, last = null;
-  // sul bordo, accanto all'entrata della strada principale
-  const atEdge = (k) => {
-    const [ex, ey] = path[k], along = ex === 0 || ex === N - 1 ? [0, 1] : [1, 0];
-    for (const o of [2, -2, 3, -3, 1, -1, 4, -4]) {
-      const x = ex + along[0] * o, y = ey + along[1] * o;
-      if (border(x, y) && put(x, y)) { n++; return [x, y]; }
+  const mainSet = new Set(path.map(([x, y]) => y * N + x));
+  const roadDist = (x, y) => { let best = 99; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (mainSet.has((y + dy) * N + x + dx)) best = Math.min(best, Math.max(Math.abs(dx), Math.abs(dy))); return best; };
+  const free = (x, y) => inMap(x, y) && !game.map[y][x].path && !game.map[y][x].building && !game.map[y][x].bridge && checkTool('pylon', x, y) === null;
+  const put = (x, y) => { game.money = 1e9; const ok = useTool('pylon', x, y).ok; game.money = money; return ok; };
+  // linea di riferimento: la strada spostata di lato di POWERLINE.off e lisciata (niente gomiti nelle curve)
+  const M = path.length, W = POWERLINE.smooth;
+  const tan = k => { const a = path[Math.max(0, k - W)], b = path[Math.min(M - 1, k + W)]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const lineFor = side => {
+    const raw = path.map(([x, y], k) => { const [tx, ty] = tan(k); return [x - ty * side * POWERLINE.off, y + tx * side * POWERLINE.off]; });
+    return raw.map((_, k) => { let sx = 0, sy = 0, c = 0; for (let j = Math.max(0, k - W); j <= Math.min(M - 1, k + W); j++) { sx += raw[j][0]; sy += raw[j][1]; c++; } return [sx / c, sy / c]; });
+  };
+  // lato con più terra libera
+  const score = [1, -1].map(side => lineFor(side).filter(([x, y], k) => k % 3 === 0 && free(Math.round(x), Math.round(y))).length);
+  const side = score[0] >= score[1] ? 1 : -1, ref = lineFor(side);
+  const pts = [];
+  // il tile libero più vicino a (tx, ty), entro rad, che resta collegato all'ultimo traliccio
+  const near = (tx, ty, rad, last, end) => {
+    const c = [];
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) c.push([Math.round(tx) + dx, Math.round(ty) + dy]);
+    c.sort((a, b) => Math.hypot(a[0] - tx, a[1] - ty) - Math.hypot(b[0] - tx, b[1] - ty));
+    for (const [x, y] of c) {
+      if (!free(x, y) || border(x, y) !== !!end) continue;
+      if (last && Math.hypot(x - last[0], y - last[1]) > ELEC.pylonRange - 0.3) continue;
+      if (!end && roadDist(x, y) < POWERLINE.minRoad) continue;
+      if (put(x, y)) return [x, y];
     }
     return null;
   };
-  last = atEdge(0);
-  for (let k = 1; k < path.length; k++) {
-    const [x, y] = path[k];
-    if (last && Math.hypot(x - last[0], y - last[1]) < ELEC.pylonSpacing) continue;
-    const [px, py] = path[k - 1], dx = x - px, dy = y - py;   // di lato rispetto alla strada
-    let done = null;
-    for (const o of [2, -2, 3, -3, 1, -1, 4, -4]) {
-      const cx = x - dy * o, cy = y + dx * o;
-      if (last && Math.hypot(cx - last[0], cy - last[1]) > ELEC.pylonRange - 0.5) continue;
-      if (put(cx, cy)) { done = [cx, cy]; break; }
+  // capo della linea: sul bordo, dove la linea di riferimento esce dalla mappa
+  const onBorder = ([x, y], [ex, ey]) => ex === 0 || ex === N - 1 ? [ex, Math.max(0, Math.min(N - 1, Math.round(y)))] : [Math.max(0, Math.min(N - 1, Math.round(x))), ey];
+  let last = null;
+  const b0 = onBorder(ref[0], path[0]);
+  last = near(b0[0], b0[1], 3, null, true);
+  if (last) pts.push(last);
+  for (let k = 1; k < M; k++) {
+    if (!last) { last = near(ref[k][0], ref[k][1], 2, null, false); if (last) pts.push(last); continue; }
+    if (Math.hypot(ref[k][0] - last[0], ref[k][1] - last[1]) < POWERLINE.step && k < M - 1) continue;
+    let p = null;
+    for (let back = 0; back < 6 && !p; back++) {   // se lì non si può, un po' più indietro lungo la linea
+      const q = ref[Math.max(1, k - back)];
+      if (Math.hypot(q[0] - last[0], q[1] - last[1]) < 3) break;
+      p = near(q[0], q[1], 2, last, false);
     }
-    if (done) { last = done; n++; }
+    if (!p) p = near(ref[k][0], ref[k][1], 3, last, false);
+    if (p) { pts.push(p); last = p; }
   }
-  const end = atEdge(path.length - 1);
-  if (end) n++;
+  const b1 = onBorder(ref[M - 1], path[M - 1]);
+  const end = near(b1[0], b1[1], 3, last, true);
+  if (end) pts.push(end);
   game.money = money; game.rotation = rot;
-  return n;
+  return pts.length;
 }

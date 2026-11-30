@@ -78,6 +78,7 @@ let downX = 0, downY = 0, handDown = false;
 canvas.addEventListener('mousedown', e => {
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
+  if (e.button === 2 && game.roadDrag) { game.roadDrag = null; setPlanMsg(null); requestDraw(); return; }   // annulla la strada
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
     downX = e.clientX; downY = e.clientY; handDown = e.button === 0;
@@ -89,6 +90,13 @@ canvas.addEventListener('mousedown', e => {
     bridgeDown = true;
     if (!bridgeStart) bridgeStart = tile;
     game.bridgePlan = planBridge(bridgeStart, tile, game.tool === 'hwBridge' ? 'highway' : 'road');
+    requestDraw();
+  } else if (e.button === 0 && PATHS[game.tool]) {
+    // strade e binari: si trascina in linea retta, si costruisce al rilascio (roadline.js)
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    game.roadDrag = tile; game.hover = tile;
+    setPlanMsg(currentLinePlan());
     requestDraw();
   } else if (e.button === 0 && game.tool === 'tunnel') {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
@@ -123,6 +131,14 @@ addEventListener('mouseup', e => {
     if (b) openBuildingPanel(b); else if (panelIsOpen()) closePanel();
   }
   handDown = false;
+  if (game.roadDrag) {   // strada trascinata: si costruisce tutta la linea (con i ponti)
+    const plan = currentLinePlan();
+    game.roadDrag = null;
+    const r = buildRoadLine(plan);
+    if (r.ok) { updateHud(); } else if (r.msg) toast(r.msg);
+    setPlanMsg(null);
+    requestDraw();
+  }
   if (bridgeStart && bridgeDown) {
     bridgeDown = false;
     const plan = game.bridgePlan;
@@ -152,6 +168,7 @@ addEventListener('mousemove', e => {
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
   if (game.tool === 'tunnel') game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir()) : null;
   if (bridgeStart) setPlanMsg(game.bridgePlan);
+  if (game.roadDrag) setPlanMsg(currentLinePlan());
   updateInfo();
   requestDraw();
 });

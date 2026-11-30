@@ -578,6 +578,11 @@ DICT.es = {
   "Prendi la <b>Sottostazione</b>": "Coge la <b>Subestación</b>",
   "Mettila vicino a un traliccio e accanto alla strada": "Ponla cerca de una torre y junto a la calle",
   "Nelle mappe nuove c'è già una linea di tralicci lungo la strada principale, collegata fuori dalla mappa: basta una sottostazione vicino a un traliccio per avere la corrente.": "Los mapas nuevos ya tienen una línea de torres a lo largo de la carretera principal, conectada fuera del mapa: basta una subestación cerca de una torre para tener electricidad.",
+  "Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell'altra direzione. Mentre trascini vedi l'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l'acqua, sopra i binari e dove l'autostrada a carreggiate incrocia un'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.": "Las calles se arrastran siempre en línea recta: para una curva suelta el botón y vuelve a empezar en la otra dirección. Mientras arrastras ves la vista previa de toda la calle y el coste. Los <b>puentes</b> se hacen solos: sobre el agua, sobre las vías del tren y donde la autovía cruza otra calle (allí no hay cruces). El puente sube un nivel por casilla: para pasar por encima de una calle hacen falta un par de casillas antes y después.",
+  "Il ponte deve finire sulla terraferma: trascina fino all'altra sponda": "El puente tiene que terminar en tierra firme: arrastra hasta la otra orilla",
+  "Qui il ponte non ci sta: allunga la strada di qualche tile prima e dopo": "Aquí el puente no cabe: alarga la calle unas casillas antes y después",
+  "trascina in linea retta: i ponti si fanno da soli": "arrastra en línea recta: los puentes se hacen solos",
+  "trascina in linea retta nel senso di marcia, R: gira la freccia": "arrastra en línea recta en el sentido de la marcha, R: gira la flecha",
 };
 
 TOOL_TEXT.es = {
