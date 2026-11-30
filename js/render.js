@@ -262,6 +262,48 @@ function drawHighway(c, P, links, x, y, detail) {
   }
 }
 
+// Viale e autostrada a carreggiate (traffic.js, richiesta dell'utente del 30/11): ogni tile ha un senso di
+// marcia e 2 corsie (linea bianca tratteggiata in mezzo); dal lato della fila che va al contrario c'è lo
+// spartitraffico (aiuola nel viale, muretto di cemento in autostrada). Prima di un incrocio le frecce dicono
+// le corsie (interna: sinistra, esterna: dritto). In autostrada dove entra una rampa c'è il tratteggio.
+// icon = disegno per l'icona dello strumento (senza la mappa intorno)
+function drawPairRoad(c, P, links, t, x, y, detail, icon) {
+  const motor = t.path === 'motorway', d = t.dir ?? 1, L = (d + 3) % 4, R = (d + 1) % 4;
+  if (detail) asphaltGrain(c, P, x || 0, y || 0, motor ? '#5a5a64' : '#666670', motor ? '#34343c' : '#54545d');
+  const pairL = icon ? true : pairedSide(x, y, L);
+  const inJ = !icon && !!junctionAt(x, y);
+  const side = links.slice(); if (pairL) side[L] = true;
+  const at = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);   // s avanti, o a destra
+  if (motor) {   // guardrail sui lati liberi
+    for (let e = 0; e < 4; e++) {
+      if (side[e]) continue;
+      const a = P(...EDGE_UV[e][0]), b = P(...EDGE_UV[e][1]), up = p => [p[0], p[1] - 2];
+      for (const f of [0.1, 0.36, 0.63, 0.9]) { const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; line(c, q, up(q), GUARD_POST); }
+      line(c, up(a), up(b), RAIL_GUARD); line(c, [a[0], a[1] - 1], [b[0], b[1] - 1], '#6f757d');
+    }
+  } else sidewalks(c, P, side, detail);
+  if (pairL && !inJ) {   // spartitraffico sul bordo verso l'altra fila
+    const [A, B] = EDGE_UV[L], inw = INWARD[L], w = motor ? 0.05 : 0.08;
+    const A2 = uvAt(A, inw, w), B2 = uvAt(B, inw, w);
+    poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
+    line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
+    if (motor) { const a = P(...A), b = P(...B); line(c, [a[0], a[1] - 1.5], [b[0], b[1] - 1.5], '#d6d6de'); }
+  }
+  if (!detail || inJ) return;
+  // linea tra le due corsie
+  for (const [s0, s1] of [[-0.42, -0.2], [0.04, 0.26]]) line(c, at(s0, 0), at(s1, 0), HW_LINE);
+  if (motor && links[R]) for (const [s0, s1] of [[-0.45, -0.3], [-0.15, 0], [0.15, 0.3]]) line(c, at(s0, 0.43), at(s1, 0.43), HW_LINE);   // rampa
+  // frecce prima di un incrocio
+  const nx = (x || 0) + DIRS[d].dx, ny = (y || 0) + DIRS[d].dy;
+  if (!icon && inMap(nx, ny) && junctionAt(nx, ny)) {
+    for (const o of [-0.2, 0.2]) {
+      line(c, at(-0.3, o), at(0.12, o), HW_LINE);
+      if (o < 0) { line(c, at(0.12, o), at(0.12, o - 0.12), HW_LINE); poly(c, [at(0.12, o - 0.2), at(0.05, o - 0.12), at(0.19, o - 0.12)], HW_LINE); }
+      else poly(c, [at(0.3, o), at(0.12, o - 0.07), at(0.12, o + 0.07)], HW_LINE);
+    }
+  }
+}
+
 // Strada di terra: bordi d'erba, due solchi delle ruote verso i vicini collegati, sassolini
 function drawDirt(c, P, links, x, y, detail) {
   if (detail) for (let i = 0; i < 8; i++) {
@@ -416,10 +458,13 @@ function drawRoundabout(c, x, y, P) {
 // porta (sul lato che dice la rotazione: 0 = +v, 1 = -u, 2 = -v, 3 = +u), finestre con persiane,
 // vialetto e cespugli. Due tipi (villetta e casa a due piani) e tre colori.
 const TALL_HOUSES = false;   // case a due piani in pausa (scelta dell'utente): true per riattivarle
-function drawHouse(c, x, y, base, variant, rot) {
+// level = livello della casa (city.js, richiesta dell'utente del 30/11): 1 casetta, 2 villetta a due piani,
+// 3 palazzina a 3 piani, 4 condominio a 6 piani. Stesso tile: la città cresce in altezza.
+function drawHouse(c, x, y, base, variant, rot, level) {
+  if (level >= 3) { drawApartment(c, x, y, base, variant, rot, level === 3 ? 3 : 6); return; }
   const s = HOUSE_STYLES[(variant || 0) % HOUSE_STYLES.length];
   const r = (rot || 0) & 3;
-  const tall = TALL_HOUSES && hash(x, y, 42) > 0.6;                      // casa a due piani
+  const tall = level === 2 || (TALL_HOUSES && hash(x, y, 42) > 0.6);   // casa a due piani
   const P = (u, v, z) => iso(x, y, u, v, base + z / STEP);
   const A = 0.17, B = 0.83, H = tall ? 21 : 13;
   const doorFace = ['+v', '-u', '-v', '+u'][r];
@@ -467,6 +512,56 @@ function drawHouse(c, x, y, base, variant, rot) {
   // cespugli agli angoli davanti
   box(c, x, y, base, 0.04, 0.86, 0.14, 0.96, 3, bush);
   box(c, x, y, base, 0.86, 0.04, 0.96, 0.14, 3, bush);
+}
+
+// Palazzina (3 piani) e condominio (6 piani): case cresciute di livello. Finestre su tutti e due i lati che si
+// vedono, portone sul lato della rotazione, tetto piatto con il parapetto; il condominio ha i balconi e il
+// locale delle scale sul tetto.
+const APT_STYLES = [
+  { l: '#e6d3b3', r: '#c9b493', roof: '#8d8579', band: '#b5634a' },
+  { l: '#d9c4c0', r: '#b9a19c', roof: '#7f7a80', band: '#6a7fa8' },
+  { l: '#c8d4dc', r: '#a6b4be', roof: '#7c8288', band: '#d9a441' },
+  { l: '#e2d9b0', r: '#c4ba8e', roof: '#857f6c', band: '#5a9a5a' },
+];
+const APT_FLOOR = 9;
+function apartmentHeightPx(floors) { return floors * APT_FLOOR + 4 + (floors > 3 ? 6 : 0); }
+function drawApartment(c, x, y, base, variant, rot, floors) {
+  const s = APT_STYLES[(variant || 0) % APT_STYLES.length], r = (rot || 0) & 3;
+  const A = 0.12, B = 0.88, H = floors * APT_FLOOR + 4;
+  const P = (u, v, z) => iso(x, y, u, v, base + z / STEP);
+  const doorFace = ['+v', '-u', '-v', '+u'][r];
+  const onFace = (face, a0, a1, z0, z1, color) => {
+    const pt = (a, z) => face === '+v' ? P(a, B, z) : P(B, a, z);
+    const q = [pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)];
+    poly(c, q, color);
+    return q;
+  };
+  // marciapiede davanti al portone
+  const toEdge = { '+v': [0.38, B, 0.62, 1], '+u': [B, 0.38, 1, 0.62], '-v': [0.38, 0, 0.62, A], '-u': [0, 0.38, A, 0.62] }[doorFace];
+  poly(c, [P(toEdge[0], toEdge[1], 0), P(toEdge[2], toEdge[1], 0), P(toEdge[2], toEdge[3], 0), P(toEdge[0], toEdge[3], 0)], '#c9bfa8');
+  box(c, x, y, base, A, A, B, B, H, { l: s.l, r: s.r, t: s.roof });
+  for (const face of ['+v', '+u']) {
+    onFace(face, A, B, 0, 3, s.band);                                     // zoccolo colorato
+    for (let f = 0; f < floors; f++) {
+      const z0 = 4 + f * APT_FLOOR;
+      for (const a of [0.25, 0.5, 0.75]) {
+        if (f === 0 && face === doorFace && a === 0.5) continue;
+        const q = onFace(face, a - 0.07, a + 0.07, z0, z0 + 5, '#9fd3e8');
+        if (DETAIL) { for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#ffffff', 0.8); }
+      }
+      if (floors > 3 && f > 0 && DETAIL) onFace(face, 0.18, 0.82, z0 - 1.2, z0, '#efeae0');   // balconi
+    }
+    if (face === doorFace) {
+      const q = onFace(face, 0.42, 0.58, 0, 8, '#5a3a22');
+      if (DETAIL) for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#f2f0ea', 0.9);
+    }
+  }
+  // parapetto e (nel condominio) il locale delle scale sul tetto
+  const top = base + H / STEP;
+  const edge = [P(A, A, H), P(B, A, H), P(B, B, H), P(A, B, H)];
+  c.strokeStyle = shadeC(s.roof, -0.15); c.lineWidth = 1.2; c.beginPath(); c.moveTo(...edge[0]); for (const p of edge.slice(1)) c.lineTo(...p); c.closePath(); c.stroke();
+  if (floors > 3) box(c, x, y, top, 0.3, 0.3, 0.55, 0.55, 6, { l: s.l, r: s.r, t: s.roof, plain: true });
+  else box(c, x, y, top, 0.6, 0.25, 0.75, 0.4, 3, { l: '#b8b8c0', r: '#9a9aa2', t: '#d0d0d8', plain: true });   // antenna/cassone
 }
 
 // Parallelepipedo da (u0, v0) a (u1, v1) rispetto all'angolo (ax, ay), alla quota base, alto hp pixel
@@ -833,7 +928,7 @@ function drawBuildingOn(c, x, y, b) {
   const def = BUILDINGS[b.kind];
   if (b.kind === 'house') {
     const t = game.map[y][x];
-    drawHouse(c, x, y, t.elev, b.variant, b.rot);
+    drawHouse(c, x, y, t.elev, b.variant, b.rot, b.hlevel || 1);
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
@@ -1115,8 +1210,8 @@ function drawTile(c, x, y, detail, onlyTop) {
   }
 
   let top = col[0];
-  if (t.path === 'road' || t.path === 'oneway') top = slopeShade(x, y, [ROAD_COLOR, RAMP_LIGHT, RAMP_DARK]);
-  else if (t.path === 'highway') top = slopeShade(x, y, HW_COLORS);
+  if (t.path === 'road' || t.path === 'oneway' || t.path === 'avenue') top = slopeShade(x, y, [ROAD_COLOR, RAMP_LIGHT, RAMP_DARK]);
+  else if (t.path === 'highway' || t.path === 'motorway') top = slopeShade(x, y, HW_COLORS);
   else if (t.path === 'dirt') top = slopeShade(x, y, DIRT_COLORS);
   else if (t.field) top = SOIL;
   else if (t.building && GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind]) top = GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind];
@@ -1167,8 +1262,10 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'road') drawRoad(c, P, links, x, y, detail);
     else if (t.path === 'oneway') drawOneway(c, P, links, t.dir, x, y, detail);
     else if (t.path === 'highway') drawHighway(c, P, links, x, y, detail);
+    else if (t.path === 'avenue' || t.path === 'motorway') drawPairRoad(c, P, links, t, x, y, detail);
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
     else drawRail(c, P, links);
+    if (detail && t.path !== 'rail' && game.junc) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     return;
   }
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
@@ -1570,6 +1667,7 @@ function drawFrame() {
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
+  if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);
   if (game.tool === 'forestry' && game.hover) drawForestPreview(ctx, game.hover);   // quanti alberi nella zona
@@ -1736,6 +1834,7 @@ function drawSelection(c, b) {
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
 const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', theft: '#2b2b33', unhappy: '#8e5bd1' };
 function drawWorkerIcons(c) {
+  if (window.__noIcons) return;   // solo per le foto delle prove
   for (const b of game.buildings.values()) {
     const st = buildingStatus(b);
     if (!st) continue;

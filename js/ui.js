@@ -4,6 +4,8 @@ const TOOL_INFO = {
   road:      { label: 'Strada', cost: PATHS.road.cost, desc: 'Strada a doppio senso.' },
   oneway:    { label: 'Senso unico', cost: PATHS.oneway.cost, desc: 'Le auto vanno solo nel verso della freccia: trascina nella direzione di marcia (R per un tile solo). Ripassa al contrario per girarla.' },
   highway:   { label: 'Autostrada', cost: PATHS.highway.cost, desc: 'Le auto vanno più del doppio più veloci. Passaci sopra per trasformare una strada in autostrada.' },
+  avenue:    { label: 'Viale', cost: PATHS.avenue.cost, desc: "Largo 2 tile, 2 corsie per senso e l'aiuola in mezzo: porta il doppio delle auto. Trascina nel senso di marcia: la fila a sinistra si fa da sola e va al contrario (costa uguale). Dove incontra un altro viale c'è il semaforo, le strade piccole hanno lo stop." },
+  motorway:  { label: 'Autostrada a carreggiate', cost: PATHS.motorway.cost, desc: "Larga 2 tile, 2 corsie per senso, velocissima e senza incroci: si entra e si esce solo a destra (una strada che la tocca di lato diventa una rampa). Per attraversarla serve un ponte o un tunnel." },
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte (per tile)', cost: BRIDGE.costPerTile, desc: "Passa sopra fiumi, valli, strade, binari e case basse. Clicca una sponda e poi l'altra (o trascina): sale da solo quanto serve." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
@@ -62,7 +64,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'highway', 'bridge', 'hwBridge', 'tunnel', 'dirt', 'rail'] },
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'highway', 'motorway', 'bridge', 'hwBridge', 'tunnel', 'dirt', 'rail'] },
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { key: '4', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
@@ -297,6 +299,8 @@ function buildIcons() {
   ICONS.road = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawRoad(c, P, straight, 3, 7, true); });
   ICONS.oneway = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawOneway(c, P, straight, 1, 3, 7, true); });
   ICONS.highway = tileIcon((c, P) => { diamond(c, P, HW_COLORS[0]); drawHighway(c, P, straight, 3, 7, true); });
+  ICONS.avenue = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawPairRoad(c, P, straight, { path: 'avenue', dir: 1 }, 3, 7, true, true); });
+  ICONS.motorway = tileIcon((c, P) => { diamond(c, P, HW_COLORS[0]); drawPairRoad(c, P, straight, { path: 'motorway', dir: 1 }, 3, 7, true, true); });
   ICONS.bridge = tileIcon((c, P) => {
     diamond(c, P, COLORS[T.WATER][0]);
     const fake = { d: 1, e: [0.6, 0.6] };
@@ -541,11 +545,12 @@ function setTool(id, groupId) {
     b.querySelector('img').src = ICONS[groupChoice[gr.id]];
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === id);
-  const rotatable = !!BUILDINGS[id] || id === 'oneway' || id === 'tunnel';
+  const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
+  const rotatable = !!BUILDINGS[id] || isDir || id === 'tunnel';
   if (typeof bridgeStart !== 'undefined' && !isBridgeTool(id)) bridgeStart = null;
   game.bridgePlan = null;
-  if (id === 'oneway') game.pathDir = rotationDir();
-  const hint = id === 'oneway' ? '  |  ' + TR('trascina nel senso di marcia, R: gira la freccia')
+  if (isDir) game.pathDir = rotationDir();
+  const hint = isDir ? '  |  ' + TR('trascina nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
     : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : rotatable ? '  |  ' + TR('R: ruota') : '';
   const tn = document.getElementById('toolname');

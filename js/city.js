@@ -15,7 +15,7 @@ const HAPPY = { base: 50, grace: 40, noArrive: 25, leave: 20, unhappy: 30, every
 const POLICE = { radius: 16, carSpeed: 1.9 };
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
-  taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus',
+  taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
   school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
@@ -32,6 +32,43 @@ const SCHOOLS = {
   highSchool: { seats: 150, radius: 14, happy: 5 },
   university: { seats: 400, radius: 24, happy: 7 },
 };
+
+// CASE CHE CRESCONO (richiesta dell'utente del 30/11): una casa piena dove la gente sta bene sale di livello
+// dopo HOUSE_GROW.time secondi (1 casetta, 2 villetta, 3 palazzina, 4 condominio); se resta scontenta scende.
+const HOUSE_LEVEL_CAP = [4, 8, 16, 32];
+const HOUSE_GROW = { happy: 65, time: 60, down: 35, full: 0.75 };
+function houseLevelCap(h) { return HOUSE_LEVEL_CAP[Math.min(3, Math.max(0, (h.hlevel || 1) - 1))]; }
+// cosa manca alla casa per salire al livello L (vuoto = niente)
+function houseGrowNeeds(h, L) {
+  const why = h.happyWhy || {}, out = [];
+  if (L > 4) return out;
+  if ((h.happy || 0) < HOUSE_GROW.happy) out.push(TR('felicità almeno {n}', { n: HOUSE_GROW.happy }));
+  if ((h.powered || 0) < 0.5) out.push(TR('corrente'));
+  if (WATER.required && (h.watered || 0) < 0.5) out.push(TR('acqua'));
+  if (L >= 3 && !(why.shops > 0)) out.push(TR('negozi vicini'));
+  if (L >= 3 && !(h.edu && h.edu.school)) out.push(TR('scuola elementare'));
+  if (L >= 4 && !why.bus) out.push(TR('fermata del bus vicina'));
+  if (L >= 4 && typeof trafficAt === 'function' && accessTiles(h).some(([x, y]) => trafficAt(y * game.size + x) >= TRAFFIC.red)) out.push(TR('strada non intasata'));
+  if ((h.residents || 0) < houseLevelCap(h) * HOUSE_GROW.full) out.push(TR('casa piena'));
+  return out;
+}
+function houseLevelTick(h, dt) {
+  const L = h.hlevel || 1;
+  if (L < 4 && !houseGrowNeeds(h, L + 1).length) h.growT = (h.growT || 0) + dt; else h.growT = 0;
+  if (h.happy < HOUSE_GROW.down && L > 1) h.shrinkT = (h.shrinkT || 0) + dt; else h.shrinkT = 0;
+  if (h.growT >= HOUSE_GROW.time) {
+    h.hlevel = L + 1; h.growT = 0;
+    if (!game.growTip && typeof toast === 'function') { game.growTip = true; toast(TR('🏠 Una casa è cresciuta: ora ospita fino a {n} persone. Le case felici diventano palazzine e condomini.', { n: houseLevelCap(h) })); }
+  } else if (h.shrinkT >= HOUSE_GROW.time) {
+    h.hlevel = L - 1; h.shrinkT = 0;
+    const extra = Math.max(0, (h.residents || 0) - houseLevelCap(h));
+    if (extra) {   // chi non ci sta più se ne va
+      h.residents -= extra; game.population -= extra;
+      const starts = accessTiles(h);
+      if (starts.length) leaveMap({ kind: 'car', color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] }, starts);
+    }
+  }
+}
 
 function happyColor(v) { return v >= 65 ? '#a7f070' : v >= 40 ? '#ffd966' : '#ff7b6b'; }
 function cityState() {
@@ -68,6 +105,8 @@ function houseHappiness(h, ctx) {
   if (ctx.noisy.some(n => distToBuilding(n, h.ax, h.ay) <= HAPPY.noise)) why.noise = -10;
   if (ctx.hall) why.hall = 5;
   if (game.bus && game.bus.near && game.bus.near.has(h.id)) why.bus = 4;
+  // viaggi in auto (traffic.js): commute = tempo vero / tempo senza traffico
+  if (h.commute != null) why.commute = h.commute < 1.35 ? 3 : h.commute < 1.8 ? 0 : -Math.min(12, Math.round((h.commute - 1.8) * 8));
   if (h.edu) for (const k in SCHOOLS) if (h.edu[k]) why[k] = SCHOOLS[k].happy;
   let park = 0;
   for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distToBuilding(p, h.ax, h.ay) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
@@ -117,6 +156,7 @@ function updateHappiness() {
   let sum = 0, n = 0;
   for (const h of all) if (h.kind === 'house') {
     houseHappiness(h, ctx);
+    houseLevelTick(h, HAPPY.every);
     sum += h.happy * (h.residents || 0); n += h.residents || 0;
     // gente infelice: ogni tanto una famiglia se ne va (in auto, fuori dalla mappa)
     if (game.population >= HAPPY.grace && h.happy < HAPPY.leave && h.residents > 0 && Math.random() < HAPPY.leaveChance) {
@@ -238,7 +278,16 @@ function happyBar(box, valueFn, label) {
   box.appendChild(w);
 }
 // casa: felicità con i pezzi che la fanno salire e scendere
+const HOUSE_LEVEL_NAMES = ['Casetta', 'Villetta a due piani', 'Palazzina', 'Condominio'];
 function houseHappySection(box, h) {
+  const L = h.hlevel || 1;
+  box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));
+  box.appendChild(liveText('div', 'pnote', () => {
+    if ((h.hlevel || 1) >= 4) return TR('Livello massimo.');
+    const need = houseGrowNeeds(h, (h.hlevel || 1) + 1);
+    if (!need.length) return TR('Sta crescendo: {p}%', { p: Math.min(99, Math.round((h.growT || 0) / HOUSE_GROW.time * 100)) });
+    return TR('Per crescere serve: {list}', { list: need.join(', ') });
+  }));
   happyBar(box, () => h.happy, TR('Felicità'));
   if (h.happyWhy) happyFactorRows(box, h.happyWhy);
 }

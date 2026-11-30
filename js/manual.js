@@ -89,8 +89,12 @@ const MANUAL = [
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {
     b.appendChild(mEl('p', null, TR('Le auto e i furgoni si muovono solo sulle strade collegate. Trascina con il mouse per costruire. Le strade salgono da sole sulle colline con le rampe (un livello alla volta, in linea retta).')));
-    for (const id of ['road', 'dirt', 'oneway', 'highway', 'bridge', 'hwBridge', 'tunnel', 'rail']) b.appendChild(item(id));
+    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'highway', 'motorway', 'bridge', 'hwBridge', 'tunnel', 'rail']) b.appendChild(item(id));
     b.appendChild(mEl('div', 'man-tip', TR('Per trasformare una strada (es. in autostrada) inizia il trascinamento sopra una strada.')));
+    b.appendChild(mEl('h4', null, TR('Traffico e incroci')));
+    b.appendChild(mEl('p', null, TR('Gli abitanti vanno ogni giorno al lavoro, a scuola, a fare la spesa e al parco. Se la meta è vicina (entro {w} tile) vanno a piedi, se c\'è una fermata del bus vicino a casa e una vicino alla meta prendono il bus, altrimenti l\'auto. Ogni tanto arriva un\'ondata: tutti escono insieme.', { w: TRIPS.walk })));
+    b.appendChild(mEl('p', null, TR('Gli incroci si regolano da soli in base alle strade: tra strade uguali precedenza a chi arriva da destra, la strada più piccola ha lo <b>stop</b>, dove si incontrano due viali c\'è il <b>semaforo</b>. L\'autostrada non ha incroci: si entra e si esce solo verso destra, e per attraversarla serve un ponte o un tunnel.')));
+    b.appendChild(mEl('p', null, TR('Con il tasto <b>{k}</b> (Traffico) vedi le strade colorate: verde scorre, giallo rallenta, rosso ingorgo. Le auto evitano le strade intasate se possono. Per sciogliere un ingorgo: fermate del bus (un bus porta tanta gente), viali al posto delle strade piene, meno strade piccole che sbucano sulle strade grandi. Chi passa tanto tempo in coda è meno felice.', { k: keyName(keyOf('traffic')) })));
   } },
 
   { id: 'homes', title: 'Case, abitanti e lavoro', icon: 'house', build(b) {
@@ -212,6 +216,7 @@ const MANUAL = [
 
   { id: 'city', title: 'Felicità, tasse, sicurezza, scuole e parchi', icon: 'townHall', build(b) {
     b.appendChild(mEl('p', null, TR('Ogni casa ha una <b>felicità</b> da 0 a 100 (in alto vedi la media della città). Sale con acqua, corrente, lavoro, negozi vicini, polizia, municipio, bus, scuole e parchi; scende con i furti, le tasse alte e le fabbriche troppo vicine. Clicca una casa con la Mano per vedere cosa conta di più.')));
+    b.appendChild(mEl('p', null, TR('Le case piene dove la gente è felice <b>crescono</b> dopo {t} secondi: villetta ({c2} abitanti), palazzina ({c3}, servono anche negozi e scuola elementare vicini), condominio ({c4}, servono anche una fermata del bus e una strada non intasata). Se la gente resta scontenta la casa torna indietro.', { t: HOUSE_GROW.time, c2: HOUSE_LEVEL_CAP[1], c3: HOUSE_LEVEL_CAP[2], c4: HOUSE_LEVEL_CAP[3] })));
     b.appendChild(mEl('p', null, TR('Gente felice compra di più nei negozi. Quando la città ha almeno {n} abitanti, sotto il {a}% nessuno viene più ad abitare in quella casa e sotto il {b}% gli abitanti se ne vanno dalla città.', { n: HAPPY.grace, a: HAPPY.noArrive, b: HAPPY.leave })));
     b.appendChild(item('townHall'));
     b.appendChild(mEl('p', null, TR('Nel pannello del municipio regoli le <b>tasse sulle vendite</b> dal {a}% al {b}% (si parte dal {c}%). Più tasse = più soldi da ogni pezzo venduto, ma la gente è meno felice; tasse basse la rendono più contenta. Senza municipio le tasse restano al {c}%.', { a: Math.round(TAX.min * 100), b: Math.round(TAX.max * 100), c: Math.round(TAX_RATE * 100) })));

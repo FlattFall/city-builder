@@ -30,6 +30,11 @@ const PATHS = {
   oneway: { name: 'Strada a senso unico', net: 'road', cost: 12, speed: 1, oneway: true },
   highway: { name: 'Autostrada', net: 'road', cost: 30, speed: 2.2 },
   dirt: { name: 'Strada di terra', net: 'road', cost: 4, speed: 0.7 },
+  // Viale e autostrada a carreggiate (richiesta dell'utente del 30/11): larghi 2 tile. Ogni tile porta un
+  // solo senso di marcia con 2 corsie (pair = la fila accanto, a sinistra, va al contrario: traffic.js).
+  // motor = autostrada: si entra e si esce solo verso destra (rampe), niente incroci né inversioni.
+  avenue: { name: 'Viale', net: 'road', cost: 45, speed: 1.4, oneway: true, pair: true, lanes: 2 },
+  motorway: { name: 'Autostrada a carreggiate', net: 'road', cost: 70, speed: 2.2, oneway: true, pair: true, lanes: 2, motor: true },
   rail: { name: 'Binari', net: 'rail', cost: 15 },
 };
 // Ponti: si trascinano da una sponda all'altra (dritti, lunghi quanto si vuole).
@@ -105,7 +110,7 @@ const BUS = { walk: 6, boost: 0.15, every: 25, perDepot: 2, speed: 1.3,
 // ---------- Abitanti ----------
 const HOUSE_CAPACITY = 4;      // abitanti per casa
 const MOVE_IN_EVERY = 1.2;     // secondi tra l'arrivo di un'auto e la successiva
-const MAX_CARS = 40;           // auto in giro al massimo (per le prestazioni)
+const MAX_CARS = 150;          // veicoli in giro al massimo (per le prestazioni; prima 40, ora la gente usa l'auto ogni giorno)
 const CAR_SPEED = 1.8;         // tile al secondo
 const VAN_SPEED = 1.4;
 

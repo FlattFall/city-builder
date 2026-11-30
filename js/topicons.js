@@ -38,6 +38,14 @@ function topIcon(draw) {
     const bar = (x, h, col, dark) => { R(x - 1, 27 - h - 1, 7, h + 1, OUT); R(x, 27 - h, 5, h, col); R(x + 3, 27 - h, 2, h, dark); };
     bar(8, 9, '#ffd966', '#e0a820'); bar(15, 15, '#5dae3a', '#3f7a2a'); bar(22, 20, '#4faaff', '#2f6fb3');
   });
+  // traffico: strada vista dall'alto con un'auto rossa, una gialla e una verde in coda
+  TOP_ICONS.traffic = topIcon((c, R) => {
+    R(2, 9, 28, 14, OUT); R(3, 10, 26, 12, '#5f5f69');
+    for (let x = 4; x < 28; x += 6) R(x, 15, 3, 2, '#e8d24a');
+    const car = (x, col) => { R(x - 1, 10, 7, 5, OUT); R(x, 11, 5, 3, col); };
+    car(5, '#3fbf5a'); car(13, '#f0c030'); car(21, '#e04a3a');
+    R(4, 17, 24, 4, '#5f5f69');
+  });
   // progressi: lucchetto aperto dorato
   TOP_ICONS.progress = topIcon((c, R) => {
     c.strokeStyle = OUT; c.lineWidth = 5; c.beginPath(); c.arc(12, 11, 6, Math.PI, 0); c.lineTo(18, 14); c.stroke();
@@ -100,7 +108,7 @@ function initTopIcons() {
     }
     img.src = TOP_ICONS[icon];
   };
-  put('manual-btn', 'manual'); put('under-btn', 'under'); put('stats-btn', 'stats'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
+  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
   put('music-btn', typeof musicIsOn === 'function' && !musicIsOn() ? 'musicOff' : 'music');
   put('fs-btn', 'fullscreen');
   for (const b of document.querySelectorAll('#speed-btns button')) {

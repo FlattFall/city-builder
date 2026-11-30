@@ -15,7 +15,24 @@ const RB_NEXT = { '0,0': 2, '0,1': 1, '1,1': 0, '1,0': 3 };
 
 // Senso unico: non si può andare in direzione d se la freccia del tile punta al contrario
 // (si può entrare e uscire di lato, agli incroci)
-function onewayOk(t, d) { return !(t.path === 'oneway' && (t.dir ?? 1) === (d + 2) % 4); }
+function onewayOk(t, d) { return !(PATHS[t.path] && PATHS[t.path].oneway && (t.dir ?? 1) === (d + 2) % 4); }
+// Viale e autostrada a carreggiate (traffic.js): tra le due file non si passa (spartitraffico), tranne
+// dove una strada le attraversa; in autostrada si entra e si esce solo verso destra.
+function pairMoveOk(x, y, d, nx, ny) {
+  const t = game.map[y][x], n = game.map[ny][nx], pt = PATHS[t.path], pn = PATHS[n.path];
+  if (pt && pt.pair && pn && pn.pair && t.path === n.path && n.dir === (t.dir + 2) % 4 && d % 2 !== t.dir % 2) {
+    // in fondo (niente strada avanti) si torna indietro sull'altra fila
+    const ax = x + DIRS[t.dir].dx, ay = y + DIRS[t.dir].dy;
+    if (!(roadLinked(x, y, t.dir) && roadAt(ax, ay)) && !bridgeFromHead(x, y, t.dir)) return true;
+    if (pt.motor) return false;   // autostrada: niente inversioni né attraversamenti
+    const bx = x - DIRS[d].dx, by = y - DIRS[d].dy, fx = nx + DIRS[d].dx, fy = ny + DIRS[d].dy;
+    const side = (a, b) => roadAt(a, b) && !PATHS[game.map[b][a].path].pair;
+    return side(bx, by) || side(fx, fy);   // c'è una strada che attraversa il viale
+  }
+  if (pt && pt.motor && d % 2 !== t.dir % 2 && !(pn && pn.motor)) return d === (t.dir + 1) % 4;   // uscita a destra
+  if (pn && pn.motor && d % 2 !== n.dir % 2 && !(pt && pt.motor)) return d === (n.dir + 3) % 4;   // entrata da destra
+  return true;
+}
 
 // Vicini raggiungibili in auto dal tile (x, y) al livello L (0 = a terra, 1 = sul ponte).
 // Restituisce [nx, ny, livello]
@@ -39,6 +56,7 @@ function driveNeighbors(x, y, L) {
     if (!roadLinked(x, y, d) || !roadAt(nx, ny)) continue;
     if (sameRoundabout(x, y, nx, ny) && d !== RB_NEXT[(x - t.rb.ax) + ',' + (y - t.rb.ay)]) continue;
     if (!onewayOk(t, d) || !onewayOk(game.map[ny][nx], d)) continue;
+    if (!pairMoveOk(x, y, d, nx, ny)) continue;
     out.push([nx, ny, 0]);
   }
   return out;
@@ -108,7 +126,7 @@ function findRoute(starts, goals) {
       return path.reverse();
     }
     for (const [nx, ny, nl] of driveNeighbors(...nodeOf(k))) {
-      const nk = nodeKey(nx, ny, nl), nd = d + 1 / nodeSpeed(nx, ny, nl);
+      const nk = nodeKey(nx, ny, nl), nd = d + (nl ? 1 : 1 + TRAFFIC.cost * trafficAt(nk)) / nodeSpeed(nx, ny, nl);   // le strade intasate costano di più (traffic.js)
       if (!dist.has(nk) || nd < dist.get(nk) - 1e-9) { dist.set(nk, nd); prev.set(nk, k); push(nd, nk); }
     }
   }
@@ -134,8 +152,21 @@ function routePoints(tiles, fromOutside, toOutside) {
   const info = tiles.map(([x, y, L]) => {
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
-    return { L: 0, off: t.path === 'oneway' ? 0 : 0.18, speed: (PATHS[t.path] && PATHS[t.path].speed) || 1 };
+    const P = PATHS[t.path];
+    return { L: 0, off: P && P.pair ? 0.2 : P && P.oneway ? 0 : 0.18, speed: (P && P.speed) || 1, pair: P && P.pair };
   });
+  // viale e autostrada a carreggiate: 2 corsie. Chi deve girare a sinistra va nella corsia interna
+  // (verso lo spartitraffico), chi gira a destra in quella esterna; gli altri restano nella loro
+  const keep = ((tiles[0][0] * 7 + tiles[0][1] * 13) & 1) ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    if (!info[i].pair) continue;
+    let lane = keep;
+    for (let j = i; j < Math.min(n - 1, i + 8); j++) {
+      const a = j > 0 ? dirOf(tiles[j - 1], tiles[j]) : dirOf(tiles[j], tiles[j + 1]), b = dirOf(tiles[j], tiles[j + 1]);
+      if (a !== b) { lane = b === (a + 3) % 4 ? -1 : 1; break; }
+    }
+    info[i].off = 0.2 * lane;
+  }
   const H = (mx, my, a, b) => {   // quota: sul ponte segue l'impalcato, a terra la superficie
     const br = (a && a.L && a.b) || (b && b.L && b.b);
     return br ? deckHeight(br, mx, my) : surfaceHeight(mx, my);
@@ -314,7 +345,7 @@ function blockedAhead(v) {
   if (len < 1e-6) return false;
   const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
   const p = vehiclePos(v), ship = v.kind === 'ship';
-  for (const o of vehicles) {
+  for (const o of nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js)
     if (o === v || (o.kind === 'ship') !== ship) continue;   // navi e auto non si incontrano
     const q = vehiclePos(o);
     if (ship) {   // una nave aspetta solo quella davanti che va nella stessa direzione
@@ -340,8 +371,10 @@ function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
   dt = Math.min(dt, 0.1);
   const done = [];
+  trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)
   for (const v of vehicles) {
     if (v.crash > 0) { v.crash -= dt; v.waited = 0; continue; }   // incidente: fermo, gli altri aspettano dietro
+    if (junctionHold(v, dt)) { v.waited = 0; continue; }   // stop, precedenza o rosso al semaforo (traffic.js)
     // fermo troppo a lungo: riparte e per un po' non si ferma (prima ripartiva per un attimo e si
     // fermava di nuovo, e due veicoli uno contro l'altro sembravano bloccati per sempre)
     // Un veicolo non passa mai attraverso quello davanti: aspetta. Solo se si bloccano a vicenda

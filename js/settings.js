@@ -12,6 +12,7 @@ const KEY_ACTIONS = [
   { id: 'progress', label: 'Progressi', def: 'p' },
   { id: 'stats', label: 'Produzione della città', def: 'c' },
   { id: 'underground', label: 'Sottosuolo (tubi)', def: 'u' },
+  { id: 'traffic', label: 'Vista del traffico', def: 't' },
 ];
 const SETTINGS_KEY = 'citybuilder.settings';
 const settings = { keys: {}, volume: { music: 70, sfx: 80 } };
@@ -49,6 +50,7 @@ function refreshKeyLabels() {
   set('progress-btn', TR('Progressi') + ' (' + keyName(keyOf('progress')) + ')');
   set('stats-btn', TR('Produzione') + ' (' + keyName(keyOf('stats')) + ')');
   set('under-btn', TR('Sottosuolo') + ' (' + keyName(keyOf('underground')) + ')');
+  set('traffic-btn', TR('Traffico') + ' (' + keyName(keyOf('traffic')) + ')');
   const help = document.getElementById('help');
   if (help) help.innerHTML = TR('Sinistro: usa lo strumento<br>Mano: trascina la mappa, clic su edificio = info<br>Destro/centrale + trascina: muovi | Rotella: zoom<br>{up}{left}{down}{right}/frecce: muovi | 1-9: strumenti | {r}: ruota<br>{m}: manuale | {p}: progressi | Esc: menu<br>{sp}: pausa | ▶ ▶▶ ▶▶▶ in alto: velocità', {
     up: keyName(keyOf('up')), left: keyName(keyOf('left')), down: keyName(keyOf('down')), right: keyName(keyOf('right')),

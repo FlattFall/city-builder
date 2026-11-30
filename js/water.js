@@ -17,7 +17,7 @@ function pipePath(t) { return !!t.path && t.path !== 'rail'; }
 function hasPipe(t) { return pipePath(t) || !!t.pipe; }   // strada (tubo sotto) o tubo messo a mano
 function isWaterUser(b) { const d = BUILDINGS[b.kind]; return !d.infra && !d.water && !POWER[b.kind] && b.kind !== 'waterWell' && b.kind !== 'waterPlant'; }
 function waterDemand(b) { return b.kind === 'house' ? (b.residents || 0) * WATER.perResident : WATER.perBusiness; }
-function houseCap(h) { return !WATER.required || (h.watered || 0) >= 0.5 ? HOUSE_CAPACITY : WATER.dryHouse; }
+function houseCap(h) { const full = typeof houseLevelCap === 'function' ? houseLevelCap(h) : HOUSE_CAPACITY; return !WATER.required || (h.watered || 0) >= 0.5 ? full : Math.max(WATER.dryHouse, full / 2); }
 function waterFactor(b) { return WATER.required && isWaterUser(b) && (b.watered || 0) < 0.5 ? WATER.drySpeed : 1; }
 
 function buildWaterNets() {

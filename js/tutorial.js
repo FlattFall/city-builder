@@ -28,8 +28,11 @@ const TUT_STEPS = [
     text: 'Costruisci un <b>supermercato</b> vicino alle case. Poi apri il pannello della fattoria e scegli il supermercato come <b>destinazione</b>: i furgoni portano la verdura, gli abitanti la comprano e tu incassi le <b>tasse</b>.',
     goal: 'La fattoria manda la merce al supermercato',
     done: () => [...game.buildings.values()].some(f => f.kind === 'farm' && (f.dests || []).some(id => { const s = game.buildings.get(id); return s && s.kind === 'supermarket'; })) },
+  { title: 'La gente deve stare bene', icon: 'garden', tool: 'garden', anim: 'happy',
+    text: 'Sopra le case scontente compare una <b>faccina viola</b>: se la gente non sta bene smette di arrivare e poi se ne va. Clicca una casa con la <b>Mano</b>: il pannello dice cosa manca (acqua, corrente, lavoro, negozi, scuola, parco...). Metti un <b>giardino</b> o un <b>parco</b> vicino alle case. In alto vedi la <b>felicità</b> media. Le case felici <b>crescono</b>: villetta, palazzina, condominio.',
+    goal: 'Metti un giardino o un parco vicino alle case', done: () => countKind('garden') + countKind('park') + countKind('bigPark') >= 1 },
   { title: 'E adesso?', icon: 'warehouse', anim: 'end',
-    text: 'Ogni azienda vuole <b>lavoratori</b>: servono case vicine. Le <b>icone</b> sopra gli edifici dicono cosa manca (strada, lavoratori, acqua, corrente). Con i soldi sblocca nuovi settori in <b>Progressi</b>, e nel <b>Manuale</b> trovi spiegato ogni settore.<br><br>Buon divertimento!' },
+    text: 'Ogni azienda vuole <b>lavoratori</b>: servono case vicine. Le <b>icone</b> sopra gli edifici dicono cosa manca (strada, lavoratori, acqua, corrente). Con i soldi sblocca nuovi settori in <b>Progressi</b>, e nel <b>Manuale</b> trovi spiegato ogni settore.<br><br>La gente va in <b>auto</b> al lavoro, a scuola e a fare la spesa: se le strade si intasano premi <b>T</b> (vista del traffico) e costruisci <b>fermate del bus</b> e <b>viali</b>.<br><br>Buon divertimento!' },
 ];
 
 let tutStep = 0, tutTimer = null;

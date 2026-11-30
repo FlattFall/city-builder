@@ -46,6 +46,24 @@ function renderStats() {
   box.textContent = '';
   document.getElementById('stats-sub').textContent = TR('Abitanti: {n} - Fondi: {m}', { n: game.population || 0, m: money(game.money) });
 
+  // --- Come si muove la gente (traffic.js, richiesta dell'utente: il bus serve a togliere auto dalla strada)
+  const tm = typeof tripModes === 'function' ? tripModes() : null;
+  if (tm) {
+    box.appendChild(el('h3', 'pg-sector', '🚗 ' + TR('Come si muove la gente (viaggi al minuto)')));
+    const mc = el('div', 'st-cards');
+    const pc = n => Math.round(n / tm.tot * 100) + '%';
+    for (const [label, n] of [[TR('In auto'), tm.car], [TR('In bus'), tm.bus], [TR('A piedi'), tm.walk]]) {
+      const c = el('div', 'st-card');
+      c.append(el('span', null, label), el('b', null, pc(n)), el('small', null, String(n)));
+      mc.appendChild(c);
+    }
+    const red = (game.traffic && game.traffic.map === game.map && game.traffic.red) || 0;
+    const c = el('div', 'st-card' + (red ? ' neg' : ''));
+    c.append(el('span', null, TR('Strade intasate')), el('b', null, String(red)), el('small', null, TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) })));
+    mc.appendChild(c);
+    box.appendChild(mc);
+  }
+
   // --- Corrente
   box.appendChild(el('h3', 'pg-sector', '⚡ ' + TR('Corrente')));
   const en = energySummary(), bal = en.gen - en.demand;
@@ -128,5 +146,7 @@ function initStats() {
   document.getElementById('stats-btn').addEventListener('click', e => { e.target.blur(); toggleStats(); });
   const ub = document.getElementById('under-btn');
   if (ub) ub.addEventListener('click', e => { e.target.blur(); toggleUnderground(); });
+  const tb = document.getElementById('traffic-btn');
+  if (tb) tb.addEventListener('click', e => { e.currentTarget.blur(); toggleTrafficView(); });
   document.getElementById('stats').addEventListener('mousedown', e => { if (e.target.id === 'stats') closeStats(); });
 }

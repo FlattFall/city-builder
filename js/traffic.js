@@ -1,0 +1,406 @@
+// ---------- Traffico (richiesta dell'utente del 30/11: "se non lo fai bene si creano ingorghi") ----------
+// Il giocatore non regola niente a mano: costruisce le strade e il gioco fa il resto.
+//  - Incroci: il controllo dipende solo dalle strade che si incontrano (roadClass): precedenza a destra tra
+//    strade uguali, stop per la strada più piccola, semaforo dove si incontrano due viali (o più grandi).
+//    Un veicolo entra nell'incrocio solo se ha la precedenza e c'è posto dall'altra parte ("prenota"
+//    l'incrocio: J.holders); dopo JUNC.maxWait s passa comunque (niente città bloccate per sempre).
+//  - Traffico: ogni secondo si misura per ogni tile di strada quanti veicoli ci sono e quanti sono fermi
+//    (game.traffic.lvl 0..1: verde, giallo, rosso). I percorsi nuovi evitano le strade intasate (findRoute).
+//  - Viaggi quotidiani: gli abitanti vanno al lavoro, a scuola, a fare la spesa e al parco, poi tornano.
+//    Vicino = a piedi, con una fermata servita = bus, altrimenti in auto (le auto si vedono in strada).
+//  - Vista del traffico (tasto T): città scurita e strade colorate.
+const TRAFFIC = { every: 1, alpha: 0.3, cost: 2.5, yellow: 0.3, red: 0.6 };
+const JUNC = { stopT: 0.6, look: 1.7, maxWait: 15, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1.5, rightWait: 4 };
+const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 3, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
+
+// 0 terra, 1 strada (anche senso unico), 2 viale, 3 autostrada
+function roadClass(p) { return p === 'dirt' ? 0 : p === 'avenue' ? 2 : p === 'highway' || p === 'motorway' ? 3 : 1; }
+function laneCount(p) { return (PATHS[p] && PATHS[p].lanes) || 1; }
+function trafficAt(k) { const tr = game.traffic; return tr && tr.map === game.map && k < tr.lvl.length ? tr.lvl[k] : 0; }
+function trafficLevelColor(v) { return v >= TRAFFIC.red ? '#e04a3a' : v >= TRAFFIC.yellow ? '#f0c030' : '#3fbf5a'; }
+
+// ---- griglia dei veicoli: blockedAhead guarda solo quelli vicini (con 150 veicoli tutti contro tutti era lento) ----
+let vGrid = null;
+function vCell(mx, my) { return (Math.floor(mx / 2) + 16) * 8192 + Math.floor(my / 2) + 16; }
+function vGridBuild() {
+  vGrid = new Map();
+  for (const v of vehicles) {
+    if (!v.pts) continue;
+    const p = vehiclePos(v), k = vCell(p.mx, p.my);
+    let l = vGrid.get(k); if (!l) vGrid.set(k, l = []);
+    l.push(v);
+  }
+}
+function nearVehicles(mx, my) {
+  if (!vGrid) return vehicles;
+  const out = [], cx = Math.floor(mx / 2) + 16, cy = Math.floor(my / 2) + 16;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = vGrid.get((cx + i) * 8192 + cy + j); if (l) for (const v of l) out.push(v); }
+  return out;
+}
+
+// ---- incroci ----
+// due file dello stesso viale/autostrada affiancate (vanno in senso opposto): non è un incrocio
+function pairedSide(x, y, d) {
+  const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+  if (!inMap(nx, ny)) return false;
+  const t = game.map[y][x], n = game.map[ny][nx], pt = PATHS[t.path];
+  return !!(pt && pt.pair && t.path === n.path && n.dir === (t.dir + 2) % 4 && d % 2 !== t.dir % 2);
+}
+function juncLink(x, y, d) {
+  if (typeof bridgeFromHead === 'function' && bridgeFromHead(x, y, d)) return true;
+  const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+  return roadLinked(x, y, d) && roadAt(nx, ny) && !pairedSide(x, y, d);
+}
+function junctionData() {
+  const ver = (game.pathVer || 0) + ':' + game.bridges.size + ':' + (game.nextBridgeId || 0);
+  const old = game.junc;
+  if (old && old.ver === ver && old.map === game.map) return old;
+  const N = game.size, jt = new Set();
+  for (const k of game.pathKeys) {
+    const x = k % N, y = (k - x) / N;
+    if (!roadAt(x, y)) continue;
+    let c = 0;
+    for (let d = 0; d < 4; d++) if (juncLink(x, y, d)) c++;
+    if (c >= 3) jt.add(k);
+  }
+  for (const k of [...jt]) {   // la fila accanto di un viale attraversato fa parte dello stesso incrocio
+    const x = k % N, y = (k - x) / N, t = game.map[y][x];
+    if (!PATHS[t.path].pair) continue;
+    const d = (t.dir + 3) % 4;
+    if (pairedSide(x, y, d)) jt.add((y + DIRS[d].dy) * N + x + DIRS[d].dx);
+  }
+  const byTile = new Map(), list = [];
+  for (const k of jt) {
+    if (byTile.has(k)) continue;
+    const J = { id: list.length + 1, tiles: new Set(), arms: [], holders: new Set(), app: [], phase: 0, phaseT: JUNC.lightMin, allRed: 0 };
+    list.push(J);
+    const stack = [k]; byTile.set(k, J);
+    while (stack.length) {
+      const q = stack.pop(), x = q % N, y = (q - x) / N;
+      J.tiles.add(q);
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nk = ny * N + nx;
+        if (!inMap(nx, ny) || !jt.has(nk) || byTile.has(nk)) continue;
+        if (!roadLinked(x, y, d)) continue;
+        byTile.set(nk, J); stack.push(nk);
+      }
+    }
+    // bracci: strade fuori dall'incrocio collegate a un suo tile
+    for (const q of J.tiles) {
+      const x = q % N, y = (q - x) / N;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nk = ny * N + nx;
+        if (J.tiles.has(nk) || !juncLink(x, y, d)) continue;
+        const br = typeof bridgeFromHead === 'function' && bridgeFromHead(x, y, d);
+        const p = br ? bridgePath(br) : game.map[ny][nx].path;
+        J.arms.push({ x, y, d: (d + 2) % 4, cls: roadClass(p) });
+      }
+    }
+    const cls = J.arms.map(a => a.cls), top = Math.max(...cls, 0);
+    const motor = [...J.tiles].some(q => game.map[(q - q % N) / N][q % N].path === 'motorway');
+    const highAxes = new Set(J.arms.filter(a => a.cls >= 2).map(a => a.d % 2));
+    J.top = top;
+    J.type = motor ? 'stop' : highAxes.size === 2 ? 'light' : cls.every(c => c === top) ? 'yield' : 'stop';
+  }
+  game.junc = { ver, map: game.map, byTile, list };
+  return game.junc;
+}
+function junctionAt(x, y) { const jd = game.junc; return jd && jd.map === game.map ? jd.byTile.get(y * game.size + x) || null : null; }
+
+// dove si trova il veicolo lungo il percorso: tile attuale, prossimo tile e quanto manca al bordo
+function vehStep(v) {
+  const o = v.ptOff || 0, j = v.seg - o;
+  if (j >= 0 && j % 2 === 0) return { cur: v.tiles[j / 2], next: v.tiles[j / 2 + 1], i: j / 2 };
+  const i = (j + 1) / 2;
+  return { cur: v.tiles[i], next: null, i };
+}
+const tileKeyOf = n => n[1] * game.size + n[0];
+
+function updateLights(jd, dt) {
+  for (const J of jd.list) {
+    if (J.type !== 'light') continue;
+    if (J.allRed > 0) { J.allRed -= dt; if (J.allRed <= 0) J.phaseT = J.next; continue; }
+    J.phaseT -= dt;
+    if (J.phaseT > 0) continue;
+    // si passa all'altro asse: il verde dura di più dove la coda è più lunga
+    J.phase = 1 - J.phase;
+    const q = J.app.filter(v => v._ap.d % 2 === J.phase).length;
+    J.next = Math.max(JUNC.lightMin, Math.min(JUNC.lightMax, JUNC.lightMin + 1.5 * q));
+    J.allRed = JUNC.allRed;
+  }
+}
+
+// prima di muovere i veicoli: griglia, incroci, semafori, traffico, viaggi
+function trafficPrepare(dt) {
+  game.simT = (game.simT || 0) + dt;
+  vGridBuild();
+  const jd = junctionData();
+  for (const J of jd.list) J.app = [];
+  for (const v of vehicles) {
+    v._ap = null; v._in = null;
+    if (!v.tiles || v.kind === 'ship') continue;
+    const s = vehStep(v);
+    const curJ = s.cur && !s.cur[2] ? jd.byTile.get(tileKeyOf(s.cur)) : null;
+    v._in = curJ || null;
+    if (s.next && !s.next[2] && s.cur) {
+      const J = jd.byTile.get(tileKeyOf(s.next));
+      if (J && J !== curJ) {
+        const b = v.pts[v.seg + 1], p = vehiclePos(v);
+        const d = DIRS.findIndex(D => D.dx === s.next[0] - s.cur[0] && D.dy === s.next[1] - s.cur[1]);
+        let cls = 1;
+        if (s.cur[2]) { const br = bridgeAt(s.cur[0], s.cur[1]); cls = roadClass(bridgePath(br)); }
+        else cls = roadClass(game.map[s.cur[1]][s.cur[0]].path);
+        v._ap = { J, d, cls, rem: Math.hypot(b[0] - p.mx, b[1] - p.my), i: s.i };
+        J.app.push(v);
+      }
+    }
+  }
+  for (const J of jd.list) for (const h of J.holders) if (h._in !== J && !(h._ap && h._ap.J === J) || !vehicles.includes(h)) { J.holders.delete(h); if (h.jGrant === J.id) h.jGrant = 0; }
+  updateLights(jd, dt);
+  trafficTick(dt);
+  tripsTick(dt);
+}
+
+// il primo tile dopo l'incrocio ha già una coda ferma? allora non si entra (si resterebbe in mezzo)
+function exitFree(v, a) {
+  let k = a.i + 1;
+  while (k < v.tiles.length && !v.tiles[k][2] && a.J.tiles.has(tileKeyOf(v.tiles[k]))) k++;
+  const e = v.tiles[k];
+  if (!e || e[2]) return true;
+  const p = k > 0 ? v.tiles[k - 1] : e, dOut = DIRS.findIndex(D => D.dx === e[0] - p[0] && D.dy === e[1] - p[1]);
+  let n = 0;
+  for (const o of nearVehicles(e[0] + 0.5, e[1] + 0.5)) {
+    if (o === v || o.kind === 'ship' || !o.pos) continue;
+    if (Math.floor(o.pos.mx) !== e[0] || Math.floor(o.pos.my) !== e[1] || o.pos.layer) continue;
+    if ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3) if (vehicleDir(o) === dOut) n++;
+  }
+  return n < laneCount(game.map[e[1]][e[0]].path);
+}
+function canEnter(v, a) {
+  const J = a.J;
+  if ((v.jWait || 0) > JUNC.maxWait) return true;
+  if (!exitFree(v, a)) return false;
+  if (J.type === 'light') return J.allRed <= 0 && J.phase === a.d % 2 && J.phaseT > 0.6;
+  for (const h of J.holders) if (h !== v && h.jDir % 2 !== a.d % 2) return false;   // dentro c'è chi attraversa
+  if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
+    if ((v.jWait || 0) < JUNC.stopT) return false;
+    for (const o of J.app) if (o !== v && o._ap.cls > a.cls && o._ap.rem < JUNC.look) return false;
+  } else if (J.type === 'yield' && (v.jWait || 0) < JUNC.rightWait) {   // precedenza a chi arriva da destra
+    const fromRight = (a.d + 3) % 4;
+    for (const o of J.app) if (o !== v && o._ap.d === fromRight && o._ap.rem < JUNC.look) return false;
+  }
+  return true;
+}
+// true = il veicolo resta fermo alla linea dell'incrocio (simUpdate non lo muove)
+function junctionHold(v, dt) {
+  const a = v._ap;
+  if (!a || v.kind === 'police' || v.kind === 'ship') return false;
+  if (v.jGrant === a.J.id) return false;
+  const step = v.speed * ((v.pts[v.seg][3] || 1) + (v.pts[v.seg + 1][3] || 1)) / 2 * dt;
+  if (a.rem - step > JUNC.line) return false;   // non arriva ancora alla linea
+  if (canEnter(v, a)) { v.jGrant = a.J.id; v.jDir = a.d; a.J.holders.add(v); v.jWait = 0; return false; }
+  // si ferma proprio sulla linea
+  const A = v.pts[v.seg], B = v.pts[v.seg + 1], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  if (a.rem > JUNC.line) v.s = Math.max(v.s, len - JUNC.line);
+  v.jWait = (v.jWait || 0) + dt;
+  return true;
+}
+
+// ---- misura del traffico ----
+function trafficTick(dt) {
+  const N = game.size;
+  let tr = game.traffic;
+  if (!tr || tr.map !== game.map) tr = game.traffic = { map: game.map, lvl: new Float32Array(N * N), t: 0 };
+  if ((tr.t -= dt) > 0) return;
+  tr.t = TRAFFIC.every;
+  const moving = new Map(), waiting = new Map();
+  for (const v of vehicles) {
+    if (v.kind === 'ship' || !v.pts) continue;
+    const p = vehiclePos(v);
+    if (p.layer) continue;
+    const x = Math.floor(p.mx), y = Math.floor(p.my);
+    if (!inMap(x, y)) continue;
+    const k = y * N + x, w = (v.waited || 0) > 0.3 || (v.jWait || 0) > 0.3 || v.crash > 0;
+    const m = w ? waiting : moving;
+    m.set(k, (m.get(k) || 0) + (v.kind === 'bus' ? 2 : 1));
+  }
+  let red = 0;
+  for (const k of game.pathKeys) {
+    const x = k % N, y = (k - x) / N, t = game.map[y][x];
+    if (netOf(t.path) !== 'road') { tr.lvl[k] = 0; continue; }
+    const s = Math.min(1, ((waiting.get(k) || 0) * 0.45 + (moving.get(k) || 0) * 0.12) / laneCount(t.path));
+    tr.lvl[k] = tr.lvl[k] * (1 - TRAFFIC.alpha) + s * TRAFFIC.alpha;
+    if (tr.lvl[k] >= TRAFFIC.red) red++;
+  }
+  tr.red = red;
+  // il primo ingorgo della partita: un consiglio (anche al posto di un passo fisso del tutorial)
+  if (red >= 3 && !game.trafficTip && typeof toast === 'function') {
+    game.trafficTip = true;
+    toast(TR('🚗 Primo ingorgo! Premi {k} per la vista del traffico: fermate del bus e viali lo sciolgono.', { k: typeof keyOf === 'function' ? keyName(keyOf('traffic')) : 'T' }));
+  }
+  if (game.trafficView) requestDraw();
+}
+
+// ---- viaggi quotidiani ----
+function tripsState() {
+  if (!game.trips || game.trips.map !== game.map) game.trips = { map: game.map, acc: 0, wave: TRIPS.waveEvery, waveOn: 0, back: [], cur: { car: 0, bus: 0, walk: 0 }, last: null, minT: 60, cache: null, cacheT: 0 };
+  return game.trips;
+}
+// mete possibili (rifatte ogni 5 s): lavoro, negozi, parchi
+function tripCache(S) {
+  if (S.cache && S.cacheT > 0) return S.cache;
+  S.cacheT = 5;
+  const all = [...game.buildings.values()];
+  S.cache = {
+    jobs: all.filter(b => JOBS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
+    shops: all.filter(b => SHOPS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
+    parks: all.filter(b => PARKS[b.kind] && accessTiles(b).length),
+    homes: all.filter(b => b.kind === 'house' && (b.residents || 0) > 0 && accessTiles(b).length),
+  };
+  return S.cache;
+}
+function nearestOf(list, h, maxD, pick = 3) {
+  const c = list.map(b => [distToBuilding(b, h.ax, h.ay), b]).filter(([d]) => d <= maxD).sort((a, b) => a[0] - b[0]).slice(0, pick);
+  return c.length ? c[Math.floor(Math.random() * c.length)][1] : null;
+}
+function pickTripDest(h, C) {
+  const r = Math.random();
+  if (r < 0.45 && (h.employed || 0) > 0) {   // al lavoro: un'azienda raggiungibile (vicina o con il bus)
+    const ok = C.jobs.filter(b => distToBuilding(b, h.ax, h.ay) <= jobRadiusOf(b.kind) || (typeof busLinked === 'function' && busLinked(h, b)));
+    if (ok.length) return ok[Math.floor(Math.random() * ok.length)];
+  }
+  if (r < 0.6 && h.edu) { const ks = Object.keys(h.edu), s = game.buildings.get(h.edu[ks[Math.floor(Math.random() * ks.length)]]); if (s) return s; }
+  if (r < 0.85) { const s = nearestOf(C.shops, h, 40); if (s) return s; }
+  // al parco, o a trovare qualcuno in un'altra casa (così anche una città piccola ha un po' di traffico)
+  return nearestOf(C.parks, h, 24) || (Math.random() < 0.5 && nearestOf(C.shops, h, 60)) || nearestOf(C.homes.filter(o => o !== h && distToBuilding(o, h.ax, h.ay) > TRIPS.walk), h, 40, 8);
+}
+// tempo senza traffico del percorso (per sapere quanto si perde negli ingorghi)
+function freeTime(pts, speed) {
+  let t = 0;
+  for (let i = 1; i < pts.length; i++) t += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) / (speed * ((pts[i][3] || 1) + (pts[i - 1][3] || 1)) / 2);
+  return t;
+}
+function spawnCommute(from, to, home, back) {
+  if (vehicles.length >= TRIPS.maxCars) return false;
+  const starts = accessTiles(from), goals = accessTiles(to);
+  if (!starts.length || !goals.length) return false;
+  const route = findRoute(starts, goals);
+  if (!route || route.length < 2) return false;
+  const pts = routePoints(route, false), t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
+  spawnVehicle({ kind: 'car', commute: true, tiles: route, pts, speed: CAR_SPEED,
+    color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
+    arrive() {
+      const h = game.buildings.get(hid);
+      if (h && free > 0) { const r = Math.max(1, (game.simT - t0) / free); h.commute = h.commute == null ? r : h.commute * 0.7 + r * 0.3; }
+      if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid });
+    },
+    cancel() {} });
+  return true;
+}
+function noteTrip(mode) { const S = tripsState(); S.cur[mode]++; }
+function tripsTick(dt) {
+  const S = tripsState();
+  S.cacheT -= dt;
+  if ((S.minT -= dt) <= 0) { S.minT = 60; S.last = S.cur; S.cur = { car: 0, bus: 0, walk: 0 }; }
+  // ritorni a casa
+  for (let i = S.back.length - 1; i >= 0; i--) {
+    const r = S.back[i];
+    if (r.t > game.simT) continue;
+    S.back.splice(i, 1);
+    const f = game.buildings.get(r.from), to = game.buildings.get(r.to), h = game.buildings.get(r.home);
+    if (f && to && h) spawnCommute(f, to, h, true);
+  }
+  // ondata (tutti al lavoro): ogni tanto per un po' partono più viaggi
+  if ((S.wave -= dt) <= 0) { S.wave = TRIPS.waveEvery; S.waveOn = TRIPS.waveLen; }
+  if (S.waveOn > 0) S.waveOn -= dt;
+  if ((S.acc += dt) < TRIPS.every) return;
+  const step = S.acc; S.acc = 0;
+  if (!game.population) return;
+  const C = tripCache(S);
+  if (!C.homes.length) return;
+  let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? TRIPS.waveMul : 1);
+  n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+  for (let i = 0; i < Math.min(n, 12); i++) {
+    // una casa a caso, pesata sugli abitanti
+    let r = Math.random() * C.homes.reduce((s, b) => s + b.residents, 0), h = C.homes[0];
+    for (const b of C.homes) { r -= b.residents; if (r <= 0) { h = b; break; } }
+    if (!game.buildings.has(h.id)) continue;
+    const dest = pickTripDest(h, C);
+    if (!dest || !game.buildings.has(dest.id)) continue;
+    const d = distToBuilding(dest, h.ax, h.ay);
+    if (d <= TRIPS.walk) { noteTrip('walk'); continue; }
+    if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
+    noteTrip('car');
+    spawnCommute(h, dest, h, false);
+  }
+}
+// come si muove la gente (finestra Produzione): viaggi dell'ultimo minuto
+function tripModes() {
+  const S = game.trips && game.trips.map === game.map ? game.trips : null;
+  if (!S) return null;
+  const m = S.last || S.cur, tot = m.car + m.bus + m.walk;
+  return tot ? { car: m.car, bus: m.bus, walk: m.walk, tot } : null;
+}
+
+// ---- vista del traffico (tasto T) ----
+function toggleTrafficView() {
+  if (!game.started) return;
+  game.trafficView = !game.trafficView;
+  const btn = document.getElementById('traffic-btn');
+  if (btn) btn.classList.toggle('active', !!game.trafficView);
+  if (typeof toast === 'function') toast(game.trafficView ? TR('Traffico: verde = scorre, giallo = rallenta, rosso = ingorgo') : TR('Vista del traffico nascosta'));
+  requestDraw();
+}
+function drawTrafficOverlay(c) {
+  const N = game.size, tr = game.traffic && game.traffic.map === game.map ? game.traffic : null;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = 'rgba(14,18,26,0.55)'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.restore();
+  for (const k of game.pathKeys) {
+    const x = k % N, y = (k - x) / N, t = game.map[y][x];
+    if (netOf(t.path) !== 'road') continue;
+    const h = cornerHeights(x, y), P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
+    c.globalAlpha = 0.85;
+    poly(c, [P(0.08, 0.08), P(0.92, 0.08), P(0.92, 0.92), P(0.08, 0.92)], trafficLevelColor(tr ? tr.lvl[k] : 0));
+  }
+  for (const br of game.bridges.values()) {   // sui ponti il colore delle teste
+    if (isTunnel(br)) continue;
+    const k = br.y0 * N + br.x0, col = trafficLevelColor(tr ? tr.lvl[k] : 0);
+    c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.85; c.beginPath();
+    for (let s = 0; s <= 2 * br.n; s++) {
+      const mx = br.x0 + 0.5 + DIRS[br.d].dx * s / 2, my = br.y0 + 0.5 + DIRS[br.d].dy * s / 2;
+      const p = iso(0, 0, mx, my, deckHeight(br, mx, my));
+      if (s) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]);
+    }
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+// ---- semafori e cartelli agli incroci (disegnati con il tile, solo da vicino) ----
+function drawJunctionProps(c, x, y, P) {
+  const J = junctionAt(x, y);
+  if (!J || J.type === 'yield') return;
+  for (const a of J.arms) {
+    if (a.x !== x || a.y !== y) continue;
+    if (J.type === 'stop' && a.cls >= J.top) continue;
+    // angolo a destra di chi entra, sul bordo da cui arriva
+    const d = a.d, from = (d + 2) % 4, R = (d + 1) % 4;
+    const u = 0.5 + DIRS[from].dx * 0.44 + DIRS[R].dx * 0.42, v = 0.5 + DIRS[from].dy * 0.44 + DIRS[R].dy * 0.42;
+    const base = P(u, v);
+    c.strokeStyle = '#3a3a42'; c.lineWidth = 1; c.beginPath(); c.moveTo(base[0], base[1]); c.lineTo(base[0], base[1] - 12); c.stroke();
+    if (J.type === 'light') {
+      const green = J.allRed <= 0 && J.phase === d % 2, yellow = green && J.phaseT < 1.5;
+      c.fillStyle = '#1a1c24'; c.fillRect(base[0] - 1.8, base[1] - 19, 3.6, 8);
+      c.fillStyle = !green ? '#ff4a3a' : '#4a2a2a'; c.fillRect(base[0] - 1, base[1] - 18.2, 2, 1.8);
+      c.fillStyle = yellow ? '#ffd23a' : '#4a4228'; c.fillRect(base[0] - 1, base[1] - 16, 2, 1.8);
+      c.fillStyle = green && !yellow ? '#5aff6a' : '#24402a'; c.fillRect(base[0] - 1, base[1] - 13.8, 2, 1.8);
+      animSeen = true;
+    } else {
+      c.fillStyle = '#d32f2f'; c.strokeStyle = '#ffffff'; c.lineWidth = 0.6;
+      c.beginPath();
+      for (let i = 0; i < 8; i++) { const an = Math.PI / 8 + i * Math.PI / 4; c.lineTo(base[0] + Math.cos(an) * 3, base[1] - 14 + Math.sin(an) * 3); }
+      c.closePath(); c.fill(); c.stroke();
+    }
+  }
+}

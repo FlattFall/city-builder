@@ -16,8 +16,8 @@ function writeSaves(list) {
 // (formato 2) "aaaab" -> [["a",4],["b",1]]
 function unrle(runs) { return runs.map(([ch, n]) => ch.repeat(n)).join(''); }
 
-const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5 };
-const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway' };
+const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5, avenue: 6, motorway: 7 };
+const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway', 6: 'avenue', 7: 'motorway' };
 
 // dati da salvare di un edificio (senza quelli che valgono solo mentre si gioca)
 function buildingData(b) {
@@ -33,7 +33,7 @@ function serializeGame() {
     for (let x = 0; x < N; x++) {
       const t = game.map[y][x], i = y * N + x;
       if (t.type !== base.type[i] || t.elev !== base.elev[i]) diffs.push([x, y, t.type, t.elev]);
-      if (t.path) paths.push(t.path === 'oneway' ? [x, y, PATH_CODES[t.path], t.main ? 1 : 0, t.dir ?? 1] : [x, y, PATH_CODES[t.path], t.main ? 1 : 0]);
+      if (t.path) paths.push(PATHS[t.path].oneway ? [x, y, PATH_CODES[t.path], t.main ? 1 : 0, t.dir ?? 1] : [x, y, PATH_CODES[t.path], t.main ? 1 : 0]);
       if (t.field) fields.push([x, y, t.farm || 0]);
       if (t.pipe) pipes.push(i);
     }
@@ -79,6 +79,8 @@ function loadGame(id) {
   if (!entry) return false;
   const d = entry.data;
   clearVehicles();
+  game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
+  { const tb = document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
   game.size = d.size;
   game.seed = d.seed;
   game.money = d.money;
@@ -93,7 +95,7 @@ function loadGame(id) {
     for (const [x, y, code, main, dir] of d.paths) {
       const t = game.map[y][x];
       t.path = PATH_FROM_CODE[code]; t.main = !!main;
-      if (t.path === 'oneway') t.dir = dir ?? 1;
+      if (PATHS[t.path] && PATHS[t.path].oneway) t.dir = dir ?? 1;
     }
     for (const b of d.bridges || []) {
       game.bridges.set(b.id, b);

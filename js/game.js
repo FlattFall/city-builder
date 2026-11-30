@@ -48,6 +48,7 @@ function sameNet(x, y, nx, ny) {
 function setPath(x, y, p) {
   const t = game.map[y][x];
   t.path = p;
+  game.pathVer = (game.pathVer || 0) + 1;   // gli incroci si ricalcolano (traffic.js)
   if (typeof elecChanged === 'function') elecChanged();   // i cavi della corrente sono sotto le strade
   if (p) { t.main = false; game.pathKeys.add(y * game.size + x); } // "principale" lo segna solo il generatore
   else {
@@ -207,7 +208,7 @@ function roadLinked(x, y, d) {
 // costruisce si devono poter scegliere anche i tile dietro un edificio.
 function topHeightPx(x, y, withBuildings) {
   const t = game.map[y][x];
-  const b = withBuildings && t.building ? BUILDINGS[t.building.kind].height : 0;
+  const b = withBuildings && t.building ? (t.building.kind === 'house' && t.building.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(t.building.hlevel === 3 ? 3 : 6) : BUILDINGS[t.building.kind].height) : 0;
   const over = withBuildings && bridgeOver(t);
   const deck = over ? Math.max(...over.e) * STEP + 3 : 0;
   return Math.max(Math.max(...cornerHeights(x, y)) * STEP + b, deck);
@@ -418,6 +419,8 @@ function newGame(seed, size) {
   game.pathKeys = new Set();
   game.pipes = new Set();
   game.underground = false;
+  game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
+  { const tb = typeof document !== 'undefined' && document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
   game.buildings = new Map();
   game.nextId = 1;
   game.fieldMode = null;
@@ -492,6 +495,24 @@ function updateJobs() {
     }
   }
   game.employed = total;
+}
+
+// Viale e autostrada a carreggiate (traffic.js): la fila a sinistra del senso di marcia si costruisce da
+// sola e va al contrario. p = tile appena fatto (dopo che il trascinamento ha deciso la sua direzione)
+function placePartner(p) {
+  if (!p || !inMap(p.x, p.y)) return null;
+  const t = game.map[p.y][p.x], P = PATHS[t.path];
+  if (!P || !P.pair) return null;
+  const L = (t.dir + 3) % 4, x = p.x + DIRS[L].dx, y = p.y + DIRS[L].dy;
+  if (!inMap(x, y)) return null;
+  const n = game.map[y][x];
+  if (n.path === t.path && n.dir === (t.dir + 2) % 4) return { ok: true };
+  const keep = game.pathDir, conv = game.convertRoads;
+  game.pathDir = (t.dir + 2) % 4; game.convertRoads = true;
+  const r = useTool(t.path, x, y);
+  game.pathDir = keep; game.convertRoads = conv;
+  if (r.ok) game.dirty = true;
+  return r;
 }
 
 // ---------- Strumenti ----------
@@ -644,7 +665,7 @@ function useTool(tool, x, y) {
   const t = game.map[y][x];
 
   if (PATHS[tool]) {
-    if (t.path === tool) { t.dir = game.pathDir; return { ok: true }; }   // senso unico girato
+    if (t.path === tool) { t.dir = game.pathDir; game.pathVer = (game.pathVer || 0) + 1; return { ok: true }; }   // senso unico girato
     const replacing = !!t.path, main = t.main;
     if (t.type === T.FOREST) t.type = T.GRASS; // gli alberi vengono rimossi
     setPath(x, y, tool);

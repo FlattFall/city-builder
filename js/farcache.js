@@ -33,7 +33,7 @@ function farRange(wx0, wy0, wx1, wy1) {
 }
 
 // Firma di un tile: cambia quando cambia il suo aspetto da lontano
-const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5 };
+const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5, avenue: 6, motorway: 7 };
 function strCode(s) { let h = 0; if (s) for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; }
 function tileSig(t, x, y) {
   let h = t.type + t.elev * 8 + (FAR_PATH[t.path] || 0) * 4096 + ((t.dir || 0) + 1) * 65536;
@@ -42,7 +42,7 @@ function tileSig(t, x, y) {
     h = Math.imul(h ^ 0x51ed, 31) + (f ? strCode(f.crop) + Math.min(3, Math.floor(f.growth * 4)) * 7 + f.id * 131 : 1) | 0;
   }
   const b = t.building;
-  if (b) h = Math.imul(h ^ (b.id * 2654435761 | 0), 33) + (b.rot | 0) * 97 + (b.level | 0) * 389 + (b.flow > 0 ? 7 : 0)
+  if (b) h = Math.imul(h ^ (b.id * 2654435761 | 0), 33) + (b.rot | 0) * 97 + (b.level | 0) * 389 + (b.hlevel | 0) * 7919 + (b.flow > 0 ? 7 : 0)
     + (b.variant | 0) * 5003 + ((b.feed ?? 9) + 1) * 1031 + (b.armV === false ? 3 : 0) + strCode(b.animal) | 0;
   if (t.bridge) {
     const br = game.bridges.get(t.bridge.id);

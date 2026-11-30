@@ -63,7 +63,7 @@ function ambScan() {
     if (t.type === T.WATER) w.sea += k;
     else if (t.type === T.FOREST) w.forest += k;
     if (t.field) w.farm += k * 0.8;
-    if (t.path === 'road' || t.path === 'oneway' || t.path === 'highway') w.traffic += k * (t.path === 'highway' ? 0.35 : 0.15);
+    if (t.path === 'road' || t.path === 'oneway' || t.path === 'highway' || t.path === 'avenue' || t.path === 'motorway') w.traffic += k * (t.path === 'highway' || t.path === 'motorway' ? 0.35 : t.path === 'avenue' ? 0.25 : 0.15);
     if (b) {
       if (b.kind === 'house') w.city += k * (0.6 + 0.25 * (b.residents || 0));
       else if (SHOPS[b.kind] || b.kind === 'bakery' || b.kind === 'busStop' || b.kind === 'busDepot') w.city += k * 1.2;
