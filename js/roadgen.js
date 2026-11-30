@@ -94,6 +94,7 @@ function mainRoadSearch(sx, sy, horizontal) {
 // Crea la strada principale e restituisce le sue due estremità sul bordo
 function generateMainRoad() {
   const N = game.size;
+  game.mainPath = null;
   let path = null;
   // prova alcune posizioni e direzioni finché trova un percorso
   for (let attempt = 0; attempt < 6 && !path; attempt++) {
@@ -136,5 +137,46 @@ function generateMainRoad() {
     }
     updateRoundabouts();
   }
+  game.mainPath = path;   // per la linea elettrica già pronta (generatePowerLine)
   return [{ x: path[0][0], y: path[0][1] }, { x: path[path.length - 1][0], y: path[path.length - 1][1] }];
+}
+
+// Linea elettrica già pronta (richiesta dell'utente del 30/11: come l'autostrada, così non si deve portare
+// la corrente da fuori mappa): tralicci lungo la strada principale, a 2 tile di lato, uno ogni
+// ELEC.pylonSpacing circa; il primo e l'ultimo sul bordo della mappa (= collegata fuori: compra e vende).
+// Al giocatore basta una sottostazione vicino a un traliccio (ELEC.linkRange) accanto a una strada asfaltata.
+function generatePowerLine() {
+  const path = game.mainPath, N = game.size;
+  if (!path || path.length < 4) return 0;
+  const money = game.money, rot = game.rotation;
+  const free = (x, y) => inMap(x, y) && !game.map[y][x].path && !game.map[y][x].building && !game.map[y][x].bridge && checkTool('pylon', x, y) === null;
+  const put = (x, y) => { if (!free(x, y)) return false; game.money = 1e9; const ok = useTool('pylon', x, y).ok; game.money = money; return ok; };
+  const border = (x, y) => x === 0 || y === 0 || x === N - 1 || y === N - 1;
+  let n = 0, last = null;
+  // sul bordo, accanto all'entrata della strada principale
+  const atEdge = (k) => {
+    const [ex, ey] = path[k], along = ex === 0 || ex === N - 1 ? [0, 1] : [1, 0];
+    for (const o of [2, -2, 3, -3, 1, -1, 4, -4]) {
+      const x = ex + along[0] * o, y = ey + along[1] * o;
+      if (border(x, y) && put(x, y)) { n++; return [x, y]; }
+    }
+    return null;
+  };
+  last = atEdge(0);
+  for (let k = 1; k < path.length; k++) {
+    const [x, y] = path[k];
+    if (last && Math.hypot(x - last[0], y - last[1]) < ELEC.pylonSpacing) continue;
+    const [px, py] = path[k - 1], dx = x - px, dy = y - py;   // di lato rispetto alla strada
+    let done = null;
+    for (const o of [2, -2, 3, -3, 1, -1, 4, -4]) {
+      const cx = x - dy * o, cy = y + dx * o;
+      if (last && Math.hypot(cx - last[0], cy - last[1]) > ELEC.pylonRange - 0.5) continue;
+      if (put(cx, cy)) { done = [cx, cy]; break; }
+    }
+    if (done) { last = done; n++; }
+  }
+  const end = atEdge(path.length - 1);
+  if (end) n++;
+  game.money = money; game.rotation = rot;
+  return n;
 }

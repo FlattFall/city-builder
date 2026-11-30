@@ -359,14 +359,14 @@ const TA_SCENES = {
     } },
 
   // corrente: traliccio vicino al bordo (compra da fuori), altri tralicci, sottostazione accanto alla strada
-  pylon: { dur: 12.5, ph: [3.0, 4.6], grid: { w: 7, h: 4 }, oy: 70,
-    caps: ['Un <b>Traliccio</b> vicino al bordo: la corrente arriva da fuori', 'Altri tralicci verso la città', 'Una <b>Sottostazione</b> accanto alla strada'],
+  // la linea elettrica c'è già lungo la strada principale (generatePowerLine): basta la sottostazione
+  pylon: { dur: 10, ph: [1.2, 2.3], grid: { w: 7, h: 4 }, oy: 70,
+    caps: ['La <b>linea elettrica</b> c\'è già: arriva da fuori lungo la strada principale', 'Prendi la <b>Sottostazione</b>', 'Mettila vicino a un traliccio e accanto alla strada'],
     draw(t) {
       taGround((x, y) => y === 2 ? 'road-x' : 'grass');
       taOver.push(() => { const c = taC, a = taW(0, 0), b = taW(0, 4); c.strokeStyle = '#7fd4ff'; c.lineWidth = 1.2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); });
       taLabel(0, 4.7, 0, TR('Bordo della mappa'), '#7fd4ff');
-      taStart(); taPick('pylon');
-      const c1 = taTap(0.5, 0.5, 0.9), c2 = taTap(2.5, 0.5, 0.7);
+      taStart(); const c1 = -9, c2 = -9;
       taPick('substation');
       const c3 = taTap(4.5, 1.5, 0.9);
       taGo(6.6, 0.2, 0.7);

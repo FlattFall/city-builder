@@ -18,8 +18,8 @@ const TUT_STEPS = [
   { title: "L'acqua: lo scarico", icon: 'sewage', tool: 'sewage',
     text: 'L\'acqua usata deve andare via: costruisci uno <b>scarico</b> in riva al mare, con il retro sull\'acqua. Se non ha una strada accanto, collegalo con il <b>tubo</b> fino a una strada. Con il tasto <b>Sottosuolo</b> vedi tutti i tubi.',
     goal: 'Costruisci uno scarico collegato', done: () => countKind('sewage', b => b.wnet != null) >= 1 },
-  { title: 'La corrente', icon: 'pylon', tool: 'pylon',
-    text: 'Case e aziende vogliono la corrente. Il modo più semplice: un <b>traliccio</b> vicino al bordo della mappa (compra la corrente da fuori), altri tralicci fino alla città e una <b>sottostazione</b> accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi. Più avanti potrai costruire le tue centrali.',
+  { title: 'La corrente', icon: 'substation', tool: 'substation', anim: 'pylon',
+    text: 'Case e aziende vogliono la corrente. Lungo la strada principale c\'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.',
     goal: 'Una sottostazione collegata al traliccio', done: () => countKind('substation', b => b.works) >= 1 },
   { title: 'La prima fattoria', icon: 'farm', tool: 'farm',
     text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 4) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
@@ -97,7 +97,7 @@ function renderTutorial() {
   }
   el.innerHTML = `<div class="tut-head"><img src="${ICONS[s.icon] || ''}" alt=""><div><small>${tutStep ? TR('Tutorial {a}/{b}', { a: tutStep, b: TUT_STEPS.length - 1 }) : TR('Tutorial')}</small>
     <b>${TR(s.title)}</b></div><button id="tut-close" class="tut-x" title="${TR('Chiudi')}">✕</button></div>
-    <div class="tut-vis"><canvas id="tut-anim" class="tut-anim"></canvas>${caps.length ? '<ol class="tut-caps">' + caps.map((k, i) => `<li data-i="${i}"><i>${i + 1}</i><span>${TR(k)}</span></li>`).join('') + '</ol>' : ''}</div><div class="tut-text">${TR(s.text)}</div>${s.goal ? '<div id="tut-status" class="tut-status"></div>' : ''}<div class="tut-foot">${foot}</div>`;
+    <div class="tut-vis"><canvas id="tut-anim" class="tut-anim"></canvas>${caps.length ? '<ol class="tut-caps">' + caps.map((k, i) => `<li data-i="${i}"><i>${i + 1}</i><span>${TR(k)}</span></li>`).join('') + '</ol>' : ''}</div><div class="tut-text">${TR(s.text, { r: ELEC.linkRange })}</div>${s.goal ? '<div id="tut-status" class="tut-status"></div>' : ''}<div class="tut-foot">${foot}</div>`;
   el.classList.toggle('has-caps', caps.length > 0);
   stopTutAnim();
   const cv = document.getElementById('tut-anim');

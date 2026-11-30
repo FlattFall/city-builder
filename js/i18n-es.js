@@ -573,6 +573,11 @@ DICT.es = {
   "Un <b>giardino</b> o un <b>parco</b> vicino: la gente è felice e la casa <b>cresce</b>": "Un <b>jardín</b> o un <b>parque</b> cerca: la gente es feliz y la casa <b>crece</b>",
   "La casa cresce!": "¡La casa crece!",
   "Felicità: {n}%": "Felicidad: {n}%",
+  "Case e aziende vogliono la corrente. Lungo la strada principale c'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.": "Las casas y las empresas quieren electricidad. A lo largo de la carretera principal ya hay una <b>línea eléctrica</b>: las torres llegan desde fuera del mapa. Construye una <b>subestación</b> cerca de una torre (a {r} casillas como mucho) y junto a una calle asfaltada: bajo las calles asfaltadas pasan los cables hasta las casas. Más adelante podrás construir tus centrales y más torres.",
+  "La <b>linea elettrica</b> c'è già: arriva da fuori lungo la strada principale": "La <b>línea eléctrica</b> ya está: llega desde fuera a lo largo de la carretera principal",
+  "Prendi la <b>Sottostazione</b>": "Coge la <b>Subestación</b>",
+  "Mettila vicino a un traliccio e accanto alla strada": "Ponla cerca de una torre y junto a la calle",
+  "Nelle mappe nuove c'è già una linea di tralicci lungo la strada principale, collegata fuori dalla mappa: basta una sottostazione vicino a un traliccio per avere la corrente.": "Los mapas nuevos ya tienen una línea de torres a lo largo de la carretera principal, conectada fuera del mapa: basta una subestación cerca de una torre para tener electricidad.",
 };
 
 TOOL_TEXT.es = {

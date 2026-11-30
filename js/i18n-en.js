@@ -573,6 +573,11 @@ DICT.en = {
   "Un <b>giardino</b> o un <b>parco</b> vicino: la gente è felice e la casa <b>cresce</b>": "A <b>garden</b> or a <b>park</b> nearby: people are happy and the house <b>grows</b>",
   "La casa cresce!": "The house grows!",
   "Felicità: {n}%": "Happiness: {n}%",
+  "Case e aziende vogliono la corrente. Lungo la strada principale c'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.": "Houses and businesses want power. Along the main road there is already a <b>power line</b>: the pylons come from outside the map. Build a <b>substation</b> near a pylon (within {r} tiles) and next to a paved road: the cables run under paved roads to the houses. Later you can build your own power plants and more pylons.",
+  "La <b>linea elettrica</b> c'è già: arriva da fuori lungo la strada principale": "The <b>power line</b> is already there: it comes from outside along the main road",
+  "Prendi la <b>Sottostazione</b>": "Take the <b>Substation</b>",
+  "Mettila vicino a un traliccio e accanto alla strada": "Put it near a pylon and next to the road",
+  "Nelle mappe nuove c'è già una linea di tralicci lungo la strada principale, collegata fuori dalla mappa: basta una sottostazione vicino a un traliccio per avere la corrente.": "New maps already have a line of pylons along the main road, connected outside the map: a substation near a pylon is enough to get power.",
 };
 
 // Strumenti: etichetta e descrizione (con i numeri del gioco)

@@ -95,6 +95,7 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     let spot = null, N;
     for (let seed = 1; seed <= 60 && !spot; seed++) {
       newGame(seed, 256); unlockAll(); game.money = 1e7; N = game.size;
+      for (const b of [...game.buildings.values()]) if (b.kind === 'pylon') { game.map[b.ay][b.ax].building = null; game.buildings.delete(b.id); }   // la linea elettrica già pronta qui non serve
       for (const k of game.pathKeys) {
         const x = k % N, y = (k - x) / N, t = game.map[y][x];
         if (!t.main) continue;
@@ -196,6 +197,20 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
   }, drag);
   check(dr.main === '111111111' && dr.left === '333333333' && dr.right === '---------', 'viale trascinato: ' + JSON.stringify(dr));
   await page.screenshot({ path: SHOTS + '/avenue-drag.png' });
+
+  // ---- linea elettrica già pronta lungo la strada principale (mappe nuove) ----
+  const pl = await page.evaluate(() => {
+    const out = [];
+    for (const [size, seed] of [[128, 1], [128, 7], [256, 3], [512, 2]]) {
+      const m0 = (newGame(seed, size), game.money);
+      const py = [...game.buildings.values()].filter(b => b.kind === 'pylon');
+      buildElecNets();
+      const one = new Set(py.map(b => b.hv)).size === 1, out_ = py.some(b => b.ax === 0 || b.ay === 0 || b.ax === size - 1 || b.ay === size - 1);
+      out.push({ size, n: py.length, one, outside: out_, money: m0 === START_MONEY });
+    }
+    return out;
+  });
+  check(pl.every(r => r.n > 10 && r.one && r.outside && r.money), 'linea elettrica già pronta, collegata fuori, gratis: ' + JSON.stringify(pl));
 
   // ---- case che crescono: livelli 1-4 nelle 4 rotazioni ----
   const lv = await page.evaluate(() => {

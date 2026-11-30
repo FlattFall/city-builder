@@ -431,6 +431,7 @@ function newGame(seed, size) {
   if (typeof clearVehicles === 'function') clearVehicles();
   rememberBaseTerrain();
   game.entries = generateMainRoad(); // la strada principale fa parte della mappa nuova
+  if (typeof generatePowerLine === 'function') generatePowerLine();   // e anche la linea elettrica (roadgen.js)
   recount();
 }
 
