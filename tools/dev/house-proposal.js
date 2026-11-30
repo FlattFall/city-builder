@@ -14,9 +14,9 @@ const OUT = process.argv[2] || '/home/claude/shots/proposta-case.png';
   const data = await page.evaluate(() => {
     DETAIL = true; FINE = true;
     const rows = [
-      ['Casa piccola', [['1. Casetta (adesso)', (c, r) => drawHouse(c, 0, 0, 0, 0, r, 1)], ['2. Bungalow di legno', (c, r) => propSmallBungalow(c, 0, 0, 0, r)], ['3. Casetta di mattoni con l\'orto', (c, r) => propSmallBrick(c, 0, 0, 0, r)], ['4. Chalet di montagna', (c, r) => propSmallChalet(c, 0, 0, 0, r)]], 1],
-      ['Casa media', [['1. Villetta americana (adesso)', (c, r) => drawAmericanHouse(c, 0, 0, 0, 0, r)], ['2. Villa moderna con piscina', (c, r) => propMidModern(c, 0, 0, 0, r)], ['3. Villa mediterranea', (c, r) => propMidMediterranean(c, 0, 0, 0, r)], ['4. Cottage inglese', (c, r) => propMidCottage(c, 0, 0, 0, r)]], 1],
-      ['Condominio (2x2)', [['1. Palazzo di sei piani (adesso)', (c, r) => drawCondo(c, 0, 0, 0, r, 0)], ['2. Torre di vetro', (c, r) => propCondoTower(c, 0, 0, 0, r)], ['3. Palazzine di mattoni', (c, r) => propCondoBrick(c, 0, 0, 0, r)], ['4. Condominio a gradoni', (c, r) => propCondoTerraces(c, 0, 0, 0, r)]], 2],
+      ['Case del centro (1x1)', [['1. Casa a schiera colorata', (c, r) => propTown1(c, 0, 0, 0, r)], ['2. Casa con la bottega', (c, r) => propTown2(c, 0, 0, 0, r)], ['3. Casa stretta di mattoni', (c, r) => propTown3(c, 0, 0, 0, r)], ['4. Casa con la mansarda', (c, r) => propTown4(c, 0, 0, 0, r)]], 1],
+      ['Case medie (2x2)', [['1. Villetta americana', (c, r) => propMid1(c, 0, 0, 0, r)], ['2. Villa moderna con piscina', (c, r) => propMid2(c, 0, 0, 0, r)], ['3. Villa mediterranea', (c, r) => propMid3(c, 0, 0, 0, r)], ['4. Cottage inglese', (c, r) => propMid4(c, 0, 0, 0, r)]], 2],
+      ['Condomini (3x3)', [['1. Palazzo popolare', (c, r) => propCondo1(c, 0, 0, 0, r)], ['2. Torre di lusso', (c, r) => propCondo2(c, 0, 0, 0, r)], ['3. Palazzine popolari', (c, r) => propCondo4b(c, 0, 0, 0, r)], ['4. Residenza di lusso a gradoni', (c, r) => propCondo4(c, 0, 0, 0, r)]], 3],
     ];
     const cellW = 380, cellH = 360, cv = document.createElement('canvas');
     cv.width = cellW * 4 + 20; cv.height = rows.length * (cellH + 40) + 20;
@@ -30,8 +30,8 @@ const OUT = process.argv[2] || '/home/claude/shots/proposta-case.png';
         c.save();
         c.fillStyle = '#2b3242'; c.fillRect(x0 + 4, y0 + 36, cellW - 8, cellH);
         c.beginPath(); c.rect(x0 + 4, y0 + 36, cellW - 8, cellH); c.clip();
-        const k = n === 2 ? 1.75 : 4.2;
-        c.translate(x0 + cellW / 2, y0 + 36 + cellH * (n === 2 ? 0.66 : 0.6)); c.scale(k, k);
+        const k = n === 3 ? 2.0 : n === 2 ? 2.9 : 4.2;
+        c.translate(x0 + cellW / 2, y0 + 36 + cellH * (n === 3 ? 0.8 : n === 2 ? 0.62 : 0.6)); c.scale(k, k);
         // erba sotto
         const g = [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)];
         c.translate(-(g[0][0] + g[2][0]) / 2, -(g[1][1] + g[3][1]) / 2);
