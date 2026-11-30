@@ -178,7 +178,7 @@ function buildBridge(plan, opts) {
   if (!opts.free && !spend(plan.cost)) return { ok: false, msg: TR('Fondi insufficienti') };
   const b = { id: game.nextBridgeId++, kind: plan.kind || 'bridge', x0: plan.x0, y0: plan.y0, d: plan.d, n: plan.n, e: plan.e.slice() };
   if (opts.main) b.main = true;
-  if (opts.main) b.path = MAIN_PATH; else if (plan.path && plan.path !== 'road') b.path = plan.path;
+  if (opts.main) b.path = opts.path || MAIN_PATH; else if (plan.path && plan.path !== 'road') b.path = plan.path;
   for (const i of [0, b.n]) {   // le teste diventano strada se non lo sono già
     const p = plan.tiles[i], t = game.map[p.y][p.x];
     if (t.field) { t.field = false; t.farm = null; game.fields--; }

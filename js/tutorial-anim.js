@@ -456,9 +456,9 @@ const TA_SCENES = {
     } },
 
   // felicità (richiesta dell'utente del 30/11: nel tutorial non c'era): faccine viola sulle case scontente,
-  // clic sulla casa = pannello con i motivi, un giardino vicino e la gente è felice; una casa cresce
+  // clic sulla casa = pannello con i motivi, un giardino vicino e la gente è felice
   happy: { dur: 13, ph: [3.4, 6.4], grid: { w: 7, h: 4 },
-    caps: ['La <b>faccina viola</b> = una casa scontenta', 'Clic sulla casa con la <b>Mano</b>: il pannello dice cosa manca', 'Un <b>giardino</b> o un <b>parco</b> vicino: la gente è felice e la casa <b>cresce</b>'],
+    caps: ['La <b>faccina viola</b> = una casa scontenta', 'Clic sulla casa con la <b>Mano</b>: il pannello dice cosa manca', 'Un <b>giardino</b> o un <b>parco</b> vicino: la gente è felice'],
     draw(t) {
       taGround(taRoadRow(2));
       taStart(1.0); taPick('hand');
@@ -469,13 +469,13 @@ const TA_SCENES = {
       taGo(6.2, 3.8, 0.7);
       const happyAt = tg + 0.6, grow = tg + 2.6;
       [[1, 1, 0], [2, 1, 1], [3, 1, 2], [1, 3, 3]].forEach(([x, y, v]) => {
-        taBld('house', x, y, null, { v, rot: y === 3 ? 2 : 0, level: x === 2 && t >= grow ? 2 : 1 });
+        taBld('house', x, y, null, { v, rot: y === 3 ? 2 : 0, level: 1 });
         taIcon('unhappy', x + 0.5, y + 0.5, 30, happyAt);
       });
       taBld('garden', 4, 3, tg, { v: 0 });
       if (t > tf && t < tg - 1.2) taOver.push(() => taOutline(2, 1, 1, 1, '#7fd4ff'));
       if (t >= happyAt) [[1, 1], [2, 1], [3, 1], [1, 3]].forEach(([x, y], i) => taFloat(x + 0.5, y + 0.5, 4, ':)', happyAt + 0.2 + i * 0.15, '#a7f070'));
-      if (t >= grow) { taFloat(2.5, 1.5, 7, TR('La casa cresce!'), grow, '#ffd966'); taCheck(2.5, 1.5, 44, grow + 0.4); }
+      if (t >= grow) taCheck(2.5, 1.5, 44, grow);
       this.tf = tf; this.tg = tg; this.happy = t >= happyAt ? Math.round(38 + 34 * Math.min(1, (t - happyAt) / 1.2)) : 38;
     },
     ui(t) {

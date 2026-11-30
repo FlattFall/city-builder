@@ -98,7 +98,7 @@ function destChoices(b) {
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
 const STATUS_TITLE = { noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
-  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti' };
+  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti' };
 const statusIconUrl = {};
 function statusIcon(st) {
   if (!statusIconUrl[st]) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.scale(2, 2); drawStatusIcon(x, st, 8, 8); statusIconUrl[st] = c.toDataURL(); }
@@ -123,6 +123,9 @@ function statusHelp(b, st) {
     const why = b.happyWhy || {};
     const worst = Object.keys(why).filter(k => why[k] < 0).sort((p, q) => why[p] - why[q]).slice(0, 3).map(k => TR(HAPPY_LABELS[k]).toLowerCase());
     return TR('Qui la gente è scontenta ({list}). Se resta così, nessuno viene ad abitarci e chi c\'è se ne va.', { list: worst.join(', ') || '-' });
+  }
+  if (st === 'noSewage') {
+    return TR("🚽 L'acqua c'è, ma manca lo scarico delle acque sporche (o non basta per tutti): costruisci uno scarico in riva al mare e collegalo con i tubi alle stesse strade.") + ' ' + (b.kind === 'house' ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noWater') {
     if (b.kind === 'sewage') return TR("Non collegato: trascina un tubo dell'acqua fino a una strada.");

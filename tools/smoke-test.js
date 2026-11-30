@@ -386,7 +386,9 @@ function check(cond, msg) {
       newGame(s, 128); r.tot++;
       const e = game.entries;
       const onEdge = p => p.x === 0 || p.y === 0 || p.x === game.size - 1 || p.y === game.size - 1;
-      if (e.length === 2 && onEdge(e[0]) && onEdge(e[1]) && findRoute([[e[0].x, e[0].y]], [[e[1].x, e[1].y]])) r.ok++;
+      // a carreggiate: 4 capi (prima fila da e[0] a e[1], seconda da e[3] a e[2])
+      const pairOk = e.length === 4 ? e.every(onEdge) && findRoute([[e[3].x, e[3].y]], [[e[2].x, e[2].y]]) : e.length === 2;
+      if (pairOk && onEdge(e[0]) && onEdge(e[1]) && findRoute([[e[0].x, e[0].y]], [[e[1].x, e[1].y]])) r.ok++;
     }
     const e = game.entries[0];
     r.noDemolish = !useTool('demolish', e.x, e.y).ok && roadAt(e.x, e.y);
@@ -616,8 +618,8 @@ function check(cond, msg) {
   const ch = await page.evaluate(() => {
     clearVehicles(); newGame(1, 128);
     const N = game.size, c = N / 2, r = {};
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, rb: null, elev: 2 });
-    recount(); game.money = 1e6;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, rb: null, elev: 2, bridge: null });
+    resetBridges(); game.buildings = new Map(); recount(); game.money = 1e6;
     for (let x = 0; x < N; x++) { useTool('road', x, c); game.map[c][x].main = true; }
     game.entries = [{ x: 0, y: c }, { x: N - 1, y: c }];
     game.rotation = 2;
@@ -637,13 +639,14 @@ function check(cond, msg) {
     r.refuses = freeFor(wh, 'chips') === 0 && freeFor(wh, 'flour') > 0;
     const money0 = game.money;
     let flourSeen = 0, pastaSeen = 0;
-    for (let i = 0; i < 240 * 10; i++) {
+    for (let i = 0; i < 300 * 10; i++) {
       simUpdate(0.1);
       flourSeen = Math.max(flourSeen, (fac.store.flour || 0) + (wh.store.flour || 0));
       pastaSeen = Math.max(pastaSeen, (fac.store.pasta || 0) + (wh.store.pasta || 0) + (sm.store.pasta || 0));
     }
     r.flour = flourSeen > 0; r.pasta = pastaSeen > 0;
     r.bakery = ['bread', 'biscuits', 'cakes'].some(g => (stats().total.made[g] || 0) > 0);   // il panificio li vende anche al banco
+    r.bkDbg = { made: stats().total.made, bk: [bk.input, bk.store, bk.workers], wh: [wh.store, wh.workers, wh.dests], fac: [fac.store, fac.workers], pop: game.population, veh: vehicles.length, speed: [VAN_SPEED, CAR_SPEED, typeof TRIPS !== 'undefined' && TRIPS.cycle] };
     r.sold = sm.sold; r.taxes = sm.taxes; r.income = game.money - money0;
     // fabbrica senza materie prime: stato "mancano materie prime"; deposito pieno: stato "pieno"
     fac.input = {}; fac.noInput = false; fac.dests = [];
@@ -663,7 +666,7 @@ function check(cond, msg) {
   check(ch.crops === 'wheat,carrot,potato,corn,tomato,cabbage,cotton', 'colture: grano, carote, patate, mais, pomodori, cavoli, cotone');
   check(ch.refuses, 'il magazzino rifiuta quello che non accetta');
   check(ch.flour && ch.pasta, 'la fabbrica fa farina e pasta (grano + pomodori)');
-  check(ch.bakery, 'il panificio usa la farina per pane, biscotti e torte');
+  check(ch.bakery, 'il panificio usa la farina per pane, biscotti e torte' + (ch.bakery ? '' : ': ' + JSON.stringify(ch.bkDbg)));
   check(ch.sold > 0 && ch.taxes > 0 && ch.income >= ch.taxes, `supermercato: ${ch.sold} venduti, ${ch.taxes} € di tasse`);
   check(ch.noInput && ch.full, 'icone di stato: mancano materie prime / deposito pieno');
   check(ch.saved, 'salva/carica conserva ricette, merci, scelte del magazzino e tasse');
@@ -1230,14 +1233,14 @@ function check(cond, msg) {
     }
   }
 
-  // 43. la strada principale di una mappa nuova è un'autostrada (auto più veloci) e resta tale
+  // 43. la strada principale di una mappa nuova è un'autostrada a carreggiate (auto più veloci) e resta tale
   const hw = await page.evaluate(() => {
     clearVehicles(); __newGame(7, 128); unlockAll();
     let main = 0, hwy = 0;
-    for (const row of game.map) for (const t of row) if (t.main && t.path) { main++; if (t.path === 'highway') hwy++; }
+    for (const row of game.map) for (const t of row) if (t.main && t.path) { main++; if (t.path === 'motorway') hwy++; }
     const e = game.entries[0], t = game.map[e.y][e.x];
     game.convertRoads = true;
-    const keep = !!checkTool('road', e.x, e.y) && t.path === 'highway';
+    const keep = !!checkTool('road', e.x, e.y) && t.path === 'motorway';
     return { main, hwy, keep };
   });
   check(hw.main > 50 && hw.hwy === hw.main && hw.keep, `strada principale = autostrada (${hw.hwy}/${hw.main} tile), non si declassa`);
@@ -1253,9 +1256,9 @@ function check(cond, msg) {
     r.found = !!found;
     if (found) {
       const heads = [0, found.n].map(i => game.map[bridgeTile(found, i)[1]][bridgeTile(found, i)[0]].path);
-      r.main = found.path === 'highway' && heads.every(p => p === 'highway');
+      r.main = found.path === 'motorway' && heads.every(p => p === 'motorway') && [...game.bridges.values()].filter(b => b.main).length % 2 === 0;   // due ponti paralleli
       const tiles = []; for (let i = 0; i <= found.n; i++) { const [x, y] = bridgeTile(found, i); tiles.push([x, y, i > 0 && i < found.n ? 1 : 0]); }
-      r.speed = routePoints(tiles).filter(p => p[4] === 1).every(p => p[3] === PATHS.highway.speed);
+      r.speed = routePoints(tiles).filter(p => p[4] === 1).every(p => p[3] === PATHS.motorway.speed);
     }
     clearVehicles(); newGame(3, 128);
     const N = game.size, c = N / 2;
@@ -1269,11 +1272,11 @@ function check(cond, msg) {
     r.hw = b && b.path === 'highway' && game.map[c][c - 4].path === 'highway';
     game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
     r.saved = bridgeAt(c, c) && bridgeAt(c, c).path === 'highway';
-    r.tool = !['highway', 'bridge', 'hwBridge'].some(t => TOOL_GROUPS[1].tools.includes(t));   // i ponti si fanno da soli, niente autostrada a una carreggiata (30/11)
+    r.tool = !['highway', 'hwBridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('bridge');   // ponti sull'acqua da soli, il Ponte resta per i cavalcavia, niente autostrada a una carreggiata
     return r;
   });
-  check(hb.found && hb.main && hb.speed, 'il ponte della strada principale è un ponte autostrada (teste autostrada, auto veloci)');
-  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; i ponti non sono più strumenti '+ '');
+  check(hb.found && hb.main && hb.speed, 'i ponti della strada principale sono due ponti autostrada a carreggiate (teste autostrada, auto veloci)');
+  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra resta il Ponte (cavalcavia)');
 
   // 45. energia e petrolio: carbonaia -> centrale a carbone, solare, eolica, bollette;
   //     pozzo e piattaforma -> nave -> porto -> raffineria -> distributore

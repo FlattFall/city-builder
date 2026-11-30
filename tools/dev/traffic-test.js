@@ -117,8 +117,11 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     const { x, y, dx, dy } = spot, at = (j, i) => [x + dx * j + (dy ? i : 0), y + dy * j + (dx ? i : 0)];
     const dJ = DIRS.findIndex(D => D.dx === dx && D.dy === dy), dI = DIRS.findIndex(D => D.dx === (dy ? 1 : 0) && D.dy === (dx ? 1 : 0));
     const lay = (tiles, d) => { for (const [a, b] of tiles) { game.pathDir = d; useTool('avenue', a, b); placePartner({ x: a, y: b }); } };
-    lay([...Array(13)].map((_, k) => at(k + 1, 0)), dJ);
-    lay([...Array(15)].map((_, k) => at(7, k - 7)), dI);
+    lay([...Array(12)].map((_, k) => at(k + 1, 0)), dJ);
+    lay([...Array(13)].map((_, k) => at(7, k - 6)), dI);
+    // in fondo ai viali una strada di traverso: lì si gira e si torna indietro (senza, l'altra fila non si raggiunge)
+    for (let i = -2; i <= 2; i++) useTool('road', ...at(13, i));
+    for (const i of [-7, 7]) for (let j = 5; j <= 9; j++) useTool('road', ...at(j, i));
     let houses = 0;
     for (let j = 1; j <= 13; j++) for (let i = -7; i <= 7; i++) { const [hx, hy] = at(j, i); if (!game.map[hy][hx].path && DIRS.some(D => roadAt(hx + D.dx, hy + D.dy)) && useTool('house', hx, hy).ok) houses++; }
     for (const i of [-7, 7]) for (let j = 2; j <= 12; j++) { }
@@ -131,12 +134,12 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     const hs = [...game.buildings.values()].filter(b => b.kind === 'house');
     return { unreach: hs.filter(b => b.unreachable).length, noAccess: hs.filter(b => !accessTiles(b).length).length, full: hs.filter(b => b.residents >= houseCap(b)).length, houses, pairs, junc: jd.list.map(J => J.type + ':' + J.tiles.size).join(' '), pop: game.population, cars: vehicles.length, stuck, onAvenue: vehicles.filter(v => v.tiles && v.tiles.some(([a, b]) => game.map[b][a].path === 'avenue')).length };
   });
-  check(av && av.pairs >= 50 && /light:4/.test(av.junc), 'viale: due file, semaforo 2x2 dove si incrociano: ' + JSON.stringify(av));
-  check(av && av.pop > 60 && av.stuck === 0, 'viale: la gente arriva, nessuno bloccato: ' + JSON.stringify(av));
+  check(av && av.pairs >= 46 && /light:4/.test(av.junc), 'viale: due file, semaforo 2x2 dove si incrociano: ' + JSON.stringify(av));
+  check(av && av.pop > 60 && av.stuck === 0 && av.unreach === 0, 'viale: la gente arriva, nessuno bloccato: ' + JSON.stringify(av));
   // ---- tanto traffico: deve diventare rosso, ma senza blocchi per sempre ----
   const jam = await page.evaluate(() => {
     TRIPS.cycle = 25;
-    let maxRed = 0, done = 0, stuck = 0, maxCars = 0;
+    let maxRed = 0, done = 0, stuck = 0, maxCars = 0, overlap = 0;
     const arrive0 = new Set();
     for (let i = 0; i < 3000; i++) {
       const before = new Set(vehicles);
@@ -145,11 +148,20 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
       maxRed = Math.max(maxRed, game.traffic.red || 0);
       maxCars = Math.max(maxCars, vehicles.length);
       stuck = Math.max(stuck, vehicles.filter(v => (v.jWait || 0) > JUNC.maxWait).length);
+      if (i % 5 === 0) {   // macchine una sopra l'altra (stessa direzione, centri a meno di 0.3 tile)
+        const ps = vehicles.filter(v => v.kind !== 'ship' && v.pts).map(v => { const p = vehiclePos(v), a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)]; return { p, dx: b[0] - a[0], dy: b[1] - a[1], v }; });
+        for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
+          const A = ps[a], B = ps[b];
+          if (Math.abs(A.p.h - B.p.h) > 0.7 || A.dx * B.dx + A.dy * B.dy <= 0) continue;
+          if (Math.hypot(A.p.mx - B.p.mx, A.p.my - B.p.my) < 0.3) overlap++;
+        }
+      }
     }
     TRIPS.cycle = 260;
-    return { maxRed, done, stuck, maxCars, modes: game.trips.last };
+    return { maxRed, done, stuck, maxCars, overlap, lights: junctionData().list.filter(J => J.type === 'light').length, modes: game.trips.last };
   });
   check(jam.maxRed > 0 && jam.done > 300, 'tanto traffico: strade rosse ma i viaggi finiscono: ' + JSON.stringify(jam));
+  check(jam.overlap < 4000, 'in coda quasi nessuno sopra a quello davanti (coppie a meno di 0.3 tile in 600 fotogrammi, prima ~350000): ' + jam.overlap);
   await page.screenshot({ path: SHOTS + '/jam.png' });
   await page.evaluate(() => { cam.zi = 3; const [cx, cy] = window.__c, e = game.map[cy][cx].elev; cam.x = view.w / 2 - (cx - cy) * TW / 2 * zoomLevel(); cam.y = view.h / 2 - ((cx + cy) * TH / 2 - e * STEP) * zoomLevel(); requestDraw(); drawFrame(); });
   await page.waitForTimeout(200);
@@ -157,6 +169,22 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
   await page.evaluate(() => { cam.zi = 5; const [cx, cy] = window.__c, e = game.map[cy][cx].elev; cam.x = view.w / 2 - (cx - cy) * TW / 2 * zoomLevel(); cam.y = view.h / 2 - ((cx + cy) * TH / 2 - e * STEP) * zoomLevel(); window.__noIcons = true; requestDraw(); drawFrame(); });
   await page.waitForTimeout(150);
   await page.screenshot({ path: SHOTS + '/avenue-close.png' });
+  // ---- semaforo a richiesta: se dall'altra parte non c'è nessuno, chi arriva ha subito il verde ----
+  const lt = await page.evaluate(() => {
+    const J = { type: 'light', phase: 0, phaseT: 7, allRed: 0, app: [], green: 3 };
+    const car = d => ({ _ap: { d } });
+    J.app = [car(1)];                       // arriva qualcuno sull'asse rosso, sull'altro nessuno
+    let t = 0; while (J.phase === 0 && t < 20) { updateLights({ list: [J] }, 0.1); t += 0.1; }
+    let t2 = 0; while (J.allRed > 0 || J.amber > 0) { updateLights({ list: [J] }, 0.1); t2 += 0.1; }
+    const quick = t + t2;
+    J.app = [];                             // nessuno: il verde resta dov'è
+    for (let i = 0; i < 300; i++) updateLights({ list: [J] }, 0.1);
+    const rest = J.phase;
+    J.app = [car(1), car(0)];               // tutti e due: si alterna
+    const seen = new Set(); for (let i = 0; i < 600; i++) { updateLights({ list: [J] }, 0.1); seen.add(J.phase); }
+    return { quick: +quick.toFixed(1), rest, both: seen.size };
+  });
+  check(lt.quick < 3 && lt.rest === 1 && lt.both === 2, 'semaforo a richiesta: ' + JSON.stringify(lt));
   // ---- autostrada a carreggiate: si entra e si esce solo a destra, non si attraversa ----
   const mw = await page.evaluate(() => {
     newGame(5, 128); unlockAll(); game.money = 1e7;
@@ -172,12 +200,12 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
       fromRamp: nb(x0 + 6, y0 + 1),          // dalla strada sotto: si entra sulla fila +x (0,-1)
       onA: nb(x0 + 6, y0),                   // dalla fila +x: avanti o a destra sulla rampa, non sull'altra fila
       onB: nb(x0 + 6, y0 - 1),               // dalla fila -x: avanti o a destra sulla strada sopra
-      cross: (findRoute([[x0 + 6, y0 + 4, 0]], [[x0 + 6, y0 - 5]]) || []).length,   // attraversare dritto no: solo girando in fondo
+      cross: (findRoute([[x0 + 6, y0 + 4, 0]], [[x0 + 6, y0 - 5]]) || []).length,   // attraversare no (e niente inversioni in fondo)
       junc: (junctionData(), (junctionAt(x0 + 6, y0) || {}).type),
     };
     return r;
   });
-  check(mw.partner && mw.fromRamp.includes('0,-1') && !mw.onA.includes('0,-1') && mw.onA.includes('0,1') && mw.onB.includes('0,-1') && !mw.onB.includes('0,1') && mw.cross > 15 && mw.junc === 'stop',
+  check(mw.partner && mw.fromRamp.includes('0,-1') && !mw.onA.includes('0,-1') && mw.onA.includes('0,1') && mw.onB.includes('0,-1') && !mw.onB.includes('0,1') && mw.cross === 0 && mw.junc === 'stop',
     'autostrada a carreggiate: rampe a destra, niente attraversamenti: ' + JSON.stringify(mw));
 
   // ---- viale trascinato con il mouse: due file, sensi opposti, la seconda a sinistra ----
@@ -220,18 +248,21 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     for (let x = x0 - 2; x <= x0 + 10; x++) for (const y of [y0, y0 + 3, y0 + 6, y0 + 9]) useTool('road', x, y);
     let n = 0;
     for (let r = 0; r < 4; r++) for (let L = 1; L <= 4; L++) { game.rotation = r; const x = x0 + 2 * L, y = y0 + 1 + 3 * r; if (useTool('house', x, y).ok) { game.map[y][x].building.hlevel = L; n++; } }
-    // una casa piena e felice sale di livello dopo HOUSE_GROW.time
+    // le case NON crescono da sole: le sceglie il giocatore (piccola, media, condominio)
     const h = [...game.buildings.values()].find(b => b.kind === 'house' && b.hlevel === 1);
     h.residents = 4; h.powered = 1; h.happy = 80; h.happyWhy = { shops: 6 };
-    houseLevelTick(h, HOUSE_GROW.time + 1);
-    const grew = h.hlevel === 2 && houseCap(h) === 8;
-    h.happy = 10; houseLevelTick(h, HOUSE_GROW.time + 1);
-    const shrank = h.hlevel === 1;
+    houseLevelTick(h, 1000);
+    const grew = h.hlevel !== 1;
+    const m0 = game.money, ok = [['house', 1, 4], ['houseMid', 2, 8], ['apartments', 4, 32]].every(([tool, L, cap], i) => {
+      const x = x0 - 2 + i, y = y0 + 11; const r = useTool(tool, x, y); const b = game.map[y][x].building;
+      return r.ok && b && b.kind === 'house' && b.hlevel === L && houseCap(b) === cap;
+    });
+    const spent = m0 - game.money;
     cam.zi = 4; const cx = x0 + 5, cy = y0 + 6; cam.x = view.w / 2 - (cx - cy) * TW / 2 * zoomLevel(); cam.y = view.h / 2 - ((cx + cy) * TH / 2 - 2 * STEP) * zoomLevel();
     window.__noIcons = true; requestDraw(); drawFrame();
-    return { n, grew, shrank, top: topHeightPx(x0 + 8, y0 + 1, true) };
+    return { n, grew, ok, spent, top: topHeightPx(x0 + 8, y0 + 1, true) };
   });
-  check(lv.n === 16 && lv.grew && lv.shrank && lv.top > 60, 'case che crescono: ' + JSON.stringify(lv));
+  check(lv.n === 16 && !lv.grew && lv.ok && lv.spent === 1560 && lv.top > 60, 'case scelte dal giocatore (piccola, media, condominio), niente crescita: ' + JSON.stringify(lv));
   await page.waitForTimeout(150);
   await page.screenshot({ path: SHOTS + '/house-levels.png' });
   check(errors.length === 0, 'nessun errore: ' + errors.slice(0, 5).join(' | '));

@@ -336,8 +336,12 @@ function nextParkVariant(kind) {
 // aspetto di un edificio nuovo (anche quello finto dell'anteprima)
 function buildVariant(kind, x, y) { return BUILDINGS[kind].green ? nextParkVariant(kind) : houseVariant(x, y); }
 // Dati iniziali di un edificio appena costruito
+// strumento che costruisce una casa (piccola, media o condominio): il suo livello, altrimenti 0
+function houseToolLevel(tool) { return tool === 'house' ? 1 : (BUILDINGS[tool] && BUILDINGS[tool].houseLevel) || 0; }
 function newBuilding(kind, x, y) {
+  const hl = houseToolLevel(kind);
   const b = { id: game.nextId++, kind, variant: buildVariant(kind, x, y), ax: x, ay: y, rot: game.rotation || 0 };
+  if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (PARK_VARIANTS - 1))) % PARK_VARIANTS;   // il prossimo parco avrà un aspetto diverso
   if (kind === 'house') { b.residents = 0; b.incoming = 0; }
@@ -532,8 +536,8 @@ function checkTool(tool, x, y) {
       // una strada si può trasformare in un'altra (es. strada -> autostrada), ma non in binario
       if (netOf(t.path) !== 'road' || PATHS[tool].net !== 'road') return { msg: t.path === 'rail' ? TR("C'è già un binario") : TR("C'è già una strada") };
       if (game.convertRoads === false) return { silent: true };   // si passa sopra senza cambiarle
+      if (t.main && (t.path === 'highway' || t.path === 'motorway')) return { msg: TR("La strada principale resta un'autostrada") };   // non si cambia (neanche il senso delle carreggiate)
       if (t.main && (PATHS[tool].oneway || tool === 'dirt')) return { msg: TR('La strada principale resta a doppio senso e asfaltata') };
-      if (t.main && t.path === 'highway' && tool !== 'highway') return { msg: TR("La strada principale resta un'autostrada") };
       return null;
     }
     if (bridgeOver(t) && deckMin(bridgeOver(t), t.bridge.i) < t.elev + BRIDGE.clearPath)
@@ -639,6 +643,11 @@ function demolishTarget(x, y) {
 function canUseTool(tool, x, y) { return tool === 'hand' || !checkTool(tool, x, y); }
 
 const DEMOLISH_REFUND = 0.75;
+// quanto è costato l'edificio (le case medie e i condomini costano di più della casa)
+function buildingCost(b) {
+  if (b.kind === 'house' && (b.hlevel || 1) > 1) { const k = Object.keys(BUILDINGS).find(k => BUILDINGS[k].houseLevel === b.hlevel); if (k) return BUILDINGS[k].cost; }
+  return BUILDINGS[b.kind].cost;
+}
 function toolCost(tool, x, y) {
   const t = game.map[y][x];
   const forest = t.type === T.FOREST ? COSTS.clearForest : 0;
@@ -693,14 +702,14 @@ function useTool(tool, x, y) {
     if (farm) farm.fields = farmFieldCount(farm);
   } else if (BUILDINGS[tool]) {
     const b = newBuilding(tool, x, y);
-    b.num = nextBuildingNum(tool);
+    b.num = nextBuildingNum(b.kind);
     for (const p of footprint(tool, x, y)) {
       const q = game.map[p.y][p.x];
       if (q.type === T.FOREST) q.type = T.GRASS;
       q.building = b;
     }
     game.buildings.set(b.id, b);
-    if (tool === 'house') game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
+    if (b.kind === 'house') game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
     if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);
@@ -718,7 +727,7 @@ function useTool(tool, x, y) {
     }
     if (demolishTarget(x, y) === 'bridge') removeBridge(bridgeOver(t));
     else if (t.building) {
-      const b = t.building, back = Math.floor(BUILDINGS[b.kind].cost * DEMOLISH_REFUND);
+      const b = t.building, back = Math.floor(buildingCost(b) * DEMOLISH_REFUND);
       removeBuilding(b);
       game.money += back;   // si riprende il 75% di quello che era costato (richiesta dell'utente)
       return { ok: true, refund: back };

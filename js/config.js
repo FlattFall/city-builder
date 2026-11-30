@@ -47,6 +47,10 @@ const TUNNEL = { costPerTile: 80 };
 // ---------- Edifici (w x h = tile occupati) ----------
 const BUILDINGS = {
   house:     { name: 'Casa', w: 1, h: 1, cost: 100, height: 22, group: 'homes' },
+  // case più grandi: le sceglie il giocatore (richiesta dell'utente: niente crescita da sole). Diventano case
+  // (kind 'house') con il loro livello `hlevel` (city.js: HOUSE_LEVEL_CAP)
+  houseMid:  { name: 'Casa media', w: 1, h: 1, cost: 260, height: 30, group: 'homes', houseLevel: 2 },
+  apartments: { name: 'Condominio', w: 1, h: 1, cost: 1200, height: 52, group: 'homes', houseLevel: 4 },
   farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 34, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
   warehouse: { name: 'Magazzino alimenti', w: 2, h: 2, cost: 400, height: 20, group: 'industry' },

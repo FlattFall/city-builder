@@ -1402,7 +1402,8 @@ function withPreview(p, draw) {
   else if (tool === 'field') t.field = true;
   else if (tool === 'pipe' && !checkTool('pipe', p.x, p.y)) t.pipe = true;
   else if (BUILDINGS[tool]) {
-    const b = { kind: tool, variant: buildVariant(tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
+    const hl = houseToolLevel(tool);
+    const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
     for (const [q] of saved) game.map[q.y][q.x].building = b;
   }
   try { draw(); } finally {
@@ -1842,7 +1843,7 @@ function drawSelection(c, b) {
 // Icone di stato sopra le attività:
 //  persona rossa/arancione = mancano lavoratori, scatola arancione = deposito pieno,
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
-const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', theft: '#2b2b33', unhappy: '#8e5bd1' };
+const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', noSewage: '#7a5230', theft: '#2b2b33', unhappy: '#8e5bd1' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   for (const b of game.buildings.values()) {
@@ -1877,6 +1878,13 @@ function drawStatusIcon(c, st, x, y) {
       c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
     } else if (st === 'noWater') {                                    // goccia sbarrata
       c.beginPath(); c.moveTo(x, y - 4.5); c.quadraticCurveTo(x + 3.2, y - 0.5, x + 2.4, y + 1.6); c.arc(x, y + 1.6, 2.4, 0, Math.PI); c.quadraticCurveTo(x - 3.2, y - 0.5, x, y - 4.5); c.fill();
+      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
+    } else if (st === 'noSewage') {                                   // tubo di scarico che perde gocce marroni, sbarrato
+      c.fillRect(x - 4.6, y - 2.6, 6, 2.4);                              // tubo
+      c.fillRect(x + 0.8, y - 3.6, 1.8, 4.4);                            // bocca del tubo
+      c.fillStyle = '#e0b98a';                                           // acqua sporca che cola
+      c.beginPath(); c.moveTo(x + 1.7, y + 1); c.quadraticCurveTo(x + 3.2, y + 3.4, x + 1.7, y + 4.2); c.quadraticCurveTo(x + 0.2, y + 3.4, x + 1.7, y + 1); c.fill();
       c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
     } else if (st === 'noPower') {                                    // fulmine sbarrato

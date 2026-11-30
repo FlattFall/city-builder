@@ -7,12 +7,14 @@ const TOOL_INFO = {
   avenue:    { label: 'Viale', cost: PATHS.avenue.cost, desc: "Largo 2 tile, 2 corsie per senso e l'aiuola in mezzo: porta il doppio delle auto. Trascina nel senso di marcia: la fila a sinistra si fa da sola e va al contrario (costa uguale). Dove incontra un altro viale c'è il semaforo, le strade piccole hanno lo stop." },
   motorway:  { label: 'Autostrada a carreggiate', cost: PATHS.motorway.cost, desc: "Larga 2 tile, 2 corsie per senso, velocissima e senza incroci: si entra e si esce solo a destra (una strada che la tocca di lato diventa una rampa). Per attraversarla serve un ponte o un tunnel." },
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
-  bridge:    { label: 'Ponte (per tile)', cost: BRIDGE.costPerTile, desc: "Passa sopra fiumi, valli, strade, binari e case basse. Clicca una sponda e poi l'altra (o trascina): sale da solo quanto serve." },
+  bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni (i treni arriveranno più avanti).' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
-  house:     { label: 'Casa', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
+  house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
+  houseMid:  { label: 'Casa media', cost: BUILDINGS.houseMid.cost, desc: 'Villetta a due piani: ci abitano fino a ' + HOUSE_LEVEL_CAP[1] + ' persone.' },
+  apartments: { label: 'Condominio', cost: BUILDINGS.apartments.cost, desc: 'Palazzo di sei piani: ci abitano fino a ' + HOUSE_LEVEL_CAP[3] + ' persone. Tanta gente in poco spazio, ma anche tanto traffico.' },
   farm:      { label: 'Fattoria (2x2)', cost: BUILDINGS.farm.cost, desc: 'Coltiva i campi che scegli intorno (grano, carote, patate, mais, pomodori, cavoli, cotone). Le verdure si vendono anche fresche al supermercato; il cotone va alla fabbrica tessile.' },
   warehouse: { label: 'Magazzino alimenti (2x2)', cost: BUILDINGS.warehouse.cost, desc: 'Conserva cibo e animali: scegli cosa accetta e dove mandarlo (uscita). Fabbriche alimentari e supermercati vengono a prendere qui quello che gli serve.' },
   goodsWarehouse: { label: 'Magazzino merci (2x2)', cost: BUILDINGS.goodsWarehouse.cost, desc: 'Conserva tutto quello che non è cibo: legno, mobili, cotone, lana, tessuti, vestiti ed energia. Scegli cosa accetta e dove mandarlo; segheria, fabbriche e negozi vengono a prendere qui quello che gli serve.' },
@@ -64,8 +66,8 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'dirt', 'rail'] },   // ponti automatici, niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'apartments', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { key: '4', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
   { key: '5', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
@@ -336,6 +338,8 @@ function buildIcons() {
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
+  ICONS.houseMid = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 1, 0, 2); }, 1.15);
+  ICONS.apartments = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 2, 0, 4); }, 0.8);
   ICONS.farm = bigIcon(c => drawFarm(c, 0, 0, 0, 0), GROUND.farm);
   ICONS.warehouse = bigIcon(c => drawWarehouse(c, 0, 0, 0, 0), GROUND.warehouse);
   ICONS.factory = bigIcon(c => drawFactory(c, 0, 0, 0, 0), GROUND.factory);

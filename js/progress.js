@@ -2,7 +2,7 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'apartments', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
   'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'school', 'garden', 'park'];   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 

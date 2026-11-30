@@ -52,7 +52,11 @@ function houseGrowNeeds(h, L) {
   if ((h.residents || 0) < houseLevelCap(h) * HOUSE_GROW.full) out.push(TR('casa piena'));
   return out;
 }
+// Le case non crescono più da sole (richiesta dell'utente: decide il giocatore se costruire case piccole, medie
+// o condomini). HOUSE_AUTO_GROW = true rimette la crescita di prima.
+const HOUSE_AUTO_GROW = false;
 function houseLevelTick(h, dt) {
+  if (!HOUSE_AUTO_GROW) return;
   const L = h.hlevel || 1;
   if (L < 4 && !houseGrowNeeds(h, L + 1).length) h.growT = (h.growT || 0) + dt; else h.growT = 0;
   if (h.happy < HOUSE_GROW.down && L > 1) h.shrinkT = (h.shrinkT || 0) + dt; else h.shrinkT = 0;
@@ -281,8 +285,9 @@ function happyBar(box, valueFn, label) {
 const HOUSE_LEVEL_NAMES = ['Casetta', 'Villetta a due piani', 'Palazzina', 'Condominio'];
 function houseHappySection(box, h) {
   const L = h.hlevel || 1;
-  box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));
-  box.appendChild(liveText('div', 'pnote', () => {
+  if (!HOUSE_AUTO_GROW) box.appendChild(el('div', 'plabel', TR('{name}: fino a {n} abitanti', { name: TR(HOUSE_LEVEL_NAMES[L - 1]), n: houseLevelCap(h) })));
+  else box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));
+  if (HOUSE_AUTO_GROW) box.appendChild(liveText('div', 'pnote', () => {
     if ((h.hlevel || 1) >= 4) return TR('Livello massimo.');
     const need = houseGrowNeeds(h, (h.hlevel || 1) + 1);
     if (!need.length) return TR('Sta crescendo: {p}%', { p: Math.min(99, Math.round((h.growT || 0) / HOUSE_GROW.time * 100)) });

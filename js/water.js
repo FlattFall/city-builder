@@ -69,7 +69,7 @@ function updateWater(dt) {
   }
   let supply = 0, demand = 0, covered = 0;
   for (const n of nets.values()) {
-    n.cover = n.demand ? Math.min(1, n.supply / n.demand, n.sewer / n.demand) : 0;
+    n.cover = n.demand ? Math.min(1, n.supply / n.demand, n.sewer / n.demand) : n.supply > 0 && n.sewer > 0 ? 1 : 0;   // nessuno ancora: basta che ci siano fonte e scarico
     supply += n.supply; demand += n.demand; covered += n.demand * n.cover;
     // acque sporche: ogni scarico ne porta via una parte, l'acqua intorno diventa marrone
     const used = Math.min(n.demand * n.cover, n.sewer);
@@ -107,7 +107,11 @@ function waterStatus(b) {
   if (b.kind === 'sewage') return b.wnet == null ? 'noWater' : null;
   if (b.kind === 'waterWell' || b.kind === 'waterPlant') return b.wnet == null ? 'noWater' : null;
   if (!isWaterUser(b)) return null;
-  return (b.watered || 0) < 0.5 ? 'noWater' : null;
+  if ((b.watered || 0) >= 0.5) return null;
+  // l'acqua c'è ma manca lo scarico (o non basta): un'icona diversa, richiesta dell'utente
+  const n = waterNetOf(b);
+  if (n && n.supply > 0 && n.supply >= n.demand * 0.5 && n.sewer < Math.min(n.supply, Math.max(1, n.demand))) return 'noSewage';
+  return 'noWater';
 }
 
 // uscita del tubo dello scarico: in mare, a metà del retro (coordinate della mappa)

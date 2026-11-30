@@ -9,13 +9,14 @@
 const ROADLINE = { maxHeadGap: 4 };   // tile al massimo tra la testa del ponte e l'ostacolo
 
 // la strada `tool` deve passare sopra al tile (x, y)? (convert = la passata trasforma le strade che incontra)
-function lineNeedsBridge(tool, x, y, convert) {
+function lineNeedsBridge(tool, x, y, convert, d) {
   const t = game.map[y][x];
   if (t.bridge) return false;   // sotto un ponte che c'è già: il tile resta com'è
   if (PATHS[tool].net !== 'road') return false;
   if (t.type === T.WATER && !t.path) return true;
   if (!t.path) return false;
   if (t.path === 'rail') return true;
+  if (tool === 'motorway' && t.path === 'motorway' && d != null && t.dir % 2 !== d % 2) return true;   // un'autostrada a carreggiate che ne attraversa un'altra: sopra
   if (convert) return false;
   return (tool === 'motorway') !== (t.path === 'motorway');   // l'autostrada a carreggiate non ha incroci
 }
@@ -43,7 +44,7 @@ function planRoadLine(tool, a, b) {
   if (!inside) return Object.assign(plan, { ok: false, msg: TR('Fuori dalla mappa') });
   // tratti da passare con il ponte (su tutte le file insieme)
   const need = [];
-  for (let i = 0; i <= n; i++) need[i] = plan.rows.some(r => lineNeedsBridge(tool, r[i].x, r[i].y, convert));
+  for (let i = 0; i <= n; i++) need[i] = plan.rows.some(r => lineNeedsBridge(tool, r[i].x, r[i].y, convert, d));
   const runs = [];
   for (let i = 0; i <= n; i++) {
     if (!need[i]) continue;

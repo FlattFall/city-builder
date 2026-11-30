@@ -10,7 +10,7 @@
 //    Vicino = a piedi, con una fermata servita = bus, altrimenti in auto (le auto si vedono in strada).
 //  - Vista del traffico (tasto T): città scurita e strade colorate.
 const TRAFFIC = { every: 1, alpha: 0.3, cost: 2.5, yellow: 0.3, red: 0.6 };
-const JUNC = { stopT: 0.6, look: 1.7, maxWait: 15, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1.5, rightWait: 4 };
+const JUNC = { stopT: 0.6, look: 1.7, maxWait: 15, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1, amber: 1.2, minGreen: 2, rightWait: 4 };
 const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 3, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
 
 // 0 terra, 1 strada (anche senso unico), 2 viale, 3 autostrada
@@ -49,7 +49,13 @@ function pairedSide(x, y, d) {
 function juncLink(x, y, d) {
   if (typeof bridgeFromHead === 'function' && bridgeFromHead(x, y, d)) return true;
   const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
-  return roadLinked(x, y, d) && roadAt(nx, ny) && !pairedSide(x, y, d);
+  if (!(roadLinked(x, y, d) && roadAt(nx, ny) && !pairedSide(x, y, d))) return false;
+  const t = game.map[y][x], n = game.map[ny][nx];
+  if (PATHS[t.path].motor && PATHS[n.path] && PATHS[n.path].motor) {   // due carreggiate che si toccano: conta solo se ci si passa
+    const b = (d + 2) % 4;
+    return (onewayOk(t, d) && onewayOk(n, d) && pairMoveOk(x, y, d, nx, ny)) || (onewayOk(n, b) && onewayOk(t, b) && pairMoveOk(nx, ny, b, x, y));
+  }
+  return true;
 }
 function junctionData() {
   const ver = (game.pathVer || 0) + ':' + game.bridges.size + ':' + (game.nextBridgeId || 0);
@@ -117,16 +123,25 @@ function vehStep(v) {
 const tileKeyOf = n => n[1] * game.size + n[0];
 
 function updateLights(jd, dt) {
+  // semaforo "intelligente" (richiesta dell'utente): il verde resta a chi ha macchine; se da questa parte non
+  // arriva nessuno e dall'altra sì, si passa subito (dopo JUNC.minGreen); con macchine da tutte e due le parti
+  // si alterna con il verde più lungo dove la coda è più lunga. Giallo (JUNC.amber), poi tutto rosso (allRed).
   for (const J of jd.list) {
     if (J.type !== 'light') continue;
-    if (J.allRed > 0) { J.allRed -= dt; if (J.allRed <= 0) J.phaseT = J.next; continue; }
-    J.phaseT -= dt;
-    if (J.phaseT > 0) continue;
-    // si passa all'altro asse: il verde dura di più dove la coda è più lunga
-    J.phase = 1 - J.phase;
-    const q = J.app.filter(v => v._ap.d % 2 === J.phase).length;
-    J.next = Math.max(JUNC.lightMin, Math.min(JUNC.lightMax, JUNC.lightMin + 1.5 * q));
-    J.allRed = JUNC.allRed;
+    if (J.amber > 0) {
+      J.amber -= dt;
+      if (J.amber <= 0) { J.phase = 1 - J.phase; J.allRed = JUNC.allRed; }
+      continue;
+    }
+    if (J.allRed > 0) { J.allRed -= dt; if (J.allRed <= 0) { J.phaseT = J.next || JUNC.lightMin; J.green = 0; } continue; }
+    J.phaseT -= dt; J.green = (J.green || 0) + dt;
+    const dem = [0, 0];
+    for (const v of J.app) dem[v._ap.d % 2]++;
+    const mine = dem[J.phase], other = dem[1 - J.phase];
+    if (other && ((!mine && J.green >= JUNC.minGreen) || J.phaseT <= 0)) {
+      J.amber = JUNC.amber;
+      J.next = Math.max(JUNC.lightMin, Math.min(JUNC.lightMax, JUNC.lightMin + 1.5 * other));
+    } else if (J.phaseT <= 0) J.phaseT = 0.01;   // nessuno dall'altra parte: il verde resta
   }
 }
 
@@ -180,7 +195,7 @@ function canEnter(v, a) {
   const J = a.J;
   if ((v.jWait || 0) > JUNC.maxWait) return true;
   if (!exitFree(v, a)) return false;
-  if (J.type === 'light') return J.allRed <= 0 && J.phase === a.d % 2 && J.phaseT > 0.6;
+  if (J.type === 'light') return J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2;
   for (const h of J.holders) if (h !== v && h.jDir % 2 !== a.d % 2) return false;   // dentro c'è chi attraversa
   if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
     if ((v.jWait || 0) < JUNC.stopT) return false;
@@ -286,7 +301,9 @@ function spawnCommute(from, to, home, back) {
   if (!starts.length || !goals.length) return false;
   const route = findRoute(starts, goals);
   if (!route || route.length < 2) return false;
-  const pts = routePoints(route, false), t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
+  const pts = routePoints(route, false);
+  if (!spotFree(pts[0])) return false;   // davanti alla porta c'è già un'auto ferma: non si parte una sopra l'altra
+  const t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
   spawnVehicle({ kind: 'car', commute: true, tiles: route, pts, speed: CAR_SPEED,
     color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
     arrive() {
@@ -308,7 +325,7 @@ function tripsTick(dt) {
     if (r.t > game.simT) continue;
     S.back.splice(i, 1);
     const f = game.buildings.get(r.from), to = game.buildings.get(r.to), h = game.buildings.get(r.home);
-    if (f && to && h) spawnCommute(f, to, h, true);
+    if (f && to && h && !spawnCommute(f, to, h, true) && (r.n = (r.n || 0) + 1) < 5) { r.t = game.simT + 3; S.back.push(r); }   // riprova tra poco
   }
   // ondata (tutti al lavoro): ogni tanto per un po' partono più viaggi
   if ((S.wave -= dt) <= 0) { S.wave = TRIPS.waveEvery; S.waveOn = TRIPS.waveLen; }
@@ -388,18 +405,19 @@ function drawJunctionProps(c, x, y, P) {
     const d = a.d, from = (d + 2) % 4, R = (d + 1) % 4;
     const u = 0.5 + DIRS[from].dx * 0.44 + DIRS[R].dx * 0.42, v = 0.5 + DIRS[from].dy * 0.44 + DIRS[R].dy * 0.42;
     const base = P(u, v);
-    c.strokeStyle = '#3a3a42'; c.lineWidth = 1; c.beginPath(); c.moveTo(base[0], base[1]); c.lineTo(base[0], base[1] - 12); c.stroke();
+    // più piccoli e snelli (richiesta dell'utente: prima erano troppo grandi)
+    c.strokeStyle = '#3a3a42'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(base[0], base[1]); c.lineTo(base[0], base[1] - 8); c.stroke();
     if (J.type === 'light') {
-      const green = J.allRed <= 0 && J.phase === d % 2, yellow = green && J.phaseT < 1.5;
-      c.fillStyle = '#1a1c24'; c.fillRect(base[0] - 1.8, base[1] - 19, 3.6, 8);
-      c.fillStyle = !green ? '#ff4a3a' : '#4a2a2a'; c.fillRect(base[0] - 1, base[1] - 18.2, 2, 1.8);
-      c.fillStyle = yellow ? '#ffd23a' : '#4a4228'; c.fillRect(base[0] - 1, base[1] - 16, 2, 1.8);
-      c.fillStyle = green && !yellow ? '#5aff6a' : '#24402a'; c.fillRect(base[0] - 1, base[1] - 13.8, 2, 1.8);
+      const mine = J.allRed <= 0 && J.phase === d % 2, yellow = mine && J.amber > 0, green = mine && !yellow;
+      c.fillStyle = '#1a1c24'; c.fillRect(base[0] - 1.2, base[1] - 12.6, 2.4, 5);
+      c.fillStyle = !mine ? '#ff4a3a' : '#4a2a2a'; c.fillRect(base[0] - 0.7, base[1] - 12.1, 1.4, 1.1);
+      c.fillStyle = yellow ? '#ffd23a' : '#4a4228'; c.fillRect(base[0] - 0.7, base[1] - 10.6, 1.4, 1.1);
+      c.fillStyle = green ? '#5aff6a' : '#24402a'; c.fillRect(base[0] - 0.7, base[1] - 9.1, 1.4, 1.1);
       animSeen = true;
     } else {
-      c.fillStyle = '#d32f2f'; c.strokeStyle = '#ffffff'; c.lineWidth = 0.6;
+      c.fillStyle = '#d32f2f'; c.strokeStyle = '#ffffff'; c.lineWidth = 0.4;
       c.beginPath();
-      for (let i = 0; i < 8; i++) { const an = Math.PI / 8 + i * Math.PI / 4; c.lineTo(base[0] + Math.cos(an) * 3, base[1] - 14 + Math.sin(an) * 3); }
+      for (let i = 0; i < 8; i++) { const an = Math.PI / 8 + i * Math.PI / 4; c.lineTo(base[0] + Math.cos(an) * 2, base[1] - 9.5 + Math.sin(an) * 2); }
       c.closePath(); c.fill(); c.stroke();
     }
   }

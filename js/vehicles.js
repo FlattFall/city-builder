@@ -21,13 +21,20 @@ function onewayOk(t, d) { return !(PATHS[t.path] && PATHS[t.path].oneway && (t.d
 function pairMoveOk(x, y, d, nx, ny) {
   const t = game.map[y][x], n = game.map[ny][nx], pt = PATHS[t.path], pn = PATHS[n.path];
   if (pt && pt.pair && pn && pn.pair && t.path === n.path && n.dir === (t.dir + 2) % 4 && d % 2 !== t.dir % 2) {
-    // in fondo (niente strada avanti) si torna indietro sull'altra fila
-    const ax = x + DIRS[t.dir].dx, ay = y + DIRS[t.dir].dy;
-    if (!(roadLinked(x, y, t.dir) && roadAt(ax, ay)) && !bridgeFromHead(x, y, t.dir)) return true;
+    // tra le due file si passa SOLO dove una strada attraversa il viale (richiesta dell'utente: niente
+    // inversioni a metà strada o in fondo per arrivare alle case dall'altra parte)
     if (pt.motor) return false;   // autostrada: niente inversioni né attraversamenti
     const bx = x - DIRS[d].dx, by = y - DIRS[d].dy, fx = nx + DIRS[d].dx, fy = ny + DIRS[d].dy;
-    const side = (a, b) => roadAt(a, b) && !PATHS[game.map[b][a].path].pair;
+    const side = (a, b) => inMap(a, b) && roadAt(a, b) && !PATHS[game.map[b][a].path].pair;
     return side(bx, by) || side(fx, fy);   // c'è una strada che attraversa il viale
+  }
+  if (pt && pt.motor && pn && pn.motor && d !== t.dir) {
+    // da autostrada ad autostrada: avanti; si gira solo verso il senso del tile dopo, a destra o in fondo
+    // (così nelle curve della strada principale non si salta sull'altra carreggiata)
+    if (d !== n.dir) return false;
+    const ax = x + DIRS[t.dir].dx, ay = y + DIRS[t.dir].dy;
+    const ahead = inMap(ax, ay) && PATHS[game.map[ay][ax].path] && PATHS[game.map[ay][ax].path].motor && roadLinked(x, y, t.dir);
+    return d === (t.dir + 1) % 4 || !ahead;
   }
   if (pt && pt.motor && d % 2 !== t.dir % 2 && !(pn && pn.motor)) return d === (t.dir + 1) % 4;   // uscita a destra
   if (pn && pn.motor && d % 2 !== n.dir % 2 && !(pt && pt.motor)) return d === (n.dir + 3) % 4;   // entrata da destra
@@ -266,6 +273,17 @@ function leaveMap(v, starts) {
   return true;
 }
 
+// nessun veicolo a terra entro r dal punto p ([mx, my, ...]): si può far partire un veicolo da lì
+function spotFree(p, r) {
+  r = r || 0.5;
+  for (const o of vehicles) {
+    if (o.kind === 'ship' || !o.pts) continue;
+    const q = vehiclePos(o);
+    if (Math.hypot(q.mx - p[0], q.my - p[1]) < r && Math.abs(q.h - p[2]) < 0.7) return false;
+  }
+  return true;
+}
+
 function spawnVehicle(v) {
   v.seg = 0; v.s = 0;
   v.keys = new Set(v.tiles.map(([x, y, L]) => nodeKey(x, y, L)));
@@ -304,10 +322,12 @@ function spawnResident() {
     const route = findRoute(entries, accessTiles(b));
     if (!route) { b.unreachable = true; continue; }
     b.unreachable = false;
+    const pts = routePoints(route, true);
+    if (!spotFree(pts[0])) return;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
     const n = Math.min(houseCap(b) - b.residents - b.incoming, 1 + Math.floor(Math.random() * 2));
     b.incoming += n;
     spawnVehicle({
-      kind: 'car', target: b.id, people: n, tiles: route, pts: routePoints(route, true), ptOff: 1,
+      kind: 'car', target: b.id, people: n, tiles: route, pts, ptOff: 1,
       speed: CAR_SPEED, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
       arrive() {
         const h = game.buildings.get(b.id);
@@ -363,6 +383,29 @@ function blockedAhead(v) {
     const gap = halfLen(v) + halfLen(o) + 0.1;
     if (ahead > 0 && ahead < gap && side < 0.14) return o;
   }
+  // sta per girare (fine del tratto vicina): si guarda anche dove si va dopo la curva, così chi si immette
+  // in una corsia non finisce sopra un'auto che sta già lì (prima le auto si sovrapponevano un po')
+  const rem = len - v.s, c = v.pts[v.seg + 2];
+  if (!ship && c && rem < 0.4) {
+    const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (l2 > 1e-6) {
+      const ex = (c[0] - b[0]) / l2, ey = (c[1] - b[1]) / l2;
+      if (Math.abs(ex * dx + ey * dy) < 0.7) {   // curva vera (non un tratto dritto)
+        const k = Math.min(l2, 0.3), px = b[0] + ex * k, py = b[1] + ey * k;
+        for (const o of nearVehicles(px, py)) {
+          if (o === v || o.kind === 'ship') continue;
+          const q = vehiclePos(o);
+          if (Math.abs(q.h - p.h) > 0.7) continue;
+          if (Math.hypot(q.mx - px, q.my - py) < halfLen(o) + 0.12) return o;
+          // chi arriva nella corsia dove si entra ha la precedenza: si aspetta che passi
+          const oa = o.pts[o.seg], ob = o.pts[Math.min(o.seg + 1, o.pts.length - 1)], ol = Math.hypot(ob[0] - oa[0], ob[1] - oa[1]);
+          if (ol < 1e-6 || ((ob[0] - oa[0]) * ex + (ob[1] - oa[1]) * ey) / ol < 0.7) continue;
+          const rx = q.mx - b[0], ry = q.my - b[1], al = rx * ex + ry * ey, sd = Math.abs(-rx * ey + ry * ex);
+          if (sd < 0.14 && al < 0.3 && al > -(halfLen(v) + halfLen(o) + 0.35)) return o;
+        }
+      }
+    }
+  }
   return null;
 }
 function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' ? 0.27 : 0.22; }
@@ -373,24 +416,29 @@ function simUpdate(dt) {
   const done = [];
   trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)
   for (const v of vehicles) {
-    if (v.crash > 0) { v.crash -= dt; v.waited = 0; continue; }   // incidente: fermo, gli altri aspettano dietro
-    if (junctionHold(v, dt)) { v.waited = 0; continue; }   // stop, precedenza o rosso al semaforo (traffic.js)
+    if (v.crash > 0) { v.crash -= dt; v.waited = 0; v.blockBy = null; continue; }   // incidente: fermo, gli altri aspettano dietro
+    if (junctionHold(v, dt)) { v.waited = 0; v.blockBy = null; continue; }   // stop, precedenza o rosso al semaforo (traffic.js)
     // fermo troppo a lungo: riparte e per un po' non si ferma (prima ripartiva per un attimo e si
     // fermava di nuovo, e due veicoli uno contro l'altro sembravano bloccati per sempre)
     // Un veicolo non passa mai attraverso quello davanti: aspetta. Solo se si bloccano a vicenda
     // (incrocio, rotonda piena) dopo 3 s uno dei due passa per primo, e gli altri aspettano lui.
-    if (v.kind === 'bus' && busHold(v, dt)) { v.waited = 0; continue; }   // fermo alla fermata: sale e scende la gente (bus.js)
+    if (v.kind === 'bus' && busHold(v, dt)) { v.waited = 0; v.blockBy = null; continue; }   // fermo alla fermata: sale e scende la gente (bus.js)
     if (v.force > 0) v.force -= dt;
     else {
       const o = blockedAhead(v);
       if (o) {
         v.waited = (v.waited || 0) + dt;
-        const deadlock = v.waited >= 3 && (o.waited || 0) > 0.5 && !(o.force > 0);
+        v.blockBy = o;
+        // blocco vero solo se la catena di chi aspetta chi torna a v (si aspettano a vicenda). Prima bastava che
+        // quello davanti aspettasse: in una coda al semaforo dalla terza macchina in poi passavano sopra a
+        // quelle davanti (segnalazione dell'utente)
+        let deadlock = false;
+        if (v.waited >= 3 && !(o.force > 0)) for (let q = o, k = 0; q && k < 8; q = q.blockBy, k++) if (q === v) { deadlock = true; break; }
         if (!deadlock) continue;
         v.force = 1.5;
       }
     }
-    v.waited = 0;
+    v.waited = 0; v.blockBy = null;
     if (moveVehicle(v, dt)) done.push(v);
   }
   if (done.length) {

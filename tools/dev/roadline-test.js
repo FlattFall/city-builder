@@ -64,7 +64,8 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
   // 4. una strada che finisce nell'acqua: niente ponte (rosso)
   const p4 = await page.evaluate(c => { setTool('road'); game.roadDrag = { x: c - 8, y: c - 10 }; game.hover = { x: c - 3, y: c - 10 }; const p = currentLinePlan(); game.roadDrag = null; return { ok: p.ok, msg: p.msg }; }, c);
   check(!p4.ok && /terraferma/.test(p4.msg), 'strada che finisce in acqua: rossa con il messaggio: ' + JSON.stringify(p4));
-  // 5. autostrada a carreggiate collegata alla strada principale (a T): si entra e si esce in tutti e due i sensi
+  // 5. autostrada a carreggiate collegata a T alla strada principale (anche lei a carreggiate): dalla carreggiata
+  //    accanto si esce a destra e ci si entra a destra; dall'altra carreggiata no (si dovrebbe attraversare)
   const r5 = await page.evaluate(() => {
     for (let seed = 1; seed < 40; seed++) {
       newGame(seed, 128); unlockAll(); game.money = 1e7;
@@ -75,22 +76,26 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
         const along = px === nx ? [0, 1] : [1, 0], perp = [along[1], along[0]];
         for (const s of [1, -1]) {
           const a = { x: x + perp[0] * s, y: y + perp[1] * s }, b = { x: x + perp[0] * s * 10, y: y + perp[1] * s * 10 };
-          if (!inMap(b.x, b.y)) continue;
-          // dall'ultimo tile verso la principale: si trascina dal fondo verso la strada
+          if (!inMap(b.x, b.y) || game.map[a.y][a.x].main) continue;   // il lato della carreggiata del percorso
+          let flat = true; for (let j = 1; j <= 10; j++) for (const o of [0, 1]) { const q = game.map[y + perp[1] * s * j + along[1] * (o ? -1 : 0) * s][x + perp[0] * s * j + along[0] * (o ? -1 : 0) * s]; if (!q || q.elev !== game.map[y][x].elev || q.type === T.WATER) flat = false; }
+          for (let j = -2; j <= 2; j++) { const [qx, qy] = P[k + j], h = cornerHeights(qx, qy); if (h.some(v => v !== h[0])) flat = false; }   // principale in piano qui
+          if (!flat) continue;
           setTool('motorway'); game.roadDrag = b; game.hover = a; const plan = currentLinePlan(); game.roadDrag = null;
           if (!plan.ok || plan.bridges.length || plan.rows.some(r => r.some(p => p.skip || p.bad))) continue;
           buildRoadLine(plan);
-          const far = plan.rows.map(r => r[0]), near = plan.rows.map(r => r[r.length - 1]);
+          const far = plan.rows.map(r => r[0]);
           const ground = (j, st) => { while (P[j] && (game.map[P[j][1]][P[j][0]].bridge || !game.map[P[j][1]][P[j][0]].path)) j += st; return P[j]; };
           const left = ground(k - 6, -1), right = ground(k + 6, 1);
           const ok = (A, B) => !!findRoute([[A[0], A[1], 0]], [[B[0], B[1]]]);
-          return { seed, into: ok(left, [near[0].x, near[0].y]) || ok(left, [near[1].x, near[1].y]), out1: ok([far[0].x, far[0].y], left) || ok([far[1].x, far[1].y], left), out2: ok([far[0].x, far[0].y], right) || ok([far[1].x, far[1].y], right), from2: ok(right, [far[0].x, far[0].y]) || ok(right, [far[1].x, far[1].y]) };
+          const fars = far.map(f => [f.x, f.y]);
+          const other = game.entries.length === 4 ? [game.entries[3].x, game.entries[3].y] : null;   // capo della seconda carreggiata
+                    return { seed, out: fars.some(f => ok(left, f)), into: fars.some(f => ok(f, right)), noCross: !other || !fars.some(f => ok(other, f)) };
         }
       }
     }
     return null;
   });
-  check(r5 && r5.into && r5.out1 && r5.out2 && r5.from2, 'autostrada a carreggiate collegata alla strada principale: ' + JSON.stringify(r5));
+  check(r5 && r5.out && r5.into && r5.noCross, 'autostrada a carreggiate collegata alla strada principale (a carreggiate): ' + JSON.stringify(r5));
   await page.evaluate(() => { setTool('hand'); requestDraw(); drawFrame(); });
   await page.screenshot({ path: SHOTS + '/built.png' });
   check(errors.length === 0, 'nessun errore: ' + errors.slice(0, 4).join(' | '));
