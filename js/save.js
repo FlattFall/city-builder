@@ -109,7 +109,7 @@ function loadGame(id) {
       if (LIVESTOCK[bd.kind]) { bd.animal = bd.kind; bd.kind = 'livestock'; }   // allevamenti separati di prima
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
-      const b = initEconomy(Object.assign({}, bd, bd.kind === 'house' ? { incoming: 0 } : {}));
+      const b = initEconomy(Object.assign({}, bd, isHome(bd) ? { incoming: 0 } : {}));
       for (const p of footprint(b.kind, b.ax, b.ay)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = d.entries || [];

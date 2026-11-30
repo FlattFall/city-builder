@@ -462,6 +462,7 @@ const TALL_HOUSES = false;   // case a due piani in pausa (scelta dell'utente): 
 // 3 palazzina a 3 piani, 4 condominio a 6 piani. Stesso tile: la città cresce in altezza.
 function drawHouse(c, x, y, base, variant, rot, level) {
   if (level >= 3) { drawApartment(c, x, y, base, variant, rot, level === 3 ? 3 : 6); return; }
+  if (level === 2) { drawAmericanHouse(c, x, y, base, variant, rot); return; }   // casa media: villetta all'americana con il giardino
   const s = HOUSE_STYLES[(variant || 0) % HOUSE_STYLES.length];
   const r = (rot || 0) & 3;
   const tall = level === 2 || (TALL_HOUSES && hash(x, y, 42) > 0.6);   // casa a due piani
@@ -962,6 +963,7 @@ function drawBuildingOn(c, x, y, b) {
   else if (b.kind === 'busDepot') drawBusDepot(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
   else if (b.kind === 'school') drawSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
@@ -1498,7 +1500,7 @@ function paintTiles(N, y0, y1, rowA, rowB, visible, foot, drawNode) {
   const before = (px, py, x, y) => {
     if (px < 0 || py < 0 || !visible(px, py)) return -1;
     const b = game.map[py][px].building;
-    if (b && b.kind !== 'house') {
+    if (b && !isHome(b)) {
       const d = BUILDINGS[b.kind];
       if (d.w > 1 || d.h > 1) {
         if (game.map[y][x].building !== b) {

@@ -33,7 +33,7 @@ function busLinked(h, b) {
   for (const d of a) if (c.has(d)) return true;
   return false;
 }
-function busBoost(b) { return game.bus && game.bus.near.has(b.id) && b.kind !== 'house' ? 1 + BUS.boost : 1; }
+function busBoost(b) { return game.bus && game.bus.near.has(b.id) && !isHome(b) ? 1 + BUS.boost : 1; }
 function busTick(dt) {
   if (!game.bus || (game.bus.timer -= dt) <= 0) buildBusNet();
   // ogni tanto un bus parte da ogni deposito e fa il giro delle sue fermate
@@ -110,11 +110,11 @@ function busHold(v, dt) {
 }
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata
 function busWorkWeight(b) {
-  if (!b || b.kind === 'house' || b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) return busHomeWeight(b) * 0.15;
+  if (!b || isHome(b) || b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) return busHomeWeight(b) * 0.15;
   if (JOBS[b.kind]) return 4;
   return SHOPS[b.kind] ? 1 : 0;
 }
-function busHomeWeight(b) { return b && b.kind === 'house' && (b.residents || 0) > 0 ? 1 : 0; }
+function busHomeWeight(b) { return b && isHome(b) && (b.residents || 0) > 0 ? 1 : 0; }
 function busTargetsNear(s) {
   const n = { work: 0, home: 0 };
   for (const b of game.buildings.values()) if (distToBuilding(b, s.ax, s.ay) <= BUS.walk) { if (busHomeWeight(b)) n.home++; else if (busWorkWeight(b)) n.work++; }

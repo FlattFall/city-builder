@@ -65,7 +65,7 @@ function ambScan() {
     if (t.field) w.farm += k * 0.8;
     if (t.path === 'road' || t.path === 'oneway' || t.path === 'highway' || t.path === 'avenue' || t.path === 'motorway') w.traffic += k * (t.path === 'highway' || t.path === 'motorway' ? 0.35 : t.path === 'avenue' ? 0.25 : 0.15);
     if (b) {
-      if (b.kind === 'house') w.city += k * (0.6 + 0.25 * (b.residents || 0));
+      if (isHome(b)) w.city += k * (0.6 + 0.25 * (b.residents || 0));
       else if (SHOPS[b.kind] || b.kind === 'bakery' || b.kind === 'busStop' || b.kind === 'busDepot') w.city += k * 1.2;
       else if (b.kind === 'farm') w.farm += k * 1.5;
       else if (b.kind === 'livestock') { w.farm += k; if ((b.workers || 0) > 0 || true) w.animals[b.animal] = (w.animals[b.animal] || 0) + k; }

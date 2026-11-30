@@ -344,7 +344,8 @@ function newBuilding(kind, x, y) {
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (PARK_VARIANTS - 1))) % PARK_VARIANTS;   // il prossimo parco avrà un aspetto diverso
-  if (kind === 'house') { b.residents = 0; b.incoming = 0; }
+  if (kind === 'house' || kind === 'apartments') { b.residents = 0; b.incoming = 0; }
+  if (kind === 'apartments') b.hlevel = 4;
   if (kind === 'farm') { b.crop = 'wheat'; b.growth = 0; b.fields = 0; }
   if (kind === 'livestock') { b.animal = defaultAnimal(x, y); b.growth = 0; }
   return initEconomy(b);
@@ -473,7 +474,7 @@ function recount() {
         const b = t.building;
         game.buildings.set(b.id, b);
         if (b.id >= game.nextId) game.nextId = b.id + 1;
-        if (b.kind === 'house') { game.houses++; game.population += b.residents || 0; } else if (!BUILDINGS[b.kind].infra) game.industries++;
+        if (isHome(b)) { game.houses++; game.population += b.residents || 0; } else if (!BUILDINGS[b.kind].infra) game.industries++;
       }
     }
   updateRoundabouts();
@@ -488,7 +489,7 @@ function recount() {
 // Chi abita in città ma non lavora è disoccupato.
 function updateJobs() {
   const all = [...game.buildings.values()];
-  const houses = all.filter(b => b.kind === 'house');
+  const houses = all.filter(b => isHome(b));
   for (const h of houses) h.employed = 0;
   let total = 0;
   for (const b of all.sort((a, c) => a.id - c.id)) {
@@ -709,7 +710,7 @@ function useTool(tool, x, y) {
       q.building = b;
     }
     game.buildings.set(b.id, b);
-    if (b.kind === 'house') game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
+    if (isHome(b)) game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
     if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);
@@ -757,7 +758,7 @@ function useTool(tool, x, y) {
 function removeBuilding(b) {
   for (const p of footprint(b.kind, b.ax, b.ay)) game.map[p.y][p.x].building = null;
   game.buildings.delete(b.id);
-  if (b.kind === 'house') { game.houses--; game.population -= b.residents || 0; } else if (!BUILDINGS[b.kind].infra) game.industries--;
+  if (isHome(b)) { game.houses--; game.population -= b.residents || 0; } else if (!BUILDINGS[b.kind].infra) game.industries--;
   if (typeof elecChanged === 'function') elecChanged();
   if (b.kind === 'farm') {
     const R = FARM.fieldRadius;

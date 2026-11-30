@@ -54,11 +54,11 @@ function goodsList(mapFn, emptyText) {
 // cosa determina la forma del pannello (se cambia si ricostruisce)
 function panelShapeOf(b) {
   if (!b) return '';
-  const others = [...game.buildings.values()].filter(w => w.kind !== 'house').map(w => w.id).join(',');
+  const others = [...game.buildings.values()].filter(w => !isHome(w)).map(w => w.id).join(',');
   return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, b.residents >= HOUSE_CAPACITY, !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    b.kind === 'house' ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0].join('|');
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0].join('|');
 }
 
 function openBuildingPanel(b) {
@@ -108,7 +108,7 @@ function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
 // la spiegazione del problema (quella che prima stava sempre scritta nel pannello)
 function statusHelp(b, st) {
   if (st === 'noWorkers' || st === 'fewWorkers') return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: jobRadiusOf(b.kind) });
-  if (st === 'noRoad') return b.kind !== 'house' ? TR("L'entrata non è collegata a una strada.") : !accessTiles(b).length ? TR('Nessuna strada accanto alla casa.') : TR('Non è collegata alla strada principale.');
+  if (st === 'noRoad') return !isHome(b) ? TR("L'entrata non è collegata a una strada.") : !accessTiles(b).length ? TR('Nessuna strada accanto alla casa.') : TR('Non è collegata alla strada principale.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
@@ -125,7 +125,7 @@ function statusHelp(b, st) {
     return TR('Qui la gente è scontenta ({list}). Se resta così, nessuno viene ad abitarci e chi c\'è se ne va.', { list: worst.join(', ') || '-' });
   }
   if (st === 'noSewage') {
-    return TR("🚽 L'acqua c'è, ma manca lo scarico delle acque sporche (o non basta per tutti): costruisci uno scarico in riva al mare e collegalo con i tubi alle stesse strade.") + ' ' + (b.kind === 'house' ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
+    return TR("🚽 L'acqua c'è, ma manca lo scarico delle acque sporche (o non basta per tutti): costruisci uno scarico in riva al mare e collegalo con i tubi alle stesse strade.") + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noWater') {
     if (b.kind === 'sewage') return TR("Non collegato: trascina un tubo dell'acqua fino a una strada.");
@@ -135,7 +135,7 @@ function statusHelp(b, st) {
       : !n || !n.supply ? TR("serve un pozzo dell'acqua o un depuratore collegato alle stesse strade")
       : !n.sewer ? TR('serve uno scarico delle acque sporche collegato alle stesse strade')
       : TR("l'acqua non basta per tutti: costruisci altre fonti o scarichi");
-    return TR('💧 Senza acqua: {why}.', { why }) + ' ' + (b.kind === 'house' ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
+    return TR('💧 Senza acqua: {why}.', { why }) + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noPower') {
     if (b.kind === 'substation') return b.hv == null ? TR('Manca il traliccio: mettine uno entro {n} tile.', { n: ELEC.linkRange }) : TR('Non collegata alla bassa tensione: mettila accanto a una strada o a un palo della luce entro {n} tile.', { n: ELEC.poleReach });
@@ -152,7 +152,7 @@ function statusSection(box, b) {
     const st = buildingStatus(b);
     row.className = 'pstatus ' + (st ? 'warn' : 'ok');
     img.hidden = !st; if (st) img.src = statusIcon(st);
-    const t = st ? TR(STATUS_TITLE[st]) : b.kind === 'house' || BUILDINGS[b.kind].infra ? '✓ ' + TR('Tutto a posto') : '✓ ' + TR('Al lavoro: tutto a posto');
+    const t = st ? TR(STATUS_TITLE[st]) : isHome(b) || BUILDINGS[b.kind].infra ? '✓ ' + TR('Tutto a posto') : '✓ ' + TR('Al lavoro: tutto a posto');
     if (txt.textContent !== t) txt.textContent = t;
     fix.hidden = !st;
     const h = st ? statusHelp(b, st) : '';
@@ -489,7 +489,7 @@ function renderPanel() {
     shipSection(ship, b);
   }
 
-  if (b.kind === 'house') {
+  if (isHome(b)) {
     box.appendChild(barWithLabels(() => b.residents, houseLevelCap(b), () => TR('Abitanti: {a} / {b}', { a: b.residents, b: houseCap(b) }), () => b.incoming ? TR('In arrivo: {n}', { n: b.incoming }) : ''));
     box.appendChild(liveText('div', 'pnote', () => TR('Lavorano: {a} - disoccupati: {b}', { a: b.employed || 0, b: Math.max(0, b.residents - (b.employed || 0)) })));
     houseHappySection(box, b);
@@ -615,7 +615,7 @@ function waterBusSection(box, b) {
     box.appendChild(liveText('div', 'prow', () => TR('Fermate servite: {n}', { n: [...game.buildings.values()].filter(s => s.kind === 'busStop' && s.depot === b.id).length })));
     box.appendChild(liveText('div', 'prow', () => TR('Bus in giro: {a} / {b}', { a: vehicles.filter(v => v.kind === 'bus' && v.from === b.id).length, b: BUS.perDepot })));
   }
-  if (b.kind !== 'house' && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
+  if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));
 }
 

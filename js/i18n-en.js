@@ -588,6 +588,8 @@ DICT.en = {
   "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato": "No sewage outlet: there is water, but a connected sewage outlet is needed",
   "{name}: fino a {n} abitanti": "{name}: up to {n} residents",
   "Casa media": "Medium house",
+  "Casa con il giardino": "House with a garden",
+  "Condominio (2x2)": "Apartment block (2x2)",
 };
 
 // Strumenti: etichetta e descrizione (con i numeri del gioco)
@@ -604,8 +606,8 @@ TOOL_TEXT.en = {
   dirt: { label: 'Dirt road', desc: 'Cheap, but cars go slower.' },
   rail: { label: 'Railway', desc: 'Tracks for trains (trains are coming later).' },
   field: { label: 'Farm field', desc: 'A field of the farm.' },
-  houseMid: { label: 'Medium house', desc: `Two-storey villa: up to ${HOUSE_LEVEL_CAP[1]} people live here.` },
-  apartments: { label: 'Apartment block', desc: `Six-storey building: up to ${HOUSE_LEVEL_CAP[3]} people live here. Lots of people in little space, but also lots of traffic.` },
+  houseMid: { label: 'Medium house', desc: `Villa with garden and garage: up to ${HOUSE_LEVEL_CAP[1]} people live here and life is better (+${HOUSE_COMFORT} happiness).` },
+  apartments: { label: 'Apartment block (2x2)', desc: `Six-storey building with a courtyard: up to ${CONDO_CAP} people live here. Lots of people in little space, but also lots of traffic.` },
   house: { label: 'Small house', desc: `Up to ${HOUSE_CAPACITY} people live here; they arrive by car from the main road. They work in businesses within ${JOB_RADIUS} tiles and shop in nearby stores.` },
   farm: { label: 'Farm (2x2)', desc: 'Grows the fields you choose around it (wheat, carrots, potatoes, corn, tomatoes, cabbages, cotton). Vegetables also sell fresh at the supermarket; cotton goes to the textile mill.' },
   warehouse: { label: 'Food warehouse (2x2)', desc: 'Stores food and animals: choose what it accepts and where to send it (output). Food factories and supermarkets come here to collect what they need.' },

@@ -454,7 +454,7 @@ function sellToCustomers(b, S, ok) {
   b.sold = b.sold || 0; b.taxes = b.taxes || 0;
   let customers = 0;
   for (const h of game.buildings.values())
-    if (h.kind === 'house' && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += h.residents || 0;
+    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += h.residents || 0;
   b.customers = customers;
   let buys = Math.ceil(customers * S.buyRate * (typeof happyBuy === 'function' ? happyBuy() : 1));   // gente felice compra di più (city.js)
   const goods = Object.keys(b.store).filter(g => !ok || ok(g));
@@ -503,7 +503,7 @@ function updatePower(b, dt) {
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
 function isConsumer(b) { const d = BUILDINGS[b.kind]; return !d.infra && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }
-function consumerDemand(b) { return b.kind === 'house' ? (b.residents || 0) * GRID.perResident : GRID.perBusiness; }
+function consumerDemand(b) { return isHome(b) ? (b.residents || 0) * GRID.perResident : GRID.perBusiness; }
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
   const t = game.map[y][x];
@@ -669,7 +669,7 @@ function updateGrid(gen, dt) {
   if (g.billTimer <= 0) {   // bollette: ogni abitante con la corrente paga; fuori mappa si compra e si vende
     g.billTimer += GRID.billEvery;
     let pay = 0;
-    for (const b of all) if (b.kind === 'house') pay += (b.residents || 0) * GRID.bill * (b.powered || 0);
+    for (const b of all) if (isHome(b)) pay += (b.residents || 0) * GRID.bill * (b.powered || 0);
     pay = Math.round(pay);
     const cost = Math.round(imported * ELEC.importPrice), sold = Math.round(exported * ELEC.exportPrice);
     g.lastBills = pay; g.lastImport = cost; g.lastExport = sold;
@@ -722,7 +722,7 @@ function powerStatus(b) {
 function buildingStatus(b) {
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
   // casa senza strada accanto o non raggiungibile dalla strada principale
-  if (b.kind === 'house') return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null);
+  if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null);
   if (b.kind === 'sewage') return waterStatus(b);
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case

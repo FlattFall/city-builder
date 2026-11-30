@@ -107,6 +107,10 @@ function junctionData() {
     const highAxes = new Set(J.arms.filter(a => a.cls >= 2).map(a => a.d % 2));
     J.top = top;
     J.type = motor ? 'stop' : highAxes.size === 2 ? 'light' : cls.every(c => c === top) ? 'yield' : 'stop';
+    // due viali che si incrociano: nel quadrato ci si gira anche (inversione), quindi dentro passa una
+    // direzione alla volta (altrimenti chi gira in tondo e chi va dritto si bloccano a vicenda per sempre)
+    J.box = !motor && [...J.tiles].filter(q => PATHS[game.map[(q - q % N) / N][q % N].path].pair).length >= 4 &&
+      new Set([...J.tiles].map(q => game.map[(q - q % N) / N][q % N].dir % 2)).size === 2;
   }
   game.junc = { ver, map: game.map, byTile, list };
   return game.junc;
@@ -150,13 +154,14 @@ function trafficPrepare(dt) {
   game.simT = (game.simT || 0) + dt;
   vGridBuild();
   const jd = junctionData();
-  for (const J of jd.list) J.app = [];
+  for (const J of jd.list) { J.app = []; J.inside = 0; }
   for (const v of vehicles) {
     v._ap = null; v._in = null;
     if (!v.tiles || v.kind === 'ship') continue;
     const s = vehStep(v);
     const curJ = s.cur && !s.cur[2] ? jd.byTile.get(tileKeyOf(s.cur)) : null;
     v._in = curJ || null;
+    if (curJ) curJ.inside++;
     if (s.next && !s.next[2] && s.cur) {
       const J = jd.byTile.get(tileKeyOf(s.next));
       if (J && J !== curJ) {
@@ -191,10 +196,22 @@ function exitFree(v, a) {
   }
   return n < laneCount(game.map[e[1]][e[0]].path);
 }
+// i tile dell'incrocio che il veicolo attraversa sono liberi da auto ferme (non si entra per restare bloccati in mezzo)
+function boxClear(v, a) {
+  for (let k = a.i + 1; k < v.tiles.length && !v.tiles[k][2] && a.J.tiles.has(tileKeyOf(v.tiles[k])); k++) {
+    const e = v.tiles[k];
+    for (const o of nearVehicles(e[0] + 0.5, e[1] + 0.5)) {
+      if (o === v || o.kind === 'ship' || !o.pos || o.pos.layer) continue;
+      if (Math.floor(o.pos.mx) === e[0] && Math.floor(o.pos.my) === e[1] && ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3)) return false;
+    }
+  }
+  return true;
+}
 function canEnter(v, a) {
   const J = a.J;
-  if ((v.jWait || 0) > JUNC.maxWait) return true;
-  if (!exitFree(v, a)) return false;
+  if ((v.jWait || 0) > JUNC.maxWait && !J.inside) return true;   // aspetta da troppo e l'incrocio è vuoto: passa
+  if (!exitFree(v, a) || !boxClear(v, a)) return false;
+  if (J.box) for (const h of J.holders) if (h !== v && h.jDir !== a.d) return false;   // quadrato di due viali: una direzione alla volta
   if (J.type === 'light') return J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2;
   for (const h of J.holders) if (h !== v && h.jDir % 2 !== a.d % 2) return false;   // dentro c'è chi attraversa
   if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
@@ -270,7 +287,7 @@ function tripCache(S) {
     jobs: all.filter(b => JOBS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
     shops: all.filter(b => SHOPS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
     parks: all.filter(b => PARKS[b.kind] && accessTiles(b).length),
-    homes: all.filter(b => b.kind === 'house' && (b.residents || 0) > 0 && accessTiles(b).length),
+    homes: all.filter(b => isHome(b) && (b.residents || 0) > 0 && accessTiles(b).length),
   };
   return S.cache;
 }

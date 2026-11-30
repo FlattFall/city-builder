@@ -25,8 +25,10 @@ function pairMoveOk(x, y, d, nx, ny) {
     // inversioni a metà strada o in fondo per arrivare alle case dall'altra parte)
     if (pt.motor) return false;   // autostrada: niente inversioni né attraversamenti
     const bx = x - DIRS[d].dx, by = y - DIRS[d].dy, fx = nx + DIRS[d].dx, fy = ny + DIRS[d].dy;
-    const side = (a, b) => inMap(a, b) && roadAt(a, b) && !PATHS[game.map[b][a].path].pair;
-    return side(bx, by) || side(fx, fy);   // c'è una strada che attraversa il viale
+    // c'è una strada che attraversa il viale; anche un altro viale di traverso: dove due viali si incrociano
+    // il quadrato in mezzo è come una strada normale e ci si può girare (richiesta dell'utente)
+    const side = (a, b) => { if (!inMap(a, b) || !roadAt(a, b)) return false; const q = game.map[b][a], Q = PATHS[q.path]; return !Q.pair || (!Q.motor && q.dir % 2 !== t.dir % 2); };
+    return side(bx, by) || side(fx, fy);
   }
   if (pt && pt.motor && pn && pn.motor && d !== t.dir) {
     // da autostrada ad autostrada: avanti; si gira solo verso il senso del tile dopo, a destra o in fondo
@@ -231,7 +233,7 @@ function redirectVehicle(v, goals, out) {
 // Case con posto libero, prima le più vicine al punto (x, y)
 function housesWithRoom(x, y) {
   return [...game.buildings.values()]
-    .filter(h => h.kind === 'house' && h.residents + h.incoming < houseCap(h))
+    .filter(h => isHome(h) && h.residents + h.incoming < houseCap(h))
     .sort((a, b) => Math.abs(a.ax - x) + Math.abs(a.ay - y) - Math.abs(b.ax - x) - Math.abs(b.ay - y));
 }
 
@@ -308,13 +310,13 @@ function checkHouseLinks() {
     }
   }
   for (const b of game.buildings.values())
-    if (b.kind === 'house') b.unreachable = !accessTiles(b).some(([x, y]) => seen.has(nodeKey(x, y, 0)));
+    if (isHome(b)) b.unreachable = !accessTiles(b).some(([x, y]) => seen.has(nodeKey(x, y, 0)));
 }
 // Ogni tanto un'auto parte da un'entrata della strada principale verso una casa con posti liberi
 function spawnResident() {
   if (vehicles.length >= MAX_CARS) return;
   checkHouseLinks();
-  const houses = [...game.buildings.values()].filter(b => b.kind === 'house' && b.residents + b.incoming < houseCap(b) && !happyBlocksArrival(b));
+  const houses = [...game.buildings.values()].filter(b => isHome(b) && b.residents + b.incoming < houseCap(b) && !happyBlocksArrival(b));
   if (!houses.length) return;
   const entries = entryTiles();
   for (let tries = 0; tries < Math.min(5, houses.length); tries++) {
@@ -434,6 +436,8 @@ function simUpdate(dt) {
         // quelle davanti (segnalazione dell'utente)
         let deadlock = false;
         if (v.waited >= 3 && !(o.force > 0)) for (let q = o, k = 0; q && k < 8; q = q.blockBy, k++) if (q === v) { deadlock = true; break; }
+        // ingorgo a griglia che non si scioglie (catena lunga o che passa da un incrocio): dopo 30 s uno passa
+        if (!deadlock && v.waited >= 30 && (o.waited || 0) >= 30 && !(o.force > 0)) deadlock = true;
         if (!deadlock) continue;
         v.force = 1.5;
       }
@@ -485,7 +489,7 @@ function removeVehiclesFor(id, b) {
     // i furgoni partiti da un edificio demolito finiscono la consegna (poi escono dalla mappa)
   }
   // chi abitava nella casa demolita trasloca
-  if (b && b.kind === 'house' && b.residents > 0) {
+  if (b && isHome(b) && b.residents > 0) {
     const starts = accessTiles(b);
     if (starts.length) relocate(b.residents, starts, null);
   }

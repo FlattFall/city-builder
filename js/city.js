@@ -16,7 +16,7 @@ const POLICE = { radius: 16, carSpeed: 1.9 };
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
   taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
-  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi' };
+  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', comfort: 'Casa con il giardino' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
 const PARKS = {
@@ -37,7 +37,9 @@ const SCHOOLS = {
 // dopo HOUSE_GROW.time secondi (1 casetta, 2 villetta, 3 palazzina, 4 condominio); se resta scontenta scende.
 const HOUSE_LEVEL_CAP = [4, 8, 16, 32];
 const HOUSE_GROW = { happy: 65, time: 60, down: 35, full: 0.75 };
-function houseLevelCap(h) { return HOUSE_LEVEL_CAP[Math.min(3, Math.max(0, (h.hlevel || 1) - 1))]; }
+const CONDO_CAP = 48;   // condominio 2x2
+const HOUSE_COMFORT = 6;   // la casa media con il giardino: ci si vive meglio
+function houseLevelCap(h) { return h.kind === 'apartments' ? CONDO_CAP : HOUSE_LEVEL_CAP[Math.min(3, Math.max(0, (h.hlevel || 1) - 1))]; }
 // cosa manca alla casa per salire al livello L (vuoto = niente)
 function houseGrowNeeds(h, L) {
   const why = h.happyWhy || {}, out = [];
@@ -115,6 +117,7 @@ function houseHappiness(h, ctx) {
   let park = 0;
   for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distToBuilding(p, h.ax, h.ay) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
   if (park) why.parks = park;
+  if (h.kind === 'house' && h.hlevel === 2) why.comfort = HOUSE_COMFORT;
   let v = HAPPY.base;
   for (const k in why) v += why[k];
   h.happyWhy = why;
@@ -125,7 +128,7 @@ function happyBlocksArrival(h) { return game.population >= HAPPY.grace && h.happ
 function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }
 function schoolReach(s, h) { return distToBuilding(s, h.ax, h.ay) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
 function updateSchools(all) {
-  const houses = all.filter(b => b.kind === 'house');
+  const houses = all.filter(b => isHome(b));
   for (const h of houses) h.edu = null;
   for (const kind in SCHOOLS) {
     const schools = all.filter(b => b.kind === kind);
@@ -158,7 +161,7 @@ function updateHappiness() {
     parks: all.filter(b => PARKS[b.kind]),
   };
   let sum = 0, n = 0;
-  for (const h of all) if (h.kind === 'house') {
+  for (const h of all) if (isHome(h)) {
     houseHappiness(h, ctx);
     houseLevelTick(h, HAPPY.every);
     sum += h.happy * (h.residents || 0); n += h.residents || 0;
@@ -178,7 +181,7 @@ function happyBuy() { return game.happy == null ? 1 : 0.6 + 0.8 * game.happy / 1
 // media dei pezzi della felicità su tutta la città (per il municipio)
 function cityHappyWhy() {
   const sum = {}; let n = 0;
-  for (const h of game.buildings.values()) if (h.kind === 'house' && h.happyWhy && h.residents) {
+  for (const h of game.buildings.values()) if (isHome(h) && h.happyWhy && h.residents) {
     for (const k in h.happyWhy) sum[k] = (sum[k] || 0) + h.happyWhy[k] * h.residents;
     n += h.residents;
   }
@@ -196,7 +199,7 @@ function crimeTick(dt) {
   if ((C.t -= dt) > 0) return;
   C.t = CRIME.every * (0.7 + Math.random() * 0.6);
   if (game.population < CRIME.minPop) return;
-  const targets = [...game.buildings.values()].filter(b => (b.kind === 'house' && b.residents > 0) || (SHOPS[b.kind] && b.workers > 0) || b.kind === 'bakery');
+  const targets = [...game.buildings.values()].filter(b => (isHome(b) && b.residents > 0) || (SHOPS[b.kind] && b.workers > 0) || b.kind === 'bakery');
   if (!targets.length) return;
   const t = targets[Math.floor(Math.random() * targets.length)];
   const cop = policeFor(t);
@@ -226,14 +229,14 @@ function commitTheft(t, cop) {
         if (back && st) spawnVehicle({ kind: 'police', from: cop.id, tiles: back, pts: routePoints(back, false), speed: POLICE.carSpeed * 0.7, color: '#f4f4f4', calm: true, arrive() {}, cancel() {} });
       },
       cancel() {} });
-    for (const h of game.buildings.values()) if (h.kind === 'house' && distToBuilding(h, t.ax, t.ay) <= CRIME.radius / 2) h.crimeT = Math.max(h.crimeT || 0, CRIME.memory / 3);
+    for (const h of game.buildings.values()) if (isHome(h) && distToBuilding(h, t.ax, t.ay) <= CRIME.radius / 2) h.crimeT = Math.max(h.crimeT || 0, CRIME.memory / 3);
     return;
   }
   // senza polizia: il ladro scappa con i soldi e il quartiere ha paura
   const amount = Math.min(CRIME.stealMax, CRIME.stealMin + Math.round(game.population * CRIME.stealPer));
   game.money -= amount; C.stolen += amount;
   if (typeof noteMoney === 'function') noteMoney('thefts', -amount);
-  for (const h of game.buildings.values()) if (h.kind === 'house' && distToBuilding(h, t.ax, t.ay) <= CRIME.radius) h.crimeT = CRIME.memory;
+  for (const h of game.buildings.values()) if (isHome(h) && distToBuilding(h, t.ax, t.ay) <= CRIME.radius) h.crimeT = CRIME.memory;
   toast(TR('Furto a {name}: rubati {m}. Una stazione di polizia vicina li fermerebbe.', { name: buildingLabel(t), m: money(amount) }));
   updateHud();
 }
@@ -316,7 +319,7 @@ function townHallSection(box, b) {
   box.appendChild(liveText('div', 'pnote', () => TR('Furti: {a} - ladri arrestati: {b} - soldi rubati: {m}', { a: C.thefts, b: C.caught, m: money(C.stolen) })));
 }
 function policeSection(box, b) {
-  const n = () => [...game.buildings.values()].filter(h => (h.kind === 'house' || SHOPS[h.kind]) && distToBuilding(b, h.ax, h.ay) <= POLICE.radius).length;
+  const n = () => [...game.buildings.values()].filter(h => (isHome(h) || SHOPS[h.kind]) && distToBuilding(b, h.ax, h.ay) <= POLICE.radius).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} case e negozi entro {r} tile.', { n: n(), r: POLICE.radius })));
   const C = cityState();
   box.appendChild(liveText('div', 'pnote', () => TR('Ladri arrestati in città: {n}', { n: C.caught })));
@@ -332,7 +335,7 @@ function schoolSection(box, b) {
 // parco: quante case rende più felici
 function parkSection(box, b) {
   const P = PARKS[b.kind];
-  const n = () => [...game.buildings.values()].filter(h => h.kind === 'house' && distToBuilding(b, h.ax, h.ay) <= P.radius).length;
+  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= P.radius).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: n(), r: P.radius, h: P.happy })));
   box.appendChild(el('div', 'pnote', TR('Se una casa ha vicino più parchi, conta il migliore. Non servono lavoratori né strada.')));
   // cinque aspetti diversi: si parte da uno a caso, il pulsante passa al prossimo (richiesta dell'utente)
@@ -1005,4 +1008,84 @@ function drawBigPark3(c, ax, ay, base, r, V) {
       bench(2.45, 2.2, false), bench(0.9, 2.25, true)];
   }
   drawParts2(c, ax, ay, base, r, parts);
+}
+
+// ---------- Case scelte dal giocatore (richiesta dell'utente del 30/11) ----------
+// Casa media = villetta all'americana con il giardino (si vive meglio: HOUSE_COMFORT in houseHappiness);
+// condominio = palazzo 2x2 di sei piani con il cortile davanti (kind 'apartments', isHome).
+const AMERICAN_STYLES = [
+  { l: '#f4efe2', r: '#d6cfbd', roof: '#4f5660', back: '#3d434b', trim: '#ffffff', door: '#8b2f2f' },
+  { l: '#cfe0ea', r: '#aec3d0', roof: '#5a4a42', back: '#463a34', trim: '#ffffff', door: '#2f5f8b' },
+  { l: '#f1e3b9', r: '#d4c494', roof: '#6b3f35', back: '#55322a', trim: '#ffffff', door: '#2f6b4a' },
+];
+function drawAmericanHouse(c, x, y, base, variant, r) { withRotSize(1, () => drawAmericanHouse1(c, x, y, base, variant || 0, (r || 0) & 3)); }
+function drawAmericanHouse1(c, x, y, base, variant, r) {
+  const s = AMERICAN_STYLES[variant % AMERICAN_STYLES.length], sd = x * 7 + y * 13;
+  const wall = { l: s.l, r: s.r, t: s.roof }, white = { l: '#fbfbf8', r: '#e2e2dc', t: '#ffffff', plain: true };
+  const glass = '#9fd3e8';
+  groundPoly(c, x, y, base, r, [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]], '#72c05c');   // prato
+  groundRect(c, x, y, base, [0.7, 0.56, 0.94, 1.0], r, '#cfcac0');                                     // vialetto del garage
+  groundPath(c, x, y, base, r, [[0.38, 1.0], [0.38, 0.76]], 0.1, '#d9d2c2');                            // vialetto alla porta
+  flowerBed(c, x, y, base, r, 0.08, 0.7, 0.06, sd);
+  const W = (face, list, z0, z1) => winRow(face, list, z0, z1, 0.1, glass);
+  drawParts2(c, x, y, base, r, [
+    { box: [0.1, 0.14, 0.64, 0.6], h: 20, col: wall, roof: { rh: 8, back: s.back, roof: s.roof, gable: s.l }, doors: [
+      { face: '+v', a: 0.33, b: 0.43, z1: 8, color: s.door },
+      ...W('+v', [0.16, 0.5], 2.5, 7.5), ...W('+v', [0.16, 0.33, 0.5], 12, 17),
+      ...W('-v', [0.18, 0.36, 0.5], 2.5, 7.5), ...W('-v', [0.18, 0.36, 0.5], 12, 17),
+      ...W('+u', [0.22, 0.4], 2.5, 7.5), ...W('+u', [0.22, 0.4], 12, 17),
+      ...W('-u', [0.22, 0.4], 2.5, 7.5), ...W('-u', [0.22, 0.4], 12, 17),
+    ] },
+    { box: [0.45, 0.22, 0.52, 0.29], h: 7, z: 24, col: { l: '#9c5b45', r: '#7d4637', t: '#5a3a30', plain: true } },   // comignolo
+    { group: [   // portico con le colonne bianche
+      { box: [0.1, 0.6, 0.64, 0.76], h: 1.2, col: white },
+      { box: [0.12, 0.72, 0.15, 0.75], h: 8, z: 1.2, col: white },
+      { box: [0.59, 0.72, 0.62, 0.75], h: 8, z: 1.2, col: white },
+      { box: [0.1, 0.6, 0.64, 0.77], h: 1.4, z: 9.2, col: { l: s.roof, r: s.back, t: s.roof, plain: true } },
+    ] },
+    { box: [0.68, 0.18, 0.95, 0.56], h: 11, col: wall, roof: { rh: 5, back: s.back, roof: s.roof, gable: s.l }, doors: [   // garage
+      { face: '+v', a: 0.71, b: 0.92, z1: 8, color: '#f2f2ee' },
+      ...W('-v', [0.76], 3, 7), ...W('+u', [0.3], 3, 7), ...W('-u', [0.3], 3, 7),
+    ] },
+    // staccionata bianca sul davanti, con i passaggi per il vialetto e il garage
+    { box: [0.03, 0.95, 0.31, 0.97], h: 2.4, col: white }, { box: [0.46, 0.95, 0.68, 0.97], h: 2.4, col: white },
+    { box: [0.03, 0.05, 0.05, 0.95], h: 2.4, col: white },
+    { box: [0.6, 0.88, 0.63, 0.91], h: 4, col: { l: '#3a5a8a', r: '#2c466c', t: '#4a6aa0', plain: true } },   // cassetta delle lettere
+    partTree(c, x, y, base, 0.18, 0.84, sd),
+  ]);
+}
+
+const CONDO_STYLES = [
+  { l: '#e9dcc4', r: '#cbbb9d', t: '#8d8579', band: '#b5634a', bal: '#f3efe6' },
+  { l: '#d8dde3', r: '#b5bdc6', t: '#7c8288', band: '#3f6fa0', bal: '#f0f3f6' },
+  { l: '#e2c7bb', r: '#c3a497', t: '#7f7a80', band: '#5c8a5a', bal: '#f6efe9' },
+];
+const CONDO_FLOORS = 6;
+function condoHeightPx() { return CONDO_FLOORS * APT_FLOOR + 4; }
+function drawCondo(c, ax, ay, base, r, variant) {
+  const s = CONDO_STYLES[(variant || 0) % CONDO_STYLES.length], H = condoHeightPx(), glass = '#9fd3e8';
+  groundRect(c, ax, ay, base, [0.04, 0.04, 1.96, 1.96], r, '#6fbd57');            // prato
+  groundRect(c, ax, ay, base, [0.2, 1.3, 1.8, 1.96], r, '#d3cdc1');               // cortile e parcheggio
+  groundRect(c, ax, ay, base, [0.88, 1.24, 1.12, 2.0], r, '#e4ded0');             // vialetto al portone
+  if (DETAIL) for (const u of [0.25, 0.47, 0.69, 1.31, 1.53, 1.75]) groundLine(c, ax, ay, base, r, [[u, 1.62], [u, 1.94]], '#ffffff', 0.6);   // posti auto
+  const doors = [];
+  const cols = [0.22, 0.42, 0.62, 1.26, 1.46, 1.66];
+  for (let f = 0; f < CONDO_FLOORS; f++) {
+    const z0 = 4 + f * APT_FLOOR + 1.5, z1 = z0 + 4.5;
+    for (const face of ['+v', '-v']) doors.push(...winRow(face, cols.filter(a => !(f === 0 && face === '+v' && a > 0.8 && a < 1.2)), z0, z1, 0.12, glass));
+    for (const face of ['+u', '-u']) doors.push(...winRow(face, [0.3, 0.6, 0.9], z0, z1, 0.12, glass));
+    if (f > 0) doors.push({ face: '+v', a: 0.18, b: 0.78, z0: z0 - 2, z1: z0 - 0.8, color: s.bal }, { face: '+v', a: 1.22, b: 1.82, z0: z0 - 2, z1: z0 - 0.8, color: s.bal });   // balconi
+  }
+  doors.push({ face: '+v', a: 0.12, b: 1.88, z0: 0, z1: 3, color: s.band }, { face: '+u', a: 0.12, b: 1.18, z0: 0, z1: 3, color: s.band },
+    { face: '-v', a: 0.12, b: 1.88, z0: 0, z1: 3, color: s.band }, { face: '-u', a: 0.12, b: 1.18, z0: 0, z1: 3, color: s.band });
+  doors.push({ face: '+v', a: 0.92, b: 1.08, z1: 8, color: '#5a3a22' });          // portone
+  drawParts2(c, ax, ay, base, r, [
+    { box: [0.12, 0.12, 1.88, 1.18], h: H, col: { l: s.l, r: s.r, t: s.t }, doors },
+    { box: [0.84, 1.18, 1.16, 1.34], h: 1.2, z: 8.5, col: { l: s.band, r: shadeC(s.band, -0.2), t: shadeC(s.band, 0.15), plain: true } },   // pensilina
+    { box: [0.3, 0.3, 0.62, 0.62], h: 6, z: H, col: { l: s.l, r: s.r, t: s.t } },                     // locale scale sul tetto
+    { box: [1.3, 0.4, 1.52, 0.62], h: 5, z: H, col: { l: '#b8b8c0', r: '#9a9aa2', t: '#d0d0d8', plain: true } },   // cassone dell'acqua
+    hedge(0.06, 1.24, 0.06 + 0.06, 1.96), hedge(1.88, 1.24, 1.94, 1.96),
+    partTree(c, ax, ay, base, 0.3, 1.4, ax * 7 + ay), partTree(c, ax, ay, base, 1.7, 1.4, ax * 5 + ay * 3),
+    bench(0.62, 1.4, true),
+  ]);
 }

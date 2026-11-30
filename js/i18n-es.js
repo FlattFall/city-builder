@@ -588,6 +588,8 @@ DICT.es = {
   "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato": "Falta el desagüe: hay agua, pero se necesita un desagüe de aguas residuales conectado",
   "{name}: fino a {n} abitanti": "{name}: hasta {n} habitantes",
   "Casa media": "Casa mediana",
+  "Casa con il giardino": "Casa con jardín",
+  "Condominio (2x2)": "Bloque de pisos (2x2)",
 };
 
 TOOL_TEXT.es = {
@@ -603,8 +605,8 @@ TOOL_TEXT.es = {
   dirt: { label: 'Camino de tierra', desc: 'Cuesta poco, pero los coches van más despacio.' },
   rail: { label: 'Vías de tren', desc: 'Vías para los trenes (los trenes llegarán más adelante).' },
   field: { label: 'Campo de cultivo', desc: 'Campo de la granja.' },
-  houseMid: { label: 'Casa mediana', desc: `Chalet de dos plantas: viven hasta ${HOUSE_LEVEL_CAP[1]} personas.` },
-  apartments: { label: 'Bloque de pisos', desc: `Edificio de seis plantas: viven hasta ${HOUSE_LEVEL_CAP[3]} personas. Mucha gente en poco espacio, pero también mucho tráfico.` },
+  houseMid: { label: 'Casa mediana', desc: `Chalet con jardín y garaje: viven hasta ${HOUSE_LEVEL_CAP[1]} personas y se vive mejor (+${HOUSE_COMFORT} de felicidad).` },
+  apartments: { label: 'Bloque de pisos (2x2)', desc: `Edificio de seis plantas con patio: viven hasta ${CONDO_CAP} personas. Mucha gente en poco espacio, pero también mucho tráfico.` },
   house: { label: 'Casa pequeña', desc: `Viven hasta ${HOUSE_CAPACITY} personas, que llegan en coche por la carretera principal. Trabajan en los negocios a menos de ${JOB_RADIUS} casillas y compran en las tiendas cercanas.` },
   farm: { label: 'Granja (2x2)', desc: 'Cultiva los campos que elijas alrededor (trigo, zanahorias, patatas, maíz, tomates, coles, algodón). Las verduras también se venden frescas en el supermercado; el algodón va a la fábrica textil.' },
   warehouse: { label: 'Almacén de alimentos (2x2)', desc: 'Guarda comida y animales: elige qué acepta y adónde enviarlo (salida). Las fábricas de alimentos y los supermercados vienen aquí a recoger lo que necesitan.' },
