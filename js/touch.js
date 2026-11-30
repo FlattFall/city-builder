@@ -99,11 +99,13 @@ function touchHint() {
 // pulsante Ruota si toglie il tasto tra parentesi
 if (isTouch) {
   const strip = () => {
-    const b = document.getElementById('rotate-btn');
-    const t = b.textContent, s = t.replace(/\s*\([^()]*\)\s*$/, '');
-    if (s !== t) b.textContent = s;
+    for (const id of ['rotate-btn', 'look-btn']) {
+      const b = document.getElementById(id);
+      const t = b.textContent, s = t.replace(/\s*\([^()]*\)\s*$/, '');
+      if (s !== t) b.textContent = s;
+    }
   };
-  new MutationObserver(strip).observe(document.getElementById('rotate-btn'), { subtree: true, childList: true, characterData: true });
+  for (const id of ['rotate-btn', 'look-btn']) new MutationObserver(strip).observe(document.getElementById(id), { subtree: true, childList: true, characterData: true });
   strip();
 }
 

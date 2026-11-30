@@ -684,5 +684,6 @@ function onFarmPlaced(b) { enterFieldMode(b); }
 
 function initPanel() {
   document.getElementById('rotate-btn').addEventListener('click', e => { rotateTool(); e.target.blur(); });
+  document.getElementById('look-btn').addEventListener('click', e => { cycleLook(); e.target.blur(); });
   document.getElementById('fieldbar-done').addEventListener('click', () => exitFieldMode());
 }

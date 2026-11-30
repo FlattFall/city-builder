@@ -1,12 +1,13 @@
 // ---------- Impostazioni: tasti e volume (menu Opzioni) ----------
 // Tasti: ogni azione ha un tasto che si può cambiare (clic sul tasto, poi premi quello nuovo).
-// Frecce, 1-8 ed Esc restano fissi. Il volume si salva già, anche se i suoni non ci sono ancora.
+// Frecce, 0-9 ed Esc restano fissi. Il volume si salva già, anche se i suoni non ci sono ancora.
 const KEY_ACTIONS = [
   { id: 'up', label: 'Muovi la mappa su', def: 'w' },
   { id: 'left', label: 'Muovi la mappa a sinistra', def: 'a' },
   { id: 'down', label: 'Muovi la mappa giù', def: 's' },
   { id: 'right', label: 'Muovi la mappa a destra', def: 'd' },
   { id: 'rotate', label: 'Ruota edificio', def: 'r' },
+  { id: 'look', label: 'Cambia aspetto della casa', def: 'v' },
   { id: 'pause', label: 'Pausa / riprendi', def: ' ' },
   { id: 'manual', label: 'Manuale', def: 'm' },
   { id: 'progress', label: 'Progressi', def: 'p' },
@@ -51,10 +52,11 @@ function refreshKeyLabels() {
   set('stats-btn', TR('Produzione') + ' (' + keyName(keyOf('stats')) + ')');
   set('under-btn', TR('Sottosuolo') + ' (' + keyName(keyOf('underground')) + ')');
   set('traffic-btn', TR('Traffico') + ' (' + keyName(keyOf('traffic')) + ')');
+  set('look-btn', '🏠 ' + TR('Aspetto') + ' (' + keyName(keyOf('look')) + ')');
   const help = document.getElementById('help');
-  if (help) help.innerHTML = TR('Sinistro: usa lo strumento<br>Mano: trascina la mappa, clic su edificio = info<br>Destro/centrale + trascina: muovi | Rotella: zoom<br>{up}{left}{down}{right}/frecce: muovi | 1-9: strumenti | {r}: ruota<br>{m}: manuale | {p}: progressi | Esc: menu<br>{sp}: pausa | ▶ ▶▶ ▶▶▶ in alto: velocità', {
+  if (help) help.innerHTML = TR('Sinistro: usa lo strumento<br>Mano: trascina la mappa, clic su edificio = info<br>Destro/centrale + trascina: muovi | Rotella: zoom<br>{up}{left}{down}{right}/frecce: muovi | 0-9: strumenti | {r}: ruota | {v}: aspetto casa<br>{m}: manuale | {p}: progressi | Esc: menu<br>{sp}: pausa | ▶ ▶▶ ▶▶▶ in alto: velocità', {
     up: keyName(keyOf('up')), left: keyName(keyOf('left')), down: keyName(keyOf('down')), right: keyName(keyOf('right')),
-    r: keyName(keyOf('rotate')), m: keyName(keyOf('manual')), p: keyName(keyOf('progress')), sp: keyName(keyOf('pause')) });
+    r: keyName(keyOf('rotate')), v: keyName(keyOf('look')), m: keyName(keyOf('manual')), p: keyName(keyOf('progress')), sp: keyName(keyOf('pause')) });
 }
 
 // ---------- Pagina Opzioni ----------
@@ -108,13 +110,13 @@ function resetKeys() { settings.keys = {}; keyListening = null; saveSettings(); 
 
 function initSettings() {
   loadSettings();
-  // mentre si aspetta il nuovo tasto: il primo tasto premuto (Esc annulla; 1-8 e frecce non si possono usare)
+  // mentre si aspetta il nuovo tasto: il primo tasto premuto (Esc annulla; 0-9 e frecce non si possono usare)
   addEventListener('keydown', e => {
     if (!keyListening) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const k = e.key.toLowerCase();
     if (k === 'escape') { keyListening = null; renderSettings(); return; }
-    if (/^[1-9]$/.test(k) || k.startsWith('arrow')) { toast(TR('Questo tasto è già usato dal gioco')); return; }
+    if (/^[0-9]$/.test(k) || k.startsWith('arrow')) { toast(TR('Questo tasto è già usato dal gioco')); return; }
     setKey(keyListening, k);
     keyListening = null;
     renderSettings();

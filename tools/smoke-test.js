@@ -154,10 +154,10 @@ function check(cond, msg) {
   await page.waitForTimeout(150);
   await page.screenshot({ path: SHOTS + '/3-zoom.png' });
 
-  // 8. demolizione (tasto 9): casa e strade
-  await page.keyboard.press('9');
-  await page.keyboard.press('Escape'); // chiude il sottomenu che si apre col tasto 9
-  await page.evaluate(() => { cam.y -= 150; requestDraw(); });   // la barra (9 gruppi) copriva la casa in basso
+  // 8. demolizione (tasto 0): casa e strade
+  await page.keyboard.press('0');
+  await page.keyboard.press('Escape'); // chiude il sottomenu che si apre col tasto 0
+  await page.evaluate(() => { cam.y -= 150; requestDraw(); });   // la barra (10 gruppi) copriva la casa in basso
   await page.waitForTimeout(50);
   const roadsBefore = await page.evaluate(() => game.roads);
   const a2 = await screenOf(run.x, run.y), b2 = await screenOf(run.x + 5, run.y);
@@ -984,7 +984,7 @@ function check(cond, msg) {
   check(wd.dragKind, 'ruspa: trascinando toglie solo il tipo di cosa del primo clic');
   check(wd.noConvert, 'una strada trascinata non trasforma quelle che incrocia');
   check(wd.underBridge, 'casa sotto il ponte demolita senza togliere il ponte');
-  await page.keyboard.press('5');
+  await page.keyboard.press('6');
   const desc1 = await page.textContent('#subdesc');
   await page.hover('#submenu .sub[data-tool="sawmill"]');
   const desc2 = await page.textContent('#subdesc');
@@ -1080,7 +1080,20 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Agroalimentare,Legno,Tessile,Petrolio,Energia,Demolisci', 'barra: ' + bar);
+  check(bar === 'Mano,Strade,Città,Acqua,Agroalimentare,Legno,Tessile,Petrolio,Energia,Demolisci', 'barra: ' + bar);
+  // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
+  await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
+  await page.keyboard.press('v');
+  const lk1 = await page.evaluate(() => ({ look: nextLook('house'), btn: !document.getElementById('look-btn').hidden, tn: document.getElementById('toolname').textContent }));
+  await page.evaluate(() => { game.lookNext.condoPop = 1; setTool('condoPop', 'homes'); });
+  await page.keyboard.press('v');
+  const lk2 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
+  await page.keyboard.press('v'); await page.keyboard.press('v');
+  const lk3 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
+  await page.evaluate(() => setTool('hand'));
+  const lk4 = await page.evaluate(() => document.getElementById('look-btn').hidden);
+  check(lk1.look === 0 && lk1.btn && lk1.tn.includes('1/5') && lk2.join() === 'condoLux,0' && lk3.join() === 'condoPop,0' && lk4,
+    'tasto V: aspetto della casa e condominio popolare -> lusso: ' + JSON.stringify([lk1, lk2, lk3, lk4]));
 
   // 34. allevamento unico: scelta dell'animale dal pannello, vecchi salvataggi convertiti
   const lvs = await page.evaluate(() => {
@@ -1166,7 +1179,7 @@ function check(cond, msg) {
   await page.keyboard.press('m');
   const w4 = await page.evaluate(() => document.getElementById('manual').hidden);
   // strumento bloccato nella barra: il clic apre i progressi su quello sblocco
-  await page.keyboard.press('5');
+  await page.keyboard.press('6');
   await page.click('#submenu .sub[data-tool="sawmill"]');
   const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pg-card.focus[data-unlock="sawmill"]') && game.tool !== 'sawmill');
   await page.keyboard.press('Escape');

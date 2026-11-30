@@ -265,6 +265,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }
   else if (act === 'rotate') rotateTool();
+  else if (act === 'look') cycleLook();
 });
 addEventListener('keyup', e => keysHeld.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keysHeld.clear()); // la finestra perde il fuoco: niente tasti "incollati"

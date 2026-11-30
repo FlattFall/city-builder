@@ -69,15 +69,19 @@ const TOOL_INFO = {
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'condoLux', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot', 'waterWell', 'waterPlant', 'sewage', 'pipe'] },
-  { key: '4', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
+  // case: tre scelte (piccola, media, condominio); l'aspetto si cambia con V (`cycleLook`), il condominio passa anche da popolare a lusso
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot'] },
+  { key: '4', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },   // gruppo a parte (richiesta dell'utente del 30/11)
+  { key: '5', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
-  { key: '5', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
-  { key: '6', id: 'textile',  label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
-  { key: '7', id: 'oil',      label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
-  { key: '8', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
-  { key: '9', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
+  { key: '6', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
+  { key: '7', id: 'textile',  label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
+  { key: '8', id: 'oil',      label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
+  { key: '9', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
+// strumenti che non sono nella barra ma stanno al posto di un altro (il condominio di lusso è un aspetto del Condominio)
+const TOOL_ALIAS = { condoLux: 'condoPop' };
 const groupChoice = {};   // gruppo -> ultimo strumento scelto
 const ICONS = {};         // strumento -> immagine (data URL)
 const GOOD_ICONS = {};    // merce -> piccola immagine (data URL)
@@ -445,6 +449,7 @@ function toolLabel(id) {
 }
 
 function groupOf(tool, prefer) {
+  tool = TOOL_ALIAS[tool] || tool;
   const g = prefer && TOOL_GROUPS.find(gr => gr.id === prefer);
   return g && g.tools.includes(tool) ? g : TOOL_GROUPS.find(gr => gr.tools.includes(tool));
 }
@@ -491,26 +496,27 @@ function openSubmenu(g) {
   sm.appendChild(desc);
   for (const id of g.tools) {
     const b = document.createElement('button');
-    b.className = 'sub' + (game.tool === id ? ' active' : '');
+    b.className = 'sub' + ((TOOL_ALIAS[game.tool] || game.tool) === id ? ' active' : '');
     b.dataset.tool = id;
     const img = document.createElement('img');
     img.src = ICONS[id]; img.alt = '';
     const lbl = document.createElement('span');
-    lbl.textContent = TOOL_INFO[id].label;
+    lbl.textContent = id === 'condoPop' ? TR('Condominio (3x3)') : TOOL_INFO[id].label;
     const cost = document.createElement('small');
-    cost.textContent = TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
+    cost.textContent = id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
     b.append(img, lbl, cost);
     markLockedSub(b, id);
     b.addEventListener('click', () => {
       closeSubmenu();
       if (toolLocked(id)) openProgress(unlockFor(id).id);   // bloccato: si apre la finestra per sbloccarlo
-      else setTool(id, g.id);
+      else setTool(id === 'condoPop' ? lastCondo : id, g.id);   // il Condominio riprende popolare o lusso come l'ultima volta
     });
     b.addEventListener('mouseenter', () => showToolDesc(id));
     sm.appendChild(b);
   }
-  showToolDesc(g.tools.includes(game.tool) ? game.tool : g.tools[0]);
-  sm.addEventListener('mouseleave', () => showToolDesc(g.tools.includes(game.tool) ? game.tool : g.tools[0]));
+  const cur = () => g.tools.includes(TOOL_ALIAS[game.tool] || game.tool) ? game.tool : g.tools[0];
+  showToolDesc(cur());
+  sm.addEventListener('mouseleave', () => showToolDesc(cur()));
   // sopra il pulsante del gruppo
   const gb = document.getElementById('group-' + g.id).getBoundingClientRect();
   sm.hidden = false;
@@ -529,8 +535,9 @@ function selectGroupByKey(key) {
   const g = TOOL_GROUPS.find(gr => gr.key === key);
   if (!g) return false;
   let id = firstFree(g, groupChoice[g.id]);
-  if (g.tools.includes(game.tool) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo
-    const i = g.tools.indexOf(game.tool);
+  const curT = TOOL_ALIAS[game.tool] || game.tool;
+  if (g.tools.includes(curT) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo
+    const i = g.tools.indexOf(curT);
     for (let k = 1; k <= g.tools.length; k++) { const t = g.tools[(i + k) % g.tools.length]; if (!toolLocked(t)) { id = t; break; } }
   }
   if (id) setTool(id);
@@ -552,7 +559,7 @@ function setTool(id, groupId) {
     b.classList.toggle('active', !!g && gr.id === g.id);
     b.querySelector('img').src = ICONS[groupChoice[gr.id]];
   }
-  for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === id);
+  for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
   const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
   const rotatable = !!BUILDINGS[id] || isDir || id === 'tunnel';
   if (typeof bridgeStart !== 'undefined' && !isBridgeTool(id)) bridgeStart = null;
@@ -561,10 +568,14 @@ function setTool(id, groupId) {
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
     : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
+  const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
-  tn.textContent = toolLabel(id) + hint;
+  tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
   const pm = document.createElement('span'); pm.id = 'planmsg'; tn.appendChild(pm);
   document.getElementById('rotate-btn').hidden = !rotatable;
+  const lb = document.getElementById('look-btn');
+  lb.hidden = !lk;
+  if (lk) lb.textContent = '🏠 ' + lk.name + ' ' + lk.n + '/' + lk.m + ' (' + keyName(keyOf('look')) + ')';   // il nome dell'aspetto sta nel pulsante
   canvas.style.cursor = id === 'hand' ? 'grab' : 'crosshair';
   requestDraw();
 }
@@ -592,6 +603,43 @@ function setPlanMsg(plan) {
 
 // Direzione del senso unico quando si clicca senza trascinare (cambia con R)
 function rotationDir() { return [1, 2, 3, 0][game.rotation & 3]; }
+
+// ---------- Aspetto delle case prima di costruire (richiesta dell'utente del 30/11: tasto V o pulsante) ----------
+// nomi degli aspetti, nello stesso ordine di TOWN_LOOKS / MID_LOOKS / CONDO_LOOKS (city.js)
+const LOOK_NAMES = {
+  house: ['Casetta', 'Casa a schiera', 'Casa con la bottega', 'Casa stretta di mattoni', 'Casa con la mansarda'],
+  houseMid: ['Villetta americana', 'Villa moderna con piscina', 'Villa mediterranea', 'Cottage inglese'],
+  condoPop: ['Palazzo popolare', 'Palazzine di mattoni'],
+  condoLux: ['Torre di vetro (lusso)', 'Residenza a gradoni (lusso)'],
+};
+let lastCondo = 'condoPop';
+const CONDO_CYCLE = [['condoPop', 0], ['condoPop', 1], ['condoLux', 0], ['condoLux', 1]];   // il Condominio: prima i popolari, poi quelli di lusso
+// { n, m, name } dell'aspetto che lo strumento costruirà, o null se non è una casa con più aspetti
+function lookInfo(tool) {
+  if (!HOME_LOOKS[tool]) return null;
+  const L = nextLook(tool);
+  if (tool === 'condoPop' || tool === 'condoLux') {
+    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
+    return { n: i + 1, m: CONDO_CYCLE.length, name: TR(LOOK_NAMES[tool][L]) };
+  }
+  return { n: L + 1, m: HOME_LOOKS[tool], name: TR(LOOK_NAMES[tool][L]) };
+}
+function cycleLook() {
+  const tool = game.tool;
+  if (!HOME_LOOKS[tool]) return false;
+  const L = nextLook(tool);
+  if (tool === 'condoPop' || tool === 'condoLux') {
+    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
+    const [k, l] = CONDO_CYCLE[(i + 1) % CONDO_CYCLE.length];
+    game.lookNext[k] = l; lastCondo = k;
+    if (k !== tool) setTool(k, 'homes'); else setTool(tool, 'homes');
+  } else {
+    game.lookNext[tool] = (L + 1) % HOME_LOOKS[tool];
+    setTool(tool, 'homes');
+  }
+  if (game.tool === 'condoLux' || tool === 'condoLux') showToolDesc(game.tool);
+  return true;
+}
 
 function rotateTool() {
   game.rotation = (game.rotation + 1) % 4;

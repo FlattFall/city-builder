@@ -124,7 +124,7 @@ function markLockedSub(b, id) {
   const locked = toolLocked(id);
   b.classList.toggle('locked', locked);
   const small = b.querySelector('small');
-  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
+  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
 }
 
 // ---------- Finestra Progressi (P) ----------
