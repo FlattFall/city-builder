@@ -12,7 +12,7 @@ DICT.en = {
   'Pausa': 'Paused', 'Tutti i diritti riservati': 'All rights reserved', 'Menu principale': 'Main menu', 'Le modifiche non salvate andranno perse. Continuare?': 'Unsaved changes will be lost. Continue?',
   'Creazione della mappa {n} x {n}...': 'Creating the {n} x {n} map...', 'Partita salvata.': 'Game saved.', 'Impossibile salvare: spazio pieno o non disponibile.': 'Cannot save: storage is full or not available.',
   'Nessuna partita salvata. Durante una partita usa "Salva partita" nel menu (Esc).': 'No saved games. During a game use "Save game" in the menu (Esc).',
-  '{r} strade, {h} case': '{r} roads, {h} houses', 'Carica': 'Load', 'Salvataggio non leggibile.': 'This save cannot be read.', 'Elimina': 'Delete',
+  '{r} strade, {h} case': '{r} roads, {h} houses', 'Esporta': 'Export', 'Scarica la partita in un file (per tenerla da parte o mandarla)': 'Download the game to a file (to keep it or send it)', 'Importa partita da file': 'Import game from file', 'Carica': 'Load', 'Salvataggio non leggibile.': 'This save cannot be read.', 'Elimina': 'Delete',
   'Eliminare "{n}"?': 'Delete "{n}"?', 'Nella versione web chiudi la scheda del browser per uscire.': 'In the web version close the browser tab to quit.',
   'Per iniziare: si gioca in fretta': 'To get started: quick games',
   'Equilibrata: spazio per tutte le industrie': 'Balanced: room for every industry',

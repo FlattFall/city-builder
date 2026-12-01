@@ -188,7 +188,11 @@ function renderSaveList() {
     del.addEventListener('click', () => {
       if (confirm(TR('Eliminare "{n}"?', { n: s.name }))) { deleteSave(s.id); renderSaveList(); }
     });
-    row.append(info, ren, load, del);
+    const exp = document.createElement('button');
+    exp.textContent = TR('Esporta');
+    exp.title = TR('Scarica la partita in un file (per tenerla da parte o mandarla)');
+    exp.addEventListener('click', () => exportSave(s.id));
+    row.append(info, ren, load, exp, del);
     box.appendChild(row);
   }
 }
@@ -209,6 +213,12 @@ function initMenu() {
   $('m-new').addEventListener('click', () => showMenuPage('new'));
   buildSizeChoices();
   $('m-load').addEventListener('click', () => showMenuPage('load'));
+  $('m-import').addEventListener('click', () => $('import-file').click());
+  $('import-file').addEventListener('change', e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    f.text().then(txt => { if (importSave(txt)) renderSaveList(); else menuMessage(TR('Salvataggio non leggibile.')); });
+  });
   $('m-options').addEventListener('click', () => showMenuPage('options'));
   $('m-exit').addEventListener('click', exitGame);
   for (const b of document.querySelectorAll('.m-back')) b.addEventListener('click', () => showMenuPage('main'));

@@ -285,6 +285,33 @@ function movesConflict(i1, o1, i2, o2) {
   return MOVE_CONF[(i1 * 4 + o1) * 16 + i2 * 4 + o2] === 1;
 }
 // (anche chi è fermo sulla sua linea: prima contava come in arrivo e allo stop si aspettava lui, che magari aspettava a sua volta)
+// Incroci di più tile (viale con una strada, 01/12): si confronta il percorso vero delle due auto dentro l'incrocio
+// (punti ogni 0.1 tile, conflitto sotto MOVE_GAP). Prima bastava andare sullo stesso asse: chi girava a sinistra
+// tagliava la strada a chi arrivava di fronte e si scontravano di muso (segnalazione dell'utente).
+function junctionPath(v, J) {
+  // solo il pezzo dei prossimi JUNC_LOOK tile: negli incroci lunghi (una strada accanto a un viale fa un incrocio di
+  // 20-30 tile) chi è lontano non taglia la strada a nessuno; prima si aspettava un'auto in fondo all'incrocio
+  if (v._jp && v._jp.J === J && v._jp.pts === v.pts && v._jp.seg === v.seg) return v._jp.s;
+  const s = []; let inside = false, len = 0;
+  const P = vehiclePos(v);
+  let px = P.mx, py = P.my;
+  for (let k = Math.max(0, v.seg); k < v.pts.length - 1 && len < JUNC_LOOK; k++) {
+    const A = k === v.seg ? [px, py, 0, 0, v.pts[k][4]] : v.pts[k], B = v.pts[k + 1], d = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.ceil(d / 0.1));
+    let any = false;
+    for (let q = 0; q < n; q++) { const mx = A[0] + (B[0] - A[0]) * q / n, my = A[1] + (B[1] - A[1]) * q / n;
+      if ((A[4] || 0) === 0 && J.tiles.has(Math.floor(my) * game.size + Math.floor(mx))) { s.push(mx, my); any = true; } }
+    if (any) { inside = true; len += d; } else if (inside) break;
+  }
+  v._jp = { J, pts: v.pts, seg: v.seg, s };
+  return s;
+}
+const JUNC_LOOK = 2.6;
+function bigConflict(v, a, h, hd = h.jDir) {
+  if (hd === a.d) return false;                 // stessa entrata: si va in fila
+  const p = junctionPath(v, a.J), q = junctionPath(h, a.J), g2 = MOVE_GAP * MOVE_GAP;
+  for (let i = 0; i < p.length; i += 2) for (let j = 0; j < q.length; j += 2) { const dx = p[i] - q[j], dy = p[i + 1] - q[j + 1]; if (dx * dx + dy * dy < g2) return true; }
+  return false;
+}
 function coming(o) { return !((o.waited || 0) > 0.5) && !((o.jWait || 0) > 0.5) && !(o.crash > 0); }
 function canEnter(v, a) {
   const J = a.J;
@@ -303,8 +330,18 @@ function canEnter(v, a) {
   // incrocio di un tile: si aspetta solo chi ci taglia la strada; incroci più grandi (viali): un asse alla volta come prima
   // (lì con più auto dentro insieme si bloccavano a vicenda)
   const small = J.tiles.size === 1;
+  for (const h of J.holders) if (h !== v && (small ? movesConflict(a.d, out, h.jDir, h.jOut ?? h.jDir) : bigConflict(v, a, h))) return false;
+  // chi aspetta da molto più tempo passa prima (01/12: negli incroci lunghi chi arrivava dopo entrava sempre e uno
+  // restava fermo sulla linea per minuti). Solo se quello che aspetta potrebbe entrare (dopo ha posto), così non si blocca nessuno.
+  const myW = v.jWait || 0;
+  for (const o of J.app) {
+    if (o === v || !((o.jWait || 0) > 4 && o.jWait > myW + 2) || o._ap.d === a.d) continue;
+    const oo = moveOut(o, o._ap);
+    if (!(small ? movesConflict(a.d, out, o._ap.d, oo) : bigConflict(v, a, o, o._ap.d))) continue;
+    if (J.type === 'light' && !(J.allRed <= 0 && !(J.amber > 0) && J.phase === o._ap.d % 2)) continue;   // lui ha il rosso
+    if (exitFree(o, o._ap)) return false;
+  }
   if (J.type === 'light' && !small) return true;
-  for (const h of J.holders) if (h !== v && (small ? movesConflict(a.d, out, h.jDir, h.jOut ?? h.jDir) : h.jDir % 2 !== a.d % 2)) return false;
   if (J.type === 'light') return true;
   if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
     if ((v.jWait || 0) < JUNC.stopT) return false;

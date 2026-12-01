@@ -180,6 +180,11 @@ function routePoints(tiles, fromOutside, toOutside) {
   const keep = ((tiles[0][0] * 7 + tiles[0][1] * 13) & 1) ? 1 : -1;
   for (let i = 0; i < n; i++) {
     if (!info[i].pair) continue;
+    // chi attraversa il viale di traverso (incrocio con una strada) è su una strada a doppio senso: tiene la destra.
+    // Prima prendeva a caso anche la corsia di sinistra e si scontrava di muso con chi arrivava dall'altra parte
+    // (segnalazione dell'utente del 01/12)
+    const dHere = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : n > 1 ? dirOf(tiles[0], tiles[1]) : -1, td = game.map[tiles[i][1]][tiles[i][0]].dir ?? 1;
+    if (dHere >= 0 && dHere % 2 !== td % 2) { info[i].off = 0.18; continue; }
     let lane = keep;
     for (let j = i; j < Math.min(n - 1, i + 8); j++) {
       const a = j > 0 ? dirOf(tiles[j - 1], tiles[j]) : dirOf(tiles[j], tiles[j + 1]), b = dirOf(tiles[j], tiles[j + 1]);

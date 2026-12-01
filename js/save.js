@@ -160,3 +160,26 @@ function deleteSave(id) {
   writeSaves(readSaves().filter(s => s.id !== id));
   if (game.saveId === id) game.saveId = null;
 }
+
+// Esporta / importa (01/12): un salvataggio in un file .json, per tenerlo da parte, portarlo su un altro
+// computer o mandarlo quando qualcosa non va (così si può provare la città esatta)
+function exportSave(id) {
+  const e = readSaves().find(s => s.id === id);
+  if (!e) return false;
+  const blob = new Blob([JSON.stringify({ supplyville: 1, save: e })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (e.name || 'supplyville').replace(/[^\w\- ]+/g, '_').trim() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return true;
+}
+function importSave(txt) {
+  let o; try { o = JSON.parse(txt); } catch (err) { return false; }
+  const e = o && o.save;
+  if (!e || !e.data) return false;
+  const list = readSaves();
+  e.id = 's' + Date.now();
+  list.unshift(e);
+  return writeSaves(list);
+}
