@@ -307,8 +307,22 @@ function buildIcons() {
   ICONS.road = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawRoad(c, P, straight, 3, 7, true); });
   ICONS.oneway = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawOneway(c, P, straight, 1, 3, 7, true); });
   ICONS.highway = tileIcon((c, P) => { diamond(c, P, HW_COLORS[0]); drawHighway(c, P, straight, 3, 7, true); });
-  ICONS.avenue = tileIcon((c, P) => { diamond(c, P, ROAD_COLOR); drawPairRoad(c, P, straight, { path: 'avenue', dir: 1 }, 3, 7, true, true); });
-  ICONS.motorway = tileIcon((c, P) => { diamond(c, P, HW_COLORS[0]); drawPairRoad(c, P, straight, { path: 'motorway', dir: 1 }, 3, 7, true, true); });
+  // viale e autostrada a carreggiate: 2x2 tile, così si vedono le due carreggiate (richiesta dell'utente: prima se ne vedeva una sola)
+  const pairIcon = (path, col) => makeIcon(c => {
+    const s = 0.85;   // l'icona è 64x48
+    c.setTransform(s, 0, 0, s, 32, 43 - 2 * TH * s);
+    const down = p => [p[0], p[1] + 4];
+    const Q = (u, v) => iso(0, 0, u, v, 0);
+    poly(c, [Q(0, 2), Q(2, 2), down(Q(2, 2)), down(Q(0, 2))], COLORS[T.GRASS][1]);   // pareti del blocchetto
+    poly(c, [Q(2, 2), Q(2, 0), down(Q(2, 0)), down(Q(2, 2))], COLORS[T.GRASS][2]);
+    for (const [y, dir] of [[0, 3], [1, 1]]) for (let x = 0; x < 2; x++) {
+      const P = (u, v) => iso(x, y, u, v, 0);
+      diamond(c, P, col);
+      drawPairRoad(c, P, straight, { path, dir }, 3 + x, 7 + y, true, true);
+    }
+  });
+  ICONS.avenue = pairIcon('avenue', ROAD_COLOR);
+  ICONS.motorway = pairIcon('motorway', HW_COLORS[0]);
   ICONS.bridge = tileIcon((c, P) => {
     diamond(c, P, COLORS[T.WATER][0]);
     const fake = { d: 1, e: [0.6, 0.6] };

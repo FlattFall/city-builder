@@ -113,22 +113,26 @@ function mainRoadSearch(sx, sy, horizontal, twin) {
 function generateMainRoad() {
   const N = game.size;
   game.mainPath = null;
-  let path = null;
-  // prova alcune posizioni e direzioni finché trova un percorso
-  for (let attempt = 0; attempt < 12 && !path; attempt++) {
-    const tw = MAIN_TWIN && attempt < 6 && N <= 1024;   // se a due carreggiate non si trova, a una (e solo nelle grandezze del gioco: memoria)
-    const at = attempt % 6;
-    const horizontal = hash(game.seed, at, 1) < 0.5;
-    const off = Math.floor((hash(game.seed, at, 2) - 0.5) * N / 3);
-    const a = Math.max(2, Math.min(N - 3, Math.floor(N / 2) + off));
-    path = horizontal ? mainRoadSearch(0, a, true, tw) : mainRoadSearch(a, 0, false, tw);
-  }
-  if (!path) return [];
-  const M = path.length;
+  let path = null, twin = null, M = 0;
   const dirOf = (a, b) => DIRS.findIndex(D => D.dx === b[0] - a[0] && D.dy === b[1] - a[1]);
   const dIn = k => (k > 0 ? dirOf(path[k - 1], path[k]) : dirOf(path[0], path[1]));
   const dOut = k => (k < M - 1 ? dirOf(path[k], path[k + 1]) : dIn(k));
-  const twin = mainTwinRow(path, dIn, dOut);
+  // prova alcune posizioni e direzioni finché trova un percorso: prima tanti tentativi a due carreggiate
+  // (con 6 ogni tanto non si trovava e la principale restava a una carreggiata, senza spartitraffico: segnalazione dell'utente)
+  const TWIN_TRIES = 18;
+  for (let attempt = 0; attempt < TWIN_TRIES + 6 && !path; attempt++) {
+    const tw = MAIN_TWIN && attempt < TWIN_TRIES && N <= 1024;   // se a due carreggiate non si trova, a una (e solo nelle grandezze del gioco: memoria)
+    const at = tw ? attempt : attempt - TWIN_TRIES;
+    const horizontal = hash(game.seed, at, 1) < 0.5;
+    const off = Math.floor((hash(game.seed, at, 2) - 0.5) * N / (at < 6 ? 3 : 2));
+    const a = Math.max(2, Math.min(N - 3, Math.floor(N / 2) + off));
+    path = horizontal ? mainRoadSearch(0, a, true, tw) : mainRoadSearch(a, 0, false, tw);
+    if (!path) continue;
+    M = path.length;
+    twin = tw ? mainTwinRow(path, dIn, dOut) : null;
+    if (tw && !twin) path = null;   // la seconda fila non ci sta: si prova da un'altra parte
+  }
+  if (!path) return [];
   const path2 = MAIN_TWIN && twin ? twin.tiles : null;
   const mainPath = path2 ? 'motorway' : MAIN_PATH;
   // tratti sull'acqua: dal tile di terra prima a quello dopo

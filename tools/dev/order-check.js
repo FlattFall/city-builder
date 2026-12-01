@@ -8,8 +8,11 @@ const res=await p.evaluate(()=>{
   const mk=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(S,0,0,S,OX,OY);return c;};
   const jobs=[];
   for (const [name,fn] of [['school',(c,r,v)=>drawSchool(c,0,0,0,r)],['highSchool',(c,r,v)=>drawHighSchool(c,0,0,0,r)],['university',(c,r,v)=>drawUniversity(c,0,0,0,r)],
-    ['garden',(c,r,v)=>drawGarden(c,0,0,0,r,v)],['park',(c,r,v)=>drawPark(c,0,0,0,r,v)],['bigPark',(c,r,v)=>drawBigPark(c,0,0,0,r,v)]])
-    for (let v=0; v<(name.includes('ark')||name==='garden'?5:1); v++) for (let r=0;r<4;r++) jobs.push([name,v,r,fn]);
+    ['garden',(c,r,v)=>drawGarden(c,0,0,0,r,v)],['park',(c,r,v)=>drawPark(c,0,0,0,r,v)],['bigPark',(c,r,v)=>drawBigPark(c,0,0,0,r,v)],
+    // case (richiesta dell'utente del 01/12: rivedere tutte le case dai 4 lati)
+    ['townHouse',(c,r,v)=>TOWN_LOOKS[v+1](c,0,0,0,r)],['midHouse',(c,r,v)=>MID_LOOKS[v](c,0,0,0,r)],
+    ['condoPop',(c,r,v)=>CONDO_LOOKS.condoPop[v](c,0,0,0,r)],['condoLux',(c,r,v)=>CONDO_LOOKS.condoLux[v](c,0,0,0,r)]])
+    for (let v=0; v<(name.includes('ark')||name==='garden'?5:name==='townHouse'||name==='midHouse'?4:name.startsWith('condo')?2:1); v++) for (let r=0;r<4;r++) jobs.push([name,v,r,fn]);
   const errs=[]; const old=drawPart2; DETAIL=true; FINE=true;
   for (const [name,v,r,fn] of jobs) {
     const list=[];

@@ -313,6 +313,7 @@ function checkHouseLinks() {
     if (isHome(b)) b.unreachable = !accessTiles(b).some(([x, y]) => seen.has(nodeKey(x, y, 0)));
 }
 // Ogni tanto un'auto parte da un'entrata della strada principale verso una casa con posti liberi
+const FAMILY_SIZES = [1, 2, 2, 3, 3, 3, 4, 4];
 function spawnResident() {
   if (vehicles.length >= MAX_CARS) return;
   checkHouseLinks();
@@ -326,7 +327,8 @@ function spawnResident() {
     b.unreachable = false;
     const pts = routePoints(route, true);
     if (!spotFree(pts[0])) return;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
-    const n = Math.min(houseCap(b) - b.residents - b.incoming, 1 + Math.floor(Math.random() * 2));
+    // una famiglia per auto: da 1 a 4 persone, più spesso 2-3 (richiesta dell'utente: prima 1-2, troppe auto)
+    const n = Math.min(houseCap(b) - b.residents - b.incoming, FAMILY_SIZES[Math.floor(Math.random() * FAMILY_SIZES.length)]);
     b.incoming += n;
     spawnVehicle({
       kind: 'car', target: b.id, people: n, tiles: route, pts, ptOff: 1,

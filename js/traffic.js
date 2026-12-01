@@ -10,8 +10,8 @@
 //    Vicino = a piedi, con una fermata servita = bus, altrimenti in auto (le auto si vedono in strada).
 //  - Vista del traffico (tasto T): città scurita e strade colorate.
 const TRAFFIC = { every: 1, alpha: 0.3, cost: 2.5, yellow: 0.3, red: 0.6 };
-const JUNC = { stopT: 0.6, look: 1.7, maxWait: 15, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1, amber: 1.2, minGreen: 2, rightWait: 4 };
-const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 3, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
+const JUNC = { stopT: 0.6, look: 1.7, maxWait: 8, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1, amber: 1.2, minGreen: 2, rightWait: 4 };
+const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 2, carMax: 3, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
 
 // 0 terra, 1 strada (anche senso unico), 2 viale, 3 autostrada
 function roadClass(p) { return p === 'dirt' ? 0 : p === 'avenue' ? 2 : p === 'highway' || p === 'motorway' ? 3 : 1; }
@@ -207,6 +207,9 @@ function boxClear(v, a) {
   }
   return true;
 }
+// chi sta davvero arrivando all'incrocio: un'auto ferma in coda vicino all'incrocio non arriva (prima chi era allo
+// stop la aspettava fino a maxWait e dietro si formava una fila enorme, segnalazione dell'utente)
+function coming(o) { return !((o.waited || 0) > 0.5) && !(o.crash > 0); }
 function canEnter(v, a) {
   const J = a.J;
   if ((v.jWait || 0) > JUNC.maxWait && !J.inside) return true;   // aspetta da troppo e l'incrocio è vuoto: passa
@@ -217,10 +220,10 @@ function canEnter(v, a) {
   for (const h of J.holders) if (h !== v && h.jDir % 2 !== a.d % 2) return false;   // dentro c'è chi attraversa
   if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
     if ((v.jWait || 0) < JUNC.stopT) return false;
-    for (const o of J.app) if (o !== v && o._ap.cls > a.cls && o._ap.rem < JUNC.look) return false;
+    for (const o of J.app) if (o !== v && o._ap.cls > a.cls && o._ap.rem < JUNC.look && coming(o)) return false;
   } else if (J.type === 'yield' && (v.jWait || 0) < JUNC.rightWait) {   // precedenza a chi arriva da destra
     const fromRight = (a.d + 3) % 4;
-    for (const o of J.app) if (o !== v && o._ap.d === fromRight && o._ap.rem < JUNC.look) return false;
+    for (const o of J.app) if (o !== v && o._ap.d === fromRight && o._ap.rem < JUNC.look && coming(o)) return false;
   }
   return true;
 }
@@ -313,7 +316,7 @@ function freeTime(pts, speed) {
   for (let i = 1; i < pts.length; i++) t += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) / (speed * ((pts[i][3] || 1) + (pts[i - 1][3] || 1)) / 2);
   return t;
 }
-function spawnCommute(from, to, home, back) {
+function spawnCommute(from, to, home, back, people = 1) {
   if (vehicles.length >= TRIPS.maxCars) return false;
   const starts = accessTiles(from), goals = accessTiles(to);
   if (!starts.length || !goals.length) return false;
@@ -322,17 +325,17 @@ function spawnCommute(from, to, home, back) {
   const pts = routePoints(route, false);
   if (!spotFree(pts[0])) return false;   // davanti alla porta c'è già un'auto ferma: non si parte una sopra l'altra
   const t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
-  spawnVehicle({ kind: 'car', commute: true, tiles: route, pts, speed: CAR_SPEED,
+  spawnVehicle({ kind: 'car', commute: true, people, tiles: route, pts, speed: CAR_SPEED,
     color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
     arrive() {
       const h = game.buildings.get(hid);
       if (h && free > 0) { const r = Math.max(1, (game.simT - t0) / free); h.commute = h.commute == null ? r : h.commute * 0.7 + r * 0.3; }
-      if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid });
+      if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid, people });
     },
     cancel() {} });
   return true;
 }
-function noteTrip(mode) { const S = tripsState(); S.cur[mode]++; }
+function noteTrip(mode, n = 1) { const S = tripsState(); S.cur[mode] += n; }
 function tripsTick(dt) {
   const S = tripsState();
   S.cacheT -= dt;
@@ -343,7 +346,7 @@ function tripsTick(dt) {
     if (r.t > game.simT) continue;
     S.back.splice(i, 1);
     const f = game.buildings.get(r.from), to = game.buildings.get(r.to), h = game.buildings.get(r.home);
-    if (f && to && h && !spawnCommute(f, to, h, true) && (r.n = (r.n || 0) + 1) < 5) { r.t = game.simT + 3; S.back.push(r); }   // riprova tra poco
+    if (f && to && h && !spawnCommute(f, to, h, true, r.people || 1) && (r.n = (r.n || 0) + 1) < 5) { r.t = game.simT + 3; S.back.push(r); }   // riprova tra poco
   }
   // ondata (tutti al lavoro): ogni tanto per un po' partono più viaggi
   if ((S.wave -= dt) <= 0) { S.wave = TRIPS.waveEvery; S.waveOn = TRIPS.waveLen; }
@@ -365,8 +368,10 @@ function tripsTick(dt) {
     const d = distToBuilding(dest, h.ax, h.ay);
     if (d <= TRIPS.walk) { noteTrip('walk'); continue; }
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
-    noteTrip('car');
-    spawnCommute(h, dest, h, false);
+    // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)
+    const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));
+    noteTrip('car', p); i += p - 1;
+    spawnCommute(h, dest, h, false, p);
   }
 }
 // come si muove la gente (finestra Produzione): viaggi dell'ultimo minuto
@@ -413,6 +418,10 @@ function drawTrafficOverlay(c) {
 }
 
 // ---- semafori e cartelli agli incroci (disegnati con il tile, solo da vicino) ----
+// Semafori e stop del tile: con JUNC_DEFER (un elenco) non si disegnano subito ma si mettono da parte con la
+// loro profondità, così drawFrame li disegna in ordine con le auto dello stesso tile (segnalazione dell'utente:
+// le auto ferme passavano sopra al cartello anche quando ci stavano dietro)
+let JUNC_DEFER = null;
 function drawJunctionProps(c, x, y, P) {
   const J = junctionAt(x, y);
   if (!J || J.type === 'yield') return;
@@ -422,7 +431,12 @@ function drawJunctionProps(c, x, y, P) {
     // angolo a destra di chi entra, sul bordo da cui arriva
     const d = a.d, from = (d + 2) % 4, R = (d + 1) % 4;
     const u = 0.5 + DIRS[from].dx * 0.44 + DIRS[R].dx * 0.42, v = 0.5 + DIRS[from].dy * 0.44 + DIRS[R].dy * 0.42;
-    const base = P(u, v);
+    if (JUNC_DEFER) { const base = P(u, v); JUNC_DEFER.push({ depth: x + u + y + v, draw: () => drawJunctionSign(c, J, d, base) }); continue; }
+    drawJunctionSign(c, J, d, P(u, v));
+  }
+}
+function drawJunctionSign(c, J, d, base) {
+  {
     // più piccoli e snelli (richiesta dell'utente: prima erano troppo grandi)
     c.strokeStyle = '#3a3a42'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(base[0], base[1]); c.lineTo(base[0], base[1] - 8); c.stroke();
     if (J.type === 'light') {

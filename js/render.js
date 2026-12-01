@@ -185,7 +185,7 @@ function asphaltGrain(c, P, x, y, light, dark) {
 }
 
 // marciapiedi sui lati liberi e angoli tra due bracci collegati (da lontano solo il cordolo)
-function sidewalks(c, P, links, detail) {
+function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale)
   if (!detail) { for (let d = 0; d < 4; d++) if (!links[d]) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
   for (let d = 0; d < 4; d++) {
     if (links[d]) continue;
@@ -201,7 +201,7 @@ function sidewalks(c, P, links, detail) {
   }
   for (let d = 0; d < 4; d++) {                                     // angoli agli incroci e nelle curve
     const e = (d + 1) % 4;
-    if (!links[d] || !links[e]) continue;
+    if (!links[d] || !links[e] || (noCorner && (noCorner[d] || noCorner[e]))) continue;
     const C = EDGE_UV[d][1];
     const a = uvAt(C, INWARD[d], SW), b = uvAt(a, INWARD[e], SW), cc = uvAt(C, INWARD[e], SW);
     poly(c, [P(...C), P(...a), P(...b), P(...cc)], SIDEWALK);
@@ -267,12 +267,32 @@ function drawHighway(c, P, links, x, y, detail) {
 // spartitraffico (aiuola nel viale, muretto di cemento in autostrada). Prima di un incrocio le frecce dicono
 // le corsie (interna: sinistra, esterna: dritto). In autostrada dove entra una rampa c'è il tratteggio.
 // icon = disegno per l'icona dello strumento (senza la mappa intorno)
+// Lati del tile (x, y) di viale/autostrada a carreggiate che danno sull'altra carreggiata: lì va lo spartitraffico.
+// Nei tratti dritti è il lato a sinistra del senso; negli angoli delle curve dell'autostrada (segnalazione
+// dell'utente: nelle curve della principale il divisore mancava) è ogni lato verso un'altra autostrada
+// collegata a terra dove le auto non passano in nessuno dei due sensi.
+function pairDividers(x, y, t) {
+  const out = [false, false, false, false];
+  for (let e = 0; e < 4; e++) {
+    if (pairedSide(x, y, e)) { out[e] = true; continue; }
+    if (!PATHS[t.path].motor) continue;
+    const nx = x + DIRS[e].dx, ny = y + DIRS[e].dy;
+    if (!inMap(nx, ny)) continue;
+    const n = game.map[ny][nx];
+    if (!PATHS[n.path] || !PATHS[n.path].motor || !roadLinked(x, y, e)) continue;
+    const b = (e + 2) % 4;
+    const go = onewayOk(t, e) && onewayOk(n, e) && pairMoveOk(x, y, e, nx, ny);
+    const back = onewayOk(n, b) && onewayOk(t, b) && pairMoveOk(nx, ny, b, x, y);
+    if (!go && !back) out[e] = true;
+  }
+  return out;
+}
 function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   const motor = t.path === 'motorway', d = t.dir ?? 1, L = (d + 3) % 4, R = (d + 1) % 4;
   if (detail) asphaltGrain(c, P, x || 0, y || 0, motor ? '#5a5a64' : '#666670', motor ? '#34343c' : '#54545d');
-  const pairL = icon ? true : pairedSide(x, y, L);
   const inJ = !icon && !!junctionAt(x, y);
-  const side = links.slice(); if (pairL) side[L] = true;
+  const div = icon ? [L === 0, L === 1, L === 2, L === 3] : pairDividers(x, y, t);   // lati con lo spartitraffico (anche negli angoli delle curve)
+  const side = links.slice(); for (let e = 0; e < 4; e++) if (div[e]) side[e] = true;
   const at = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);   // s avanti, o a destra
   if (motor) {   // guardrail sui lati liberi
     for (let e = 0; e < 4; e++) {
@@ -281,9 +301,9 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
       for (const f of [0.1, 0.36, 0.63, 0.9]) { const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; line(c, q, up(q), GUARD_POST); }
       line(c, up(a), up(b), RAIL_GUARD); line(c, [a[0], a[1] - 1], [b[0], b[1] - 1], '#6f757d');
     }
-  } else sidewalks(c, P, side, detail);
-  if (pairL && !inJ) {   // spartitraffico sul bordo verso l'altra fila
-    const [A, B] = EDGE_UV[L], inw = INWARD[L], w = motor ? 0.05 : 0.08;
+  } else sidewalks(c, P, side, detail, inJ ? null : div);   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
+  if (!inJ) for (let e = 0; e < 4; e++) if (div[e]) {   // spartitraffico sul bordo verso l'altra fila
+    const [A, B] = EDGE_UV[e], inw = INWARD[e], w = motor ? 0.05 : 0.08;
     const A2 = uvAt(A, inw, w), B2 = uvAt(B, inw, w);
     poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
     line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
@@ -1253,6 +1273,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   if (!onlyTop && t.type !== T.WATER) {
     c.strokeStyle = 'rgba(20, 24, 30, 0.45)'; c.lineWidth = 1;
     for (const [d, ka, kb] of [[0, 0, 1], [3, 3, 0]]) {
+      if (t.path && (roadLinked(x, y, d) || bridgeFromHead(x, y, d))) continue;   // la strada continua (anche sul ponte): niente riga nera
       if (neighborCornerHeight(x, y, d, ka) < h[ka] || neighborCornerHeight(x, y, d, kb) < h[kb]) {
         const a = P(...CORNERS[ka]), b = P(...CORNERS[kb]);
         c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
@@ -1279,7 +1300,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   const sy = (x + y) * TH / 2 - t.elev * STEP;
   if (detail && FINE && !onlyTop && !t.building) terrainDetail(c, x, y, t, P, col);
 
-  if (t.building) { drawBuildingOn(c, x, y, t.building); return; }
+  if (t.building) { drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }
   if (t.type === T.FOREST && !onlyTop) drawForestTile(c, sx, sy, x, y);   // con i tagli dell'azienda forestale (forest.js)
 }
 
@@ -1306,12 +1327,20 @@ function drawBridgeSpan(c, x, y, b, i) {
   // fianco davanti (quello che si vede) e fine dell'impalcato verso le teste
   if (alongU) poly(c, [P(0, 1), P(1, 1), Pd(1, 1, DECK_T), Pd(0, 1, DECK_T)], DECK.l);
   else poly(c, [P(1, 0), P(1, 1), Pd(1, 1, DECK_T), Pd(1, 0, DECK_T)], DECK.r);
-  const hw = bridgePath(b) === 'highway' || bridgePath(b) === 'motorway';
+  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway';
+  const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
-  if (hw) drawHighway(c, P, links, x, y, DETAIL); else drawRoad(c, P, links, x, y, true);
-  // ringhiere sui due lati lunghi
-  const sides = alongU ? [[[0, 0], [1, 0]], [[0, 1], [1, 1]]] : [[[0, 0], [0, 1]], [[1, 0], [1, 1]]];
+  let pairL = -1;
+  if (pair) {   // viale / autostrada a carreggiate: come a terra, con lo spartitraffico verso l'altra carreggiata
+    const head = game.map[b.y0] && game.map[b.y0][b.x0];
+    const dir = head && head.path === bp && head.dir != null ? head.dir : b.d;
+    pairL = (dir + 3) % 4;
+    drawPairRoad(c, P, links, { path: bp, dir }, x, y, DETAIL, true);
+  } else if (hw) drawHighway(c, P, links, x, y, DETAIL); else drawRoad(c, P, links, x, y, true);
+  // ringhiere sui due lati lunghi (con viale/autostrada a carreggiate non sul lato dello spartitraffico; l'autostrada ha già il guardrail)
+  const sides = (alongU ? [[[0, 0], [1, 0], 0], [[0, 1], [1, 1], 2]] : [[[0, 0], [0, 1], 3], [[1, 0], [1, 1], 1]])
+    .filter(([, , e]) => !pair || (e !== pairL && bp !== 'motorway'));
   for (const [A, B] of sides) {
     const a = P(...A), bb = P(...B), up = p => [p[0], p[1] - 3];
     for (const f of [0, 0.34, 0.67, 1]) {
@@ -1503,7 +1532,7 @@ function paintTiles(N, y0, y1, rowA, rowB, visible, foot, drawNode) {
   const before = (px, py, x, y) => {
     if (px < 0 || py < 0 || !visible(px, py)) return -1;
     const b = game.map[py][px].building;
-    if (b && !isHome(b)) {
+    if (b) {   // anche le case grandi (media 2x2, condomini 3x3): prima erano escluse e si disegnavano sopra la collina davanti
       const d = BUILDINGS[b.kind];
       if (d.w > 1 || d.h > 1) {
         if (game.map[y][x].building !== b) {
@@ -1549,6 +1578,15 @@ function paintTiles(N, y0, y1, rowA, rowB, visible, foot, drawNode) {
 
 // strade in linea retta (roadline.js): durante il fotogramma la linea c'è già (anteprima vera, con rampe e
 // collegamenti), poi si rimette tutto com'era
+// Edifici trasparenti mentre si costruiscono strade (richiesta dell'utente del 01/12: gli edifici alti coprivano
+// dove si costruisce): con uno strumento delle strade, da vicino, gli edifici si disegnano su una tela a parte
+// (BLD_LAYER, nello stesso ordine, così tra loro si coprono giusti) che poi va sopra la città semitrasparente.
+let BLD_LAYER = null, ghostCanvas = null;
+const GHOST_ALPHA = 0.35;
+function ghostBuildings() {
+  const t = game.tool;
+  return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || t === 'tunnel');
+}
 function drawFrame() {
   const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
   if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
@@ -1634,7 +1672,9 @@ function drawFrameInner(linePlan) {
     }
   };
   const drawNode = (x, y) => {
+    const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
     drawTile(ctx, x, y, detail);
+    JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -1646,7 +1686,12 @@ function drawFrameInner(linePlan) {
     if (ha && x === ha.x && y === ha.y) drawHover(ctx);
     if (selFront && x === selFront[0] && y === selFront[1]) drawSelection(ctx, sel);
     const vs = vmap.get(y * N + x);
-    if (vs) for (const v of vs) drawVehicle(ctx, v);
+    if (signs.length) {   // chi sta dietro al cartello prima del cartello, chi sta davanti dopo
+      signs.sort((a, b) => a.depth - b.depth);
+      let k = 0;
+      if (vs) for (const v of vs) { while (k < signs.length && signs[k].depth < v.pos.mx + v.pos.my) signs[k++].draw(); drawVehicle(ctx, v); }
+      while (k < signs.length) signs[k++].draw();
+    } else if (vs) for (const v of vs) drawVehicle(ctx, v);
     // ponte sopra questo tile, poi le auto che ci passano sopra
     const tb = game.map[y][x].bridge;
     if (tb) {
@@ -1678,7 +1723,21 @@ function drawFrameInner(linePlan) {
     for (const list of vmap.values()) vs.push(...list);
     vs.sort((a, b) => (a.pos.mx + a.pos.my) - (b.pos.mx + b.pos.my));
     for (const v of vs) drawVehicle(ctx, v);
-  } else paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode);
+  } else {
+    const ghost = ghostBuildings();
+    if (ghost) {
+      if (!ghostCanvas) ghostCanvas = document.createElement('canvas');
+      if (ghostCanvas.width !== ctx.canvas.width || ghostCanvas.height !== ctx.canvas.height) { ghostCanvas.width = ctx.canvas.width; ghostCanvas.height = ctx.canvas.height; }
+      BLD_LAYER = ghostCanvas.getContext('2d');
+      BLD_LAYER.setTransform(1, 0, 0, 1, 0, 0); BLD_LAYER.clearRect(0, 0, ghostCanvas.width, ghostCanvas.height);
+      BLD_LAYER.setTransform(ctx.getTransform()); BLD_LAYER.imageSmoothingEnabled = false;
+    }
+    try { paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); }
+    finally { BLD_LAYER = null; }
+    if (ghost) {   // gli edifici sopra, semitrasparenti: si vede la strada dietro
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = GHOST_ALPHA; ctx.drawImage(ghostCanvas, 0, 0); ctx.restore();
+    }
+  }
   if (linePlan) drawLineMarks(ctx, linePlan);   // contorni verdi/rossi della strada in anteprima
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
