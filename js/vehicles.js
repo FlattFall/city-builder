@@ -154,6 +154,17 @@ function surfaceHeight(mx, my) {
 // Dai tile del percorso ai punti che l'auto segue: centro dei tile e bordi tra un tile
 // e l'altro, spostati sulla corsia di destra (al centro sui sensi unici).
 // Ogni punto è [mx, my, quota, velocità, livello]
+// punto di mezzo della svolta da dIn a dOut dentro un tile (u, v da 0 a 1): A = bordo d'entrata, B = bordo d'uscita
+// (spostati di lato della corsia), C = centro dell'arco (incrocio della retta d'entrata per B e di quella d'uscita per A)
+function turnMid(dIn, dOut, offIn, offOut) {
+  const right = d => [-DIRS[d].dy, DIRS[d].dx];
+  const from = (dIn + 2) % 4, ri = right(dIn), ro = right(dOut);
+  const A = [MID_UV[from][0] + ri[0] * offIn, MID_UV[from][1] + ri[1] * offIn];
+  const B = [MID_UV[dOut][0] + ro[0] * offOut, MID_UV[dOut][1] + ro[1] * offOut];
+  const C = DIRS[dIn].dx ? [A[0], B[1]] : [B[0], A[1]];   // retta per A parallela all'uscita x retta per B parallela all'entrata
+  const k = Math.SQRT1_2;
+  return [C[0] + ((A[0] - C[0]) + (B[0] - C[0])) * k, C[1] + ((A[1] - C[1]) + (B[1] - C[1])) * k];
+}
 function routePoints(tiles, fromOutside, toOutside) {
   const dirOf = (a, b) => DIRS.findIndex(D => D.dx === b[0] - a[0] && D.dy === b[1] - a[1]);
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
@@ -192,6 +203,12 @@ function routePoints(tiles, fromOutside, toOutside) {
     const dOut = i < n - 1 ? dirOf(tiles[i], tiles[i + 1]) : dIn;
     const ri = right(dIn), ro = right(dOut);
     let mx = x + 0.5 + (ri[0] + ro[0]) / 2 * I.off, my = y + 0.5 + (ri[1] + ro[1]) / 2 * I.off;
+    if (dIn % 2 !== dOut % 2 && I.off > 0) {   // svolta: il punto di mezzo sta sull'arco vero (a destra curva stretta vicino
+      // all'angolo, a sinistra larga dal centro). Prima chi girava a destra e chi girava a sinistra dall'altra strada
+      // passavano per lo stesso punto e si scontravano di muso (segnalazione dell'utente del 01/12)
+      const m = turnMid(dIn, dOut, i > 0 ? (info[i - 1].off + I.off) / 2 : I.off, J ? (I.off + J.off) / 2 : I.off);
+      mx = x + m[0]; my = y + m[1];
+    }
     pts.push([mx, my, H(mx, my, I), I.speed, I.L]);
     if (i < n - 1) {
       const o = (I.off + J.off) / 2;

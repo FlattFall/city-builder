@@ -200,7 +200,35 @@ function exitFree(v, a) {
     // c'è spazio dopo l'incrocio? chi è ancora all'inizio del tile d'uscita occupa il posto (si resterebbe in mezzo)
     else { const into = DIRS[dOut].dx ? (DIRS[dOut].dx > 0 ? o.sp.mx - e[0] : e[0] + 1 - o.sp.mx) : (DIRS[dOut].dy > 0 ? o.sp.my - e[1] : e[1] + 1 - o.sp.my); if (into < 0.35 && laneCount(game.map[e[1]][e[0]].path) < 2) n++; }
   }
-  return n < laneCount(game.map[e[1]][e[0]].path);
+  if (n >= laneCount(game.map[e[1]][e[0]].path)) return false;
+  return linkRoom(v, a, k, dOut);
+}
+// C'è posto per tutta l'auto nel tratto dopo l'incrocio, fino al prossimo incrocio? (01/12, segnalazione dell'utente: in
+// una città densa con incroci ogni 3 tile chi entrava restava fermo in mezzo all'incrocio perché la coda dopo era piena,
+// e due incroci vicini si bloccavano a vicenda per sempre). Si contano le auto nel tratto nella stessa direzione e chi
+// ha già il permesso verso la stessa uscita; se non c'è posto si aspetta sulla linea, senza occupare l'incrocio.
+function linkRoom(v, a, k, dOut) {
+  const keys = new Map(); let len = 0;
+  for (let m = k; m < v.tiles.length && len < 6; m++) {
+    const t = v.tiles[m]; if (t[2] || junctionAt(t[0], t[1])) break;
+    const q = v.tiles[m - 1], d = DIRS.findIndex(D => D.dx === t[0] - q[0] && D.dy === t[1] - q[1]);
+    if (d !== dOut && len > 0) { keys.set(tileKeyOf(t), d); len++; break; }   // il percorso gira (verso casa): basta così
+    keys.set(tileKeyOf(t), d); len++;
+  }
+  if (k + len >= v.tiles.length) return true;              // si arriva a destinazione nel tratto
+  const lanes = laneCount(game.map[v.tiles[k][1]][v.tiles[k][0]].path);
+  let occ = 2 * halfLen(v) + 0.12;
+  const seen = new Set();
+  for (const key of keys.keys()) {
+    const x = key % game.size, y = (key - x) / game.size;
+    for (const o of nearVehicles(x + 0.5, y + 0.5)) {
+      if (o === v || seen.has(o) || o.kind === 'ship' || o.kind === 'ped' || !o.sp || o.sp.layer) continue;
+      if (Math.floor(o.sp.mx) !== x || Math.floor(o.sp.my) !== y || vehicleDir(o) !== keys.get(key)) continue;
+      seen.add(o); occ += 2 * halfLen(o) + 0.12;
+    }
+  }
+  for (const h of a.J.holders) if (h !== v && !seen.has(h) && (h.jOut ?? h.jDir) === dOut) occ += 2 * halfLen(h) + 0.12;
+  return occ <= len * lanes + 0.05;
 }
 // i tile dell'incrocio che il veicolo attraversa sono liberi da auto ferme (non si entra per restare bloccati in mezzo)
 function boxClear(v, a) {
@@ -229,16 +257,35 @@ function moveOut(v, a) {
   return a.out;
 }
 function turnOf(i, o) { return o === i ? 'straight' : o === (i + 1) % 4 ? 'right' : 'left'; }
+// Conflitti dalla geometria vera (01/12: prima una tabella a regole, ma chi girava a destra e chi girava a sinistra
+// dall'altra strada passavano dallo stesso punto e si scontravano di muso): il percorso di ogni manovra dentro il tile
+// (come routePoints: bordo d'entrata, punto di mezzo, bordo d'uscita, corsia a destra di 0.18) e due manovre si tagliano
+// se i percorsi passano a meno di MOVE_GAP
+const MOVE_GAP = 0.28;
+function movePath(i, o) {
+  const right = d => [-DIRS[d].dy, DIRS[d].dx], from = (i + 2) % 4, ri = right(i), ro = right(o), off = 0.18;
+  const A = [MID_UV[from][0] + ri[0] * off, MID_UV[from][1] + ri[1] * off], B = [MID_UV[o][0] + ro[0] * off, MID_UV[o][1] + ro[1] * off];
+  const M = i % 2 !== o % 2 ? turnMid(i, o, off, off) : [0.5 + (ri[0] + ro[0]) / 2 * off, 0.5 + (ri[1] + ro[1]) / 2 * off];
+  const pts = [];
+  for (let k = 0; k <= 10; k++) { const t = k / 10, a = t < 0.5 ? A : M, b = t < 0.5 ? M : B, f = t < 0.5 ? t * 2 : t * 2 - 1; pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+  return pts;
+}
+let MOVE_CONF = null;
 function movesConflict(i1, o1, i2, o2) {
   if (i1 === i2) return false;            // stessa corsia: si va in fila
   if (o1 === o2) return true;             // si entra nella stessa strada
-  const t1 = turnOf(i1, o1), t2 = turnOf(i2, o2);
-  if (i2 === (i1 + 2) % 4) return t1 === 'left' || t2 === 'left';   // di fronte: dritto con dritto o a destra non si tagliano
-  if (t1 === 'right' && i2 === (i1 + 1) % 4) return false;   // giro a destra davanti a chi arriva da sinistra e non va dove vado io
-  if (t2 === 'right' && i1 === (i2 + 1) % 4) return false;
-  return true;                            // di traverso
+  if (!MOVE_CONF) {
+    MOVE_CONF = new Uint8Array(256);
+    const P = []; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) P[a * 4 + b] = movePath(a, b);
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) {
+      let m = 9; for (const p of P[x]) for (const q of P[y]) m = Math.min(m, Math.hypot(p[0] - q[0], p[1] - q[1]));
+      MOVE_CONF[x * 16 + y] = m < MOVE_GAP ? 1 : 0;
+    }
+  }
+  return MOVE_CONF[(i1 * 4 + o1) * 16 + i2 * 4 + o2] === 1;
 }
-function coming(o) { return !((o.waited || 0) > 0.5) && !(o.crash > 0); }
+// (anche chi è fermo sulla sua linea: prima contava come in arrivo e allo stop si aspettava lui, che magari aspettava a sua volta)
+function coming(o) { return !((o.waited || 0) > 0.5) && !((o.jWait || 0) > 0.5) && !(o.crash > 0); }
 function canEnter(v, a) {
   const J = a.J;
   // aspetta da troppo e l'incrocio è vuoto (nessuno dentro e nessuno con il permesso che sta entrando): passa.
