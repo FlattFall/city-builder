@@ -74,6 +74,7 @@ Supplyville (nome scelto dall'utente): gioco city builder isometrico in stile re
 - Nomi: `b.name` (scelto dal giocatore con il ✎ o clic sul titolo del pannello; `buildingName(b)`), usato nel pannello, nelle destinazioni, nei messaggi (`buildingLabel`) e salvato con l'edificio. Mentre si scrive il nome i tasti del gioco sono fermi e il pannello non si ricostruisce.
 - Settore del legno (gruppo 5 Legno): azienda forestale (`FORESTRY`, in `NATURE` con gli allevamenti: produce tronchi e legna da ardere in proporzione ai tile di bosco entro `radius`, `b.trees`; senza bosco icona materie prime mancanti; gli alberi restano), segheria (tronchi -> assi, travature, pannelli), fabbrica di mobili (assi/pannelli -> tavoli, sedie, armadi, letti, mobili da cucina), mercato dell'arredamento (vende mobili e legname; la legna da ardere va al supermercato).
 - `buildingStatus(b)`: icone noRoad/noWorkers/fewWorkers/full/noInput/empty (`drawWorkerIcons`). Casa: noRoad se non ha strada accanto o se `b.unreachable` (`checkHouseLinks` in vehicles.js: BFS dalle entrate della mappa ogni ~3 s).
+- Merce che vogliono sia un negozio sia chi la trasforma (es. farina: supermercato e panificio), dallo stesso magazzino: turno vero `b.shopTurn[g]` = 'shop'/'proc' (ultimo carico), al negozio solo se l'ultimo è andato a chi la trasforma (01/12: prima il turno durava 60 s e con la farina prodotta piano andava sempre al supermercato; la prova del panificio dello smoke-test falliva ogni tanto per questo).
 - Correzioni dopo la prova completa dell'economia (tutte le catene insieme): nei trasformatori ogni materia prima ha la sua parte del deposito input (`activeInputs`, `freeFor`: prima la lana riempiva tutta la fabbrica tessile e il cotone non entrava più); le ricette fanno a turno (`b.turn`: prima letti e cucine non si facevano mai); i magazzini hanno più furgoni (`VANS`, `b.van` = quanti in giro, `vanOut`/`vanHome`/`vansBusy`) e ne tengono uno per le richieste; `pullGoods` chiede prima quello che manca e a parità va a turno (`b.pullTurn`); `pushGoods` verso un negozio porta quello che gli manca di più. Test: "ogni merce con prezzo si vende" (catena completa con i negozi per primi e poi tutto via magazzini). Latte, farina, assi e pannelli si vendono solo se non c'è una fabbrica che li vuole (precedenza alle fabbriche).
 - Icone delle merci: `GOOD_ICONS` (`drawGoodIcon` in ui.js), usate nei pannelli.
 
@@ -272,7 +273,6 @@ Supplyville (nome scelto dall'utente): gioco city builder isometrico in stile re
 3. Voce in `TOOL_INFO` e in un gruppo di `TOOL_GROUPS` (`ui.js`), icona in `buildIcons`. Salvataggio in `save.js` se serve un nuovo campo.
 
 ## Test
-Nota: "il panificio usa la farina per pane, biscotti e torte" a volte fallisce anche senza modifiche (instabile, dipende dai tempi): rilanciare.
 `node tools/smoke-test.js` (serve `playwright`; `SHOTS=cartella` per gli screenshot). Nei test `newGame` è avvolta da `unlockAll()` (i test vecchi usano tutti gli strumenti); i progressi si provano con la vera `__newGame`. Copre menu, grandezze, picking, strade, rampe, rotonde, binari, campi, edifici 2x2, demolizione, salvataggi e barra.
 
 ## Da fare / idee

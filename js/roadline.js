@@ -31,18 +31,24 @@ function planRoadLine(tool, a, b) {
   const convert = !!(netOf(pathAt(a.x, a.y)) === 'road' && P.net === 'road');
   let fix = [];
   if (P.pair) {   // viale e autostrada a carreggiate: si attaccano a quelli che ci sono già (dritti o in curva)
-    const d0 = d;
+    const d0 = d, a0 = { x: a.x, y: a.y }, n0 = n;
     if (!n) d = pairClickDir(tool, a, d);
-    const sn = pairSnapLine(tool, a, b, d, n);
-    // l'aggancio vale solo se il tile cliccato resta nella strada nuova (segnalazione dell'utente del 01/12:
-    // a volte il viale o l'autostrada si costruiva sul tile accanto a quello cliccato)
-    const L = DIRS[(d + 3) % 4], F = DIRS[d];
-    let keep = !!pairTileOf(tool, a.x, a.y) || sn.fix.some(f => f.x === a.x && f.y === a.y);   // clic su un pezzo che c'è già: si continua quello
-    for (let i = 0; i <= sn.n && !keep; i++) for (const o of [0, 1]) {
-      if (sn.a.x + F.dx * i + L.dx * o === a.x && sn.a.y + F.dy * i + L.dy * o === a.y) keep = true;
-    }
-    if (keep) { a = sn.a; n = sn.n; fix = sn.fix; }
-    else if (!n) d = d0;
+    const F = DIRS[d], L = DIRS[(d + 3) % 4];
+    const b0 = { x: a0.x + F.dx * n0, y: a0.y + F.dy * n0 };
+    // il tile q fa parte della strada (le due file da s lunghe n, o i tile sistemati dell'angolo) o c'è già quel pezzo?
+    const covers = (sn, q) => !!pairTileOf(tool, q.x, q.y) || sn.fix.some(f => f.x === q.x && f.y === q.y) ||
+      [0, 1].some(o => { const k = (q.x - sn.a.x - L.dx * o) * F.dx + (q.y - sn.a.y - L.dy * o) * F.dy;
+        return k >= 0 && k <= sn.n && sn.a.x + F.dx * k + L.dx * o === q.x && sn.a.y + F.dy * k + L.dy * o === q.y; });
+    // l'aggancio vale solo se il tile dove si preme e quello dove si lascia restano nella strada nuova (segnalazione
+    // dell'utente del 01/12: a volte il viale o l'autostrada si costruiva sul tile accanto); prima con l'aggancio ai due
+    // capi, poi solo all'inizio, altrimenti dove si è cliccato
+    const tries = [pairSnapLine(tool, a0, b, d, n0)];
+    const st = pairSnap(tool, a0, d);
+    if (st) { const len = (b0.x - st.s.x) * F.dx + (b0.y - st.s.y) * F.dy; tries.push({ a: st.s, n: Math.max(0, len), fix: st.fix.slice() }); }
+    tries.push({ a: a0, n: n0, fix: [] });
+    const pick = tries.find(sn => covers(sn, a0) && covers(sn, b0)) || tries[tries.length - 1];
+    a = pick.a; n = pick.n; fix = pick.fix;
+    if (pick === tries[tries.length - 1] && !n0) d = d0;
   }
   const rowsDef = [{ off: [0, 0], dir: d }];
   if (P.pair) { const L = (d + 3) % 4; rowsDef.push({ off: [DIRS[L].dx, DIRS[L].dy], dir: (d + 2) % 4 }); }

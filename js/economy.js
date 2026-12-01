@@ -158,6 +158,9 @@ function sendGoods(from, to, g, q, extra) {
   for (const [g2, q2] of Object.entries(extra || {})) if (q2 > 0 && g2 !== g) cargo[g2] = q2;
   to.expect = to.expect || {};
   for (const [g2, q2] of Object.entries(cargo)) { addTo(from.store, g2, -q2); addTo(to.expect, g2, q2); }
+  // turno negozio / trasformatore per la stessa merce (pushGoods): al negozio = tocca all'altro, all'altro = di nuovo libero
+  from.shopTurn = from.shopTurn || {};
+  for (const g2 of Object.keys(cargo)) { if (SHOPS[to.kind]) from.shopTurn[g2] = 'shop'; else if (isProcessor(to)) from.shopTurn[g2] = 'proc'; }   // a chi è toccato l'ultimo carico
   const total = sumOf(cargo);
   from.status = TR('Furgone in viaggio verso {b}', { b: buildingLabel(to) });
   const fid = from.id, tid = to.id, stripe = VAN_STRIPES[from.kind === 'livestock' ? from.animal : from.kind];
@@ -259,6 +262,12 @@ function pushGoods(b) {
     let best = null, bq = 0, bs = -Infinity;
     for (const [g, q] of Object.entries(b.store)) {
       if (q <= 0 || roomFor(to, g) <= 0) continue;
+      // una merce che vogliono sia un negozio sia un trasformatore tra le destinazioni (es. la farina: supermercato e
+      // panificio) si alterna: prima andava tutta al supermercato, che stava prima nella lista, e il panificio restava senza.
+      // A turno: prima chi la trasforma, poi il negozio, poi di nuovo chi la trasforma (prima il turno valeva solo un
+      // minuto: con la farina prodotta piano andava sempre al supermercato e il panificio restava senza)
+      if (SHOPS[to.kind] && !splitOf(b, g) && (b.shopTurn || {})[g] !== 'proc' &&
+        b.dests.some(id => { const p = game.buildings.get(id); return p && p !== to && isProcessor(p) && p.workers && usesInput(p, g) && roomFor(p, g) >= VAN_MIN_LOAD; })) continue;
       const t = splitTarget(b, g, w => !loop(w) && w.workers && roomFor(w, g) > 0);
       if (t !== null && t !== to.id) continue;   // questa merce ha la sua distribuzione: adesso tocca a un'altra destinazione
       const score = SHOPS[to.kind] ? -((to.store[g] || 0) + ((to.expect || {})[g] || 0)) * 1000 + q : q;
