@@ -366,6 +366,10 @@ function moveVehicle(v, dt) {
 // Distanza di sicurezza: un veicolo si ferma se ha un altro veicolo subito davanti nella
 // stessa corsia (stessa direzione). Se resta fermo troppo a lungo riparte comunque,
 // così una rotonda piena non si blocca per sempre.
+// chi ha già il permesso di attraversare un incrocio non si ferma per chi aspetta sulla linea dello stesso incrocio
+// (quello sta fuori e aspetta proprio lui): prima si aspettavano a vicenda, dopo 24 s entravano tutti e l'incrocio
+// si bloccava per sempre anche in una città piccola (segnalazione dell'utente del 01/12)
+function waitsForMe(v, o) { return !!v.jGrant && (o.jWait || 0) > 0 && !o.jGrant && o._ap && o._ap.J.id === v.jGrant; }
 function blockedAhead(v) {
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -384,6 +388,7 @@ function blockedAhead(v) {
       continue;
     }
     if (Math.abs(q.h - p.h) > 0.7) continue;   // uno sul ponte e uno sotto: non si danno fastidio
+    if (waitsForMe(v, o)) continue;
     const rx = q.mx - p.mx, ry = q.my - p.my;
     const ahead = rx * dx + ry * dy, side = Math.abs(-rx * dy + ry * dx);
     // distanza minima = mezza lunghezza di tutti e due + un po' di spazio (il furgone è più lungo)
@@ -400,7 +405,7 @@ function blockedAhead(v) {
       if (Math.abs(ex * dx + ey * dy) < 0.7) {   // curva vera (non un tratto dritto)
         const k = Math.min(l2, 0.3), px = b[0] + ex * k, py = b[1] + ey * k;
         for (const o of nearVehicles(px, py)) {
-          if (o === v || o.kind === 'ship') continue;
+          if (o === v || o.kind === 'ship' || waitsForMe(v, o)) continue;
           const q = vehiclePos(o);
           if (Math.abs(q.h - p.h) > 0.7) continue;
           if (Math.hypot(q.mx - px, q.my - py) < halfLen(o) + 0.12) return o;

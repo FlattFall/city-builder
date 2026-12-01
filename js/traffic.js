@@ -11,7 +11,7 @@
 //  - Vista del traffico (tasto T): città scurita e strade colorate.
 const TRAFFIC = { every: 1, alpha: 0.3, cost: 2.5, yellow: 0.3, red: 0.6 };
 const JUNC = { stopT: 0.6, look: 1.7, maxWait: 8, line: 0.14, lightMin: 7, lightMax: 18, allRed: 1, amber: 1.2, minGreen: 2, rightWait: 4 };
-const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 2, carMax: 3, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
+const TRIPS = { cycle: 260, walk: 6, waveEvery: 150, waveLen: 25, waveMul: 2, carMax: 3, carsBase: 10, carsPerRes: 0.15, maxCars: 120, backMin: 15, backMax: 50, every: 0.5 };
 
 // 0 terra, 1 strada (anche senso unico), 2 viale, 3 autostrada
 function roadClass(p) { return p === 'dirt' ? 0 : p === 'avenue' ? 2 : p === 'highway' || p === 'motorway' ? 3 : 1; }
@@ -26,7 +26,7 @@ function vGridBuild() {
   vGrid = new Map();
   for (const v of vehicles) {
     if (!v.pts) continue;
-    const p = vehiclePos(v), k = vCell(p.mx, p.my);
+    const p = v.sp = vehiclePos(v), k = vCell(p.mx, p.my);   // v.sp = posizione in questo passo (v.pos è quella del disegno: con la velocità 2x/5x era vecchia)
     let l = vGrid.get(k); if (!l) vGrid.set(k, l = []);
     l.push(v);
   }
@@ -176,6 +176,9 @@ function trafficPrepare(dt) {
     }
   }
   for (const J of jd.list) for (const h of J.holders) if (h._in !== J && !(h._ap && h._ap.J === J) || !vehicles.includes(h)) { J.holders.delete(h); if (h.jGrant === J.id) h.jGrant = 0; }
+    // ha il permesso ma è fermo PRIMA dell'incrocio (in coda dietro a qualcuno): lo restituisce, così non blocca chi
+    // attraversa; lo richiederà alla linea (prima tenevano fermo l'incrocio e si formava l'ingorgo a griglia)
+    else if (h._in !== J && (h.waited || 0) > 2) { J.holders.delete(h); if (h.jGrant === J.id) h.jGrant = 0; }
   updateLights(jd, dt);
   trafficTick(dt);
   tripsTick(dt);
@@ -190,9 +193,12 @@ function exitFree(v, a) {
   const p = k > 0 ? v.tiles[k - 1] : e, dOut = DIRS.findIndex(D => D.dx === e[0] - p[0] && D.dy === e[1] - p[1]);
   let n = 0;
   for (const o of nearVehicles(e[0] + 0.5, e[1] + 0.5)) {
-    if (o === v || o.kind === 'ship' || !o.pos) continue;
-    if (Math.floor(o.pos.mx) !== e[0] || Math.floor(o.pos.my) !== e[1] || o.pos.layer) continue;
-    if ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3) if (vehicleDir(o) === dOut) n++;
+    if (o === v || o.kind === 'ship' || !o.sp) continue;
+    if (Math.floor(o.sp.mx) !== e[0] || Math.floor(o.sp.my) !== e[1] || o.sp.layer) continue;
+    if (vehicleDir(o) !== dOut) continue;
+    if ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3) n++;
+    // c'è spazio dopo l'incrocio? chi è ancora all'inizio del tile d'uscita occupa il posto (si resterebbe in mezzo)
+    else { const into = DIRS[dOut].dx ? (DIRS[dOut].dx > 0 ? o.sp.mx - e[0] : e[0] + 1 - o.sp.mx) : (DIRS[dOut].dy > 0 ? o.sp.my - e[1] : e[1] + 1 - o.sp.my); if (into < 0.35 && laneCount(game.map[e[1]][e[0]].path) < 2) n++; }
   }
   return n < laneCount(game.map[e[1]][e[0]].path);
 }
@@ -201,8 +207,8 @@ function boxClear(v, a) {
   for (let k = a.i + 1; k < v.tiles.length && !v.tiles[k][2] && a.J.tiles.has(tileKeyOf(v.tiles[k])); k++) {
     const e = v.tiles[k];
     for (const o of nearVehicles(e[0] + 0.5, e[1] + 0.5)) {
-      if (o === v || o.kind === 'ship' || !o.pos || o.pos.layer) continue;
-      if (Math.floor(o.pos.mx) === e[0] && Math.floor(o.pos.my) === e[1] && ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3)) return false;
+      if (o === v || o.kind === 'ship' || !o.sp || o.sp.layer) continue;
+      if (Math.floor(o.sp.mx) === e[0] && Math.floor(o.sp.my) === e[1] && ((o.waited || 0) > 0.3 || (o.jWait || 0) > 0.3)) return false;
     }
   }
   return true;
@@ -235,9 +241,15 @@ function movesConflict(i1, o1, i2, o2) {
 function coming(o) { return !((o.waited || 0) > 0.5) && !(o.crash > 0); }
 function canEnter(v, a) {
   const J = a.J;
-  if ((v.jWait || 0) > JUNC.maxWait && !J.inside) return true;   // aspetta da troppo e l'incrocio è vuoto: passa
-  if ((v.jWait || 0) > JUNC.maxWait * 3) return true;   // ingorgo a griglia che non si scioglie: dopo 45 s passa comunque
-  if (!exitFree(v, a) || !boxClear(v, a)) return false;
+  // aspetta da troppo e l'incrocio è vuoto (nessuno dentro e nessuno con il permesso che sta entrando): passa.
+  // Prima bastava che nessuno fosse sul tile: chi aveva il permesso ma era ancora sulla linea non contava, ed entravano
+  // più auto dirette alla stessa uscita, che poi si bloccavano a vicenda per sempre (segnalazione dell'utente del 01/12)
+  const othersIn = [...J.holders].some(h => h !== v);
+  if ((v.jWait || 0) > JUNC.maxWait && !J.inside && !othersIn) return true;
+  // ingorgo a griglia che non si scioglie: dopo un minuto passa comunque, ma solo se chi è dentro è fermo da tanto
+  if ((v.jWait || 0) > 60 && [...J.holders].every(h => h === v || (h.waited || 0) > 20)) return true;
+  // incroci grandi: niente auto ferme sul percorso dentro; incroci di un tile: basta chi ci taglia la strada (sotto)
+  if (!exitFree(v, a) || (J.tiles.size > 1 && !boxClear(v, a))) return false;
   if (J.box) for (const h of J.holders) if (h !== v && h.jDir !== a.d) return false;   // quadrato di due viali: una direzione alla volta
   if (J.type === 'light' && !(J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2)) return false;
   const out = moveOut(v, a);
@@ -346,7 +358,9 @@ function freeTime(pts, speed) {
   return t;
 }
 function spawnCommute(from, to, home, back, people = 1) {
-  if (vehicles.length >= TRIPS.maxCars) return false;
+  // auto in giro per i viaggi in proporzione agli abitanti (prima fino a 120 anche in un paese: quando qualcosa
+  // rallentava ne partivano sempre di nuove e l'ingorgo cresceva, segnalazione dell'utente del 01/12)
+  if (vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return false;
   const starts = accessTiles(from), goals = accessTiles(to);
   if (!starts.length || !goals.length) return false;
   const route = findRoute(starts, goals);
