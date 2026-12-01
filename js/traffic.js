@@ -209,6 +209,29 @@ function boxClear(v, a) {
 }
 // chi sta davvero arrivando all'incrocio: un'auto ferma in coda vicino all'incrocio non arriva (prima chi era allo
 // stop la aspettava fino a maxWait e dietro si formava una fila enorme, segnalazione dell'utente)
+// Dove esce il veicolo dall'incrocio (senso di marcia all'uscita) e se due manovre si tagliano la strada
+// (richiesta dell'utente del 01/12: le auto aspettavano tanto per attraversare; ora si aspetta solo chi ci taglia
+// davvero: chi gira a destra si incrocia solo con chi va nella stessa strada, chi va dritto non aspetta chi arriva
+// di fronte e va dritto, chi gira a sinistra aspetta chi viene di fronte)
+function moveOut(v, a) {
+  if (a.out != null) return a.out;
+  let k = a.i + 1;
+  while (k < v.tiles.length && !v.tiles[k][2] && a.J.tiles.has(tileKeyOf(v.tiles[k]))) k++;
+  const e = v.tiles[k], p = v.tiles[k - 1];
+  a.out = e && p ? DIRS.findIndex(D => D.dx === e[0] - p[0] && D.dy === e[1] - p[1]) : a.d;
+  if (a.out < 0) a.out = a.d;
+  return a.out;
+}
+function turnOf(i, o) { return o === i ? 'straight' : o === (i + 1) % 4 ? 'right' : 'left'; }
+function movesConflict(i1, o1, i2, o2) {
+  if (i1 === i2) return false;            // stessa corsia: si va in fila
+  if (o1 === o2) return true;             // si entra nella stessa strada
+  const t1 = turnOf(i1, o1), t2 = turnOf(i2, o2);
+  if (i2 === (i1 + 2) % 4) return t1 === 'left' || t2 === 'left';   // di fronte: dritto con dritto o a destra non si tagliano
+  if (t1 === 'right' && i2 === (i1 + 1) % 4) return false;   // giro a destra davanti a chi arriva da sinistra e non va dove vado io
+  if (t2 === 'right' && i1 === (i2 + 1) % 4) return false;
+  return true;                            // di traverso
+}
 function coming(o) { return !((o.waited || 0) > 0.5) && !(o.crash > 0); }
 function canEnter(v, a) {
   const J = a.J;
@@ -216,14 +239,20 @@ function canEnter(v, a) {
   if ((v.jWait || 0) > JUNC.maxWait * 3) return true;   // ingorgo a griglia che non si scioglie: dopo 45 s passa comunque
   if (!exitFree(v, a) || !boxClear(v, a)) return false;
   if (J.box) for (const h of J.holders) if (h !== v && h.jDir !== a.d) return false;   // quadrato di due viali: una direzione alla volta
-  if (J.type === 'light') return J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2;
-  for (const h of J.holders) if (h !== v && h.jDir % 2 !== a.d % 2) return false;   // dentro c'è chi attraversa
+  if (J.type === 'light' && !(J.allRed <= 0 && !(J.amber > 0) && J.phase === a.d % 2)) return false;
+  const out = moveOut(v, a);
+  // incrocio di un tile: si aspetta solo chi ci taglia la strada; incroci più grandi (viali): un asse alla volta come prima
+  // (lì con più auto dentro insieme si bloccavano a vicenda)
+  const small = J.tiles.size === 1;
+  if (J.type === 'light' && !small) return true;
+  for (const h of J.holders) if (h !== v && (small ? movesConflict(a.d, out, h.jDir, h.jOut ?? h.jDir) : h.jDir % 2 !== a.d % 2)) return false;
+  if (J.type === 'light') return true;
   if (a.cls < J.top) {   // stop: ci si ferma, poi si passa se dalla strada più grande non arriva nessuno
     if ((v.jWait || 0) < JUNC.stopT) return false;
-    for (const o of J.app) if (o !== v && o._ap.cls > a.cls && o._ap.rem < JUNC.look && coming(o)) return false;
+    for (const o of J.app) if (o !== v && o._ap.cls > a.cls && o._ap.rem < JUNC.look && coming(o) && (!small || movesConflict(a.d, out, o._ap.d, moveOut(o, o._ap)))) return false;
   } else if (J.type === 'yield' && (v.jWait || 0) < JUNC.rightWait) {   // precedenza a chi arriva da destra
     const fromRight = (a.d + 3) % 4;
-    for (const o of J.app) if (o !== v && o._ap.d === fromRight && o._ap.rem < JUNC.look && coming(o)) return false;
+    for (const o of J.app) if (o !== v && o._ap.d === fromRight && o._ap.rem < JUNC.look && coming(o) && (!small || movesConflict(a.d, out, o._ap.d, moveOut(o, o._ap)))) return false;
   }
   return true;
 }
@@ -234,7 +263,7 @@ function junctionHold(v, dt) {
   if (v.jGrant === a.J.id) return false;
   const step = v.speed * ((v.pts[v.seg][3] || 1) + (v.pts[v.seg + 1][3] || 1)) / 2 * dt;
   if (a.rem - step > JUNC.line) return false;   // non arriva ancora alla linea
-  if (canEnter(v, a)) { v.jGrant = a.J.id; v.jDir = a.d; a.J.holders.add(v); v.jWait = 0; return false; }
+  if (canEnter(v, a)) { v.jGrant = a.J.id; v.jDir = a.d; v.jOut = moveOut(v, a); a.J.holders.add(v); v.jWait = 0; return false; }
   // si ferma proprio sulla linea
   const A = v.pts[v.seg], B = v.pts[v.seg + 1], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
   if (a.rem > JUNC.line) v.s = Math.max(v.s, len - JUNC.line);

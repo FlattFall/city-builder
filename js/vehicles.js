@@ -314,8 +314,11 @@ function checkHouseLinks() {
 }
 // Ogni tanto un'auto parte da un'entrata della strada principale verso una casa con posti liberi
 const FAMILY_SIZES = [1, 2, 2, 3, 3, 3, 4, 4];
+const ARRIVE_MAX = 8;   // auto di nuovi abitanti in strada insieme (con 20 case nuove partiva una fila senza fine)
 function spawnResident() {
   if (vehicles.length >= MAX_CARS) return;
+  let arriving = 0; for (const v of vehicles) if (v.arrival) arriving++;
+  if (arriving >= ARRIVE_MAX) return;
   checkHouseLinks();
   const houses = [...game.buildings.values()].filter(b => isHome(b) && b.residents + b.incoming < houseCap(b) && !happyBlocksArrival(b));
   if (!houses.length) return;
@@ -331,7 +334,7 @@ function spawnResident() {
     const n = Math.min(houseCap(b) - b.residents - b.incoming, FAMILY_SIZES[Math.floor(Math.random() * FAMILY_SIZES.length)]);
     b.incoming += n;
     spawnVehicle({
-      kind: 'car', target: b.id, people: n, tiles: route, pts, ptOff: 1,
+      kind: 'car', arrival: true, target: b.id, people: n, tiles: route, pts, ptOff: 1,
       speed: CAR_SPEED, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
       arrive() {
         const h = game.buildings.get(b.id);

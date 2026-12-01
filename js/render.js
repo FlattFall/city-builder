@@ -287,6 +287,21 @@ function pairDividers(x, y, t) {
   }
   return out;
 }
+// curva di una carreggiata: il lato da cui arriva la corsia se non è quello dietro (-1 = dritto o fine)
+function pairCurveFrom(x, y, t) {
+  const d = t.dir ?? 1;
+  let side = -1;
+  for (let k = 0; k < 4; k++) {
+    if (k === d) continue;
+    const nx = x + DIRS[k].dx, ny = y + DIRS[k].dy;
+    if (!inMap(nx, ny)) continue;
+    const n = game.map[ny][nx];
+    if (n.path !== t.path || n.dir !== (k + 2) % 4 || !roadLinked(x, y, k)) continue;   // il vicino entra in questo tile
+    if (k === (d + 2) % 4) return -1;   // arriva da dietro: dritto
+    side = k;
+  }
+  return side;
+}
 function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   const motor = t.path === 'motorway', d = t.dir ?? 1, L = (d + 3) % 4, R = (d + 1) % 4;
   if (detail) asphaltGrain(c, P, x || 0, y || 0, motor ? '#5a5a64' : '#666670', motor ? '#34343c' : '#54545d');
@@ -310,9 +325,14 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
     if (motor) { const a = P(...A), b = P(...B); line(c, [a[0], a[1] - 1.5], [b[0], b[1] - 1.5], '#d6d6de'); }
   }
   if (!detail || inJ) return;
-  // linea tra le due corsie
-  for (const [s0, s1] of [[-0.42, -0.2], [0.04, 0.26]]) line(c, at(s0, 0), at(s1, 0), HW_LINE);
-  if (motor && links[R]) for (const [s0, s1] of [[-0.45, -0.3], [-0.15, 0], [0.15, 0.3]]) line(c, at(s0, 0.43), at(s1, 0.43), HW_LINE);   // rampa
+  // linea tra le due corsie: nelle curve segue la curva (richiesta dell'utente del 01/12: prima restava dritta)
+  const k = icon ? -1 : pairCurveFrom(x, y, t);
+  if (k >= 0) {
+    const m1 = MID_UV[k], m2 = MID_UV[d], C = [m1[0] + m2[0] - 0.5, m1[1] + m2[1] - 0.5];
+    const arc = f => { const a = f * Math.PI / 2, co = Math.cos(a), si = Math.sin(a); return P(C[0] + (m1[0] - C[0]) * co + (m2[0] - C[0]) * si, C[1] + (m1[1] - C[1]) * co + (m2[1] - C[1]) * si); };
+    for (const [f0, f1] of [[0.06, 0.34], [0.58, 0.86]]) { let p0 = arc(f0); for (let j = 1; j <= 4; j++) { const p1 = arc(f0 + (f1 - f0) * j / 4); line(c, p0, p1, HW_LINE); p0 = p1; } }
+  } else for (const [s0, s1] of [[-0.42, -0.2], [0.04, 0.26]]) line(c, at(s0, 0), at(s1, 0), HW_LINE);
+  if (motor && links[R] && k !== R) for (const [s0, s1] of [[-0.45, -0.3], [-0.15, 0], [0.15, 0.3]]) line(c, at(s0, 0.43), at(s1, 0.43), HW_LINE);   // rampa
   // frecce prima di un incrocio
   const nx = (x || 0) + DIRS[d].dx, ny = (y || 0) + DIRS[d].dy;
   if (!icon && inMap(nx, ny) && junctionAt(nx, ny)) {

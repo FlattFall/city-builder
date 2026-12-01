@@ -31,9 +31,18 @@ function planRoadLine(tool, a, b) {
   const convert = !!(netOf(pathAt(a.x, a.y)) === 'road' && P.net === 'road');
   let fix = [];
   if (P.pair) {   // viale e autostrada a carreggiate: si attaccano a quelli che ci sono già (dritti o in curva)
+    const d0 = d;
     if (!n) d = pairClickDir(tool, a, d);
     const sn = pairSnapLine(tool, a, b, d, n);
-    a = sn.a; n = sn.n; fix = sn.fix;
+    // l'aggancio vale solo se il tile cliccato resta nella strada nuova (segnalazione dell'utente del 01/12:
+    // a volte il viale o l'autostrada si costruiva sul tile accanto a quello cliccato)
+    const L = DIRS[(d + 3) % 4], F = DIRS[d];
+    let keep = !!pairTileOf(tool, a.x, a.y) || sn.fix.some(f => f.x === a.x && f.y === a.y);   // clic su un pezzo che c'è già: si continua quello
+    for (let i = 0; i <= sn.n && !keep; i++) for (const o of [0, 1]) {
+      if (sn.a.x + F.dx * i + L.dx * o === a.x && sn.a.y + F.dy * i + L.dy * o === a.y) keep = true;
+    }
+    if (keep) { a = sn.a; n = sn.n; fix = sn.fix; }
+    else if (!n) d = d0;
   }
   const rowsDef = [{ off: [0, 0], dir: d }];
   if (P.pair) { const L = (d + 3) % 4; rowsDef.push({ off: [DIRS[L].dx, DIRS[L].dy], dir: (d + 2) % 4 }); }
