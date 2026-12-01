@@ -1106,8 +1106,11 @@ function drawCondo(c, ax, ay, base, r, variant) {
 const HG = '#9fd3e8';
 const HW = (face, list, z0, z1, w = 0.1) => winRow(face, list, z0, z1, w, HG);
 const hflat = (l, r, t) => ({ l, r, t: t || l, plain: true });
-const hFaces = (list, z0, z1, w, fv, fu) => [...HW('+v', fv || list, z0, z1, w), ...HW('-v', fv || list, z0, z1, w), ...HW('+u', fu || list, z0, z1, w), ...HW('-u', fu || list, z0, z1, w)];
+// finestre sul retro e sui fianchi (la facciata davanti '+v' ha le sue: prima si aggiungevano anche lì e sembravano doppie)
+const hFaces = (list, z0, z1, w, fv, fu) => [...HW('-v', fv || list, z0, z1, w), ...HW('+u', fu || list, z0, z1, w), ...HW('-u', fu || list, z0, z1, w)];
 const hLawn = (c, x, y, base, r, S, col) => groundPoly(c, x, y, base, r, [[0.02, 0.02], [S - 0.02, 0.02], [S - 0.02, S - 0.02], [0.02, S - 0.02]], col || '#72c05c');
+// toglie le finestre che finiscono sotto una porta (stessa faccia, si sovrappongono): prima porta e finestra erano una sopra l'altra
+const clearDoors = list => { const ds = list.filter(d => d.door); return list.filter(w => w.door || !ds.some(d => d.face === w.face && Math.min(d.b, w.b) - Math.max(d.a, w.a) > 0.005 && Math.min(d.z1, w.z1 ?? 99) - Math.max(d.z0 || 0, w.z0 || 0) > 0.5)); };
 const hWalk = (c, x, y, base, r) => { groundPoly(c, x, y, base, r, [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]], '#cfc8ba'); };
 
 // ---------- case del centro (1x1): la casa riempie il lotto, marciapiede davanti ----------
@@ -1142,8 +1145,8 @@ function townHouse3(c, x, y, base, r) { withRotSize(1, () => {   // casa stretta
   const doors = [{ face: '+v', a: 0.42, b: 0.58, z1: 8, color: '#2f3a5a' }, ...HW('+v', [0.16, 0.72], 2.5, 7.5, 0.12)];
   for (const z of [11, 19.5]) { doors.push(...HW('+v', [0.18, 0.44, 0.7], z, z + 5.5, 0.12), ...hFaces([0.22, 0.5], z, z + 5, 0.12)); doors.push({ face: '+v', a: 0.12, b: 0.88, z0: z - 1.5, z1: z - 0.6, color: iron }); }
   drawParts2(c, x, y, base, r, [
-    { box: [0.08, 0.06, 0.92, 0.82], h: 27, col: brick, roof: { rh: 8, back: '#2f3540', roof: '#454d5a', gable: '#b5583e', cross: true }, doors },
-    { box: [0.7, 0.16, 0.8, 0.26], h: 7, z: 30, col: hflat('#9c5b45', '#7d4637', '#5a3a30') },
+    { box: [0.08, 0.06, 0.92, 0.82], h: 27, col: brick, roof: { rh: 8, back: '#2f3540', roof: '#454d5a', gable: '#b5583e', cross: true }, doors,
+      chimney: { box: [0.7, 0.16, 0.8, 0.26], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') } },
   ]);
 }); }
 function townHouse4(c, x, y, base, r) { withRotSize(1, () => {   // casa elegante con il tetto a mansarda e gli abbaini
@@ -1167,9 +1170,8 @@ function midHouse1(c, x, y, base, r) {   // villetta americana
   flowerBed(c, x, y, base, r, 0.3, 1.5, 0.1, x); flowerBed(c, x, y, base, r, 1.15, 1.5, 0.1, y);
   const s = AMERICAN_STYLES[0], wall = { l: s.l, r: s.r, t: s.roof }, roof = { rh: 10, back: s.back, roof: s.roof, gable: s.l }, white = hflat('#fbfbf8', '#e2e2dc', '#ffffff');
   drawParts2(c, x, y, base, r, [
-    { box: [0.2, 0.3, 1.3, 1.12], h: 21, col: wall, roof, doors: [ { face: '+v', a: 0.68, b: 0.82, z1: 9, color: s.door },
+    { box: [0.2, 0.3, 1.3, 1.12], h: 21, col: wall, roof, chimney: { box: [1.0, 0.42, 1.08, 0.5], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') }, doors: [ { face: '+v', a: 0.68, b: 0.82, z1: 9, color: s.door },
       ...HW('+v', [0.3, 1.0], 2.5, 8, 0.16), ...HW('+v', [0.3, 0.68, 1.0], 12.5, 18, 0.16), ...hFaces([0.45, 0.8], 2.5, 8, 0.16, [0.4, 0.8, 1.1]), ...hFaces([0.45, 0.8], 12.5, 18, 0.16, [0.4, 0.8, 1.1])] },
-    { box: [1.0, 0.42, 1.08, 0.5], h: 8, z: 29, col: hflat('#9c5b45', '#7d4637', '#5a3a30') },
     { group: [ { box: [0.2, 1.12, 1.3, 1.38], h: 1.2, col: white }, { box: [0.24, 1.33, 0.28, 1.37], h: 8.5, z: 1.2, col: white }, { box: [1.22, 1.33, 1.26, 1.37], h: 8.5, z: 1.2, col: white },
       { box: [0.2, 1.12, 1.3, 1.4], h: 1.4, z: 9.7, col: hflat(s.roof, s.back) } ] },
     { box: [1.38, 0.42, 1.9, 1.1], h: 12, col: wall, roof: { rh: 6, back: s.back, roof: s.roof, gable: s.l }, doors: [ { face: '+v', a: 1.44, b: 1.84, z1: 9, color: '#f2f2ee' }, ...HW('+u', [0.6], 3, 8), ...HW('-v', [1.6], 3, 8)] },
@@ -1218,9 +1220,8 @@ function midHouse4(c, x, y, base, r) {   // cottage inglese di pietra con lo sta
   flowerStrip(c, x, y, base, r, 0.15, 1.2, 0.55, 1.32, x); flowerStrip(c, x, y, base, r, 0.15, 1.45, 0.55, 1.57, y);
   const stone = { l: '#d8d0bf', r: '#b9b09c', t: '#a59c88' }, roof = { rh: 11, back: '#3e4a3a', roof: '#566a4c', gable: '#d8d0bf' };
   drawParts2(c, x, y, base, r, [
-    { box: [0.15, 0.2, 1.25, 1.05], h: 18, col: stone, roof, doors: [ { face: '+v', a: 0.62, b: 0.78, z1: 9, color: '#7a2f2f' },
+    { box: [0.15, 0.2, 1.25, 1.05], h: 18, col: stone, roof, chimney: { box: [1.05, 0.3, 1.14, 0.39], over: 3, col: hflat('#a89c88', '#8a7f6c', '#6a6050') }, doors: [ { face: '+v', a: 0.62, b: 0.78, z1: 9, color: '#7a2f2f' },
       ...HW('+v', [0.25, 0.95], 2.5, 8, 0.15), ...HW('+v', [0.25, 0.95], 11, 16, 0.15), ...hFaces([0.4, 0.75], 2.5, 8, 0.15, [0.3, 0.9]), ...hFaces([0.4, 0.75], 11, 16, 0.15, [0.3, 0.9])] },
-    { box: [1.05, 0.3, 1.14, 0.39], h: 8, z: 29, col: hflat('#a89c88', '#8a7f6c', '#6a6050') },
     { box: [1.35, 0.3, 1.85, 0.85], h: 10, col: stone, roof: { rh: 6, back: '#3e4a3a', roof: '#566a4c', gable: '#d8d0bf' }, doors: [ ...HW('+v', [1.5], 3, 7, 0.18) ] },
     hedge(0.03, 1.94, 0.6, 1.98, 4), hedge(0.82, 1.94, 1.97, 1.98, 4), hedge(0.03, 0.05, 0.07, 1.94, 4),
     partTree(c, x, y, base, 0.2, 1.8, x + 3), bench(1.55, 1.85, true),
@@ -1239,9 +1240,9 @@ const condoPop1 = condo3((c, ax, ay, base, r) => {   // palazzo popolare: lungo,
   const laundry = ['#e94e4e', '#4e8ee9', '#f2d14a', '#ffffff'];
   for (let f = 0; f < 6; f++) { const z = 5.5 + f * 9; doors.push(...HW('+v', cols, z, z + 4.5, 0.12), ...HW('-v', cols, z, z + 4.5, 0.12), ...HW('+u', [0.45, 0.9], z, z + 4.5, 0.12), ...HW('-u', [0.45, 0.9], z, z + 4.5, 0.12));
     if (f) doors.push({ face: '+v', a: 0.25, b: 2.6, z0: z - 2.2, z1: z - 1, color: '#ddd3bd' }, { face: '+v', a: 0.4 + (f % 3) * 0.6, b: 0.6 + (f % 3) * 0.6, z0: z - 1, z1: z + 0.6, color: laundry[f % 4] }); }
-  doors.push({ face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22' }, { face: '+v', a: 0.15, b: 2.85, z0: 0, z1: 3, color: '#9a6a50' });
+  doors.push({ face: '+v', a: 0.15, b: 2.85, z0: 0, z1: 3, color: '#9a6a50' }, { face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22', door: true });
   drawParts2(c, ax, ay, base, r, [
-    { box: [0.15, 0.25, 2.85, 1.45], h: 58, col: s, doors },
+    { box: [0.15, 0.25, 2.85, 1.45], h: 58, col: s, doors: clearDoors(doors) },
     { box: [0.4, 0.5, 0.7, 0.8], h: 6, z: 58, col: hflat('#d6caa8', '#b8ab8a', '#c9bd9c') }, { box: [2.2, 0.5, 2.5, 0.8], h: 6, z: 58, col: hflat('#d6caa8', '#b8ab8a', '#c9bd9c') },
     { box: [1.3, 0.6, 1.5, 0.8], h: 9, z: 58, col: hflat('#9a9aa2', '#7a7a82', '#b0b0b8') },   // antenne/ cassone
     sandbox(2.15, 1.95, 2.5, 2.3), swingSet(c, ax, ay, base, 2.15, 2.7, 2.55),
@@ -1253,7 +1254,8 @@ const condoLux1 = condo3((c, ax, ay, base, r) => {   // torre di vetro di lusso 
   groundRect(c, ax, ay, base, [0.1, 2.1, 0.9, 2.9], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.1, 2.1, 2.9, 2.9], r, '#6fbd57');
   groundRect(c, ax, ay, base, [0.1, 0.1, 0.6, 2.0], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.4, 0.1, 2.9, 2.0], r, '#6fbd57');
   const glass = { l: '#7fb3d0', r: '#5f93b0', t: '#c8d4dc' }, frame = hflat('#e8ecef', '#c8ccd0', '#f4f6f8'), H = 120, doors = [];
-  for (let z = 7; z < H - 2; z += 8) for (const f of ['+v', '-v', '+u', '-u']) doors.push({ face: f, a: 0.85, b: 2.15, z0: z, z1: z + 0.8, color: '#eef2f5' });
+  // fasce dei piani: davanti e dietro lungo u, sui fianchi lungo v (prima erano lunghe come la facciata e sporgevano dai fianchi)
+  for (let z = 7; z < H - 2; z += 8) for (const f of ['+v', '-v', '+u', '-u']) doors.push({ face: f, a: f.endsWith('v') ? 0.85 : 0.5, b: f.endsWith('v') ? 2.15 : 1.75, z0: z, z1: z + 0.8, color: '#eef2f5' });
   doors.push({ face: '+v', a: 1.3, b: 1.7, z1: 7, color: '#3a4a5a' });
   drawParts2(c, ax, ay, base, r, [
     { box: [0.85, 0.5, 2.15, 1.75], h: H, col: glass, doors },
@@ -1272,9 +1274,9 @@ const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di ma
   const iron = '#2b2b30';
   const block = (u0, u1, col, floors) => { const H = floors * 9 + 3, d = [];
     for (let f = 0; f < floors; f++) { const z = 4.5 + f * 9; d.push(...HW('+v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('-v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('+u', [0.4, 0.75, 1.1], z, z + 5, 0.12), ...HW('-u', [0.4, 0.75, 1.1], z, z + 5, 0.12));
-      if (f) d.push({ face: '+v', a: u0 + 0.08, b: u0 + 0.5, z0: z - 1.6, z1: z - 0.8, color: iron }, { face: '+v', a: u0 + 0.08 + (f % 2) * 0.35, b: u0 + 0.12 + (f % 2) * 0.35, z0: z - 1, z1: z + 6, color: iron }); }
-    d.push({ face: '+v', a: u0 + 0.62, b: u0 + 0.76, z1: 7, color: '#3a2a20' });
-    return { box: [u0, 0.2, u1, 1.5], h: H, col, doors: d }; };
+      if (f) d.push({ face: '+v', a: u0 + 0.08, b: u0 + 0.5, z0: z - 1.6, z1: z - 0.8, color: iron }, { face: '+v', a: u0 + 0.28 + (f % 2) * 0.24, b: u0 + 0.32 + (f % 2) * 0.24, z0: z - 1, z1: z + 6, color: iron }); }   // scala tra due finestre, non sopra
+    d.push({ face: '+v', a: u0 + 0.62, b: u0 + 0.76, z1: 7, color: '#3a2a20', door: true });
+    return { box: [u0, 0.2, u1, 1.5], h: H, col, doors: clearDoors(d) }; };
   drawParts2(c, ax, ay, base, r, [
     block(0.12, 0.98, { l: '#a9533a', r: '#87412c', t: '#6e3a2c' }, 5), block(1.07, 1.93, { l: '#8f6a55', r: '#735443', t: '#5c4538' }, 6), block(2.02, 2.88, { l: '#b8664a', r: '#965238', t: '#7a4232' }, 5),
     { box: [1.3, 0.5, 1.55, 0.75], h: 8, z: 57, col: hflat('#6e5a44', '#5a4836', '#7e6a54') },
@@ -1288,7 +1290,7 @@ const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gra
   const wall = { l: '#f1efe9', r: '#d4d0c6', t: '#7fb85a' };
   const doorsOf = (n, vEnd) => { const d = []; for (let f = 0; f < n; f++) { const z = f * 9 + 2; d.push(...HW('+v', [0.3, 0.75, 1.2, 1.65, 2.1, 2.55], z, z + 5, 0.22), ...HW('-v', [0.4, 1.1, 1.8, 2.5], z, z + 5, 0.22), ...HW('+u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2), ...HW('-u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2)); } return d; };
   drawParts2(c, ax, ay, base, r, [
-    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: [...doorsOf(2, 2.2), { face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22' }] },
+    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), { face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22', door: true }]) },
     { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: doorsOf(2, 1.6) },
     { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: doorsOf(2, 1.0) },
     { box: [0.45, 1.85, 0.75, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') }, { box: [2.25, 1.85, 2.55, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') },

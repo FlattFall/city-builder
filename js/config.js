@@ -365,7 +365,8 @@ const SHOP = SHOPS.supermarket;
 // Incidenti stradali (richiesta dell'utente: un po' di difficoltà, ma di rado): ogni `every` secondi
 // c'è una probabilità `perVehicle` per ogni auto/furgone in strada (al massimo `maxChance`); i veicoli
 // coinvolti restano fermi `stop` secondi (si forma la coda) e si paga tra `costMin` e `costMax`
-const ACCIDENT = { every: 45, perVehicle: 0.006, maxChance: 0.3, stop: 12, costMin: 200, costMax: 600 };
+const ACCIDENT = { every: 90, perVehicle: 0.002, maxChance: 0.12,   // più rari (richiesta dell'utente del 01/12: con tanta gente succedevano sempre)
+  stop: 12, costMin: 200, costMax: 600 };
 const UPGRADE = { max: 3, speed: [1, 1.4, 1.8, 2.2], cost: [0.6, 1, 1.5] };
 // Il panificio vende anche al banco (richiesta dell'utente): pane, biscotti e torte che fa lui,
 // agli abitanti vicini, come un piccolo negozio (quello che avanza lo manda alle destinazioni)

@@ -524,7 +524,8 @@ function accidentTick(dt) {
   game.accidentTimer = (game.accidentTimer ?? ACCIDENT.every) - dt;
   if (game.accidentTimer > 0) return;
   game.accidentTimer = ACCIDENT.every;
-  const road = vehicles.filter(v => (v.kind === 'car' || v.kind === 'van' || v.kind === 'bus') && !(v.crash > 0) && v.seg > 0 && !vehiclePos(v).layer);
+  // solo veicoli che si muovono: chi è fermo in coda o all'incrocio non fa incidenti (segnalazione dell'utente)
+  const road = vehicles.filter(v => (v.kind === 'car' || v.kind === 'van' || v.kind === 'bus') && !(v.crash > 0) && v.seg > 0 && !((v.waited || 0) > 0) && !((v.jWait || 0) > 0) && !vehiclePos(v).layer);
   if (!road.length || Math.random() > Math.min(ACCIDENT.maxChance, road.length * ACCIDENT.perVehicle)) return;
   causeAccident(road[Math.floor(Math.random() * road.length)]);
 }

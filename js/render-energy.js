@@ -65,11 +65,30 @@ function drawPart2(c, ax, ay, base, r, p, b) {
   if (p.draw) { p.draw(b, z0); return; }   // pezzo disegnato a mano (es. un veicolo parcheggiato)
   if (p.cyl) top = cyl(c, ax, ay, z0, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(b[2] - b[0], b[3] - b[1]) / 2, p.h, p.col);
   else top = box(c, ax, ay, z0, b[0], b[1], b[2], b[3], p.h, p.col);
-  if (p.roof) gableRoof(c, ax, ay, top, b[0] - 0.04, b[1] - 0.04, b[2] + 0.04, b[3] + 0.04, p.roof.rh, Object.assign({ gableL: p.col.l }, p.roof), ((r & 1) === 1) !== !!p.roof.cross);   // cross: colmo lungo v (ali lunghe)
+  let chim = null;
+  if (p.roof) {
+    const alongV = ((r & 1) === 1) !== !!p.roof.cross;   // cross: colmo lungo v (ali lunghe)
+    const R = [b[0] - 0.04, b[1] - 0.04, b[2] + 0.04, b[3] + 0.04];
+    if (p.chimney) chim = chimneyOn(c, ax, ay, top, R, p.roof.rh, alongV, rotBox(p.chimney.box, r), p.chimney);
+    gableRoof(c, ax, ay, top, R[0], R[1], R[2], R[3], p.roof.rh, Object.assign({ gableL: p.col.l }, p.roof), alongV, chim && chim.back ? chim.draw : null);
+    if (chim && !chim.back) chim.draw();
+  }
   if (p.doors) for (const d of p.doors) drawDoor(c, ax, ay, z0, r, p.box, d);
   if (p.after) p.after(b, top);
 }
 
+// Camino su un tetto a due falde (richiesta dell'utente del 01/12: i camini erano sospesi o sbucavano davanti al colmo):
+// parte dalla superficie del tetto nel suo punto più basso e sale di `over` px sopra il colmo. Sulla falda dietro si
+// disegna tra le due falde (la falda davanti copre la base, come in drawHouse), su quella davanti dopo il tetto.
+function chimneyOn(c, ax, ay, top, R, rh, alongV, cb, opt) {
+  const [u0, v0, u1, v1] = R, mid = alongV ? (u0 + u1) / 2 : (v0 + v1) / 2, half = alongV ? (u1 - u0) / 2 : (v1 - v0) / 2;
+  const far = alongV ? Math.max(Math.abs(cb[0] - mid), Math.abs(cb[2] - mid)) : Math.max(Math.abs(cb[1] - mid), Math.abs(cb[3] - mid));
+  const zb = top + rh * Math.max(0, 1 - far / half) / STEP;   // livello della base (sul tetto)
+  const ztop = top + (rh + (opt.over ?? 3)) / STEP;
+  const center = alongV ? (cb[0] + cb[2]) / 2 : (cb[1] + cb[3]) / 2;
+  const col = opt.col || { l: '#9c5b45', r: '#7d4637', t: '#5a3a30' };
+  return { back: center < mid, draw: () => box(c, ax, ay, zb, cb[0], cb[1], cb[2], cb[3], (ztop - zb) * STEP, col) };
+}
 function smokePuff(c, x, y, k) {   // nuvolette di fumo che salgono piano
   if (!DETAIL) return;
   animSeen = true;

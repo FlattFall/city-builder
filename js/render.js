@@ -320,9 +320,23 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   if (!inJ) for (let e = 0; e < 4; e++) if (div[e]) {   // spartitraffico sul bordo verso l'altra fila
     const [A, B] = EDGE_UV[e], inw = INWARD[e], w = motor ? 0.05 : 0.08;
     const A2 = uvAt(A, inw, w), B2 = uvAt(B, inw, w);
+    c.lineJoin = 'bevel';   // angoli smussati: negli angoli stretti delle curve il contorno faceva una punta che usciva
     poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
+    c.lineJoin = 'miter';
     line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
-    if (motor) { const a = P(...A), b = P(...B); line(c, [a[0], a[1] - 1.5], [b[0], b[1] - 1.5], '#d6d6de'); }
+    if (motor) {   // riga chiara in cima al muretto: accorciata dove il muretto finisce o gira (nelle curve sporgeva, segnalazione dell'utente)
+      const cont = end => {   // il muretto continua nel tile accanto lungo lo stesso bordo?
+        const q = EDGE_UV[e][end], ax = EDGE_UV[e][1][0] - EDGE_UV[e][0][0], ay = EDGE_UV[e][1][1] - EDGE_UV[e][0][1];
+        const sx = end ? Math.sign(ax) : -Math.sign(ax), sy = end ? Math.sign(ay) : -Math.sign(ay), nx = x + sx, ny = y + sy;
+        if (icon || !inMap(nx, ny)) return !!icon;
+        const n = game.map[ny][nx];
+        return n.path === t.path && !junctionAt(nx, ny) && pairDividers(nx, ny, n)[e];
+      };
+      const k0 = cont(0) ? 0 : 0.12, k1 = cont(1) ? 1 : 0.88;
+      const lerp = f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+      const a = P(...lerp(k0)), b = P(...lerp(k1));
+      line(c, [a[0], a[1] - 1.5], [b[0], b[1] - 1.5], '#d6d6de');
+    }
   }
   if (!detail || inJ) return;
   // linea tra le due corsie: nelle curve segue la curva (richiesta dell'utente del 01/12: prima restava dritta)
