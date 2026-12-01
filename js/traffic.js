@@ -307,7 +307,8 @@ function junctionPath(v, J) {
 }
 const JUNC_LOOK = 2.6;
 function bigConflict(v, a, h, hd = h.jDir) {
-  if (hd === a.d) return false;                 // stessa entrata: si va in fila
+  // stessa entrata e stessa uscita: si va in fila (con uscite diverse, es. chi fa inversione e chi gira, si guarda il percorso)
+  if (hd === a.d && moveOut(v, a) === (h === v ? -1 : h._ap && h._ap.J === a.J ? moveOut(h, h._ap) : (h.jOut ?? h.jDir))) return false;
   const p = junctionPath(v, a.J), q = junctionPath(h, a.J), g2 = MOVE_GAP * MOVE_GAP;
   for (let i = 0; i < p.length; i += 2) for (let j = 0; j < q.length; j += 2) { const dx = p[i] - q[j], dy = p[i + 1] - q[j + 1]; if (dx * dx + dy * dy < g2) return true; }
   return false;

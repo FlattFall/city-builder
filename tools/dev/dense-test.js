@@ -14,11 +14,13 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
   await page.click('#m-new'); await page.click('#m-size-128');
   await page.waitForFunction(() => game.started);
   // SAVE=file.json: la città esatta di un giocatore (menu Carica -> Esporta) invece di quella costruita qui
+  if (process.env.CAM) await page.evaluate(c => { [window.CAMX, window.CAMY] = c.split(',').map(Number); }, process.env.CAM);
   const SAVE = process.env.SAVE ? require('fs').readFileSync(process.env.SAVE, 'utf8') : null;
   const info = SAVE ? await page.evaluate(([txt, S]) => {
     ACCIDENT.maxChance = 0; CRIME.minPop = 1e9;
     if (S) { TRIPS.cycle /= S; TRIPS.carsPerRes *= S; TRIPS.maxCars *= S; }
     localStorage.removeItem(SAVE_KEY); importSave(txt); const ok = loadGame(readSaves()[0].id); game.started = true; game.speed = 1;
+    if (window.CAMX) { const cx = CAMX, cy = CAMY; cam.zi = 3; cam.x = view.w / 2 - (cx - cy) * TW / 2 * zoomLevel(); cam.y = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * zoomLevel(); }
     return { save: ok, pop: game.population, houses: game.houses };
   }, [SAVE, STRESS]) : await page.evaluate(([S, AVE, RAND]) => {
     ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9;
