@@ -989,6 +989,25 @@ function drawClothingStore(c, ax, ay, base, r) {
 const CACHE_SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const BCACHE = new Map(), BCACHE_ANIM = new Map(), BCACHE_MAX = CACHE_SMALL ? 8e6 : 24e6;
 let bcachePx = 0;
+// Ogni fotogramma (CACHE_FRAME) le memorie non buttano quello che serve allo stesso fotogramma: se tutto quello
+// che si vede non ci sta (schermo grande e zoom vicino) il resto si disegna dal vivo invece di buttare e rifare
+// le tele a ogni fotogramma (02/12, l'utente: "va super male"; a 1920x1080 zoom 3-5 si scendeva a 3-5 fps).
+// E al massimo CACHE_MS millisecondi a fotogramma per fare tele nuove (zoom o mappa che cambia): il resto dal vivo
+// e si finisce nei fotogrammi dopo (prima uno scatto di ~300 ms a ogni cambio di zoom).
+let CACHE_FRAME = 0, cacheNewMs = 0, cacheBehind = false;
+const CACHE_MS = 10;
+function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } }
+// posto per una tela nuova di px pixel? toglie le più vecchie non usate in questo fotogramma
+function cacheRoom(map, used, max, px) {
+  let tot = used;
+  while (tot + px > max && map.size) {
+    const [k, o] = map.entries().next().value;
+    if (o.f === CACHE_FRAME) return -1;   // le più vecchie servono già a questo fotogramma: niente posto
+    map.delete(k); tot -= o.px;
+  }
+  return tot;
+}
+function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
   return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, s, FINE ? 1 : 0].join('|');
 }
@@ -1042,12 +1061,21 @@ function drawBuildingCached(c, x, y, b) {
   let e = BCACHE.get(b.id);
   if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(b.id); e = null; }
   if (!e) {
-    if (bcacheAnimated(b, x, y, base)) return false;
-    e = bcacheRender(b, x, y, s, base);
-    if (!e) return false;
-    e.sig = sig; bcachePx += e.px;
-    while (bcachePx > BCACHE_MAX && BCACHE.size) { const [k, o] = BCACHE.entries().next().value; BCACHE.delete(k); bcachePx -= o.px; }
+    if (cacheBusy()) return false;
+    const t0 = performance.now();
+    try {
+      if (bcacheAnimated(b, x, y, base)) return false;
+      const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
+      if (room < 0) return false;
+      bcachePx = room;
+      e = bcacheRender(b, x, y, s, base);
+      if (!e) return false;
+      const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
+      if (r2 < 0) return false;
+      bcachePx = r2 + e.px; e.sig = sig;
+    } finally { cacheNewMs += performance.now() - t0; }
   } else BCACHE.delete(b.id);
+  e.f = CACHE_FRAME;
   BCACHE.set(b.id, e);   // in fondo = usata da poco
   if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);   // con lo zoom intero = pixel per pixel
   return true;
@@ -1372,11 +1400,19 @@ function drawTileCached(c, x, y, detail) {
   let e = TCACHE.get(key);
   if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
   if (!e) {
+    if (cacheBusy()) return false;
     const h = cornerHeights(x, y), top = Math.max(...h);
-    const mx = t.path ? 6 : 16, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
-    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (t.path ? 10 : 46)), y1 = Math.ceil(iso(x, y, 1, 1, 0)[1] + 8);
+    // margini piccoli: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
+    const tall = t.tree || t.type === T.FOREST, mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+    let low = Math.min(...h);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
+    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
     const W = (x1 - x0) * s, H = (y1 - y0) * s;
     if (W * H > 4e6 || W <= 0 || H <= 0) return false;
+    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, W * H);
+    if (room < 0) return false;
+    tcachePx = room;
+    const t0 = performance.now();
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
     g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
@@ -1386,8 +1422,9 @@ function drawTileCached(c, x, y, detail) {
     waterSeen = ws; animSeen = as;
     e = { cv, x0, y0, w: W, h: H, px: W * H, sig };
     tcachePx += e.px;
-    while (tcachePx > TCACHE_MAX && TCACHE.size) { const [k, o] = TCACHE.entries().next().value; TCACHE.delete(k); tcachePx -= o.px; }
+    cacheNewMs += performance.now() - t0;
   } else TCACHE.delete(key);
+  e.f = CACHE_FRAME;
   TCACHE.set(key, e);
   c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
   if (game.junc && t.path !== 'rail') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
@@ -1759,6 +1796,7 @@ function ghostBuildings() {
   return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || t === 'tunnel');
 }
 function drawFrame() {
+  cacheFrameStart();
   const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
   if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
 }

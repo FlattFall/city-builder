@@ -146,8 +146,8 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
       for (let zi = 1; zi < ZOOMS.length; zi++) {
         cam.zi = zi; const z = zoomLevel(), cx = window.CAMX, cy = window.CAMY;
         cam.x = view.w / 2 - (cx - cy) * TW / 2 * z; cam.y = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * z;
-        window.BCACHE_OFF = true; drawFrame(); const a = g.getImageData(0, 0, cv.width, cv.height).data;
-        window.BCACHE_OFF = false; drawFrame(); drawFrame(); const b = g.getImageData(0, 0, cv.width, cv.height).data;
+        window.BCACHE_OFF = window.TCACHE_OFF = true; drawFrame(); const a = g.getImageData(0, 0, cv.width, cv.height).data;
+        window.BCACHE_OFF = window.TCACHE_OFF = false; drawFrame(); drawFrame(); drawFrame(); const b = g.getImageData(0, 0, cv.width, cv.height).data;
         let n = 0, big = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d) n++; if (d > 60) big++; }
         out['z' + ZOOMS[zi]] = n + '/' + big;
         if (big && zi === ZOOMS.length - 1) {   // dove sono le differenze forti: foto con i punti rossi
