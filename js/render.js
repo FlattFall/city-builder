@@ -979,7 +979,16 @@ function drawClothingStore(c, ax, ay, base, r) {
 
 // Disegna la parte di edificio di un tile: case subito, edifici grandi sul tile più avanti
 // dell'impronta (così sono già stati disegnati tutti i tile su cui poggiano)
+// Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
 function drawBuildingOn(c, x, y, b) {
+  if (!b.fire) return drawBuildingOn0(c, x, y, b);
+  const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
+  c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
+  drawBuildingOn0(c, x, y, b);
+  c.restore();
+  if (last) drawBurning(c, b);
+}
+function drawBuildingOn0(c, x, y, b) {
   const def = BUILDINGS[b.kind];
   if (b.kind === 'house') {
     const t = game.map[y][x];
@@ -997,7 +1006,7 @@ function drawBuildingOn(c, x, y, b) {
   if (b.kind === 'substation') { drawSubstation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'oilWell') { drawOilWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'gasStation') { drawGasStation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
-  if (x !== b.ax + def.w - 1 || y !== b.ay + def.h - 1) return;
+  { const D = dimsOf(b); if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return; }
   const base = game.map[b.ay][b.ax].elev;
   if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'warehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0);
@@ -1018,6 +1027,9 @@ function drawBuildingOn(c, x, y, b) {
   else if (b.kind === 'busDepot') drawBusDepot(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'fireStation') drawFireStation(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
   else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
   else if (b.kind === 'condoPop' || b.kind === 'condoLux') drawCondo3(c, b.ax, b.ay, base, b.rot || 0, b.kind, b.look);
@@ -1486,7 +1498,7 @@ function withPreview(p, draw) {
 }
 
 // Dimensioni dell'impronta dello strumento (1x1 per tutto tranne gli edifici grandi)
-function toolSize(tool) { return BUILDINGS[tool] ? BUILDINGS[tool] : { w: 1, h: 1 }; }
+function toolSize(tool) { return BUILDINGS[tool] ? dimsOf(tool, game.rotation || 0) : { w: 1, h: 1 }; }
 
 // Tile su cui disegnare il contorno: il più avanti dell'impronta (dentro la mappa)
 function hoverAnchorTile() {
@@ -1567,7 +1579,7 @@ function paintTiles(N, y0, y1, rowA, rowB, visible, foot, drawNode) {
     if (px < 0 || py < 0 || !visible(px, py)) return -1;
     const b = game.map[py][px].building;
     if (b) {   // anche le case grandi (media 2x2, condomini 3x3): prima erano escluse e si disegnavano sopra la collina davanti
-      const d = BUILDINGS[b.kind];
+      const d = dimsOf(b);
       if (d.w > 1 || d.h > 1) {
         if (game.map[y][x].building !== b) {
           const fx = b.ax + d.w - 1, fy = b.ay + d.h - 1;
@@ -1646,7 +1658,7 @@ function drawFrameInner(linePlan) {
   const ha = game.hover ? hoverAnchorTile() : null;
   const vmap = vehiclesByTile();
   const sel = game.selected && game.buildings.get(game.selected);
-  const selFront = sel ? [sel.ax + BUILDINGS[sel.kind].w - 1, sel.ay + BUILDINGS[sel.kind].h - 1] : null;
+  const selFront = sel ? [sel.ax + dimsOf(sel).w - 1, sel.ay + dimsOf(sel).h - 1] : null;
   const plan = game.bridgePlan;
   const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
@@ -1682,6 +1694,10 @@ function drawFrameInner(linePlan) {
     // azienda forestale: la zona dove prende il legno (in mano o selezionata), in verde (richiesta dell'utente)
     const po = game.tool === 'police' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'police' ? sel : null;
     if (po) { const R = POLICE.radius; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + 1 + R, y1: po.ay + 1 + R, elec: true }; }
+    // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
+    const sv = (game.tool === 'fireStation' || game.tool === 'hospital') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && (sel.kind === 'fireStation' || sel.kind === 'hospital') ? sel : null;
+    if (sv) { const R = sv.kind === 'hospital' ? HEALTH.radius : FIRE.radius, D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
     // scuole: la zona da cui arrivano gli studenti a piedi (city.js)
     const sc = SCHOOLS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && SCHOOLS[sel.kind] ? sel : null;
     if (sc) { const R = SCHOOLS[sc.kind].radius, W = BUILDINGS[sc.kind].w - 1; return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + W + R, y1: sc.ay + W + R, elec: true }; }
@@ -1781,6 +1797,7 @@ function drawFrameInner(linePlan) {
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);
   if (game.tool === 'forestry' && game.hover) drawForestPreview(ctx, game.hover);   // quanti alberi nella zona
   if (ELEC_TOOLS.includes(game.tool)) drawPowerIcons(ctx);
+  if (typeof drawFireHose === 'function') drawFireHose(ctx);   // getto d'acqua dei pompieri (services.js)
   drawWorkerIcons(ctx);
   for (const v of vehicles) if (v.crash > 0 && v.pos) drawCrash(ctx, v);   // incidenti: sopra a tutto, si devono vedere
   if (sel) drawOwnVehicles(ctx, sel);
@@ -1941,14 +1958,14 @@ function drawSelection(c, b) {
 // Icone di stato sopra le attività:
 //  persona rossa/arancione = mancano lavoratori, scatola arancione = deposito pieno,
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
-const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', noSewage: '#7a5230', theft: '#2b2b33', unhappy: '#8e5bd1' };
+const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', noSewage: '#7a5230', theft: '#2b2b33', unhappy: '#8e5bd1', fire: '#e8562a', sick: '#ffffff' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   for (const b of game.buildings.values()) {
     const st = buildingStatus(b);
     if (!st) continue;
-    const d = BUILDINGS[b.kind], e = game.map[b.ay][b.ax].elev;
-    const [x, y] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + (d.height + 10) / STEP);
+    const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
+    const [x, y] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + (BUILDINGS[b.kind].height + 10) / STEP);
     drawStatusIcon(c, st, x, y);
   }
 }
@@ -1999,6 +2016,11 @@ function drawStatusIcon(c, st, x, y) {
       c.lineWidth = 1.2; c.beginPath(); c.arc(x, y + 3.6, 2.6, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
     } else if (st === 'empty') {
       for (const dy of [-3, 0, 3]) c.fillRect(x - 3.5, y + dy, 7, 1);    // scaffale vuoto
+    } else if (st === 'fire') {                                       // fiamma gialla
+      c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(x, y - 4.6); c.quadraticCurveTo(x + 4, y, x + 2, y + 3.6); c.lineTo(x - 2, y + 3.6); c.quadraticCurveTo(x - 4, y, x, y - 4.6); c.fill();
+      c.fillStyle = '#fff4c0'; c.beginPath(); c.moveTo(x, y - 0.5); c.quadraticCurveTo(x + 1.8, y + 2, x + 0.8, y + 3.6); c.lineTo(x - 0.8, y + 3.6); c.quadraticCurveTo(x - 1.8, y + 2, x, y - 0.5); c.fill();
+    } else if (st === 'sick') {                                       // croce rossa su bianco
+      c.fillStyle = '#e03a3a'; c.fillRect(x - 1.2, y - 4, 2.4, 8); c.fillRect(x - 4, y - 1.2, 8, 2.4);
     }
 }
 

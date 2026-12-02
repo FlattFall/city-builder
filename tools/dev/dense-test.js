@@ -17,13 +17,13 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
   if (process.env.CAM) await page.evaluate(c => { [window.CAMX, window.CAMY] = c.split(',').map(Number); }, process.env.CAM);
   const SAVE = process.env.SAVE ? require('fs').readFileSync(process.env.SAVE, 'utf8') : null;
   const info = SAVE ? await page.evaluate(([txt, S]) => {
-    ACCIDENT.maxChance = 0; CRIME.minPop = 1e9;
+    ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     if (S) { TRIPS.cycle /= S; TRIPS.carsPerRes *= S; TRIPS.maxCars *= S; }
     localStorage.removeItem(SAVE_KEY); importSave(txt); const ok = loadGame(readSaves()[0].id); game.started = true; game.speed = 1;
     if (window.CAMX) { const cx = CAMX, cy = CAMY; cam.zi = 3; cam.x = view.w / 2 - (cx - cy) * TW / 2 * zoomLevel(); cam.y = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * zoomLevel(); }
     return { save: ok, pop: game.population, houses: game.houses };
   }, [SAVE, STRESS]) : await page.evaluate(([S, AVE, RAND]) => {
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9;
+    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     if (S) { TRIPS.cycle /= S; TRIPS.carsPerRes *= S; TRIPS.maxCars *= S; }
     happyBlocksArrival = () => false; HAPPY.leave = -1e9;   // nella prova la gente arriva sempre e non se ne va (manca acqua, corrente...)
     let spot = null, N = game.size;

@@ -122,6 +122,7 @@ function houseHappiness(h, ctx) {
   if (park) why.parks = park;
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
+  if (ctx.svc) servicesHappy(h, why, ctx.svc);   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
   h.happyWhy = why;
@@ -163,6 +164,7 @@ function updateHappiness() {
     noisy: all.filter(isNoisy),
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
     parks: all.filter(b => PARKS[b.kind]),
+    svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
   };
   let sum = 0, n = 0;
   for (const h of all) if (isHome(h)) {
@@ -260,6 +262,7 @@ let happyTimer = 0;
 function cityUpdate(dt) {
   if ((happyTimer -= dt) <= 0) { happyTimer = HAPPY.every; updateHappiness(); }
   crimeTick(dt);
+  if (typeof servicesTick === 'function') servicesTick(dt);   // incendi, ambulanze, carri funebri (services.js)
   // senza municipio le tasse tornano quelle di partenza
   if (game.taxRate != null && !townHallOf()) game.taxRate = null;
 }
@@ -446,14 +449,15 @@ function drawPolice(c, ax, ay, base, r) {
   ]);
 }
 // luci della sirena sull'auto della polizia (drawVehicle): rossa e blu che si alternano
-function drawSirenLights(c, v, mx, my, h, f, sd) {
+function drawSirenLights(c, v, mx, my, h, f, sd, col2) {   // col2: seconda luce (pompieri tutte e due rosse)
   if (!DETAIL) return;
   animSeen = true;
   const on = v.calm ? -1 : Math.floor(animT * 6) % 2;
-  for (const [w, col] of [[-0.05, on === 0 ? '#ff4d4d' : '#6a2a2a'], [0.05, on === 1 ? '#4d7dff' : '#2a3d70']]) {
+  for (const [w, col] of [[-0.05, on === 0 ? '#ff4d4d' : '#6a2a2a'], [0.05, on === 1 ? (col2 || '#4d7dff') : col2 === '#ff4d4d' ? '#6a2a2a' : '#2a3d70']]) {
     const p = iso(0, 0, mx + sd[0] * w, my + sd[1] * w, h + 8 / STEP);
-    c.fillStyle = v.calm ? (w < 0 ? '#c94040' : '#3f6fd9') : col; c.fillRect(p[0] - 0.8, p[1] - 0.6, 1.6, 1.2);
-    if (!v.calm && ((w < 0 && on === 0) || (w > 0 && on === 1))) { c.fillStyle = w < 0 ? 'rgba(255,80,80,0.35)' : 'rgba(80,130,255,0.35)'; c.beginPath(); c.arc(p[0], p[1], 3.2, 0, Math.PI * 2); c.fill(); }
+    const red2 = col2 === '#ff4d4d';
+    c.fillStyle = v.calm ? (w < 0 || red2 ? '#c94040' : '#3f6fd9') : col; c.fillRect(p[0] - 0.8, p[1] - 0.6, 1.6, 1.2);
+    if (!v.calm && ((w < 0 && on === 0) || (w > 0 && on === 1))) { c.fillStyle = w < 0 || red2 ? 'rgba(255,80,80,0.35)' : 'rgba(80,130,255,0.35)'; c.beginPath(); c.arc(p[0], p[1], 3.2, 0, Math.PI * 2); c.fill(); }
   }
 }
 

@@ -98,7 +98,7 @@ function destChoices(b) {
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
 const STATUS_TITLE = { noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
-  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti' };
+  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male' };
 const statusIconUrl = {};
 function statusIcon(st) {
   if (!statusIconUrl[st]) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.scale(2, 2); drawStatusIcon(x, st, 8, 8); statusIconUrl[st] = c.toDataURL(); }
@@ -118,6 +118,8 @@ function statusHelp(b, st) {
     return TR('Mancano materie prime: mandale qui da una fattoria o mettile in un magazzino.');
   }
   if (st === 'empty') return TR('Scaffali vuoti: mandagli merce o mettila in un magazzino.');
+  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
+  if (st === 'sick') return b.sick && b.sick.amb ? TR("Qualcuno sta male: l'ambulanza sta arrivando.") : TR("Qualcuno sta male e nessuna ambulanza arriva: costruisci un ospedale entro {n} tile, altrimenti muore.", { n: HEALTH.radius });
   if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.radius });
   if (st === 'unhappy') {
     const why = b.happyWhy || {};
@@ -496,6 +498,7 @@ function renderPanel() {
   }
   if (b.kind === 'townHall') townHallSection(box, b);
   if (b.kind === 'police') policeSection(box, b);
+  if (b.kind === 'fireStation' || b.kind === 'hospital' || b.kind === 'cemetery') servicesSection(box, b);
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
 

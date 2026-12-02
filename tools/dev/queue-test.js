@@ -10,7 +10,7 @@ const path = require('path'); const { chromium } = require('playwright');
   if (process.env.VARIED === '1') await page.evaluate(() => { window.__varied = true; });
   const r = await page.evaluate(([KIND, SECS, COUNT]) => {
     game.started = true; document.getElementById("menu").hidden = true; menuIsOpen = () => false;
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9;
+    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     let spot = null, N;
     for (let seed = 1; seed <= 40 && !spot; seed++) {
       newGame(seed, 128); game.started = true; unlockAll(); game.money = 1e8; N = game.size;

@@ -356,7 +356,7 @@ function canEnter(v, a) {
 // true = il veicolo resta fermo alla linea dell'incrocio (simUpdate non lo muove)
 function junctionHold(v, dt) {
   const a = v._ap;
-  if (!a || v.kind === 'police' || v.kind === 'ship') return false;
+  if (!a || v.kind === 'police' || v.kind === 'ship' || ((v.kind === 'fire' || v.kind === 'ambulance') && !v.calm)) return false;   // con la sirena si passa
   if (v.jGrant === a.J.id) return false;
   const step = v.speed * ((v.pts[v.seg][3] || 1) + (v.pts[v.seg + 1][3] || 1)) / 2 * dt;
   if (a.rem - step > JUNC.line) return false;   // non arriva ancora alla linea

@@ -52,6 +52,9 @@ const TOOL_INFO = {
   busStop: { label: 'Fermata del bus', cost: BUILDINGS.busStop.cost, desc: 'Accanto a una strada. Chi abita entro ' + BUS.walk + ' tile va col bus a lavorare nelle attività vicine a un\'altra fermata dello stesso deposito, anche lontane. Le attività servite lavorano il ' + Math.round(BUS.boost * 100) + '% più in fretta.' },
   townHall: { label: 'Municipio (2x2)', cost: BUILDINGS.townHall.cost, desc: 'Uno per città. Da qui regoli le tasse e vedi quanto è felice la gente. 4 impiegati.' },
   police: { label: 'Stazione di polizia (2x2)', cost: BUILDINGS.police.cost, desc: 'Protegge le case e i negozi entro 16 tile: meno furti, i ladri vengono arrestati e la gente è più felice. 4 agenti.' },
+  fireStation: { label: 'Vigili del fuoco (2x2)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne. Senza pompieri il fuoco continua e passa agli edifici accanto. 4 pompieri.' },
+  hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
+  cemetery: { label: 'Cimitero (3x4)', cost: BUILDINGS.cemetery.cost, desc: 'Quando qualcuno muore il carro funebre lo porta qui (' + CEMETERY.cap + ' posti). Una città grande senza cimitero è meno felice. 2 custodi.' },
   school: { label: 'Scuola elementare (2x2)', cost: BUILDINGS.school.cost, desc: 'I bambini delle case entro 10 tile (o vicine a una fermata dello stesso bus) vanno a scuola: famiglie più felici. 80 posti, 3 maestri.' },
   highSchool: { label: 'Scuola superiore (2x2)', cost: BUILDINGS.highSchool.cost, desc: 'I ragazzi delle case entro 14 tile (o con il bus) studiano qui: famiglie più felici. 150 posti, 5 professori.' },
   garden: { label: 'Giardino (1x1)', cost: BUILDINGS.garden.cost, desc: 'Un angolo verde con un albero, le aiuole e una panchina: le case entro 4 tile sono più felici (+4). Niente lavoratori né strada.' },
@@ -70,7 +73,7 @@ const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: tre scelte (piccola, media, condominio); l'aspetto si cambia con V (`cycleLook`), il condominio passa anche da popolare a lusso
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'townHall', 'police', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot'] },
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot'] },
   { key: '4', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },   // gruppo a parte (richiesta dell'utente del 30/11)
   { key: '5', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
@@ -391,6 +394,9 @@ function buildIcons() {
   ICONS.busDepot = bigIcon(c => drawBusDepot(c, 0, 0, 0, 0), '#9a9a92');
   ICONS.townHall = bigIcon(c => drawTownHall(c, 0, 0, 0, 0), '#b8b4a8');
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');
+  ICONS.fireStation = bigIcon(c => drawFireStation(c, 0, 0, 0, 0), '#8d8f94');
+  ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
+  ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
   ICONS.school = bigIcon(c => drawSchool(c, 0, 0, 0, 0), '#e0b84a');
   ICONS.highSchool = bigIcon(c => drawHighSchool(c, 0, 0, 0, 0), '#8fa3b8');
   ICONS.garden = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawGarden(c, 0, 0, 0, 0); }, 1.1);

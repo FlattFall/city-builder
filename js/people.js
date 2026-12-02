@@ -28,7 +28,7 @@ function pedWalkable(x, y) {
 // tile di strada su un lato dell'edificio (con il tile dell'edificio da cui si esce)
 function pedDoors(b) {
   const out = [];
-  for (const p of footprint(b.kind, b.ax, b.ay)) for (let d = 0; d < 4; d++) {
+  for (const p of footprint(b.kind, b.ax, b.ay, b.rot)) for (let d = 0; d < 4; d++) {
     const nx = p.x + DIRS[d].dx, ny = p.y + DIRS[d].dy;
     if (pedWalkable(nx, ny) && game.map[ny][nx].building !== b) out.push({ x: nx, y: ny, bx: p.x, by: p.y, d });
   }

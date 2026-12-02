@@ -27,7 +27,7 @@ function check(cond, msg) {
   // i test più vecchi provano tutti gli strumenti: le mappe nuove hanno tutto sbloccato
   // (i progressi si provano alla fine con la newGame vera, __newGame)
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
+    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
     window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });
   await page.screenshot({ path: SHOTS + '/1-start.png' });
 
@@ -1413,7 +1413,7 @@ function check(cond, msg) {
   // aspetta che il gioco sia partito (con 300 ms fissi a volte non lo era ancora: il caricamento dura ~250 ms)
   await page.waitForFunction(() => typeof LANG !== 'undefined' && LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa', null, { timeout: 4000 }).catch(() => {});
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
+    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
   const kept = await page.evaluate(() => LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa');
   await page.evaluate(() => setLanguage('it'));
   const back = await page.evaluate(() => GOODS.wheat.name === 'Grano' && TOOL_GROUPS[1].label === 'Strade' && document.getElementById('m-new').textContent === 'Nuova mappa');
@@ -2017,7 +2017,7 @@ function check(cond, msg) {
     p.workers = 4; const near = game.map[y - 1][x + 14].building; commitTheft(near, policeFor(near) || p);
     for (let i = 0; i < 1200; i++) { p.workers = 4; simUpdate(0.1); if (vehicles.some(v => v.kind === 'police')) car = true; }
     r.caught = cityState().caught > c0 && car;
-    CRIME.every = cev; CRIME.perResident = cpr; CRIME.minPop = 1e9;
+    CRIME.every = cev; CRIME.perResident = cpr; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     r.h0 = h0;
     return r;
   });

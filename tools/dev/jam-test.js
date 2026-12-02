@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await page.click('#m-new'); await page.click('#m-size-128');
   await page.waitForFunction(() => game.started);
   const info = await page.evaluate(() => {
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9;
+    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     unlockAll(); game.money = 1e7;
     // tile della strada principale con un'area piatta e libera a lato
     let spot = null, N = game.size;

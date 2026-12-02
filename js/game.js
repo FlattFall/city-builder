@@ -286,7 +286,7 @@ function buildingAt(x, y) { return inMap(x, y) ? game.map[y][x].building : null;
 
 // distanza (in tile) di un punto dall'impronta di un edificio
 function distToBuilding(b, x, y) {
-  const d = BUILDINGS[b.kind];
+  const d = dimsOf(b);
   const dx = Math.max(b.ax - x, 0, x - (b.ax + d.w - 1));
   const dy = Math.max(b.ay - y, 0, y - (b.ay + d.h - 1));
   return Math.max(dx, dy);
@@ -369,17 +369,25 @@ function newBuilding(kind, x, y) {
 // Gli edifici 2x2 si disegnano in un riquadro (u, v da 0 a 2); rot (0-3) lo gira di 90° alla volta.
 // Gli edifici 3x3 (università) usano un riquadro da 0 a 3: per loro ROT_SIZE = 3 (withRotSize), così
 // rotUV, rotBox, drawDoor, groundRect e drawParts2 girano attorno al centro giusto.
-let ROT_SIZE = 2;
+// Edifici rettangolari (cimitero 3x4, 02/12): riquadro W x H; girato di 90° diventa H x W (ROT_H).
+let ROT_SIZE = 2, ROT_H = null;
 function rotUV(u, v, r) {
-  const S = ROT_SIZE;
+  const W = ROT_SIZE, H = ROT_H ?? ROT_SIZE;
   switch (r & 3) {
     case 0: return [u, v];
-    case 1: return [S - v, u];
-    case 2: return [S - u, S - v];
-    default: return [v, S - u];
+    case 1: return [H - v, u];
+    case 2: return [W - u, H - v];
+    default: return [v, W - u];
   }
 }
-function withRotSize(S, fn) { const old = ROT_SIZE; ROT_SIZE = S; try { return fn(); } finally { ROT_SIZE = old; } }
+function withRotSize(S, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = S; ROT_H = null; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
+function withRotRect(W, H, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = W; ROT_H = H; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
+// Dimensioni dell'impronta di un edificio (o di uno strumento con la rotazione r): i rettangolari girati di 90° scambiano w e h
+function dimsOf(kind, r) {
+  if (typeof kind === 'object') { r = kind.rot || 0; kind = kind.kind; }
+  const d = BUILDINGS[kind];
+  return (r & 1) && d.w !== d.h ? { w: d.h, h: d.w } : { w: d.w, h: d.h };
+}
 
 // Fattoria e magazzino hanno una sola entrata: il tile dell'impronta da cui si entra e il tile
 // fuori (dove deve esserci la strada). Senza rotazione l'entrata è davanti a sinistra.
@@ -389,10 +397,10 @@ function entranceOf(b) { return entrancesOf(b)[0] || null; }
 function entrancesOf(b) {
   const def = BUILDINGS[b.kind];
   if (def.w === 1 || def.anySide) return [];   // senza entrata: va bene una strada su qualsiasi lato
-  const out = [], S = def.w;   // 3x3: entrata al centro del lato davanti
-  withRotSize(S, () => {
+  const out = [], S = def.w, H = def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
+  withRotRect(S, H, () => {
     for (const u of def.wide ? [0.5, 1.5] : S === 3 ? [1.5] : [0.5]) {
-      const inn = rotUV(u, S - 0.5, b.rot || 0), o = rotUV(u, S + 0.5, b.rot || 0);
+      const inn = rotUV(u, H - 0.5, b.rot || 0), o = rotUV(u, H + 0.5, b.rot || 0);
       const x = b.ax + Math.floor(inn[0]), y = b.ay + Math.floor(inn[1]);
       const rx = b.ax + Math.floor(o[0]), ry = b.ay + Math.floor(o[1]);
       out.push({ x, y, rx, ry, d: DIRS.findIndex(D => D.dx === rx - x && D.dy === ry - y) });
@@ -411,8 +419,8 @@ function dockTiles(b) {
   return out;
 }
 
-function footprint(kind, ax, ay) {
-  const b = BUILDINGS[kind], out = [];
+function footprint(kind, ax, ay, rot = game.rotation || 0) {
+  const b = dimsOf(kind, rot), out = [];
   for (let y = ay; y < ay + b.h; y++) for (let x = ax; x < ax + b.w; x++) out.push({ x, y });
   return out;
 }
@@ -770,7 +778,7 @@ function useTool(tool, x, y) {
 // Toglie un edificio: chi ci abitava se ne va, i campi della fattoria restano senza padrone,
 // le fattorie che portavano il cibo a un magazzino demolito non hanno più destinazione
 function removeBuilding(b) {
-  for (const p of footprint(b.kind, b.ax, b.ay)) game.map[p.y][p.x].building = null;
+  for (const p of footprint(b.kind, b.ax, b.ay, b.rot)) game.map[p.y][p.x].building = null;
   game.buildings.delete(b.id);
   if (isHome(b)) { game.houses--; game.population -= b.residents || 0; } else if (!BUILDINGS[b.kind].infra) game.industries--;
   if (typeof elecChanged === 'function') elecChanged();

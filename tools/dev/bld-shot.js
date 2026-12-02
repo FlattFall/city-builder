@@ -11,7 +11,7 @@ const [tool, name, zi = '5', variant] = process.argv.slice(2);
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   if (process.env.LOOK) await page.evaluate(l => { window.__look = l; }, +process.env.LOOK);
   await page.waitForTimeout(300);
-  await page.evaluate(() => { newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9; const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st); drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; });
+  await page.evaluate(() => { newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9; const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st); drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; });
   const shots = [];
   for (let r = 0; r < 4; r++) {
     await page.evaluate(([tool, r, zi, variant]) => {
@@ -21,16 +21,17 @@ const [tool, name, zi = '5', variant] = process.argv.slice(2);
         const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id);
         t.building = null; if (t.path) setPath(x, y, null); t.field = null; t.tree = false; t.type = T.GRASS; t.elev = 3;
       }
-      const w = BUILDINGS[tool].w;
-      for (let i = -1; i <= w; i++) { useTool('road', x0 + i, y0 - 1); useTool('road', x0 + i, y0 + w); useTool('road', x0 - 1, y0 + i); useTool('road', x0 + w, y0 + i); }
       game.rotation = r;
+      const D = dimsOf(tool, r), w = D.w, hh = D.h;   // anche rettangolari (cimitero 3x4: girato diventa 4x3)
+      for (let i = -1; i <= w; i++) { useTool('road', x0 + i, y0 - 1); useTool('road', x0 + i, y0 + hh); }
+      for (let i = -1; i <= hh; i++) { useTool('road', x0 - 1, y0 + i); useTool('road', x0 + w, y0 + i); }
       const res = useTool(tool, x0, y0);
       if (!res.ok) throw new Error('non piazzato: ' + JSON.stringify(res));
       const b = game.map[y0][x0].building; b.workers = JOBS[b.kind] || 0; if (variant != null) b.variant = +variant; if (window.__look != null) b.look = window.__look;
       vehicles.length = 0; peds.length = 0;
       cam.zi = zi; const z = zoomLevel();
-      cam.x = view.w / 2 - (x0 + w / 2 - (y0 + w / 2)) * TW / 2 * z;
-      cam.y = view.h / 2 - ((x0 + w / 2 + y0 + w / 2) * TH / 2 - 3 * STEP - 14 - (w - 2) * 8) * z;
+      cam.x = view.w / 2 - (x0 + w / 2 - (y0 + hh / 2)) * TW / 2 * z;
+      cam.y = view.h / 2 - ((x0 + w / 2 + y0 + hh / 2) * TH / 2 - 3 * STEP - 14 - (Math.max(w, hh) - 2) * 8) * z;
       game.hover = null; game.tool = 'hand'; game.selected = null;
       requestDraw(); drawFrame();
     }, [tool, r, +zi, variant]);

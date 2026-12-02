@@ -377,7 +377,7 @@ function oilUnder(kind, ax, ay) {
 
 // Personale: chi non prende lavoratori dalle case (la piattaforma) lavora sempre a pieno.
 // Con la corrente della rete elettrica si lavora più in fretta.
-function staffOf(b) { return JOBS[b.kind] ? (b.workers || 0) / JOBS[b.kind] : 1; }
+function staffOf(b) { return b.fire ? 0 : JOBS[b.kind] ? (b.workers || 0) / JOBS[b.kind] : 1; }   // in fiamme non lavora
 function canUpgrade(b) { return b.kind === 'farm' || !!natureOf(b) || isProcessor(b); }
 function upBoost(b) { return UPGRADE.speed[Math.min(UPGRADE.max, (b && b.level) || 0)]; }
 function upgradeCost(b) { const l = b.level || 0; return l >= UPGRADE.max ? 0 : Math.round(BUILDINGS[b.kind].cost * UPGRADE.cost[l] / 10) * 10; }
@@ -585,7 +585,7 @@ function buildElecNets() {
   for (const b of all) {
     b.lv = null;
     if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].water) continue;
-    const d = BUILDINGS[b.kind];
+    const d = dimsOf(b);
     for (let y = b.ay - 1; y <= b.ay + d.h && b.lv == null; y++) for (let x = b.ax - 1; x <= b.ax + d.w; x++) {
       const side = (y === b.ay - 1 || y === b.ay + d.h) !== (x === b.ax - 1 || x === b.ax + d.w);   // solo i 4 lati, non gli angoli
       if (!side || !inMap(x, y) || !cablePath(game.map[y][x])) continue;
@@ -729,6 +729,8 @@ function powerStatus(b) {
   return null;
 }
 function buildingStatus(b) {
+  if (b.fire) return 'fire';   // brucia (services.js)
+  if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
   // casa senza strada accanto o non raggiungibile dalla strada principale
   if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null);

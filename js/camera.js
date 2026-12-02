@@ -71,7 +71,7 @@ function pickTileExact(mx, my) {
   for (const p of cands.slice()) {
     const b = game.map[p.y][p.x].building;
     if (!b) continue;
-    const d = BUILDINGS[b.kind], fx = b.ax + d.w - 1, fy = b.ay + d.h - 1, k = fy * game.size + fx;
+    const d = dimsOf(b), fx = b.ax + d.w - 1, fy = b.ay + d.h - 1, k = fy * game.size + fx;
     if (!seen.has(k)) { seen.add(k); cands.push({ x: fx, y: fy }); }
   }
   cands.sort((a, b) => (b.y - a.y) || (b.x - a.x));   // dal più avanti (disegnato per ultimo)

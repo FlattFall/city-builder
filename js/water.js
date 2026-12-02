@@ -38,13 +38,13 @@ function buildWaterNets() {
   }
   for (const b of game.buildings.values()) {
     b.wnet = null;
-    const d = BUILDINGS[b.kind];
-    if (d.water || b.kind === 'pylon' || b.kind === 'pole') continue;
+    const d = dimsOf(b);
+    if (BUILDINGS[b.kind].water || b.kind === 'pylon' || b.kind === 'pole') continue;
     for (let y = b.ay - 1; y <= b.ay + d.h && b.wnet == null; y++) for (let x = b.ax - 1; x <= b.ax + d.w; x++) {
       const side = (y === b.ay - 1 || y === b.ay + d.h) !== (x === b.ax - 1 || x === b.ax + d.w);
       if (side && ok(x, y)) { b.wnet = y * N + x; break; }
     }
-    if (b.wnet == null) for (const p of footprint(b.kind, b.ax, b.ay)) if (ok(p.x, p.y)) { b.wnet = p.y * N + p.x; break; }   // tubo che passa sotto
+    if (b.wnet == null) for (const p of footprint(b.kind, b.ax, b.ay, b.rot)) if (ok(p.x, p.y)) { b.wnet = p.y * N + p.x; break; }   // tubo che passa sotto
   }
   for (const b of game.buildings.values()) if (b.wnet != null) b.wnet = find(b.wnet);
   game.water = { ver: game.elecVer || 0, timer: 2, nets: new Map(), stain: new Map() };
@@ -119,12 +119,12 @@ const SEWAGE_PIPE_U = 1.12;   // dove esce il tubo sul retro
 function sewageOutlet(b) { const p = rotUV(SEWAGE_PIPE_U, -0.55, b.rot || 0); return [b.ax + p[0], b.ay + p[1]]; }
 // un edificio ha un tubo (strada o tubo messo a mano) su un lato?
 function pipeNextTo(b) {
-  const d = BUILDINGS[b.kind];
+  const d = dimsOf(b);
   for (let y = b.ay - 1; y <= b.ay + d.h; y++) for (let x = b.ax - 1; x <= b.ax + d.w; x++) {
     const side = (y === b.ay - 1 || y === b.ay + d.h) !== (x === b.ax - 1 || x === b.ax + d.w);
     if (side && inMap(x, y) && hasPipe(game.map[y][x])) return true;
   }
-  return footprint(b.kind, b.ax, b.ay).some(p => inMap(p.x, p.y) && hasPipe(game.map[p.y][p.x]));
+  return footprint(b.kind, b.ax, b.ay, b.rot).some(p => inMap(p.x, p.y) && hasPipe(game.map[p.y][p.x]));
 }
 // Vista del sottosuolo (tasto U, richiesta dell'utente): la città si scurisce e si vedono tutti i tubi;
 // con la ruspa si tolgono i tubi messi per sbaglio (anche sotto case ed edifici)
