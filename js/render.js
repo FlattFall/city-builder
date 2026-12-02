@@ -990,7 +990,7 @@ const CACHE_SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: co
 const BCACHE = new Map(), BCACHE_ANIM = new Map(), BCACHE_MAX = CACHE_SMALL ? 8e6 : 24e6;
 let bcachePx = 0;
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1097,7 +1097,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'furnitureStore') drawFurnitureStore(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'sewage') drawSewage(c, b.ax, b.ay, base, b.rot || 0, b.flow || 0);
   else if (b.kind === 'waterPlant') drawWaterPlant(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'busDepot') drawBusDepot(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'busDepot') { if (b.small) drawBusDepot(c, b.ax, b.ay, base, b.rot || 0); else drawBusDepotBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = deposito 2x2 dei salvataggi di prima
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') drawFireStation(c, b.ax, b.ay, base, b.rot || 0);

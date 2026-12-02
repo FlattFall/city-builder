@@ -91,7 +91,7 @@ const BUILDINGS = {
   sewage:     { name: 'Scarico delle acque sporche', w: 2, h: 2, cost: 800, height: 16, group: 'water', infra: true, coast: true },   // in riva al mare: il tubo scarica dal retro
   // bus (richiesta dell'utente): portano la gente a lavorare da una fermata all'altra
   busStop:    { name: 'Fermata del bus', w: 1, h: 1, cost: 150, height: 14, group: 'bus', infra: true },
-  busDepot:   { name: 'Deposito dei bus', w: 2, h: 2, cost: 2500, height: 22, group: 'bus' },
+  busDepot:   { name: 'Deposito dei bus', w: 3, h: 4, cost: 2500, height: 40, group: 'bus' },
   // municipio (uno solo: da qui si regolano le tasse) e stazione di polizia (contro i ladri): city.js
   townHall:   { name: 'Municipio', w: 2, h: 2, cost: 6000, height: 40, group: 'city', unique: true },
   police:     { name: 'Stazione di polizia', w: 2, h: 2, cost: 4000, height: 24, group: 'city' },

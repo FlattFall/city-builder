@@ -61,7 +61,7 @@ const TOOL_INFO = {
   park: { label: 'Parco (2x2)', cost: BUILDINGS.park.cost, desc: 'Prato, stagno con le anatre, alberi e panchine: le case entro 8 tile sono più felici (+7). Niente lavoratori né strada.' },
   bigPark: { label: 'Grande parco (3x3)', cost: BUILDINGS.bigPark.cost, desc: 'Lago con l\'isolotto, gazebo, giochi per i bambini e tanti alberi: le case entro 12 tile sono più felici (+10). Niente lavoratori né strada.' },
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
-  busDepot: { label: 'Deposito dei bus (2x2)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
+  busDepot: { label: 'Deposito dei bus (3x4)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
   demolish:  { label: 'Demolisci', desc: 'Toglie edifici, strade, ponti, tunnel, campi e alberi. Trascinando toglie solo cose dello stesso tipo del primo clic. Un edificio demolito ti ridà il 75% del costo.' },
   raise:     { label: 'Alza terreno', cost: COSTS.terrain, desc: 'Alza il terreno di un livello (solo dove non ci sono strade o edifici).' },
   lower:     { label: 'Abbassa terreno', cost: COSTS.terrain, desc: "Abbassa il terreno di un livello; a quota 0 diventa acqua." },
@@ -391,7 +391,7 @@ function buildIcons() {
   ICONS.pipe = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); const m = P(0.5, 0.5); c.strokeStyle = '#4faaff'; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 0.5)); c.lineTo(...P(1, 0.5)); c.stroke(); c.fillStyle = '#4faaff'; c.beginPath(); c.arc(m[0], m[1], 2.5, 0, Math.PI * 2); c.fill(); });
   ICONS.busStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBusStop(c, 0, 0, 0, 0); }, 1.1);
   ICONS.waterPlant = bigIcon(c => drawWaterPlant(c, 0, 0, 0, 0), '#9a9a92');
-  ICONS.busDepot = bigIcon(c => drawBusDepot(c, 0, 0, 0, 0), '#9a9a92');
+  ICONS.busDepot = bigIcon(c => drawBusDepotBig(c, 0, 0, 0, 0), '#62666d', 4);
   ICONS.townHall = bigIcon(c => drawTownHall(c, 0, 0, 0, 0), '#b8b4a8');
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');
   ICONS.fireStation = bigIcon(c => drawFireStation(c, 0, 0, 0, 0), '#8d8f94');

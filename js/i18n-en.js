@@ -679,7 +679,7 @@ TOOL_TEXT.en = {
   garden: { label: 'Garden (1x1)', desc: 'A green corner with a tree, flower beds and a bench: houses within 4 tiles are happier (+4). No workers or road needed.' },
   park: { label: 'Park (2x2)', desc: 'Lawn, a pond with ducks, trees and benches: houses within 8 tiles are happier (+7). No workers or road needed.' },
   bigPark: { label: 'Large park (3x3)', desc: 'A lake with an islet, a gazebo, a playground and lots of trees: houses within 12 tiles are happier (+10). No workers or road needed.' },
-  busDepot: { label: 'Bus depot (2x2)', desc: 'Buses leave from here for every stop it reaches by road. 3 drivers.' },
+  busDepot: { label: 'Bus depot (3x4)', desc: 'Buses leave from here for every stop it reaches by road. 3 drivers.' },
   pylon: { label: 'Pylon', desc: `High voltage: connects to pylons within ${ELEC.pylonRange} tiles and to substations within ${ELEC.linkRange}. Also on water. Drag to place them in a row. On the edge of the map it buys and sells power outside.` },
   pole: { label: 'Power pole', desc: `Wooden low-voltage pole: carries road power up to ${ELEC.poleRange} tiles (from one pole to the next) and to whoever is within ${ELEC.poleReach} tiles. Drag to place them in a row.` },
   substation: { label: 'Substation', desc: `Turns high voltage into low (for houses and businesses) and back. Connects to a pylon within ${ELEC.linkRange} tiles and to low voltage: a road next to it (cables under the roads) or a power pole. No workers.` },

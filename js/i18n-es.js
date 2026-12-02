@@ -678,7 +678,7 @@ TOOL_TEXT.es = {
   garden: { label: 'Jardín (1x1)', desc: 'Un rincón verde con un árbol, parterres y un banco: las casas a menos de 4 casillas están más felices (+4). Sin trabajadores ni calle.' },
   park: { label: 'Parque (2x2)', desc: 'Césped, estanque con patos, árboles y bancos: las casas a menos de 8 casillas están más felices (+7). Sin trabajadores ni calle.' },
   bigPark: { label: 'Parque grande (3x3)', desc: 'Lago con islote, quiosco, columpios y muchos árboles: las casas a menos de 12 casillas están más felices (+10). Sin trabajadores ni calle.' },
-  busDepot: { label: 'Cochera de autobuses (2x2)', desc: 'De aquí salen los autobuses hacia todas las paradas que alcanza por calle. 3 conductores.' },
+  busDepot: { label: 'Cochera de autobuses (3x4)', desc: 'De aquí salen los autobuses hacia todas las paradas que alcanza por calle. 3 conductores.' },
   pylon: { label: 'Torre eléctrica', desc: `Alta tensión: se conecta a las torres a menos de ${ELEC.pylonRange} casillas y a las subestaciones a menos de ${ELEC.linkRange}. También sobre el agua. Arrastrando las pones en fila. En el borde del mapa compra y vende corriente afuera.` },
   pole: { label: 'Poste de luz', desc: `Poste de madera de baja tensión: lleva la corriente de las calles hasta ${ELEC.poleRange} casillas (de un poste a otro) y a quien esté a menos de ${ELEC.poleReach} casillas. Arrastrando los pones en fila.` },
   substation: { label: 'Subestación eléctrica', desc: `Transforma la alta tensión en baja (para casas y negocios) y al revés. Se conecta a una torre a menos de ${ELEC.linkRange} casillas y a la baja tensión: una calle al lado (cables bajo las calles) o un poste de luz. Sin trabajadores.` },
