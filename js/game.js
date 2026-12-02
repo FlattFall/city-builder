@@ -198,7 +198,18 @@ function neighborCornerHeight(x, y, d, k) {
 
 // Due percorsi vicini sono collegati se sono della stessa rete e il bordo in comune
 // ha la stessa altezza (stesso livello, rampa o strada piegata)
+// Durante un passo della simulazione strade e terreno non cambiano: i collegamenti chiesti mille volte dal calcolo dei
+// percorsi si ricordano (LINK_MEMO, svuotata a ogni passo da simUpdate; 02/12, era un quarto del tempo della simulazione)
+let LINK_MEMO = null;
 function roadLinked(x, y, d) {
+  if (LINK_MEMO) {
+    const k = ((y * game.size + x) << 2) | d, m = LINK_MEMO.get(k);
+    if (m !== undefined) return m;
+    const r = roadLinked0(x, y, d); LINK_MEMO.set(k, r); return r;
+  }
+  return roadLinked0(x, y, d);
+}
+function roadLinked0(x, y, d) {
   const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
   if (!sameNet(x, y, nx, ny)) return false;
   const h = cornerHeights(x, y);

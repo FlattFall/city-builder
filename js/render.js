@@ -979,9 +979,82 @@ function drawClothingStore(c, ax, ay, base, r) {
 
 // Disegna la parte di edificio di un tile: case subito, edifici grandi sul tile più avanti
 // dell'impronta (così sono già stati disegnati tutti i tile su cui poggiano)
+// ---------- Edifici già disegnati (02/12, il gioco andava a scatti) ----------
+// Un edificio fermo si disegna una volta in una tela a parte (per zoom e aspetto) e poi a ogni fotogramma si copia
+// con drawImage: prima ogni casa rifaceva centinaia di linee e poligoni (il 70% del tempo di un fotogramma).
+// L'ordine di disegno non cambia (la copia si fa nello stesso punto). Non si mettono in memoria: edifici in
+// fiamme, quelli animati (pale, pompe, fumo, fontane, anatre, luci: si scopre da solo disegnandoli due volte
+// con tempi diversi), l'anteprima e gli zoom fuori da 1-4. window.BCACHE_OFF = true per disegnare come prima.
+// memoria (in pixel: 4 byte l'uno): meno sui telefoni
+const CACHE_SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const BCACHE = new Map(), BCACHE_ANIM = new Map(), BCACHE_MAX = CACHE_SMALL ? 8e6 : 24e6;
+let bcachePx = 0;
+function bcacheSig(b, s) {
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', s, FINE ? 1 : 0].join('|');
+}
+function bcacheRender(b, x, y, s, base) {
+  const D = dimsOf(b), def = BUILDINGS[b.kind];
+  const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
+  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 140 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
+  const x0 = Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1 = Math.ceil(Math.max(...cs.map(p => p[0])) + 26);
+  const y0 = Math.floor(Math.min(...cs.map(p => p[1])) - up), y1 = Math.ceil(Math.max(...cs.map(p => p[1])) + 14);
+  const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);
+  if (W * H > 6e6) return null;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  const ws = waterSeen, as = animSeen;
+  drawBuildingOn0(g, x, y, b);
+  waterSeen = ws; animSeen = as;
+  // si taglia il vuoto intorno (meno memoria e copie più piccole)
+  const d = g.getImageData(0, 0, W, H).data;
+  let L = W, R = -1, Tp = H, B = -1;
+  for (let yy = 0; yy < H; yy++) for (let xx = 0, i = yy * W * 4 + 3; xx < W; xx++, i += 4) if (d[i]) { if (xx < L) L = xx; if (xx > R) R = xx; if (yy < Tp) Tp = yy; if (yy > B) B = yy; }
+  if (R < 0) return { cv, x0, y0, px: 1, w: 0, h: 0 };
+  L = Math.floor(L / s) * s; Tp = Math.floor(Tp / s) * s;   // a passi di s: la copia resta su pixel interi del mondo
+  const w = R - L + 1, h = B - Tp + 1, out = document.createElement('canvas');
+  out.width = w; out.height = h; out.getContext('2d').drawImage(cv, -L, -Tp);
+  return { cv: out, x0: x0 + L / s, y0: y0 + Tp / s, px: w * h, w, h };
+}
+// l'edificio cambia nel tempo? (si disegna due volte in piccolo con animT diversi e si confrontano i pixel)
+function bcacheAnimated(b, x, y, base) {
+  const k = b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0);
+  if (BCACHE_ANIM.has(k)) return BCACHE_ANIM.get(k);
+  const t = animT, as = animSeen;
+  animSeen = false; animT = 1.3; const a = bcacheRender(b, x, y, 1, base);
+  let anim = animSeen; animT = 7.9; const c2 = bcacheRender(b, x, y, 1, base); animT = t;
+  if (!anim && a && c2) {
+    const p = a.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data;
+    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+  }
+  animSeen = as;
+  BCACHE_ANIM.set(k, anim);
+  return anim;
+}
+function drawBuildingCached(c, x, y, b) {
+  if (window.BCACHE_OFF || !DETAIL || !b.id || game.buildings.get(b.id) !== b) return false;
+  const D = dimsOf(b);
+  if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;   // solo il tile dove si disegna davvero
+  const T = c.getTransform(), s = T.a;
+  if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  const base = game.map[b.ay][b.ax].elev;
+  const sig = bcacheSig(b, s) + '|' + base;
+  let e = BCACHE.get(b.id);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(b.id); e = null; }
+  if (!e) {
+    if (bcacheAnimated(b, x, y, base)) return false;
+    e = bcacheRender(b, x, y, s, base);
+    if (!e) return false;
+    e.sig = sig; bcachePx += e.px;
+    while (bcachePx > BCACHE_MAX && BCACHE.size) { const [k, o] = BCACHE.entries().next().value; BCACHE.delete(k); bcachePx -= o.px; }
+  } else BCACHE.delete(b.id);
+  BCACHE.set(b.id, e);   // in fondo = usata da poco
+  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);   // con lo zoom intero = pixel per pixel
+  return true;
+}
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
 function drawBuildingOn(c, x, y, b) {
-  if (!b.fire) return drawBuildingOn0(c, x, y, b);
+  if (!b.fire) { if (!drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
   c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
   drawBuildingOn0(c, x, y, b);
@@ -1268,6 +1341,58 @@ function mixHex(a, b, f) {   // colore tra a e b (f = 0..1), con memoria
   mixCache.set(k, v);
   return v;
 }
+// ---------- Strade già disegnate (02/12, come gli edifici) ----------
+// Un tile di strada (asfalto, marciapiedi, strisce, muri sotto) si disegna una volta in una tela e poi si copia.
+// La firma guarda i 5x5 tile intorno (collegamenti, incroci vicini, quote): se cambia qualcosa si ridisegna.
+// Semafori e stop si disegnano sempre dal vivo (cambiano colore). window.TCACHE_OFF = true per come prima.
+const TCACHE = new Map(), TCACHE_MAX = CACHE_SMALL ? 8e6 : 28e6;
+let tcachePx = 0, TILE_NOPROPS = false;
+function tileCacheSig(x, y) {
+  let s = '';
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const X = x + i, Y = y + j;
+    if (!inMap(X, Y)) { s += '#'; continue; }
+    const t = game.map[Y][X];
+    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + ',';
+  }
+  return s;
+}
+function drawTileCached(c, x, y, detail) {
+  const t = game.map[y][x];
+  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building) return false;
+  const T0 = c.getTransform(), s = T0.a;
+  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+  // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
+  let extra = '';
+  if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
+  if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return false;   // da lontano un prato è un poligono: copiarlo costa di più
+  if (typeof treeCutState === 'function' && treeCutState(x, y)) return false;   // albero che cade: animato
+  if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
+  const key = y * game.size + x, sig = tileCacheSig(x, y) + s + (FINE ? 'f' : '') + extra;
+  let e = TCACHE.get(key);
+  if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
+  if (!e) {
+    const h = cornerHeights(x, y), top = Math.max(...h);
+    const mx = t.path ? 6 : 16, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (t.path ? 10 : 46)), y1 = Math.ceil(iso(x, y, 1, 1, 0)[1] + 8);
+    const W = (x1 - x0) * s, H = (y1 - y0) * s;
+    if (W * H > 4e6 || W <= 0 || H <= 0) return false;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    const ws = waterSeen, as = animSeen;
+    TILE_NOPROPS = true;
+    try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; }
+    waterSeen = ws; animSeen = as;
+    e = { cv, x0, y0, w: W, h: H, px: W * H, sig };
+    tcachePx += e.px;
+    while (tcachePx > TCACHE_MAX && TCACHE.size) { const [k, o] = TCACHE.entries().next().value; TCACHE.delete(k); tcachePx -= o.px; }
+  } else TCACHE.delete(key);
+  TCACHE.set(key, e);
+  c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
+  if (game.junc && t.path !== 'rail') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  return true;
+}
 function drawTile(c, x, y, detail, onlyTop) {
   const t = game.map[y][x];
   const h = cornerHeights(x, y);
@@ -1337,7 +1462,7 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'avenue' || t.path === 'motorway') drawPairRoad(c, P, links, t, x, y, detail);
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
     else drawRail(c, P, links);
-    if (detail && t.path !== 'rail' && game.junc) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    if (detail && t.path !== 'rail' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     return;
   }
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
@@ -1723,7 +1848,7 @@ function drawFrameInner(linePlan) {
   };
   const drawNode = (x, y) => {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
-    drawTile(ctx, x, y, detail);
+    if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
@@ -1966,8 +2091,23 @@ function drawWorkerIcons(c) {
     if (!st) continue;
     const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
     const [x, y] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + (BUILDINGS[b.kind].height + 10) / STEP);
-    drawStatusIcon(c, st, x, y);
+    drawStatusIconCached(c, st, x, y);
   }
+}
+// icone di stato già disegnate (una tela per tipo e zoom): sopra una città grande ce ne sono centinaia
+const ICON_CACHE = new Map();
+function drawStatusIconCached(c, st, x, y) {
+  const T = c.getTransform(), s = T.a;
+  if (window.BCACHE_OFF || T.b || T.c || s !== Math.round(s) || s < 1) return drawStatusIcon(c, st, x, y);
+  const k = st + '|' + s;
+  let cv = ICON_CACHE.get(k);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = cv.height = 18 * s;
+    const g = cv.getContext('2d'); g.setTransform(s, 0, 0, s, 9 * s, 9 * s);
+    drawStatusIcon(g, st, 0, 0);
+    ICON_CACHE.set(k, cv);
+  }
+  c.drawImage(cv, x - 9, y - 9, 18, 18);
 }
 
 // Icona di stato (cerchio colorato con un simbolo) centrata in (x, y); usata anche dal manuale

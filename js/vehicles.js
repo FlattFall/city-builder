@@ -446,6 +446,10 @@ function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind
 
 function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
+  LINK_MEMO = new Map();
+  try { simUpdate0(dt); } finally { LINK_MEMO = null; }
+}
+function simUpdate0(dt) {
   dt = Math.min(dt, 0.1);
   const done = [];
   trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)

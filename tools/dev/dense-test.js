@@ -36,6 +36,7 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
         if (spot) break; }
     }
     if (!spot) return null;
+    window.CAMX = window.CAMX || spot.x + spot.dx * 13; window.CAMY = window.CAMY || spot.y + spot.dy * 13;
     const { x, y, dx, dy } = spot, at = (j, i) => [x + dx * j + (dy ? i : 0), y + dy * j + (dx ? i : 0)];
     for (let j = 1; j <= 26; j++) for (let i = -13; i <= 13; i++) { const [xx, yy] = at(j, i); Object.assign(game.map[yy][xx], { elev: game.map[y][x].elev, type: T.GRASS, tree: false }); }
     // strada dalla principale, poi vie parallele (ogni 3 tile: via, due file di case) e traverse ogni 7
@@ -112,6 +113,68 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
   }, [SECS, VANS]);
   console.log(JSON.stringify(r, null, 0));
   if (process.env.SHOT) { await page.evaluate(() => { document.querySelectorAll('body > *:not(canvas)').forEach(e => e.style.display = 'none'); drawFrame(); }); await page.screenshot({ path: process.env.SHOT }); }
+  // PERF=1: quanto costa un passo della simulazione e un fotogramma a ogni zoom, e quali funzioni pesano di più
+  if (process.env.PERF) {
+    if (process.env.SIMONLY) await page.evaluate(() => { window.SIMONLY = true; });
+    if (process.env.TOOL) await page.evaluate(t => { game.tool = t; }, process.env.TOOL);
+    if (process.env.ONLYZ) await page.evaluate(z => { window.ONLYZ = z; }, +process.env.ONLYZ);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+    const t = await page.evaluate((WARM) => {
+      const out = {}, now = () => performance.now();
+      let t0 = now(); for (let i = 0; i < 200; i++) simUpdate(0.1); out.simStep = +((now() - t0) / 200).toFixed(2);
+      if (window.SIMONLY) return out;
+      out.cars = vehicles.length; out.peds = peds.length;
+      for (let zi = 0; zi < ZOOMS.length; zi++) {
+        if (window.ONLYZ != null && zi !== window.ONLYZ) continue;
+        cam.zi = zi; const z = zoomLevel(), cx = window.CAMX, cy = window.CAMY;
+        cam.x = view.w / 2 - (cx - cy) * TW / 2 * z; cam.y = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * z;
+        drawFrame(); drawFrame();
+        if (WARM) for (let i = 0; i < 6; i++) { animT += 0.05; simUpdate(0.1); drawFrame(); }
+        const meas = () => { const ts = []; for (let i = 0; i < 25; i++) { animT += 0.05; simUpdate(0.1); const a = now(); drawFrame(); ts.push(now() - a); } ts.sort((p, q) => p - q); return +ts[12].toFixed(1); };
+        const on = meas(); window.BCACHE_OFF = window.TCACHE_OFF = true; const off = meas(); window.BCACHE_OFF = window.TCACHE_OFF = false;
+        out['z' + ZOOMS[zi]] = on + ' (prima ' + off + ')';
+      }
+      return out;
+    }, process.env.WARM !== '0');
+    const { profile } = await cdp.send('Profiler.stop');
+    // la memoria degli edifici non deve cambiare niente sullo schermo: stesso fotogramma con e senza, pixel diversi
+    const diff = await page.evaluate(() => {
+      const out = {}, pn = performance.now.bind(performance); performance.now = () => 123456;
+      const cv = document.querySelector('canvas'), g = cv.getContext('2d');
+      for (let zi = 1; zi < ZOOMS.length; zi++) {
+        cam.zi = zi; const z = zoomLevel(), cx = window.CAMX, cy = window.CAMY;
+        cam.x = view.w / 2 - (cx - cy) * TW / 2 * z; cam.y = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * z;
+        window.BCACHE_OFF = true; drawFrame(); const a = g.getImageData(0, 0, cv.width, cv.height).data;
+        window.BCACHE_OFF = false; drawFrame(); drawFrame(); const b = g.getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0, big = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d) n++; if (d > 60) big++; }
+        out['z' + ZOOMS[zi]] = n + '/' + big;
+        if (big && zi === ZOOMS.length - 1) {   // dove sono le differenze forti: foto con i punti rossi
+          const m = g.getImageData(0, 0, cv.width, cv.height);
+          for (let i = 0; i < a.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d > 60) { m.data[i] = 255; m.data[i + 1] = 0; m.data[i + 2] = 0; } }
+          const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; o.getContext('2d').putImageData(m, 0, 0);
+          const A = document.createElement('canvas'); A.width = cv.width; A.height = cv.height; A.getContext('2d').putImageData(new ImageData(a, cv.width, cv.height), 0, 0);
+          window.__diffImg = [o.toDataURL(), A.toDataURL()];
+        }
+      }
+      performance.now = pn;
+      return out;
+    });
+    console.log('pixel diversi (tutti/forti):', JSON.stringify(diff));
+    const di = await page.evaluate(() => window.__diffImg);
+    if (di && process.env.DIFFPNG) { require('fs').writeFileSync(process.env.DIFFPNG, Buffer.from(di[0].split(',')[1], 'base64')); require('fs').writeFileSync(process.env.DIFFPNG.replace('.png', '-orig.png'), Buffer.from(di[1].split(',')[1], 'base64')); }
+    const self = {}, dt = profile.timeDeltas, byId = new Map(profile.nodes.map(n => [n.id, n]));
+    profile.samples.forEach((id, i) => { const n = byId.get(id), f = n.callFrame, k = (f.functionName || '(anon)') + ' ' + f.url.split('/').pop() + ':' + f.lineNumber; self[k] = (self[k] || 0) + (dt[i] || 0); });
+    const par = new Map(); for (const n of profile.nodes) for (const c of n.children || []) par.set(c, n);
+    const nat = {}; profile.samples.forEach((id, i) => { let n = byId.get(id); if (n.callFrame.url && !['netOf', 'rampDir', 'cornerHeights'].includes(n.callFrame.functionName)) return; const k0 = n.callFrame.functionName;
+      let p = par.get(id), chain = []; while (p && chain.length < 3) { if (p.callFrame.url) chain.push(p.callFrame.functionName + ':' + p.callFrame.lineNumber); p = par.get(p.id); }
+      const k = k0 + ' <- ' + chain.join(' <- '); nat[k] = (nat[k] || 0) + (dt[i] || 0); });
+    const tot = Object.values(self).reduce((a, b) => a + b, 0);
+    console.log(Object.entries(nat).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => (v / tot * 100).toFixed(1).padStart(5) + '%  ' + k).join('\n'));
+    console.log('tempi (ms):', JSON.stringify(t));
+    console.log(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => (v / tot * 100).toFixed(1).padStart(5) + '%  ' + k).join('\n'));
+  }
   if (errors.length) console.log(errors);
   await browser.close();
 })();
