@@ -16,6 +16,8 @@ const TOOL_INFO = {
   houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
   condoPop:  { label: 'Condominio popolare (3x3)', cost: BUILDINGS.condoPop.cost, desc: 'Palazzo popolare: ci abitano fino a ' + HOME_CAP.condoPop + ' persone. Costa poco, ma porta tanto traffico.' },
   condoLux:  { label: 'Condominio di lusso (3x3)', cost: BUILDINGS.condoLux.cost, desc: 'Ci abitano fino a ' + HOME_CAP.condoLux + ' persone ricche: nei negozi spendono il doppio (più tasse), ma vogliono un parco vicino.' },
+  shopHouse: { label: 'Palazzo con bottega', cost: BUILDINGS.shopHouse.cost, desc: 'Palazzo di città: sopra ci abitano fino a ' + HOME_CAP.shopHouse + ' persone, sotto c\'è un\'attività (bar, pizzeria, panetteria, alimentari o ristorante: V per cambiarla) che dà lavoro, prende gli ingredienti dal supermercato più vicino e rende felici le case intorno.' },
+  shopCorner: { label: "Palazzo d'angolo (2x2)", cost: BUILDINGS.shopCorner.cost, desc: 'Palazzo grande: sopra ci abitano fino a ' + HOME_CAP.shopCorner + ' persone, sotto c\'è un locale più grande (ristorante fino a ' + SHOP_ACTS.restaurant.jobs[1] + ' lavoratori; V per cambiare attività) che prende gli ingredienti dal supermercato più vicino.' },
   apartments: { label: 'Condominio (2x2)', cost: BUILDINGS.apartments.cost, desc: 'Palazzo di sei piani con il cortile: ci abitano fino a ' + CONDO_CAP + ' persone.' },
   farm:      { label: 'Fattoria (2x2)', cost: BUILDINGS.farm.cost, desc: 'Coltiva i campi che scegli intorno (grano, carote, patate, mais, pomodori, cavoli, cotone). Le verdure si vendono anche fresche al supermercato; il cotone va alla fabbrica tessile.' },
   warehouse: { label: 'Magazzino alimenti (2x2)', cost: BUILDINGS.warehouse.cost, desc: 'Conserva cibo e animali: scegli cosa accetta e dove mandarlo (uscita). Fabbriche alimentari e supermercati vengono a prendere qui quello che gli serve.' },
@@ -72,17 +74,25 @@ const TOOL_INFO = {
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
-  // case: tre scelte (piccola, media, condominio); l'aspetto si cambia con V (`cycleLook`), il condominio passa anche da popolare a lusso
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot'] },
-  { key: '4', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },   // gruppo a parte (richiesta dell'utente del 30/11)
-  { key: '5', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
+  // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
+  // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte)
+  { key: '4', id: 'services', label: 'Servizi pubblici', tools: ['townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark'] },
+  // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
+  { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
-  { key: '6', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
-  { key: '7', id: 'textile',  label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
-  { key: '8', id: 'oil',      label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
-  { key: '9', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
+  { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
+  { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
+  { key: '6', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
+  { key: '7', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
+// pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
+const TOOL_PARENTS = { factories: { key: '5', label: 'Industrie', section: 'industry' } };
+const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
+// pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
+const groupBtnId = g => 'group-' + (g.parent || g.id);
 // strumenti che non sono nella barra ma stanno al posto di un altro (il condominio di lusso è un aspetto del Condominio)
 const TOOL_ALIAS = { condoLux: 'condoPop' };
 const groupChoice = {};   // gruppo -> ultimo strumento scelto
@@ -363,6 +373,8 @@ function buildIcons() {
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#6fbd57');
   ICONS.houseMid = bigIcon(c => drawMidHouse(c, 0, 0, 0, 0, 0), '#72c05c');
+  ICONS.shopHouse = makeIcon(c => { c.setTransform(0.82, 0, 0, 0.82, 32, 46 - 16 * 0.82); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#cfc8ba'); drawShopHouse(c, 0, 0, 0, 0, 0, 0); });
+  ICONS.shopCorner = bigIcon(c => drawShopCorner(c, 0, 0, 0, 0, 4), '#cfc8ba');
   ICONS.condoPop = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoPop', 0), '#7fb85a', 3);
   ICONS.condoLux = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoLux', 0), '#e2ded5', 3);
   ICONS.farm = bigIcon(c => drawFarm(c, 0, 0, 0, 0), GROUND.farm);
@@ -485,24 +497,31 @@ function onSpritesLoaded(name) {
 function buildToolbar() {
   buildIcons();
   const bar = document.getElementById('toolbar');
+  const made = new Set();
   for (const g of TOOL_GROUPS) {
     groupChoice[g.id] = g.tools[0];
+    const P = g.parent && TOOL_PARENTS[g.parent];
+    if (P && made.has(g.parent)) continue;
+    const label = P ? P.label : g.label, key = P ? P.key : g.key, many = P || g.tools.length > 1;
     const b = document.createElement('button');
     b.className = 'tool';
-    b.id = 'group-' + g.id;
-    b.title = g.tools.map(toolLabel).join('\n');
-    b.innerHTML = '<span class="num">' + g.key + '</span><img alt=""><span class="lbl' + (g.label.length > 10 ? ' long' : '') + '">' + g.label + '</span>' +
-      (g.tools.length > 1 ? '<span class="more">▲</span>' : '');
+    b.id = P ? 'group-' + g.parent : 'group-' + g.id;
+    b.title = P ? sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
+    b.innerHTML = '<span class="num">' + key + '</span><img alt=""><span class="lbl' + (label.length > 10 ? ' long' : '') + '">' + label + '</span>' +
+      (many ? '<span class="more">▲</span>' : '');
     b.querySelector('img').src = ICONS[g.tools[0]];
     b.addEventListener('click', () => {
       b.blur();
+      const gg = P ? TOOL_GROUPS.find(s => s.id === P.section) : g;   // per le industrie: l'ultima sezione aperta
       const open = document.getElementById('submenu').dataset.group;
-      const id = firstFree(g, groupChoice[g.id]);
-      if (id) setTool(id);
-      if (!id && g.tools.length === 1) { openProgress(unlockFor(g.tools[0]).id); return; }
-      if (g.tools.length > 1 && open !== g.id) openSubmenu(g); else closeSubmenu();
+      const id = firstFree(gg, groupChoice[gg.id]);
+      if (id) setTool(id, gg.id);
+      if (!id && gg.tools.length === 1) { openProgress(unlockFor(gg.tools[0]).id); return; }
+      const isOpen = P ? sectionsOf(g.parent).some(s => s.id === open) : open === g.id;
+      if (many && !isOpen) openSubmenu(gg); else closeSubmenu();
     });
     bar.appendChild(b);
+    if (P) made.add(g.parent);
   }
   setTool('hand');
 }
@@ -511,6 +530,22 @@ function openSubmenu(g) {
   const sm = document.getElementById('submenu');
   sm.textContent = '';
   sm.dataset.group = g.id;
+  if (g.parent) {   // schede delle sezioni (Agroalimentare, Legno, Tessile, Petrolio)
+    TOOL_PARENTS[g.parent].section = g.id;
+    const tabs = document.createElement('div');
+    tabs.className = 'subtabs';
+    for (const s of sectionsOf(g.parent)) {
+      const t = document.createElement('button');
+      t.className = 'subtab' + (s.id === g.id ? ' active' : '');
+      t.dataset.section = s.id;
+      const img = document.createElement('img'); img.src = ICONS[s.tools[0]]; img.alt = '';
+      const sp = document.createElement('span'); sp.textContent = s.label;
+      t.append(img, sp);
+      t.addEventListener('click', e => { e.stopPropagation(); openSubmenu(s); });
+      tabs.appendChild(t);
+    }
+    sm.appendChild(tabs);
+  }
   const desc = document.createElement('div');
   desc.id = 'subdesc';
   sm.appendChild(desc);
@@ -536,9 +571,9 @@ function openSubmenu(g) {
   }
   const cur = () => g.tools.includes(TOOL_ALIAS[game.tool] || game.tool) ? game.tool : g.tools[0];
   showToolDesc(cur());
-  sm.addEventListener('mouseleave', () => showToolDesc(cur()));
+  sm.onmouseleave = () => showToolDesc(cur());
   // sopra il pulsante del gruppo
-  const gb = document.getElementById('group-' + g.id).getBoundingClientRect();
+  const gb = document.getElementById(groupBtnId(g)).getBoundingClientRect();
   sm.hidden = false;
   const w = sm.offsetWidth;
   sm.style.left = Math.max(8, Math.min(innerWidth - w - 8, gb.left + gb.width / 2 - w / 2)) + 'px';
@@ -552,16 +587,17 @@ function closeSubmenu() {
 
 // Tasto numerico: sceglie il gruppo; se è già scelto passa allo strumento successivo del gruppo
 function selectGroupByKey(key) {
-  const g = TOOL_GROUPS.find(gr => gr.key === key);
+  const pid = Object.keys(TOOL_PARENTS).find(k => TOOL_PARENTS[k].key === key);
+  const g = pid ? TOOL_GROUPS.find(s => s.id === TOOL_PARENTS[pid].section) : TOOL_GROUPS.find(gr => gr.key === key && !gr.parent);
   if (!g) return false;
   let id = firstFree(g, groupChoice[g.id]);
   const curT = TOOL_ALIAS[game.tool] || game.tool;
-  if (g.tools.includes(curT) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo
+  if (g.tools.includes(curT) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo (per le industrie: della sezione aperta)
     const i = g.tools.indexOf(curT);
     for (let k = 1; k <= g.tools.length; k++) { const t = g.tools[(i + k) % g.tools.length]; if (!toolLocked(t)) { id = t; break; } }
   }
-  if (id) setTool(id);
-  if (g.tools.length > 1) openSubmenu(g); else closeSubmenu();
+  if (id) setTool(id, g.id);
+  if (g.tools.length > 1 || pid) openSubmenu(g); else closeSubmenu();
   return true;
 }
 
@@ -573,10 +609,12 @@ function setTool(id, groupId) {
   game.tool = id;
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
+  if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;
   for (const gr of TOOL_GROUPS) {
-    const b = document.getElementById('group-' + gr.id);
+    if (gr.parent && TOOL_PARENTS[gr.parent].section !== gr.id) continue;   // Industrie: l'icona della sezione aperta
+    const b = document.getElementById(groupBtnId(gr));
     if (!b) continue;
-    b.classList.toggle('active', !!g && gr.id === g.id);
+    b.classList.toggle('active', !!g && (gr.id === g.id || (!!gr.parent && gr.parent === g.parent)));
     b.querySelector('img').src = ICONS[groupChoice[gr.id]];
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
@@ -631,6 +669,8 @@ const LOOK_NAMES = {
   houseMid: ['Villetta americana', 'Villa moderna con piscina', 'Villa mediterranea', 'Cottage inglese'],
   condoPop: ['Palazzo popolare', 'Palazzine di mattoni'],
   condoLux: ['Torre di vetro (lusso)', 'Residenza a gradoni (lusso)'],
+  shopHouse: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],   // palazzi con bottega: l'aspetto è l'attività (shops.js)
+  shopCorner: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],
 };
 let lastCondo = 'condoPop';
 const CONDO_CYCLE = [['condoPop', 0], ['condoPop', 1], ['condoLux', 0], ['condoLux', 1]];   // il Condominio: prima i popolari, poi quelli di lusso

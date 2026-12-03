@@ -527,12 +527,13 @@ function updateJobs() {
   for (const h of houses) h.employed = 0;
   let total = 0;
   for (const b of all.sort((a, c) => a.id - c.id)) {
-    if (!JOBS[b.kind]) continue;
+    const need = jobsOf(b);
+    if (!need) continue;
     b.workers = 0;
     for (const h of houses) {
-      if (b.workers >= JOBS[b.kind]) break;
+      if (b.workers >= need) break;
       if (distToBuilding(b, h.ax, h.ay) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
-      const take = Math.min((h.residents || 0) - h.employed, JOBS[b.kind] - b.workers);
+      const take = Math.min((h.residents || 0) - h.employed, need - b.workers);
       if (take <= 0) continue;
       h.employed += take; b.workers += take; total += take;
     }

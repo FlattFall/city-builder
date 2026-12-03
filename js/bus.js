@@ -111,7 +111,7 @@ function busHold(v, dt) {
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata
 function busWorkWeight(b) {
   if (!b || isHome(b) || b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) return busHomeWeight(b) * 0.15;
-  if (JOBS[b.kind]) return 4;
+  if (jobsOf(b)) return 4;
   return SHOPS[b.kind] ? 1 : 0;
 }
 function busHomeWeight(b) { return b && isHome(b) && (b.residents || 0) > 0 ? 1 : 0; }

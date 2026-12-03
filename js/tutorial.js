@@ -22,7 +22,7 @@ const TUT_STEPS = [
     text: 'Case e aziende vogliono la corrente. Lungo la strada principale c\'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.',
     goal: 'Una sottostazione collegata al traliccio', done: () => countKind('substation', b => b.works) >= 1 },
   { title: 'La prima fattoria', icon: 'farm', tool: 'farm',
-    text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
+    text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5, Industrie) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
     goal: 'Una fattoria con almeno un campo', done: () => countKind('farm', b => (b.fields || 0) > 0) >= 1 },
   { title: 'Vendere il raccolto', icon: 'supermarket', tool: 'supermarket',
     text: 'Costruisci un <b>supermercato</b> vicino alle case. Poi apri il pannello della fattoria e scegli il supermercato come <b>destinazione</b>: i furgoni portano la verdura, gli abitanti la comprano e tu incassi le <b>tasse</b>.',
@@ -45,7 +45,7 @@ function stopTutAnim() { if (tutStopAnim) tutStopAnim(); tutStopAnim = null; tut
 function tutHighlight(tool) {
   document.querySelectorAll('.tut-pulse').forEach(e => e.classList.remove('tut-pulse'));
   if (!tool || typeof groupOf !== 'function') return;
-  const g = groupOf(tool), gb = g && document.getElementById('group-' + g.id);
+  const g = groupOf(tool), gb = g && document.getElementById(groupBtnId(g));
   if (gb && game.tool !== tool) gb.classList.add('tut-pulse');
   const sb = document.querySelector('#submenu [data-tool="' + tool + '"]');
   if (sb && game.tool !== tool) sb.classList.add('tut-pulse');

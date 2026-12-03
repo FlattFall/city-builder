@@ -170,7 +170,7 @@ function statusSection(box, b) {
 function chipsSection(box, b) {
   const items = [];
   const chip = (label, valFn, btn) => { const c = el('div', 'pchip'); c.append(el('span', null, label), liveText('b', null, valFn)); if (btn) c.appendChild(btn); items.push(c); return c; };
-  if (JOBS[b.kind]) chip(TR('Lavoratori'), () => (b.workers || 0) + '/' + JOBS[b.kind]);
+  if (jobsOf(b)) chip(TR('Lavoratori'), () => (b.workers || 0) + '/' + jobsOf(b));
   if (canUpgrade(b)) {
     const lv = b.level || 0;
     let up = null;
@@ -495,6 +495,7 @@ function renderPanel() {
     box.appendChild(barWithLabels(() => b.residents, houseLevelCap(b), () => TR('Abitanti: {a} / {b}', { a: b.residents, b: houseCap(b) }), () => b.incoming ? TR('In arrivo: {n}', { n: b.incoming }) : ''));
     box.appendChild(liveText('div', 'pnote', () => TR('Lavorano: {a} - disoccupati: {b}', { a: b.employed || 0, b: Math.max(0, b.residents - (b.employed || 0)) })));
     houseHappySection(box, b);
+    if (isShopHome(b)) shopSection(box, b);   // bar, pizzeria... al piano terra (shops.js)
   }
   if (b.kind === 'townHall') townHallSection(box, b);
   if (b.kind === 'police') policeSection(box, b);

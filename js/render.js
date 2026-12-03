@@ -1098,6 +1098,7 @@ function drawBuildingOn0(c, x, y, b) {
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'shopHouse') { drawShopHouse(c, x, y, game.map[y][x].elev, b.rot || 0, b.look | 0, (b.ax * 7 + b.ay * 13) & 1); return; }   // facciata ocra o rosa secondo il posto
   if (b.kind === 'charcoalKiln') { drawCharcoalKiln(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'waterWell') { drawWaterWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'garden') { drawGarden(c, x, y, game.map[y][x].elev, b.rot || 0, parkVariant(b)); return; }
@@ -1132,6 +1133,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
+  else if (b.kind === 'shopCorner') drawShopCorner(c, b.ax, b.ay, base, b.rot || 0, b.look | 0);
   else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
   else if (b.kind === 'condoPop' || b.kind === 'condoLux') drawCondo3(c, b.ax, b.ay, base, b.rot || 0, b.kind, b.look);
   else if (b.kind === 'school') drawSchool(c, b.ax, b.ay, base, b.rot || 0);

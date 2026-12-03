@@ -165,6 +165,12 @@ canvas { display: block; }
 /* descrizione dello strumento nel sottomenu */
 #subdesc { flex-basis: 100%; max-width: 100%; box-sizing: border-box; padding: 4px 6px 6px; font-size: 12px; line-height: 1.4; color: #e8ecf2; border-bottom: 1px solid #44486b; margin-bottom: 2px; }
 #subdesc b { color: #ffd966; }
+/* schede delle sezioni delle Industrie (Agroalimentare, Legno, Tessile, Petrolio) in cima al sottomenu */
+#submenu .subtabs { flex-basis: 100%; display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; padding-bottom: 4px; border-bottom: 1px solid #44486b; }
+#submenu .subtab { display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 4px; font: inherit; font-size: 12px; color: #e8ecf2; background: #2a2d45; border: 2px solid #44486b; border-radius: 14px; cursor: pointer; }
+#submenu .subtab img { width: 32px; height: 24px; }
+#submenu .subtab:hover { background: #3a3e5e; }
+#submenu .subtab.active { border-color: #ffd966; background: #4a4f78; color: #ffd966; }
 #subdesc .chain { color: #a7f070; font-size: 11px; }
 .pwrapicons { flex-wrap: wrap; }
 #planmsg { color: #ff9b6b; display: block; text-align: center; }
@@ -587,6 +593,7 @@ body.touch #topbar img.ticon { width: 20px; height: 20px; }
 .pbarlbl { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: #94b0c2; margin: 1px 0 6px; }
 .pbarlbl span:last-child { text-align: right; }
 .picons { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+#panel .pshop { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 4px; font-size: 10px; min-width: 56px; }
 #panel .picon { width: 36px; height: 34px; padding: 2px; display: flex; align-items: center; justify-content: center; }
 #panel .picon img { width: 24px; height: 24px; image-rendering: pixelated; }
 #panel .picon.locked { opacity: .35; }

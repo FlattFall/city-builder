@@ -52,6 +52,9 @@ const BUILDINGS = {
   houseMid:  { name: 'Casa media', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa 2x2 con il giardino
   condoPop:  { name: 'Condominio popolare', w: 3, h: 3, cost: 2500, height: 64, group: 'homes', anySide: true },
   condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 130, group: 'homes', anySide: true },
+  // palazzi con l'attività al piano terra (shops.js, richiesta dell'utente del 03/12): l'attività è `look`
+  shopHouse: { name: 'Palazzo con bottega', w: 1, h: 1, cost: 700, height: 48, group: 'homes' },
+  shopCorner: { name: "Palazzo d'angolo", w: 2, h: 2, cost: 1800, height: 62, group: 'homes', anySide: true },
   apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // vecchio condominio 2x2 (solo salvataggi)
   farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 34, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
@@ -387,7 +390,9 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
   charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 4, hospital: 10, cemetery: 2,
-  school: 3, highSchool: 5, university: 8 };
+  school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
+// posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
+function jobsOf(b) { return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
 const JOB_RADIUS = 12;
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }
@@ -408,7 +413,7 @@ const COSTS = {
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')
-const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments'];
+const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments', 'shopHouse', 'shopCorner'];
 function isHome(b) { return !!b && HOME_KINDS.includes(b.kind); }
 // quanti aspetti ha ogni tipo di casa (b.look, scelto prima di costruire come i parchi)
-const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2 };
+const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2, shopHouse: 5, shopCorner: 5 };   // palazzi con bottega: il look è l'attività
