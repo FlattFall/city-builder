@@ -1081,7 +1081,7 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Acqua,Energia,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni, Servizi pubblici
+  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
   // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
   await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
   await page.keyboard.press('v');

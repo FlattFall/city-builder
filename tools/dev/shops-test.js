@@ -32,7 +32,15 @@ const DIR = process.argv[2] || '/home/claude/shots';
   await page.keyboard.press('4');
   const svc = await page.evaluate(() => [...document.querySelectorAll('#submenu .sub')].map(b => b.dataset.tool).join(','));
   check(/hospital/.test(svc) && /fireStation/.test(svc) && /park/.test(svc) && /school/.test(svc), 'tasto 4: Servizi pubblici: ' + svc);
+  const pubTabs = await page.evaluate(() => [...document.querySelectorAll('#submenu .subtab')].map(t => t.dataset.section).join(','));
+  check(pubTabs === 'services,water,energy', 'Servizi pubblici con le schede: ' + pubTabs);
   await page.screenshot({ path: DIR + '/barra-servizi.png', clip: { x: 0, y: 380, width: 1280, height: 420 } });
+  for (const [sec, tool] of [['water', 'sewage'], ['energy', 'substation']]) {
+    await page.click(`#submenu .subtab[data-section="${sec}"]`);
+    await page.screenshot({ path: DIR + `/barra-${sec}.png`, clip: { x: 0, y: 380, width: 1280, height: 420 } });
+    const has = await page.evaluate(t => !!document.querySelector(`#submenu .sub[data-tool="${t}"]`), tool);
+    check(has, `scheda ${sec}: c'è ${tool}`);
+  }
   await page.keyboard.press('Escape');
   await page.keyboard.press('3');
   const city = await page.evaluate(() => [...document.querySelectorAll('#submenu .sub')].map(b => b.dataset.tool).join(','));

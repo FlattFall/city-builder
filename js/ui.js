@@ -76,20 +76,21 @@ const TOOL_GROUPS = [
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
-  // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte)
-  { key: '4', id: 'services', label: 'Servizi pubblici', tools: ['townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark'] },
+  // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
+  // 04/12: anche acqua ed energia come schede dello stesso pulsante)
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
   { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
   { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
-  { key: '6', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
-  { key: '7', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
+  { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
-const TOOL_PARENTS = { factories: { key: '5', label: 'Industrie', section: 'industry' } };
+const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' } };
 const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
 // pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
 const groupBtnId = g => 'group-' + (g.parent || g.id);

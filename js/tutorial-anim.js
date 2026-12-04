@@ -314,7 +314,7 @@ const TA_SCENES = {
 
   // pozzo: solo sulla falda (zona azzurra) e accanto a una strada; l'acqua corre sotto le strade
   waterWell: { dur: 11, ph: [1.2, 5.0],
-    caps: ['Prendi il <b>Pozzo</b> (gruppo 6, Acqua)', 'Solo sulla <b>zona azzurra</b>, accanto a una strada', "L'acqua arriva alle case <b>sotto le strade</b>"],
+    caps: ['Prendi il <b>Pozzo</b> (gruppo 4, Servizi pubblici)', 'Solo sulla <b>zona azzurra</b>, accanto a una strada', "L'acqua arriva alle case <b>sotto le strade</b>"],
     draw(t) {
       const blue = (x, y) => y <= 1 && x <= 2 && !(x === 0 && y === 0);
       taGround(taRoadRow(2));
@@ -337,7 +337,7 @@ const TA_SCENES = {
 
   // scarico: in riva al mare con il retro sull'acqua, poi il tubo fino a una strada
   sewage: { dur: 11.5, ph: [1.2, 3.7], grid: { w: 7, h: 4 },
-    caps: ['Prendi lo <b>Scarico</b> (gruppo 6, Acqua)', 'In <b>riva al mare</b>, con il retro sull\'acqua', 'Collegalo a una strada con il <b>Tubo</b>'],
+    caps: ['Prendi lo <b>Scarico</b> (gruppo 4, Servizi pubblici)', 'In <b>riva al mare</b>, con il retro sull\'acqua', 'Collegalo a una strada con il <b>Tubo</b>'],
     draw(t) {
       const sea = x => x >= 5;
       taGround((x, y) => sea(x) ? 'sea' : x === 0 ? 'road-y' : 'grass', x => sea(x) ? 0 : 1);
