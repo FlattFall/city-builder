@@ -64,6 +64,8 @@ function translateDom() {
     if (el.dataset.it === undefined) el.dataset.it = el.innerHTML;
     el.innerHTML = TR(el.dataset.it);
   }
+  const gv = document.getElementById('game-version');   // versione in basso nel menu
+  if (gv) gv.textContent = TR(GAME_STAGE) + ' ' + GAME_VERSION;
 }
 
 function initLanguage() {

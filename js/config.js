@@ -1,3 +1,7 @@
+// Versione del gioco: un numero solo per menu, segnalazioni dei bug e .exe
+const GAME_STAGE = 'Alfa';
+const GAME_VERSION = '0.3.0';
+
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
 const STEP = 8;           // altezza in pixel di un livello di quota
