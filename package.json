@@ -1,6 +1,6 @@
 {
   "name": "supplyville",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Supplyville - city builder isometrico retro",
   "main": "main.js",
   "scripts": {
@@ -44,5 +44,5 @@
       "artifactName": "Supplyville-${version}-portable.exe"
     }
   },
-  "author": "FlattFall"
+  "author": "Supplyville"
 }
