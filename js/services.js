@@ -140,49 +140,59 @@ function drawFireStation3(c, ax, ay, base, r) {
   ]);
 }
 
-// Presidio dei pompieri 1x1 (04/12, richiesta dell'utente: quello piccolo e conveniente per l'inizio): garage di
-// mattoni con un portone (camion dentro), torretta con la sirena, insegna rossa, idrante e panchina
+// Presidio dei pompieri 1x1 (04/12, richiesta dell'utente: quello piccolo e conveniente per l'inizio; rifatto lo stesso
+// giorno: "il tetto supera la torre e l'entrata è strana, con un camion dentro"): rimessa aperta davanti (due muri
+// di mattoni e il tetto con l'insegna) con il camion VERO dentro (`drawVehicle`), dietro la palazzina con la torretta
+// della sirena; ogni blocco con il suo tetto in un gruppo, così il tetto non passa sopra la torre
 function drawFireSmall(c, x, y, base, r) { withRotSize(1, () => drawFireSmall1(c, x, y, base, r)); }
 function drawFireSmall1(c, x, y, base, r) {
   const brick = { l: '#c8443a', r: '#a3352d', t: '#8a3a33' };
   const stone = { l: '#efe9dd', r: '#d3ccbd', t: '#e2dccf', plain: true };
   const red = { l: '#e0463c', r: '#b8362e', t: '#f06a60', plain: true };
-  groundRect(c, x, y, base, [0.04, 0.66, 0.96, 0.96], r, '#8d8f94');
-  groundLine(c, x, y, base, r, [[0.1, 0.92], [0.9, 0.92]], '#f2d23c', 0.6);
-  const seen = f => { const n = rotVec(f === '+u' ? 1 : 0, f === '+v' ? 1 : 0, r); return (n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0); };
+  const fwd = rotVec(0, 1, r);
+  groundRect(c, x, y, base, [0.04, 0.34, 0.96, 0.98], r, '#8d8f94');                   // piazzale davanti e pavimento della rimessa
+  groundLine(c, x, y, base, r, [[0.16, 0.94], [0.6, 0.94]], '#f2d23c', 0.6);
+  const pyramid = (bx, top, h) => {
+    const cu = (bx[0] + bx[2]) / 2, cv = (bx[1] + bx[3]) / 2, tip = iso(x, y, cu, cv, top + h / STEP);
+    const q = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]].map(([u, v]) => iso(x, y, u, v, top));
+    poly(c, [q[3], q[2], tip], '#7d3a33'); poly(c, [q[2], q[1], tip], '#5e2a25'); poly(c, [q[0], q[3], tip], '#8a4038');
+  };
   drawParts2(c, x, y, base, r, [
-    { box: [0.08, 0.12, 0.7, 0.66], h: 16, col: brick, doors: [
-      { face: '+v', a: 0.14, b: 0.52, z1: 10, color: '#2e3238' },                        // portone aperto
-      { face: '+v', a: 0.08, b: 0.7, z0: 11.5, z1: 14, color: '#f4f0e6' },
-      ...svWin('-v', [0.2, 0.44], 5, 10, 0.12), ...svWin('+u', [0.2, 0.42], 5, 10, 0.12), ...svWin('-u', [0.2, 0.42], 5, 10, 0.12),
-    ], after(bx, top) {
-      if (!DETAIL || !seen('+v')) return;
-      const P = (u, z) => iso(x, y, ...rotUV(u, 0.66, r), z);
-      // muso del camion rosso nel portone, con i fari e la scala sopra
-      const q = [P(0.18, base + 1 / STEP), P(0.48, base + 1 / STEP), P(0.48, base + 8 / STEP), P(0.18, base + 8 / STEP)];
-      poly(c, q, '#d8342b');
-      const w = [P(0.21, base + 5 / STEP), P(0.45, base + 5 / STEP), P(0.45, base + 7.5 / STEP), P(0.21, base + 7.5 / STEP)];
-      poly(c, w, '#2b3a4a');
-      c.fillStyle = '#fff3b0'; for (const u of [0.22, 0.43]) { const p = P(u, base + 2.2 / STEP); c.fillRect(p[0] - 0.6, p[1] - 0.6, 1.2, 1.2); }
-      c.fillStyle = '#ffffff'; const t = P(0.62, base + 12.8 / STEP); c.fillRect(t[0] - 1.6, t[1] - 0.7, 3.2, 1.4);   // scritta bianca sull'insegna
-    } },
-    { box: [0.06, 0.1, 0.72, 0.68], h: 1.2, z: 16, col: stone },
-    // torretta della sirena con il tetto a punta
+    // palazzina dietro (spogliatoio e ufficio) con il suo cornicione
     { group: [
-      { box: [0.72, 0.14, 0.92, 0.38], h: 26, col: brick, doors: [...svWin('+v', [0.77], 12, 16, 0.1), ...svWin('+u', [0.21], 12, 16, 0.1), ...svWin('+v', [0.77], 19, 23, 0.1), ...svWin('+u', [0.21], 19, 23, 0.1)] },
-      { box: [0.71, 0.13, 0.93, 0.39], h: 1, z: 26, col: stone, after(bx, top) {
-        const cu = (bx[0] + bx[2]) / 2, cv = (bx[1] + bx[3]) / 2, tip = iso(x, y, cu, cv, top + 6 / STEP);
-        const q = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]].map(([u, v]) => iso(x, y, u, v, top));
-        poly(c, [q[3], q[2], tip], '#7d3a33'); poly(c, [q[2], q[1], tip], '#5e2a25'); poly(c, [q[0], q[3], tip], '#8a4038');
-      } },
+      { box: [0.08, 0.08, 0.68, 0.34], h: 17, col: brick, doors: [
+        ...svWin('-v', [0.16, 0.42], 5, 10, 0.12), ...svWin('-v', [0.16, 0.42], 12, 15.5, 0.12),
+        ...svWin('-u', [0.13], 5, 10, 0.1), ...svWin('-u', [0.13], 12, 15.5, 0.1),
+        ...svWin('+v', [0.16, 0.42], 13.5, 16, 0.12),
+      ] },
+      { box: [0.07, 0.07, 0.69, 0.35], h: 1.2, z: 17, col: stone },
     ] },
-    { box: [0.32, 0.34, 0.44, 0.46], h: 2.5, z: 17.2, col: { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true }, after(bx, top) {
+    // torretta della sirena: blocco a parte accanto alla palazzina, con il tetto a punta
+    { group: [
+      { box: [0.7, 0.08, 0.92, 0.34], h: 28, col: brick, doors: [
+        ...['+v', '-v'].flatMap(f => svWin(f, [0.76], 14, 18, 0.1)), ...['+v', '-v'].flatMap(f => svWin(f, [0.76], 21, 25, 0.1)),
+        ...['+u', '-u'].flatMap(f => svWin(f, [0.16], 14, 18, 0.1)), ...['+u', '-u'].flatMap(f => svWin(f, [0.16], 21, 25, 0.1)),
+        { face: '+v', a: 0.75, b: 0.87, z1: 7, color: '#5a3d2b' },
+      ] },
+      { box: [0.69, 0.07, 0.93, 0.35], h: 1, z: 28, col: stone, after(bx, top) { pyramid(bx, top, 7); } },
+    ] },
+    // rimessa aperta davanti: due muri, il tetto con la fascia bianca e la scritta, la luce rossa
+    { box: [0.08, 0.36, 0.14, 0.8], h: 15, col: brick, doors: [...svWin('-u', [0.48], 5, 10, 0.16)] },
+    { box: [0.62, 0.36, 0.68, 0.8], h: 15, col: brick, doors: [...svWin('+u', [0.48], 5, 10, 0.16)] },
+    { box: [0.06, 0.34, 0.7, 0.82], h: 2.2, z: 15, col: { l: '#f4f0e6', r: '#d8d2c4', t: '#c9c3b6', plain: true }, after(bx, top) {
       if (!DETAIL) return;
-      const p = iso(x, y, (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, top);
-      c.fillStyle = '#e8463c'; c.beginPath(); c.arc(p[0], p[1] - 0.8, 1.1, 0, Math.PI * 2); c.fill();
+      const n = rotVec(0, 1, r); if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
+      const P = (u, z) => iso(x, y, ...rotUV(u, 0.82, r), z);
+      c.fillStyle = '#c8443a';
+      for (let k = 0; k < 5; k++) { const q = P(0.2 + k * 0.07, base + 16.1 / STEP); c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.4); }   // scritta rossa
+      const l = P(0.62, base + 17.4 / STEP); c.fillStyle = '#ff4a3c'; c.beginPath(); c.arc(l[0], l[1], 1.1, 0, Math.PI * 2); c.fill();   // luce rossa
     } },
-    { box: [0.8, 0.74, 0.87, 0.81], h: 3, col: red },                                     // idrante
-    bench(0.78, 0.5, false),
+    // il camion dentro la rimessa, con il muso verso l'uscita
+    { box: [0.22, 0.44, 0.54, 0.98], h: 11, draw(b) {   // il muso esce un po' dalla rimessa
+      const mx = x + (b[0] + b[2]) / 2, my = y + (b[1] + b[3]) / 2;
+      drawVehicle(c, { kind: 'fire', calm: true, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+    } },
+    { box: [0.8, 0.82, 0.87, 0.89], h: 3, col: red },                                    // idrante
   ]);
 }
 
