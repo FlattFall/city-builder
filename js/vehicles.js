@@ -442,7 +442,7 @@ function blockedAhead(v) {
   }
   return null;
 }
-function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
+function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
 function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
@@ -465,6 +465,7 @@ function simUpdate0(dt) {
     // fermava di nuovo, e due veicoli uno contro l'altro sembravano bloccati per sempre)
     // Un veicolo non passa mai attraverso quello davanti: aspetta. Solo se si bloccano a vicenda
     // (incrocio, rotonda piena) dopo 3 s uno dei due passa per primo, e gli altri aspettano lui.
+    if (v.kind === 'garbage' && v.stops && garbageHold(v)) { v.waited = 0; v.blockBy = null; continue; }   // carica la spazzatura (waste.js)
     if (v.kind === 'bus' && busHold(v, dt)) { v.waited = 0; v.blockBy = null; continue; }   // fermo alla fermata: sale e scende la gente (bus.js)
     if (v.force > 0) v.force -= dt;
     else {
@@ -662,7 +663,7 @@ function drawVehicle(c, v) {
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
   // camion dei pompieri e ambulanza (02/12): come il furgone, con i loro colori, la scala e le sirene
-  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', van = v.kind === 'van' || fire || amb, bus = v.kind === 'bus';
+  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', trash = v.kind === 'garbage', van = v.kind === 'van' || fire || amb || trash, bus = v.kind === 'bus';
   const L = bus ? 0.37 : van ? 0.24 : 0.19, W = bus ? 0.125 : van ? 0.115 : 0.1;
   // rettangolo nel sistema del veicolo (a lungo la marcia, w di lato) -> rettangolo della mappa
   const R = (a0, a1, w0, w1) => {
@@ -696,9 +697,9 @@ function drawVehicle(c, v) {
     c.fillStyle = '#dfe4ea'; c.fillRect(hl[0] - 0.25, hl[1] - 0.25, 0.5, 0.5);
   };
   for (const a of axles) wheel(a, -nearSide * (W - 0.01), false);
-  const body = v.color || '#d94141', stripe = fire ? '#d63a2f' : amb ? '#f4f4f4' : v.stripe || '#3fa34d';
-  const boxCol = fire ? { l: '#d63a2f', r: '#ad2c23', t: '#e65a4f' } : { l: '#f2f2f2', r: '#cfd1d4', t: '#ffffff' };
-  const band = fire ? '#f2f2f2' : amb ? '#d94141' : stripe;
+  const body = v.color || '#d94141', stripe = fire ? '#d63a2f' : amb ? '#f4f4f4' : trash ? '#3f8f4a' : v.stripe || '#3fa34d';
+  const boxCol = fire ? { l: '#d63a2f', r: '#ad2c23', t: '#e65a4f' } : trash ? { l: '#4a9a55', r: '#3a7a44', t: '#5fae68' } : { l: '#f2f2f2', r: '#cfd1d4', t: '#ffffff' };
+  const band = fire ? '#f2f2f2' : amb ? '#d94141' : trash ? '#f2c230' : stripe;
   if (bus) {   // bus giallo con la fascia dei finestrini e il tetto bianco
     const rc = R(-L, L, -W, W);
     vbox(rc, 1, 10, { l: '#ffcc33', r: '#e0a820', t: '#f2f2f2' });
@@ -710,7 +711,11 @@ function drawVehicle(c, v) {
     // (marcia verso -u o -v) sta dietro al cassone: va disegnato prima, altrimenti si vede attraverso
     const cargo = () => {
       const rc = R(-L, L * 0.3, -W, W);
-      vbox(rc, 1, 8.5, boxCol);
+      // camion della spazzatura: bocca di carico grigia dietro, più bassa (dietro al cassone se il retro è lontano)
+      const hopper = () => vbox(R(-L - 0.03, -L * 0.7, -W * 0.92, W * 0.92), 1, 6.5, { l: '#7a8088', r: '#5f646b', t: '#4a4f56' });
+      const back = d === 1 || d === 2;
+      if (trash && back) hopper();
+      vbox(rc, 1, trash ? 9.5 : 8.5, boxCol);
       // striscia dipinta sulle due pareti che si vedono (senza coperchio, così non copre il cassone)
       const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = rc;
       poly(c, [P(u0, v1, 4.5), P(u1, v1, 4.5), P(u1, v1, 6.2), P(u0, v1, 6.2)], band);
@@ -720,6 +725,7 @@ function drawVehicle(c, v) {
         for (const w of [-W * 0.45, W * 0.45]) aline(c, A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
         if (DETAIL) for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; aline(c, A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
       }
+      if (trash && !back) hopper();
       if (amb && DETAIL) {   // croce rossa sul fianco che si vede
         const cp = P((u0 + u1) / 2, v1, 7.4);
         c.fillStyle = '#d94141'; c.fillRect(cp[0] - 0.4, cp[1] - 1.2, 0.8, 2.4); c.fillRect(cp[0] - 1.2, cp[1] - 0.4, 2.4, 0.8);
@@ -728,6 +734,10 @@ function drawVehicle(c, v) {
     const nose = () => {
       vbox(R(L * 0.3, L, -W, W), 1, 4, { l: stripe, r: shade(stripe, -0.25), t: shade(stripe, 0.1) });
       vbox(R(L * 0.3, L * 0.8, -W * 0.92, W * 0.92), 5, 3, { l: '#8fc8e2', r: '#6fa6c2', t: shade(stripe, 0.15) });   // cabina con i vetri
+      if (trash && DETAIL) {   // lampeggiante arancione sulla cabina
+        const q = iso(0, 0, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h + 8.6 / STEP);
+        animSeen = true; c.fillStyle = Math.sin(animT * 8) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.2);
+      }
       if (fire || amb) drawSirenLights(c, v, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h, f, sd, amb ? '#4d7dff' : '#ff4d4d');
     };
     if (d === 1 || d === 2) { cargo(); nose(); } else { nose(); cargo(); }

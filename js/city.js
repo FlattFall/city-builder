@@ -123,7 +123,8 @@ function houseHappiness(h, ctx) {
   if (ctx.locali && ctx.locali.some(s => distToBuilding(s, h.ax, h.ay) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
-  if (ctx.svc) servicesHappy(h, why, ctx.svc);   // pompieri, incendi, ospedale, cimitero (services.js)
+  if (ctx.svc) servicesHappy(h, why, ctx.svc);
+  if (ctx.waste) wasteHappy(h, why, ctx.waste);   // spazzatura, puzza della discarica, fumo (waste.js)   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
   h.happyWhy = why;
@@ -167,6 +168,7 @@ function updateHappiness() {
     parks: all.filter(b => PARKS[b.kind]),
     locali: workingShops(),
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
+    waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,
   };
   let sum = 0, n = 0;
   for (const h of all) if (isHome(h)) {
@@ -264,7 +266,8 @@ let happyTimer = 0;
 function cityUpdate(dt) {
   if ((happyTimer -= dt) <= 0) { happyTimer = HAPPY.every; updateHappiness(); }
   crimeTick(dt);
-  if (typeof servicesTick === 'function') servicesTick(dt);   // incendi, ambulanze, carri funebri (services.js)
+  if (typeof servicesTick === 'function') servicesTick(dt);
+  if (typeof wasteTick === 'function') wasteTick(dt);   // rifiuti e camion della spazzatura (waste.js)   // incendi, ambulanze, carri funebri (services.js)
   // senza municipio le tasse tornano quelle di partenza
   if (game.taxRate != null && !townHallOf()) game.taxRate = null;
 }

@@ -59,7 +59,7 @@ function item(id, extra) {
 function statusIcon(st) {
   const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
   const c = cv.getContext('2d'); c.setTransform(1.8, 0, 0, 1.8, 12, 12);
-  drawStatusIcon(c, st, 0, 0);
+  drawStatusIcon(c, st, 0, 0, true);
   return cv.toDataURL();
 }
 function destLine(kind) {
@@ -104,7 +104,8 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. In alto vedi quanti <b>Disoccupati</b> ci sono: se sono tanti puoi aprire nuove attività.', { n: JOB_RADIUS })));
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',
-      full: 'Deposito pieno: scegli una destinazione', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)' };
+      full: 'Deposito pieno: scegli una destinazione', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)',
+      fire: 'Incendio: servono i vigili del fuoco vicini', sick: 'Qualcuno sta male: serve una clinica o un ospedale vicino', trash: 'Spazzatura da raccogliere: serve una discarica (o un centro di riciclaggio) che mandi i camion' };
     for (const [st, txt] of Object.entries(names)) {
       const s = mEl('div', 'man-stat'); s.append(mImg(statusIcon(st)), document.createTextNode(TR(txt))); b.appendChild(s);
     }
@@ -250,6 +251,18 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('I <b>parchi</b> rendono più felici le case vicine: giardino +{a} entro {ra} tile, parco +{b} entro {rb} tile, grande parco +{c} entro {rc} tile. Se una casa ne ha vicino più di uno, conta il migliore. Non servono lavoratori né strada: basta lo spazio.',
       { a: PARKS.garden.happy, b: PARKS.park.happy, c: PARKS.bigPark.happy, ra: PARKS.garden.radius, rb: PARKS.park.radius, rc: PARKS.bigPark.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Con un parco in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici. La gente ci va a fare una passeggiata.')));
+  } },
+
+  { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
+    b.appendChild(mEl('p', null, TR('Da {n} abitanti case e attività fanno <b>spazzatura</b> (le fabbriche di più). Se nessun camion passa a prenderla compare il sacco nero sopra l\'edificio e la gente è meno felice.', { n: WASTE.minPop })));
+    b.appendChild(item('landfill'));
+    b.appendChild(mEl('p', null, TR('La <b>discarica</b> costa poco e c\'è da subito: i suoi camion verdi fanno il giro delle case entro {r} tile, si fermano davanti, caricano e tornano. Si riempie piano piano ({c} unità). Le case entro {s} tile sentono la puzza.', { r: WASTE_KINDS.landfill.radius, c: WASTE.landfillCap, s: WASTE.smell })));
+    b.appendChild(mEl('div', 'man-tip', TR('Quando è piena puoi <b>chiuderla</b> dal pannello ({c}): diventa una collina verde con l\'erba e i tubi del biogas, smette di puzzare e rende più felici le case vicine (+{h}). Oppure la demolisci.', { c: euro(WASTE.closeCost), h: WASTE.happyHill })));
+    b.appendChild(item('recycling'));
+    b.appendChild(mEl('p', null, TR('Il <b>centro di riciclaggio</b> non si riempie mai: il {p}% dei rifiuti diventa carta, plastica, vetro e metallo e si vende ({m} a unità); gli scarti vanno con un camion in discarica o all\'inceneritore. Quando non ha spazzatura da raccogliere va a riprenderla da una discarica vicina (entro {d} tile) e la svuota piano piano.', { p: Math.round(WASTE.recShare * 100), m: euro(WASTE.recPrice), d: WASTE.mineRange })));
+    b.appendChild(item('incinerator'));
+    b.appendChild(mEl('p', null, TR('L\'<b>inceneritore</b> non si riempie mai: brucia i rifiuti e fa corrente per la rete elettrica (fino a {o}). Il fumo dà un po\' fastidio alle case entro {s} tile.', { o: POWER.incinerator.out, s: WASTE.smoke })));
+    b.appendChild(mEl('div', 'man-tip', TR('All\'inizio basta una discarica lontano dalle case. Quando la città cresce sblocca nei <b>Progressi</b> il riciclaggio (guadagni dai rifiuti) e l\'inceneritore (corrente): così le discariche non riempiono la mappa.')));
   } },
 
   { id: 'logistics', title: 'Magazzini e furgoni', icon: 'warehouse', build(b) {

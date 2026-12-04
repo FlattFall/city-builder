@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.4.1';
+const GAME_VERSION = '0.5.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -118,6 +118,10 @@ const BUILDINGS = {
   clinic:      { name: 'Clinica', w: 1, h: 1, cost: 2500, height: 30, group: 'city' },
   hospital:    { name: 'Ospedale', w: 3, h: 3, cost: 15000, height: 50, group: 'city' },
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
+  // rifiuti (richiesta dell'utente del 04/12): discarica 4x4, inceneritore 2x2 (fa corrente), riciclaggio 3x3 (waste.js)
+  landfill:    { name: 'Discarica', w: 4, h: 4, cost: 3000, height: 30, group: 'city' },
+  incinerator: { name: 'Inceneritore', w: 2, h: 2, cost: 14000, height: 64, group: 'city' },
+  recycling:   { name: 'Centro di riciclaggio', w: 3, h: 3, cost: 9000, height: 24, group: 'city' },
 };
 // Acqua: consumo per abitante e per attività; quanto dà una fonte con tutto il personale; quanto
 // porta via uno scarico. Senza acqua le case si riempiono solo a metà e le attività lavorano più piano.
@@ -318,6 +322,7 @@ const POWER = {
   coalPlant: { out: 80, fuel: 'coal', burn: 4 },
   solarPlant: { out: 30 },
   windPlant: { out: 16, perLevel: 4, max: 60 },
+  incinerator: { out: 45, waste: true },   // brucia i rifiuti (waste.js): fa corrente solo quando ha qualcosa da bruciare
 };
 // Rete elettrica (una sola per tutta la mappa): consumo = abitanti + attività; le case pagano la
 // bolletta, le attività con la corrente lavorano più in fretta (boost)
@@ -397,10 +402,10 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
-function jobsOf(b) { return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
+function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
 const JOB_RADIUS = 12;
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }

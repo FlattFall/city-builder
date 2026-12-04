@@ -3,7 +3,7 @@
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
 const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
-  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'fireSmall', 'clinic', 'school', 'garden', 'park'];   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
+  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'landfill'];   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
 const UNLOCKS = [
@@ -19,6 +19,8 @@ const UNLOCKS = [
   { id: 'fireBig', sector: 'Servizi', tools: ['fireStation'], cost: 5000, desc: 'Caserma dei vigili del fuoco 3x3: fino a 3 camion insieme, protegge fino a 22 tile.' },
   { id: 'hospital', sector: 'Servizi', tools: ['hospital'], cost: 10000, desc: 'Ospedale 3x3: le ambulanze vanno a prendere chi sta male entro 26 tile.' },
   { id: 'cemetery', sector: 'Servizi', tools: ['cemetery'], cost: 3000, desc: 'Cimitero 3x4: il carro funebre ci porta chi muore. Serve alle città grandi.' },
+  { id: 'recycling', sector: 'Rifiuti', tools: ['recycling'], cost: 6000, desc: 'Centro di riciclaggio 3x3: divide i rifiuti in carta, plastica, vetro e metallo e li vende. Non si riempie mai.' },
+  { id: 'incinerator', sector: 'Rifiuti', tools: ['incinerator'], cost: 8000, desc: 'Inceneritore 2x2: brucia i rifiuti e fa corrente. Non si riempie mai.' },
   { id: 'bigPark', sector: 'Parchi', tools: ['bigPark'], cost: 5000, desc: 'Grande parco 3x3 con il lago e il gazebo: rende felici le case fino a 12 tile.' },
   { id: 'waterPlant', sector: 'Energia', tools: ['waterPlant'], cost: 15000, desc: "Depuratore dell'acqua di mare: tanta acqua per le città grandi." },
   // agroalimentare

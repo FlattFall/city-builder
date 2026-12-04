@@ -1009,7 +1009,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1134,6 +1134,9 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
   else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'landfill') drawLandfill(c, b.ax, b.ay, base, b.rot || 0, Math.min(1, (b.fill || 0) / WASTE.landfillCap), !!b.closed);
+  else if (b.kind === 'incinerator') drawIncinerator(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'recycling') drawRecycling(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
   else if (b.kind === 'shopCorner') drawShopCorner(c, b.ax, b.ay, base, b.rot || 0, b.look | 0);
   else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
@@ -1865,6 +1868,10 @@ function drawFrameInner(linePlan) {
     const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && SVC[sel.kind] ? sel : null;
     if (sv) { const R = svcRadius(sv), D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
+    // rifiuti: la zona dove passano i camion della spazzatura (waste.js)
+    const ws = WASTE_KINDS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && WASTE_KINDS[sel.kind] && !sel.closed ? sel : null;
+    if (ws) { const R = WASTE_KINDS[ws.kind].radius, D = dimsOf(ws); return { x0: ws.ax - R, y0: ws.ay - R, x1: ws.ax + D.w - 1 + R, y1: ws.ay + D.h - 1 + R, elec: true }; }
     // scuole: la zona da cui arrivano gli studenti a piedi (city.js)
     const sc = SCHOOLS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && SCHOOLS[sel.kind] ? sel : null;
     if (sc) { const R = SCHOOLS[sc.kind].radius, W = BUILDINGS[sc.kind].w - 1; return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + W + R, y1: sc.ay + W + R, elec: true }; }
@@ -2125,7 +2132,9 @@ function drawSelection(c, b) {
 // Icone di stato sopra le attività:
 //  persona rossa/arancione = mancano lavoratori, scatola arancione = deposito pieno,
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
-const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', noSewage: '#7a5230', theft: '#2b2b33', unhappy: '#8e5bd1', fire: '#e8562a', sick: '#ffffff' };
+// colori dei segnaposto (04/12, richiesta dell'utente: icone più belle; trash = spazzatura, waste.js)
+const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e8782f', noInput: '#3f76e0', empty: '#9560d8', noRoad: '#6c717e', noPower: '#e0920e',
+  noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   for (const b of game.buildings.values()) {
@@ -2144,67 +2153,138 @@ function drawStatusIconCached(c, st, x, y) {
   const k = st + '|' + s;
   let cv = ICON_CACHE.get(k);
   if (!cv) {
-    cv = document.createElement('canvas'); cv.width = cv.height = 18 * s;
-    const g = cv.getContext('2d'); g.setTransform(s, 0, 0, s, 9 * s, 9 * s);
+    cv = document.createElement('canvas'); cv.width = 24 * s; cv.height = 26 * s;
+    const g = cv.getContext('2d'); g.setTransform(s, 0, 0, s, 12 * s, 10 * s);
     drawStatusIcon(g, st, 0, 0);
     ICON_CACHE.set(k, cv);
   }
-  c.drawImage(cv, x - 9, y - 9, 18, 18);
+  c.drawImage(cv, x - 12, y - 10, 24, 26);
 }
 
-// Icona di stato (cerchio colorato con un simbolo) centrata in (x, y); usata anche dal manuale
-function drawStatusIcon(c, st, x, y) {
-    c.fillStyle = STATUS_COLORS[st];
-    c.strokeStyle = '#1a1c2c'; c.lineWidth = 1;
-    c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#ffffff'; c.strokeStyle = '#ffffff';
-    if (st === 'noWorkers' || st === 'fewWorkers') {
-      c.beginPath(); c.arc(x, y - 2.5, 1.6, 0, Math.PI * 2); c.fill();   // testa
-      c.fillRect(x - 2, y - 0.5, 4, 4);                                  // corpo
-      c.fillStyle = STATUS_COLORS[st];
-      c.fillRect(x - 0.5, y + 1.5, 1, 2);                                // gambe
-    } else if (st === 'full') {
-      c.fillRect(x - 3, y - 1, 6, 4); c.fillRect(x - 2, y - 4, 4, 2);   // casse impilate
-    } else if (st === 'noInput') {
-      c.lineWidth = 1; c.strokeRect(x - 3, y - 2, 6, 5);                 // cassa vuota
-      c.fillRect(x - 0.5, y - 4.5, 1, 1.5);
-    } else if (st === 'noRoad') {                                     // strada sbarrata
-      c.fillRect(x - 3.5, y - 3, 1, 6); c.fillRect(x + 2.5, y - 3, 1, 6);
-      c.fillRect(x - 0.5, y - 3, 1, 1.5); c.fillRect(x - 0.5, y + 0.5, 1, 1.5);
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noWater') {                                    // goccia sbarrata
-      c.beginPath(); c.moveTo(x, y - 4.5); c.quadraticCurveTo(x + 3.2, y - 0.5, x + 2.4, y + 1.6); c.arc(x, y + 1.6, 2.4, 0, Math.PI); c.quadraticCurveTo(x - 3.2, y - 0.5, x, y - 4.5); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noSewage') {                                   // tubo di scarico che perde gocce marroni, sbarrato
-      c.fillRect(x - 4.6, y - 2.6, 6, 2.4);                              // tubo
-      c.fillRect(x + 0.8, y - 3.6, 1.8, 4.4);                            // bocca del tubo
-      c.fillStyle = '#e0b98a';                                           // acqua sporca che cola
-      c.beginPath(); c.moveTo(x + 1.7, y + 1); c.quadraticCurveTo(x + 3.2, y + 3.4, x + 1.7, y + 4.2); c.quadraticCurveTo(x + 0.2, y + 3.4, x + 1.7, y + 1); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noPower') {                                    // fulmine sbarrato
-      c.beginPath(); c.moveTo(x + 1, y - 4.5); c.lineTo(x - 2.5, y + 0.5); c.lineTo(x - 0.2, y + 0.5); c.lineTo(x - 1, y + 4.5); c.lineTo(x + 2.5, y - 0.5); c.lineTo(x + 0.2, y - 0.5); c.closePath(); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'theft') {                                      // ladro: maschera nera con gli occhi
-      c.fillStyle = '#ff5d5d'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = '#ff5d5d'; c.stroke();
-      c.fillStyle = '#f1c9a5'; c.beginPath(); c.arc(x, y, 3.6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#1b1b20'; c.fillRect(x - 4, y - 1.6, 8, 2.2);
-      c.fillStyle = '#ffffff'; c.fillRect(x - 2.2, y - 1, 1.2, 1); c.fillRect(x + 1, y - 1, 1.2, 1);
-    } else if (st === 'unhappy') {                                    // faccina triste
-      c.fillRect(x - 2.4, y - 2.2, 1.3, 1.6); c.fillRect(x + 1.1, y - 2.2, 1.3, 1.6);
-      c.lineWidth = 1.2; c.beginPath(); c.arc(x, y + 3.6, 2.6, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-    } else if (st === 'empty') {
-      for (const dy of [-3, 0, 3]) c.fillRect(x - 3.5, y + dy, 7, 1);    // scaffale vuoto
-    } else if (st === 'fire') {                                       // fiamma gialla
-      c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(x, y - 4.6); c.quadraticCurveTo(x + 4, y, x + 2, y + 3.6); c.lineTo(x - 2, y + 3.6); c.quadraticCurveTo(x - 4, y, x, y - 4.6); c.fill();
-      c.fillStyle = '#fff4c0'; c.beginPath(); c.moveTo(x, y - 0.5); c.quadraticCurveTo(x + 1.8, y + 2, x + 0.8, y + 3.6); c.lineTo(x - 0.8, y + 3.6); c.quadraticCurveTo(x - 1.8, y + 2, x, y - 0.5); c.fill();
-    } else if (st === 'sick') {                                       // croce rossa su bianco
-      c.fillStyle = '#e03a3a'; c.fillRect(x - 1.2, y - 4, 2.4, 8); c.fillRect(x - 4, y - 1.2, 8, 2.4);
-    }
+// Icona di stato (04/12, rifatte su richiesta dell'utente: "falle più belle"): segnaposto tondo con la punta verso
+// l'edificio, colore sfumato, bordo scuro, cerchio chiaro dentro, riflesso e il simbolo bianco con l'ombra.
+// flat = solo il tondo (pannello e manuale). Centrata in (x, y).
+function drawStatusIcon(c, st, x, y, flat) {
+  const col = STATUS_COLORS[st] || '#888888', R = 6.3, light = st === 'sick';
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  const shape = (dx, dy) => {
+    c.beginPath();
+    if (flat) c.arc(x + dx, y + dy, R, 0, Math.PI * 2);
+    else { c.arc(x + dx, y + dy, R, Math.PI * 0.68, Math.PI * 2.32); c.lineTo(x + dx, y + dy + R + 3.8); c.closePath(); }
+  };
+  shape(0.9, 1.1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fill();                       // ombra
+  const g = c.createLinearGradient(x, y - R, x, y + R);
+  g.addColorStop(0, shadeC(col, light ? 0 : 0.3)); g.addColorStop(1, shadeC(col, light ? -0.12 : -0.2));
+  shape(0, 0); c.fillStyle = g; c.fill();
+  c.lineWidth = 1.1; c.strokeStyle = '#1a1c2c'; c.stroke();
+  c.beginPath(); c.arc(x, y, R - 1.15, 0, Math.PI * 2); c.lineWidth = 0.6; c.strokeStyle = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.5)'; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(x - 2, y - 3.3, 2.4, 1.1, -0.5, 0, Math.PI * 2); c.fill();   // riflesso
+  // simbolo: prima l'ombra scura spostata, poi bianco
+  const sym = STATUS_SYMBOLS[st];
+  if (sym) { sym(c, x + 0.45, y + 0.55, 'rgba(0,0,0,0.35)', true); sym(c, x, y, '#ffffff', false); }
+  c.restore();
 }
+// barra rossa con il bordo bianco: "senza..." (strada, acqua, corrente, scarico)
+function iconSlash(c, x, y, shadow) {
+  if (shadow) return;
+  c.lineCap = 'round';
+  c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 3.9, y - 3.9); c.lineTo(x + 3.9, y + 3.9); c.stroke();
+  c.strokeStyle = '#e8303a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 3.9, y - 3.9); c.lineTo(x + 3.9, y + 3.9); c.stroke();
+}
+const STATUS_SYMBOLS = {
+  noWorkers(c, x, y, k, sh) {   // persona: testa e spalle
+    c.fillStyle = k;
+    c.beginPath(); c.arc(x, y - 2.2, 1.75, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x - 3.3, y + 3.6); c.quadraticCurveTo(x - 3.3, y + 0.2, x, y + 0.2); c.quadraticCurveTo(x + 3.3, y + 0.2, x + 3.3, y + 3.6); c.closePath(); c.fill();
+    if (!sh) { c.fillStyle = '#e04848'; c.beginPath(); c.arc(x + 2.9, y - 2.6, 1.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.fillRect(x + 2.2, y - 2.85, 1.4, 0.5); }   // meno
+  },
+  fewWorkers(c, x, y, k, sh) {
+    c.fillStyle = k;
+    c.beginPath(); c.arc(x - 0.8, y - 2.2, 1.6, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x - 3.9, y + 3.6); c.quadraticCurveTo(x - 3.9, y + 0.2, x - 0.8, y + 0.2); c.quadraticCurveTo(x + 2.3, y + 0.2, x + 2.3, y + 3.6); c.closePath(); c.fill();
+    c.globalAlpha = sh ? 1 : 0.55;   // il secondo, sbiadito: ne manca uno
+    c.beginPath(); c.arc(x + 2.4, y - 1.4, 1.3, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x + 0.4, y + 3.6); c.quadraticCurveTo(x + 0.6, y + 0.8, x + 2.4, y + 0.8); c.quadraticCurveTo(x + 4.4, y + 0.8, x + 4.4, y + 3.6); c.closePath(); c.fill();
+    c.globalAlpha = 1;
+  },
+  full(c, x, y, k, sh) {   // tre casse impilate con le assi
+    c.fillStyle = k;
+    for (const [bx, by] of [[-3.8, 0.2], [0.2, 0.2], [-1.8, -3.6]]) {
+      c.fillRect(x + bx, y + by, 3.6, 3.6);
+      if (!sh) { c.strokeStyle = '#e8782f'; c.lineWidth = 0.5; c.strokeRect(x + bx + 0.6, y + by + 0.6, 2.4, 2.4); c.beginPath(); c.moveTo(x + bx + 0.6, y + by + 0.6); c.lineTo(x + bx + 3, y + by + 3); c.stroke(); }
+    }
+  },
+  noInput(c, x, y, k, sh) {   // scatola aperta vuota con la freccia che dovrebbe entrare
+    c.strokeStyle = k; c.fillStyle = k; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(x - 3.6, y - 0.4); c.lineTo(x - 3.6, y + 3.6); c.lineTo(x + 3.6, y + 3.6); c.lineTo(x + 3.6, y - 0.4); c.stroke();
+    c.beginPath(); c.moveTo(x - 3.6, y - 0.4); c.lineTo(x - 4.6, y - 1.6); c.moveTo(x + 3.6, y - 0.4); c.lineTo(x + 4.6, y - 1.6); c.stroke();
+    c.beginPath(); c.moveTo(x, y - 4.6); c.lineTo(x, y - 0.2); c.stroke();
+    c.beginPath(); c.moveTo(x - 1.7, y - 1.8); c.lineTo(x, y + 0.4); c.lineTo(x + 1.7, y - 1.8); c.closePath(); c.fill();
+  },
+  empty(c, x, y, k) {   // scaffale vuoto
+    c.strokeStyle = k; c.lineWidth = 1;
+    c.strokeRect(x - 3.8, y - 3.8, 7.6, 7.6);
+    c.beginPath(); c.moveTo(x - 3.8, y - 1.2); c.lineTo(x + 3.8, y - 1.2); c.moveTo(x - 3.8, y + 1.4); c.lineTo(x + 3.8, y + 1.4); c.stroke();
+  },
+  noRoad(c, x, y, k, sh) {   // pezzo di strada con la riga a tratti, sbarrato
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x - 1.6, y - 4.4); c.lineTo(x + 1.6, y - 4.4); c.lineTo(x + 3.8, y + 4.2); c.lineTo(x - 3.8, y + 4.2); c.closePath(); c.fill();
+    if (!sh) { c.fillStyle = '#6c717e'; c.fillRect(x - 0.35, y - 3.4, 0.7, 1.6); c.fillRect(x - 0.4, y - 0.6, 0.8, 1.8); c.fillRect(x - 0.45, y + 2.2, 0.9, 1.6); }
+    iconSlash(c, x, y, sh);
+  },
+  noWater(c, x, y, k, sh) {   // goccia sbarrata
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x, y - 4.6); c.bezierCurveTo(x + 1.4, y - 2.4, x + 3.4, y - 0.4, x + 3.4, y + 1.4); c.arc(x, y + 1.4, 3.4, 0, Math.PI); c.bezierCurveTo(x - 3.4, y - 0.4, x - 1.4, y - 2.4, x, y - 4.6); c.fill();
+    if (!sh) { c.fillStyle = 'rgba(47,143,230,0.6)'; c.beginPath(); c.ellipse(x - 1.4, y + 1.6, 0.7, 1.2, 0, 0, Math.PI * 2); c.fill(); }
+    iconSlash(c, x, y, sh);
+  },
+  noSewage(c, x, y, k, sh) {   // tubo che perde acqua sporca, sbarrato
+    c.fillStyle = k;
+    c.fillRect(x - 4.6, y - 3, 5.6, 2.6); c.fillRect(x + 0.6, y - 3.9, 2, 4.2);
+    if (!sh) { c.fillStyle = '#d9a86a'; c.beginPath(); c.moveTo(x + 1.6, y + 1); c.quadraticCurveTo(x + 3.4, y + 3.4, x + 1.6, y + 4.4); c.quadraticCurveTo(x - 0.2, y + 3.4, x + 1.6, y + 1); c.fill(); }
+    iconSlash(c, x, y, sh);
+  },
+  noPower(c, x, y, k, sh) {   // fulmine sbarrato
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x + 1.6, y - 5); c.lineTo(x - 3.2, y + 0.8); c.lineTo(x - 0.3, y + 0.8); c.lineTo(x - 1.4, y + 5); c.lineTo(x + 3.3, y - 0.9); c.lineTo(x + 0.4, y - 0.9); c.closePath(); c.fill();
+    if (!sh) { c.strokeStyle = '#8a5200'; c.lineWidth = 0.5; c.stroke(); }
+    iconSlash(c, x, y, sh);
+  },
+  theft(c, x, y, k, sh) {   // faccia con la mascherina nera
+    if (sh) { c.fillStyle = k; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill(); return; }
+    c.fillStyle = '#f2cda8'; c.beginPath(); c.arc(x, y + 0.3, 3.9, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#26262c'; c.beginPath(); c.arc(x, y - 0.6, 4.05, Math.PI * 1.08, Math.PI * 1.92); c.fill();   // berretto
+    c.fillRect(x - 4.1, y - 0.6, 8.2, 2.1);
+    c.fillStyle = '#ffffff'; c.fillRect(x - 2.4, y - 0.1, 1.3, 1); c.fillRect(x + 1.1, y - 0.1, 1.3, 1);
+    c.strokeStyle = '#8a4a3a'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 1.2, y + 2.6); c.lineTo(x + 1.2, y + 2.6); c.stroke();
+  },
+  unhappy(c, x, y, k, sh) {   // faccina gialla triste
+    c.fillStyle = sh ? k : '#ffd84a'; c.beginPath(); c.arc(x, y, 4.2, 0, Math.PI * 2); c.fill();
+    if (sh) return;
+    c.fillStyle = '#3a2a1a'; c.beginPath(); c.arc(x - 1.5, y - 1, 0.6, 0, Math.PI * 2); c.arc(x + 1.5, y - 1, 0.6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#3a2a1a'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, y + 3.1, 1.9, Math.PI * 1.2, Math.PI * 1.8); c.stroke();
+    c.fillStyle = '#5ab0f0'; c.beginPath(); c.ellipse(x + 2.4, y + 0.6, 0.5, 0.8, 0, 0, Math.PI * 2); c.fill();   // lacrima
+  },
+  fire(c, x, y, k, sh) {   // fiamma a due colori
+    c.fillStyle = sh ? k : '#ffd34d';
+    c.beginPath(); c.moveTo(x, y - 4.8); c.bezierCurveTo(x + 2.2, y - 2.4, x + 4, y - 0.6, x + 3.4, y + 2); c.quadraticCurveTo(x + 2.6, y + 4.4, x, y + 4.4); c.quadraticCurveTo(x - 2.6, y + 4.4, x - 3.4, y + 2); c.bezierCurveTo(x - 3.8, y - 0.2, x - 2, y - 1, x - 1.6, y - 2.6); c.quadraticCurveTo(x - 0.4, y - 1.4, x, y - 4.8); c.fill();
+    if (sh) return;
+    c.fillStyle = '#fff6c8'; c.beginPath(); c.moveTo(x + 0.2, y - 0.4); c.quadraticCurveTo(x + 2.2, y + 1.6, x + 1.4, y + 3.4); c.quadraticCurveTo(x, y + 4.2, x - 1.4, y + 3.4); c.quadraticCurveTo(x - 1.8, y + 1.6, x + 0.2, y - 0.4); c.fill();
+  },
+  sick(c, x, y, k, sh) {   // croce rossa
+    c.fillStyle = sh ? 'rgba(0,0,0,0.15)' : '#e0303a';
+    c.fillRect(x - 1.35, y - 4, 2.7, 8); c.fillRect(x - 4, y - 1.35, 8, 2.7);
+  },
+  trash(c, x, y, k, sh) {   // sacco della spazzatura chiuso con il nodo e due mosche
+    c.fillStyle = sh ? k : '#2b2f36';
+    c.beginPath(); c.moveTo(x - 1.2, y - 2.4); c.quadraticCurveTo(x - 4.4, y - 0.6, x - 3.8, y + 2.6); c.quadraticCurveTo(x - 3.2, y + 4.4, x, y + 4.4); c.quadraticCurveTo(x + 3.2, y + 4.4, x + 3.8, y + 2.6); c.quadraticCurveTo(x + 4.4, y - 0.6, x + 1.2, y - 2.4); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y - 2.2); c.lineTo(x - 1.8, y - 4.6); c.lineTo(x - 0.2, y - 3.6); c.lineTo(x + 1.8, y - 4.6); c.closePath(); c.fill();   // nodo
+    if (sh) return;
+    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 2.2, y - 0.2); c.quadraticCurveTo(x - 2.8, y + 1.6, x - 1.8, y + 3); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + 3.4, y - 3.2, 0.55, 0, Math.PI * 2); c.arc(x + 4.4, y - 1.6, 0.45, 0, Math.PI * 2); c.fill();
+  },
+};
 
 // In modalità campi: zona tratteggiata dove si possono mettere i campi della fattoria
 function drawFieldArea(c, f) {

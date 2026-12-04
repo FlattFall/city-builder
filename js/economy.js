@@ -485,7 +485,8 @@ function updatePower(b, dt) {
   const P = POWER[b.kind], staff = staffOf(b);
   let out = 0;
   if (staff > 0) {
-    if (P.fuel) {
+    if (P.waste) out = b.wasteBurn ? P.out * Math.min(1, staff) : 0;
+    else if (P.fuel) {
       b.burnLeft = (b.burnLeft || 0) - dt * staff;
       if (b.burnLeft <= 0 && (b.input[P.fuel] || 0) >= 1) { addTo(b.input, P.fuel, -1); noteUsed(P.fuel, 1); b.burnLeft += P.burn; }
       b.burnLeft = Math.max(b.burnLeft, 0);
@@ -734,15 +735,18 @@ function buildingStatus(b) {
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
   // casa senza strada accanto o non raggiungibile dalla strada principale
-  if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
+  if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || trashStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
   if (b.kind === 'sewage') return waterStatus(b);
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
   if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
+  if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)
   const need = jobsOf(b);
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';
   if (!accessTiles(b).length) return 'noRoad';
+  if (isWasteSite(b)) return wasteSiteStatus(b) || powerStatus(b);
+  if (trashStatus(b)) return 'trash';
   if (b.full) return 'full';
   if (b.noInput) return 'noInput';
   if (b.empty) return 'empty';

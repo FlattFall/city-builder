@@ -411,7 +411,7 @@ function entrancesOf(b) {
   if (def.w === 1 || def.anySide) return [];   // senza entrata: va bene una strada su qualsiasi lato
   const out = [], S = b.small ? 2 : def.w, H = b.small ? 2 : def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
   withRotRect(S, H, () => {
-    for (const u of def.wide ? [0.5, 1.5] : S === 3 ? [1.5] : [0.5]) {
+    for (const u of def.wide ? [0.5, 1.5] : S === 3 || S === 4 ? [1.5] : [0.5]) {
       const inn = rotUV(u, H - 0.5, b.rot || 0), o = rotUV(u, H + 0.5, b.rot || 0);
       const x = b.ax + Math.floor(inn[0]), y = b.ay + Math.floor(inn[1]);
       const rx = b.ax + Math.floor(o[0]), ry = b.ay + Math.floor(o[1]);

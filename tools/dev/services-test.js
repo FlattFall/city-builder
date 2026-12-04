@@ -34,8 +34,10 @@ const dir = process.argv[2];
   // 1) incendio senza pompieri: brucia e si allarga
   const fire1 = await page.evaluate(() => {
     const hs = [...game.buildings.values()].filter(isHome);
+    const sc = FIRE.spreadChance; FIRE.spreadChance = 1;   // nella prova si allarga sempre (con 0.3 a volte no: prova a caso)
     igniteBuilding(hs[2]);
     for (let i = 0; i < 1200; i++) simUpdate(0.1);   // 2 minuti
+    FIRE.spreadChance = sc;
     return { burning: hs.filter(h => h.fire).length, status: buildingStatus(hs[2]) };
   });
   check(fire1.burning >= 2 && fire1.status === 'fire', 'senza pompieri il fuoco si allarga: ' + fire1.burning + ' case in fiamme');

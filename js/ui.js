@@ -58,6 +58,9 @@ const TOOL_INFO = {
   fireStation: { label: 'Caserma dei vigili del fuoco (3x3)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne: fino a 3 camion insieme. 6 pompieri.' },
   clinic: { label: 'Clinica (1x1)', cost: BUILDINGS.clinic.cost, desc: 'Piccola e conveniente: un\'ambulanza per chi sta male entro 12 tile. Le case vicine sono più felici. 3 tra medici e infermieri.' },
   hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
+  landfill: { label: 'Discarica (4x4)', cost: BUILDINGS.landfill.cost, desc: 'I camion della spazzatura raccolgono i rifiuti delle case e delle attività entro ' + WASTE_KINDS.landfill.radius + ' tile. Si riempie piano piano: quando è piena la puoi chiudere (diventa una collina verde) o demolire. Le case vicine sentono la puzza. 3 lavoratori.' },
+  recycling: { label: 'Centro di riciclaggio (3x3)', cost: BUILDINGS.recycling.cost, desc: 'I camion portano qui i rifiuti: il ' + Math.round(WASTE.recShare * 100) + '% diventa carta, plastica, vetro e metallo e si vende, gli scarti vanno in discarica o all\'inceneritore. Non si riempie e svuota piano piano le discariche vicine. 6 lavoratori.' },
+  incinerator: { label: 'Inceneritore (2x2)', cost: BUILDINGS.incinerator.cost, desc: 'Brucia i rifiuti raccolti entro ' + WASTE_KINDS.incinerator.radius + ' tile e fa corrente (fino a ' + POWER.incinerator.out + '). Non si riempie mai; il fumo dà un po\' fastidio alle case vicine. 5 lavoratori.' },
   cemetery: { label: 'Cimitero (3x4)', cost: BUILDINGS.cemetery.cost, desc: 'Quando qualcuno muore il carro funebre lo porta qui (' + CEMETERY.cap + ' posti). Una città grande senza cimitero è meno felice. 2 custodi.' },
   school: { label: 'Scuola elementare (2x2)', cost: BUILDINGS.school.cost, desc: 'I bambini delle case entro 10 tile (o vicine a una fermata dello stesso bus) vanno a scuola: famiglie più felici. 80 posti, 3 maestri.' },
   highSchool: { label: 'Scuola superiore (2x2)', cost: BUILDINGS.highSchool.cost, desc: 'I ragazzi delle case entro 14 tile (o con il bus) studiano qui: famiglie più felici. 150 posti, 5 professori.' },
@@ -89,6 +92,7 @@ const TOOL_GROUPS = [
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
@@ -415,6 +419,9 @@ function buildIcons() {
   ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#69b058');
   ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
   ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
+  ICONS.landfill = bigIcon(c => drawLandfill(c, 0, 0, 0, 0, 0.6), '#5fae4c', 4);
+  ICONS.incinerator = bigIcon(c => drawIncinerator(c, 0, 0, 0, 0), '#5fae4c');
+  ICONS.recycling = bigIcon(c => drawRecycling(c, 0, 0, 0, 0), '#5fae4c', 3);
   ICONS.school = bigIcon(c => drawSchool(c, 0, 0, 0, 0), '#e0b84a');
   ICONS.highSchool = bigIcon(c => drawHighSchool(c, 0, 0, 0, 0), '#8fa3b8');
   ICONS.garden = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawGarden(c, 0, 0, 0, 0); }, 1.1);

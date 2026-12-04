@@ -58,7 +58,7 @@ function panelShapeOf(b) {
   return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0].join('|');
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.closed ? 1 : 0].join('|');
 }
 
 function openBuildingPanel(b) {
@@ -98,10 +98,10 @@ function destChoices(b) {
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
 const STATUS_TITLE = { noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
-  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male' };
+  noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male', trash: 'Spazzatura da raccogliere' };
 const statusIconUrl = {};
 function statusIcon(st) {
-  if (!statusIconUrl[st]) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.scale(2, 2); drawStatusIcon(x, st, 8, 8); statusIconUrl[st] = c.toDataURL(); }
+  if (!statusIconUrl[st]) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.scale(2, 2); drawStatusIcon(x, st, 8, 8, true); statusIconUrl[st] = c.toDataURL(); }
   return statusIconUrl[st];
 }
 function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
@@ -109,6 +109,9 @@ function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
 function statusHelp(b, st) {
   if (st === 'noWorkers' || st === 'fewWorkers') return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: jobRadiusOf(b.kind) });
   if (st === 'noRoad') return !isHome(b) ? TR("L'entrata non è collegata a una strada.") : !accessTiles(b).length ? TR('Nessuna strada accanto alla casa.') : TR('Non è collegata alla strada principale.');
+  if (st === 'trash') return TR('La spazzatura si accumula e nessun camion passa a prenderla: costruisci una discarica (o un centro di riciclaggio) con la strada fin qui.');
+  if (st === 'full' && b.kind === 'landfill') return TR('Discarica piena: chiudila (diventa una collina verde), demoliscila o costruiscine un\'altra. Un centro di riciclaggio vicino la svuota piano piano.');
+  if (st === 'full' && b.kind === 'recycling') return TR('Troppi scarti: serve una discarica o un inceneritore.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
@@ -500,6 +503,7 @@ function renderPanel() {
   if (b.kind === 'townHall') townHallSection(box, b);
   if (b.kind === 'police') policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
+  if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
 
