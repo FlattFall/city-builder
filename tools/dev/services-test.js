@@ -88,6 +88,30 @@ const dir = process.argv[2];
   check(hc.amb > 0 && hc.healed >= 1, `l'ambulanza porta il malato in ospedale (ambulanze: ${hc.amb}, curati: ${hc.healed})`);
   check(hc.hearse > 0 && hc.buried === 1 && hc.popDown, `il carro funebre porta il morto al cimitero (carri: ${hc.hearse}, sepolti: ${hc.buried})`);
   // 4) cimitero girato: impronta 4x3, entrata e disegno senza errori
+  // 4) presidio dei pompieri e clinica 1x1 (04/12): fanno lo stesso lavoro, più vicino e con un veicolo solo
+  const small = await page.evaluate(([x0, y0, dx]) => {
+    for (const b of [...game.buildings.values()]) if (SVC[b.kind]) removeBuilding(b);
+    for (const v of [...vehicles]) if (v.kind === 'fire' || v.kind === 'ambulance') v.cancel && v.cancel();
+    game.rotation = 2;
+    let fs = null, cl = null;
+    for (const i of [3, 4, 8, 9, 12]) { const x = x0 + dx * i, y = y0 + 7; if (!fs && useTool('fireSmall', x, y).ok) { fs = game.map[y][x].building; continue; } if (fs && !cl && useTool('clinic', x, y).ok) cl = game.map[y][x].building; }
+    if (!fs || !cl) return { fs: !!fs, cl: !!cl };
+    const keep = () => { fs.workers = jobsOf(fs); cl.workers = jobsOf(cl); };
+    const _uj = updateJobs; updateJobs = () => { _uj(); keep(); }; keep();
+    const hs = [...game.buildings.values()].filter(isHome);
+    igniteBuilding(hs[3]);
+    let trucks = 0;
+    for (let i = 0; i < 3000 && hs[3].fire; i++) { simUpdate(0.1); trucks = Math.max(trucks, vehicles.filter(v => v.kind === 'fire').length); }
+    const h = hs[1]; h.sick = { t: HEALTH.wait }; sendAmbulance(h);
+    let amb = 0;
+    for (let i = 0; i < 2000 && h.sick; i++) { simUpdate(0.1); amb = Math.max(amb, vehicles.filter(v => v.kind === 'ambulance').length); }
+    for (let i = 0; i < 400; i++) simUpdate(0.1);
+    return { fs: true, cl: true, out: !hs[3].fire, trucks, amb, healed: cl.healed || 0, dims: [dimsOf(fs).w, dimsOf(cl).w, dimsOf({ kind: 'fireStation', rot: 0 }).w].join(','), locked: (() => { const u = game.unlocked; game.unlocked = new Set(); const r = [toolLocked('fireSmall'), toolLocked('clinic'), toolLocked('fireStation'), toolLocked('hospital')]; game.unlocked = u; return r.join(','); })() };
+  }, r.at);
+  check(small.fs && small.cl && small.dims === '1,1,3', 'presidio e clinica 1x1, caserma 3x3: ' + small.dims);
+  check(small.out && small.trucks === 1, `il presidio spegne l'incendio con un camion (camion: ${small.trucks})`);
+  check(small.amb === 1 && small.healed >= 1, `la clinica manda l'ambulanza e cura (ambulanze: ${small.amb}, curati: ${small.healed})`);
+  check(small.locked === 'false,false,true,true', 'all\'inizio presidio e clinica, caserma e ospedale da sbloccare: ' + small.locked);
   const rot = await page.evaluate(() => {
     const out = [];
     for (let r = 0; r < 4; r++) { const d = dimsOf('cemetery', r); out.push(d.w + 'x' + d.h); }

@@ -1098,6 +1098,8 @@ function drawBuildingOn0(c, x, y, b) {
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'fireSmall') { drawFireSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'clinic') { drawClinic(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'shopHouse') { drawShopHouse(c, x, y, game.map[y][x].elev, b.rot || 0, b.look | 0, (b.ax * 7 + b.ay * 13) & 1); return; }   // facciata ocra o rosa secondo il posto
   if (b.kind === 'charcoalKiln') { drawCharcoalKiln(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'waterWell') { drawWaterWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
@@ -1129,7 +1131,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'busDepot') { if (b.small) drawBusDepot(c, b.ax, b.ay, base, b.rot || 0); else drawBusDepotBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = deposito 2x2 dei salvataggi di prima
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'fireStation') drawFireStation(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
   else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
@@ -1860,9 +1862,9 @@ function drawFrameInner(linePlan) {
     const po = game.tool === 'police' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'police' ? sel : null;
     if (po) { const R = POLICE.radius; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + 1 + R, y1: po.ay + 1 + R, elec: true }; }
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
-    const sv = (game.tool === 'fireStation' || game.tool === 'hospital') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
-      : sel && (sel.kind === 'fireStation' || sel.kind === 'hospital') ? sel : null;
-    if (sv) { const R = sv.kind === 'hospital' ? HEALTH.radius : FIRE.radius, D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
+    const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && SVC[sel.kind] ? sel : null;
+    if (sv) { const R = svcRadius(sv), D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
     // scuole: la zona da cui arrivano gli studenti a piedi (city.js)
     const sc = SCHOOLS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && SCHOOLS[sel.kind] ? sel : null;
     if (sc) { const R = SCHOOLS[sc.kind].radius, W = BUILDINGS[sc.kind].w - 1; return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + W + R, y1: sc.ay + W + R, elec: true }; }

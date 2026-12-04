@@ -249,14 +249,14 @@ function drawBusDepot34(c, ax, ay, base, r) {
     ], after(bx, top) {
       if (!DETAIL || !seen('+v')) return;
       // il bus dentro il portone aperto: muso giallo, parabrezza scuro, fari, numero della linea
-      fu(1.3, bx[3], base + 1 / STEP, 0.3, 12 / STEP, '#ffcc33');
-      fu(1.32, bx[3], base + 6.5 / STEP, 0.26, 4.5 / STEP, '#2b3a4a');
-      fu(1.33, bx[3], base + 11.2 / STEP, 0.24, 1.6 / STEP, '#1a1a1a');
-      c.fillStyle = '#f39a5e'; const l1 = P(1.31, bx[3], base + 2 / STEP), l2 = P(1.56, bx[3], base + 2 / STEP);
+      fu(1.3, 1.62, base + 1 / STEP, 0.3, 12 / STEP, '#ffcc33');
+      fu(1.32, 1.62, base + 6.5 / STEP, 0.26, 4.5 / STEP, '#2b3a4a');
+      fu(1.33, 1.62, base + 11.2 / STEP, 0.24, 1.6 / STEP, '#1a1a1a');
+      c.fillStyle = '#f39a5e'; const l1 = P(1.31, 1.62, base + 2 / STEP), l2 = P(1.56, 1.62, base + 2 / STEP);
       c.fillRect(l1[0] - 0.6, l1[1] - 2, 1.6, 1.2); c.fillRect(l2[0] - 1, l2[1] - 2, 1.6, 1.2);
       // lampade sopra i portoni
       c.fillStyle = '#fff3b0';
-      for (const a of [0.55, 1.45, 2.35]) { const q = P(a, bx[3], base + 20.2 / STEP); c.fillRect(q[0] - 1, q[1] - 0.6, 2, 1); }
+      for (const a of [0.55, 1.45, 2.35]) { const q = P(a, 1.62, base + 20.2 / STEP); c.fillRect(q[0] - 1, q[1] - 0.6, 2, 1); }
     } },
     // sfiati e lucernari sul colmo
     { group: [
@@ -269,9 +269,9 @@ function drawBusDepot34(c, ax, ay, base, r) {
       { box: [1.1, 0.78, 1.16, 0.84], h: 8, z: 35, col: steel }, { box: [1.84, 0.78, 1.9, 0.84], h: 8, z: 35, col: steel },
       { box: [1.04, 0.78, 1.96, 0.84], h: 9, z: 41, col: { l: '#ffcc33', r: '#e0a820', t: '#ffe066', plain: true }, after(bx, top) {
         if (!DETAIL || !seen('+v')) return;
-        fu(1.22, bx[3], top - 7.5 / STEP, 0.56, 5.5 / STEP, '#ffffff');
-        fu(1.27, bx[3], top - 5.3 / STEP, 0.46, 2 / STEP, '#5b8fd9');
-        c.fillStyle = '#333'; for (const a of [1.32, 1.68]) { const q = P(a, bx[3], top - 7.5 / STEP); c.beginPath(); c.arc(q[0], q[1], 0.9, 0, Math.PI * 2); c.fill(); }
+        fu(1.22, 0.84, top - 7.5 / STEP, 0.56, 5.5 / STEP, '#ffffff');
+        fu(1.27, 0.84, top - 5.3 / STEP, 0.46, 2 / STEP, '#5b8fd9');
+        c.fillStyle = '#333'; for (const a of [1.32, 1.68]) { const q = P(a, 0.84, top - 7.5 / STEP); c.beginPath(); c.arc(q[0], q[1], 0.9, 0, Math.PI * 2); c.fill(); }
       } },
     ] },
     // palazzina degli uffici a due piani, con la pensilina dell'entrata e l'insegna

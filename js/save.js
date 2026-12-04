@@ -109,13 +109,14 @@ function loadGame(id) {
       if (LIVESTOCK[bd.kind]) { bd.animal = bd.kind; bd.kind = 'livestock'; }   // allevamenti separati di prima
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
-      if (bd.kind === 'busDepot' && !bd.big) bd.small = true;   // deposito dei bus 2x2 di prima
+      if ((bd.kind === 'busDepot' || bd.kind === 'fireStation') && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
       const b = initEconomy(Object.assign({}, bd, isHome(bd) ? { incoming: 0 } : {}));
       for (const p of footprint(b, b.ax, b.ay, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = d.entries || [];
     game.grid = null; game.stats = null;
     game.unlocked = Array.isArray(d.unlocked) ? new Set(d.unlocked) : null;
+    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;   // salvataggi di prima: tutto sbloccato
     game.nextId = d.nextId || 1;
   } else {
@@ -138,7 +139,7 @@ function loadGame(id) {
       if (!BUILDINGS[kind]) continue;
       const b = newBuilding(kind, x, y);
       b.variant = variant;
-      if (kind === 'busDepot') { delete b.big; b.small = true; }
+      if (kind === 'busDepot' || kind === 'fireStation') { delete b.big; b.small = true; }
       for (const p of footprint(b, x, y, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = [];

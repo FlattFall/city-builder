@@ -499,7 +499,7 @@ function renderPanel() {
   }
   if (b.kind === 'townHall') townHallSection(box, b);
   if (b.kind === 'police') policeSection(box, b);
-  if (b.kind === 'fireStation' || b.kind === 'hospital' || b.kind === 'cemetery') servicesSection(box, b);
+  if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
 

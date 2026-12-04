@@ -107,7 +107,9 @@ const BUILDINGS = {
   bigPark:    { name: 'Grande parco', w: 3, h: 3, cost: 6000, height: 20, group: 'city', infra: true, green: true, anySide: true },
   university: { name: 'Università', w: 3, h: 3, cost: 16000, height: 50, group: 'city' },   // 3x3 (richiesta dell'utente): rotUV con ROT_SIZE = 3
   // servizi (richiesta dell'utente del 02/12): vigili del fuoco, ospedale 3x3, cimitero 3x4 (services.js)
-  fireStation: { name: 'Vigili del fuoco', w: 2, h: 2, cost: 4000, height: 40, group: 'city' },
+  fireStation: { name: 'Caserma dei vigili del fuoco', w: 3, h: 3, cost: 7000, height: 58, group: 'city' },   // 3x3 dal 04/12 (le 2x2 di prima: b.small)
+  fireSmall:   { name: 'Presidio dei pompieri', w: 1, h: 1, cost: 1500, height: 36, group: 'city' },
+  clinic:      { name: 'Clinica', w: 1, h: 1, cost: 2500, height: 30, group: 'city' },
   hospital:    { name: 'Ospedale', w: 3, h: 3, cost: 15000, height: 50, group: 'city' },
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
 };
@@ -389,7 +391,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 4, hospital: 10, cemetery: 2,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

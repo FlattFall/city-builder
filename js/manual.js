@@ -226,7 +226,9 @@ const MANUAL = [
     b.appendChild(item('police'));
     b.appendChild(mEl('p', null, TR('Quando la città supera i {n} abitanti arrivano i <b>ladri</b>: rubano soldi e la gente delle case vicine si sente meno sicura per un po\'. La stazione di polizia protegge tutto entro {r} tile: i furti sono molto più rari e quando un ladro ci prova parte la volante e lo arresta.', { n: CRIME.minPop, r: POLICE.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Più la città è grande, più servono stazioni di polizia: una sola non copre tutte le case lontane.')));
+    b.appendChild(item('fireSmall'));
     b.appendChild(item('fireStation'));
+    b.appendChild(item('clinic'));
     b.appendChild(item('hospital'));
     b.appendChild(item('cemetery'));
     b.appendChild(mEl('p', null, TR('Da {n} abitanti ogni tanto un edificio prende <b>fuoco</b>: brucia, non lavora e la gente vicina è scontenta. I <b>vigili del fuoco</b> entro {r} tile mandano il camion e lo spengono; senza, il fuoco continua e poco a poco passa agli edifici accanto.', { n: FIRE.minPop, r: FIRE.radius })));

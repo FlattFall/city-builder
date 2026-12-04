@@ -54,7 +54,9 @@ const TOOL_INFO = {
   busStop: { label: 'Fermata del bus', cost: BUILDINGS.busStop.cost, desc: 'Accanto a una strada. Chi abita entro ' + BUS.walk + ' tile va col bus a lavorare nelle attività vicine a un\'altra fermata dello stesso deposito, anche lontane. Le attività servite lavorano il ' + Math.round(BUS.boost * 100) + '% più in fretta.' },
   townHall: { label: 'Municipio (2x2)', cost: BUILDINGS.townHall.cost, desc: 'Uno per città. Da qui regoli le tasse e vedi quanto è felice la gente. 4 impiegati.' },
   police: { label: 'Stazione di polizia (2x2)', cost: BUILDINGS.police.cost, desc: 'Protegge le case e i negozi entro 16 tile: meno furti, i ladri vengono arrestati e la gente è più felice. 4 agenti.' },
-  fireStation: { label: 'Vigili del fuoco (2x2)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne. Senza pompieri il fuoco continua e passa agli edifici accanto. 4 pompieri.' },
+  fireSmall: { label: 'Presidio dei pompieri (1x1)', cost: BUILDINGS.fireSmall.cost, desc: 'Piccolo e conveniente: un camion che spegne gli incendi entro 12 tile. Senza pompieri il fuoco continua e passa agli edifici accanto. 2 pompieri.' },
+  fireStation: { label: 'Caserma dei vigili del fuoco (3x3)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne: fino a 3 camion insieme. 6 pompieri.' },
+  clinic: { label: 'Clinica (1x1)', cost: BUILDINGS.clinic.cost, desc: 'Piccola e conveniente: un\'ambulanza per chi sta male entro 12 tile. Le case vicine sono più felici. 3 tra medici e infermieri.' },
   hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
   cemetery: { label: 'Cimitero (3x4)', cost: BUILDINGS.cemetery.cost, desc: 'Quando qualcuno muore il carro funebre lo porta qui (' + CEMETERY.cap + ' posti). Una città grande senza cimitero è meno felice. 2 custodi.' },
   school: { label: 'Scuola elementare (2x2)', cost: BUILDINGS.school.cost, desc: 'I bambini delle case entro 10 tile (o vicine a una fermata dello stesso bus) vanno a scuola: famiglie più felici. 80 posti, 3 maestri.' },
@@ -78,7 +80,7 @@ const TOOL_GROUPS = [
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
-  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark'] },
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
@@ -407,7 +409,10 @@ function buildIcons() {
   ICONS.busDepot = bigIcon(c => drawBusDepotBig(c, 0, 0, 0, 0), '#62666d', 4);
   ICONS.townHall = bigIcon(c => drawTownHall(c, 0, 0, 0, 0), '#b8b4a8');
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');
-  ICONS.fireStation = bigIcon(c => drawFireStation(c, 0, 0, 0, 0), '#8d8f94');
+  ICONS.fireStation = bigIcon(c => drawFireStationBig(c, 0, 0, 0, 0), '#8d8f94', 3);
+  const icon1 = (fn, g) => makeIcon(c => { c.setTransform(1.1, 0, 0, 1.1, 32, 46 - 16 * 1.1); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], g); fn(c); });
+  ICONS.fireSmall = icon1(c => drawFireSmall(c, 0, 0, 0, 0), '#8d8f94');
+  ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#69b058');
   ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
   ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
   ICONS.school = bigIcon(c => drawSchool(c, 0, 0, 0, 0), '#e0b84a');
