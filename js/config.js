@@ -1,3 +1,9 @@
+// Versione del gioco (richiesta dell'utente del 04/12): un numero solo per menu, segnalazioni dei bug e .exe
+// (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
+// GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
+const GAME_STAGE = 'Alfa';
+const GAME_VERSION = '0.4.0';
+
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
 const STEP = 8;           // altezza in pixel di un livello di quota
