@@ -69,7 +69,8 @@ const DIR = process.argv[2] || '/home/claude/shots';
     for (const b of game.buildings.values()) if (isHome(b)) { b.residents = houseCap(b); }
     recount();
     for (let i = 0; i < 900; i++) { simUpdate(0.1); for (const b of game.buildings.values()) if (isHome(b)) b.residents = houseCap(b); }
-    const happy = acts[0] && game.map[y0 + 5][x0].building.happyWhy;
+    const hh = [0, 1, 2, 3, 4, 5].map(i => game.map[y0 + 5][x0 + i].building).find(b => b && b.happyWhy);   // la mappa è a caso: qualche casa può mancare
+    const happy = hh && hh.happyWhy;
     return {
       names: acts.map(b => shopAct(b)), cornerAct: shopAct(corner), caps: [houseCap(acts[0]), houseCap(corner)],
       workers: acts.map(b => (b.workers || 0) + '/' + jobsOf(b)), cornerWorkers: (corner.workers || 0) + '/' + jobsOf(corner),
