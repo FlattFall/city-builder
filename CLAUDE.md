@@ -268,6 +268,7 @@ Supplyville (nome scelto dall'utente): gioco city builder isometrico in stile re
 
 ## Manuale (manual.js, tasto M)
 - `MANUAL`: capitoli (come si inizia, strade, case e lavoro, agricoltura, allevamento, trasformazione alimentare, legno, tessile, magazzini e furgoni, negozi e soldi, progressi, terreno, comandi) con icone del gioco. Catene, prezzi e numeri presi dai dati (`recipeRow`, `item`, `priceNote`), le icone di stato con `drawStatusIcon` (render.js). Se si aggiunge un settore, aggiungere il capitolo.
+- Aggiornati il 04/12 (richiesta dell'utente): capitolo `city` con palazzo con bottega / palazzo d'angolo (attività al piano terra, V per cambiarla) e servizi piccoli/grandi (presidio e clinica all'inizio, caserma e ospedale da sbloccare, raggi da `SVC`); nel tutorial i passi "La gente deve stare bene" (Servizi pubblici, tasto 4) e "E adesso?" (incendi e malati) ne parlano.
 - Capitolo "Tabella dei prodotti" (`id: 'table'`, richiesta dell'utente): tabelle generate dai dati (materie prime con chi le fa, quanto, ogni quanti secondi; prodotti lavorati con materie prime e `PRODUCE_TICK`; dove si vendono, prezzo e tasse per pezzo; negozi con raggio, tick e `buyRate`; capacità di furgone e nave). Si aggiorna da sola se cambiano i numeri.
 - Il capitolo "Comandi" è stato tolto dal manuale (richiesta dell'utente): i tasti stanno nelle Opzioni.
 - M e P aprono/chiudono; Esc chiude prima manuale e progressi; con una delle due aperte gli altri tasti del gioco sono fermi. Pulsanti anche nella barra in alto.
