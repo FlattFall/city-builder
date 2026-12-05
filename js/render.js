@@ -1527,7 +1527,7 @@ function drawTile(c, x, y, detail, onlyTop) {
 // Impalcato del tile i del ponte b (sopra il tile x, y): pilastri ai lati, fianco visibile,
 // strada con cordoli e ringhiere. alpha < 1 per l'anteprima.
 const DECK_T = 0.4;   // spessore dell'impalcato (livelli)
-function drawBridgeSpan(c, x, y, b, i) {
+function drawBridgeSpan(c, x, y, b, i, noFront) {
   const h = deckCorners(b, i);
   const P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
   const Pd = (u, v, dz) => iso(x, y, u, v, heightIn(h, u, v) - dz);
@@ -1547,7 +1547,7 @@ function drawBridgeSpan(c, x, y, b, i) {
   if (alongU) poly(c, [P(0, 1), P(1, 1), Pd(1, 1, DECK_T), Pd(0, 1, DECK_T)], DECK.l);
   else poly(c, [P(1, 0), P(1, 1), Pd(1, 1, DECK_T), Pd(1, 0, DECK_T)], DECK.r);
   const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway';
-  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp); return; }   // ponte dei binari o del tram (trains.js)
+  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); return; }   // ponte dei binari o del tram (trains.js)
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
@@ -1925,13 +1925,18 @@ function drawFrameInner(linePlan) {
     const tb = game.map[y][x].bridge;
     if (tb) {
       const br = game.bridges.get(tb.id);
-      if (!isTunnel(br)) drawBridgeSpan(ctx, x, y, br, tb.i);
+      if (!isTunnel(br)) drawBridgeSpan(ctx, x, y, br, tb.i, true);   // ringhiera davanti dei binari dopo il treno (sotto)
       else if (tb.i === 1) drawPortal(ctx, x, y, (br.d + 2) % 4, br.e[0]);           // bocca verso la prima testa
       if (isTunnel(br) && tb.i === br.n - 1) drawPortal(ctx, x, y, br.d, br.e[br.n - 1]);  // e verso l'altra
     }
     if (planKeys && planKeys.has(y * N + x)) { const [pl, i] = planKeys.get(y * N + x); drawBridgePlanTile(ctx, x, y, pl, i); }
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
+    if (tb) { const br = game.bridges.get(tb.id); if (br && !isTunnel(br)) {
+      drawRailDeckFront(ctx, x, y, br, tb.i);
+      // il vagone sta anche sul tile dietro: la ringhiera davanti di quel tile va ridisegnata sopra di lui
+      if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i); }
+    } }
   };
   if (z < 1 && FAR_CACHE && !window.FAR_OFF) {
     // vista da lontano: il paesaggio fermo viene dalle immagini in memoria (farcache), sopra si

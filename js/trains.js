@@ -563,17 +563,28 @@ function drawTramTile(c, P, links, x, y, detail, noWire) {
   if (!noWire) drawWires(c, P, links, x, y, detail);
 }
 // impalcato di un ponte dei binari (o del tram): massicciata, rotaie, ringhiere sui due lati e, se c'è, il filo
-function drawRailDeck(c, x, y, b, P, alongU, bp) {
+// noFront = la ringhiera davanti (verso lo schermo) la disegna dopo drawRailDeckFront, sopra al treno che passa
+function drawRailDeck(c, x, y, b, P, alongU, bp, noFront) {
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
   if (bp === 'tram') drawTramTile(c, P, links, x, y, DETAIL, true);
   else { poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#8f897c'); drawRail(c, P, links); }
-  const sides = alongU ? [[[0, 0.04], [1, 0.04]], [[0, 0.96], [1, 0.96]]] : [[[0.04, 0], [0.04, 1]], [[0.96, 0], [0.96, 1]]];
-  for (const [A, B] of sides) {
-    const a = P(...A), bb = P(...B), up = p => [p[0], p[1] - 3];
-    for (const f of [0, 0.34, 0.67, 1]) { const q = [a[0] + (bb[0] - a[0]) * f, a[1] + (bb[1] - a[1]) * f]; aline(c, q, up(q), '#dfe2e6', 0.6, 1); }
-    aline(c, up(a), up(bb), '#dfe2e6', 0.8, 1);
-  }
+  railDeckRailing(c, P, alongU, false);
+  if (!noFront) railDeckRailing(c, P, alongU, true);
   if (PATHS[bp].wire) drawWires(c, P, links, x, y, DETAIL, true);
+}
+// ringhiera di un lato dell'impalcato: dietro (v o u = 0.04) o davanti (0.96, verso lo schermo)
+function railDeckRailing(c, P, alongU, front) {
+  const k = front ? 0.96 : 0.04, A = alongU ? [0, k] : [k, 0], B = alongU ? [1, k] : [k, 1];
+  const a = P(...A), bb = P(...B), up = p => [p[0], p[1] - 3];
+  for (const f of [0, 0.34, 0.67, 1]) { const q = [a[0] + (bb[0] - a[0]) * f, a[1] + (bb[1] - a[1]) * f]; aline(c, q, up(q), '#dfe2e6', 0.6, 1); }
+  aline(c, up(a), up(bb), '#dfe2e6', 0.8, 1);
+}
+// la ringhiera davanti di un ponte dei binari o del tram, dopo i vagoni che ci passano sopra
+function drawRailDeckFront(c, x, y, b, i) {
+  const bp = bridgePath(b);
+  if (!PATHS[bp] || PATHS[bp].net === 'road') return;
+  const h = deckCorners(b, i), P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
+  railDeckRailing(c, P, DIRS[b.d].dx !== 0, true);
 }
 
 // ---------- Simulazione ----------
