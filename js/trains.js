@@ -30,6 +30,15 @@ const CAR_AS = 1.95, CAR_WS = 1.25;   // i pezzi sono descritti piccoli (a ±0.2
 // Pezzi descritti lungo la marcia (a: -0.23 dietro, +0.23 davanti) e di lato (w); si disegnano
 // dal più lontano dallo schermo al più vicino.
 function drawRailcar(c, mx, my, h, d, type, opt = {}) {
+  // in salita o in discesa (rampe e ponti): il vagone si inclina come i binari. Con la vista isometrica basta
+  // spostare in su o in giù i punti secondo quanto stanno avanti o indietro lungo i binari (taglio verticale):
+  // lungo u lo schermo va a destra, lungo v a sinistra, di TW/2 px a tile; la quota cambia di slope x STEP px a tile
+  if (opt.slope) {
+    const cx = iso(0, 0, mx, my, h)[0], k = -opt.slope * STEP / (TW / 2) * (d % 2 === 1 ? 1 : -1) * (d === 1 || d === 2 ? 1 : -1);
+    c.save(); c.transform(1, k, 0, 1, 0, -k * cx);
+    try { drawRailcar(c, mx, my, h, d, type, Object.assign({}, opt, { slope: 0 })); } finally { c.restore(); }
+    return;
+  }
   const f = DIRS[d], sd = [-f.dy, f.dx];
   const R = (a0, a1, w0, w1) => {
     const us = [], vs = [];
@@ -757,6 +766,9 @@ function planLeg(t, r, backOnly) {
   const tail = r.S - trainLen(t);
   let j = -1;
   for (let k = hi - 1; k >= 0; k--) if (r.pts[k].c && r.cum[k] <= tail - 0.05) { j = k; break; }
+  // appena uscito dal deposito la coda è ancora dentro: si torna indietro dall'ultimo centro di tile dietro la testa
+  // (i vagoni ancora nel deposito escono sul binario)
+  if (j < 0) for (let k = hi - 1; k >= 0; k--) if (r.pts[k].c && r.pts[k].node) { j = k; break; }
   if (j >= 0) {
     let from2 = null;
     for (let k = j + 1; k <= hi; k++) if (r.pts[k].c) { from2 = r.pts[k].node; break; }
@@ -952,8 +964,11 @@ function trainDrawList() {
       if (tb && tb.kind === 'trainDepot' && !p.layer) return;   // ancora dentro il deposito
       const d = trainDirAt(r, s), cg = o.i >= 0 ? r.cargo[o.i] : null;
       p.alongU = d % 2 === 1;
-      out.push({ kind: 'railcar', type: o.type, rpos: p, rdir: o.rev ? (d + 2) & 3 : d, pts: true,
-        opt: { seed: t.id * 7 + k, coal: !!(cg && cg.coal), shadowLen: 0.24 } });
+      // pendenza lungo la marcia (livelli a tile): dalle quote poco avanti e poco indietro
+      const ha = trainAt(r, s - 0.25).h, hb = trainAt(r, s + 0.25).h, slope = Math.abs(hb - ha) > 0.01 ? (hb - ha) / 0.5 : 0;
+      const rd = o.rev ? (d + 2) & 3 : d;
+      out.push({ kind: 'railcar', type: o.type, rpos: p, rdir: rd, pts: true,
+        opt: { seed: t.id * 7 + k, coal: !!(cg && cg.coal), shadowLen: 0.24, slope: o.rev ? -slope : slope } });
     });
   }
   return out;
