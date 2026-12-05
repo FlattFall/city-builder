@@ -30,22 +30,17 @@ const CAR_AS = 1.95, CAR_WS = 1.25;   // i pezzi sono descritti piccoli (a ±0.2
 // Pezzi descritti lungo la marcia (a: -0.23 dietro, +0.23 davanti) e di lato (w); si disegnano
 // dal più lontano dallo schermo al più vicino.
 function drawRailcar(c, mx, my, h, d, type, opt = {}) {
-  // in salita o in discesa (rampe e ponti): il vagone si inclina come i binari. Con la vista isometrica basta
-  // spostare in su o in giù i punti secondo quanto stanno avanti o indietro lungo i binari (taglio verticale):
-  // lungo u lo schermo va a destra, lungo v a sinistra, di TW/2 px a tile; la quota cambia di slope x STEP px a tile
-  if (opt.slope) {
-    const cx = iso(0, 0, mx, my, h)[0], k = -opt.slope * STEP / (TW / 2) * (d % 2 === 1 ? 1 : -1) * (d === 1 || d === 2 ? 1 : -1);
-    c.save(); c.transform(1, k, 0, 1, 0, -k * cx);
-    try { drawRailcar(c, mx, my, h, d, type, Object.assign({}, opt, { slope: 0 })); } finally { c.restore(); }
-    return;
-  }
   const f = DIRS[d], sd = [-f.dy, f.dx];
+  // in salita o in discesa (rampe e ponti): il vagone si inclina come i binari. La quota di ogni punto cresce
+  // con quanto sta avanti lungo i binari (opt.slope = livelli a tile verso il muso); i pezzi sono prismi inclinati
+  // (tiltBox), di lato restano dritti. Prima un taglio di tutto il disegno storceva anche i musi e i fianchi.
+  const slope = opt.slope || 0, tilt = a => slope * a * CAR_AS * STEP;
   const R = (a0, a1, w0, w1) => {
     const us = [], vs = [];
     for (const a of [a0 * CAR_AS, a1 * CAR_AS]) for (const w of [w0 * CAR_WS, w1 * CAR_WS]) { us.push(mx + f.dx * a + sd[0] * w); vs.push(my + f.dy * a + sd[1] * w); }
     return [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)];
   };
-  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + z / STEP);
+  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + (z + tilt(a)) / STEP);
   const toward = f.dx + f.dy > 0;              // il davanti guarda lo schermo
   const nearW = (sd[0] + sd[1]) > 0 ? 1 : -1;   // il fianco che guarda lo schermo
   const parts = [];
@@ -258,9 +253,24 @@ function drawRailcar(c, mx, my, h, d, type, opt = {}) {
     if (p.z0 + p.hp <= q.z0 + 0.01) return -1; if (q.z0 + q.hp <= p.z0 + 0.01) return 1;
     return key(p) - key(q);
   });
+  // prisma inclinato: le facce che guardano lo schermo (normale +x = colore r, +y = colore l) e il tetto
+  const tiltBox = p => {
+    const z1 = p.z0 + p.hp, col = p.col;
+    const face = (pts, n) => { poly(c, pts, n[0] === 1 ? col.r : col.l); };
+    const wS = nearW > 0 ? p.w1 : p.w0, aE = toward ? p.a1 : p.a0;
+    face([LP(p.a0, wS, p.z0), LP(p.a1, wS, p.z0), LP(p.a1, wS, z1), LP(p.a0, wS, z1)], [sd[0] * nearW, sd[1] * nearW]);
+    face([LP(aE, p.w0, p.z0), LP(aE, p.w1, p.z0), LP(aE, p.w1, z1), LP(aE, p.w0, z1)], toward ? [f.dx, f.dy] : [-f.dx, -f.dy]);
+    if (col.t) poly(c, [LP(p.a0, p.w0, z1), LP(p.a1, p.w0, z1), LP(p.a1, p.w1, z1), LP(p.a0, p.w1, z1)], col.t);
+    if (DETAIL) {   // contorno come box()
+      aline(c, LP(p.a0, wS, p.z0), LP(p.a1, wS, p.z0), '#000000', 0.45);
+      aline(c, LP(aE, p.w0, p.z0), LP(aE, p.w1, p.z0), '#000000', 0.45);
+      aline(c, LP(aE, wS, p.z0), LP(aE, wS, z1), '#ffffff', 0.35);
+    }
+  };
   for (const p of parts) {
     const rc = R(p.a0, p.a1, p.w0, p.w1);
-    if (p.col) box(c, 0, 0, h + p.z0 / STEP, rc[0], rc[1], rc[2], rc[3], p.hp, Object.assign({ plain: true }, p.col));
+    if (p.col && slope) tiltBox(p);
+    else if (p.col) box(c, 0, 0, h + p.z0 / STEP, rc[0], rc[1], rc[2], rc[3], p.hp, Object.assign({ plain: true }, p.col));
     if (p.after) p.after();
   }
 }
@@ -964,8 +974,9 @@ function trainDrawList() {
       if (tb && tb.kind === 'trainDepot' && !p.layer) return;   // ancora dentro il deposito
       const d = trainDirAt(r, s), cg = o.i >= 0 ? r.cargo[o.i] : null;
       p.alongU = d % 2 === 1;
-      // pendenza lungo la marcia (livelli a tile): dalle quote poco avanti e poco indietro
-      const ha = trainAt(r, s - 0.25).h, hb = trainAt(r, s + 0.25).h, slope = Math.abs(hb - ha) > 0.01 ? (hb - ha) / 0.5 : 0;
+            // il vagone appoggia sui due carrelli: pendenza = la corda tra i due punti dei binari sotto i carrelli, quota = la media
+      const ha = trainAt(r, s - 0.36).h, hb = trainAt(r, s + 0.36).h, slope = Math.abs(hb - ha) > 0.01 ? (hb - ha) / 0.72 : 0;
+      if (slope) p.h = (ha + hb) / 2;
       const rd = o.rev ? (d + 2) & 3 : d;
       out.push({ kind: 'railcar', type: o.type, rpos: p, rdir: rd, pts: true,
         opt: { seed: t.id * 7 + k, coal: !!(cg && cg.coal), shadowLen: 0.24, slope: o.rev ? -slope : slope } });
