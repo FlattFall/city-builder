@@ -7,7 +7,7 @@ let vehicles = [];
 let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
 const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1'];
 
-function clearVehicles() { vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -500,6 +500,7 @@ function simUpdate0(dt) {
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
+  if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
   if (vehicles.length || (typeof peds !== 'undefined' && peds.length)) requestDraw();
 }
 
@@ -541,6 +542,7 @@ function removeVehiclesFor(id, b) {
 function onBridgeRemoved(b) {
   const keys = [];
   for (let i = 1; i < b.n; i++) keys.push(nodeKey(...bridgeTile(b, i), 1));
+  if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved(keys);
   const gone = vehicles.filter(v => keys.some(k => v.keys.has(k)));
   vehicles = vehicles.filter(v => !gone.includes(v));
   for (const v of gone) v.cancel && v.cancel();
@@ -549,6 +551,7 @@ function onBridgeRemoved(b) {
 // Una strada demolita: i veicoli che dovevano passarci spariscono (ci riproveranno)
 function onRoadRemoved(x, y) {
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
+  if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
   const k = nodeKey(x, y, 0);
   const gone = vehicles.filter(v => v.keys.has(k));
   vehicles = vehicles.filter(v => !gone.includes(v));
@@ -604,6 +607,7 @@ function drawCrash(c, v) {
 }
 
 function vehiclePos(v) {
+  if (v.kind === 'railcar') return v.rpos;
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const f = Math.min(1, v.s / len);
@@ -616,14 +620,16 @@ function vehiclePos(v) {
 function vehiclesByTile() {
   const m = new Map(), foot = new Map();
   m.foot = foot;
-  for (const v of (typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles)) {   // anche i passanti
+  let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
+  if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
+  for (const v of all) {
     const p = vehiclePos(v);
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
     const dd = v.pts ? vehicleDir(v) : 1, F = v.kind === 'ship' && v.pts ? shipHeading(v) : DIRS[dd];   // la nave anche in diagonale
-    const [front, back, side] = v.kind === 'ship' ? [0.62, 1.1, 0.3] : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
+    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? [0.62, 1.1, 0.3] : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
@@ -649,6 +655,7 @@ function vehiclesByTile() {
 // Veicoli in pixel art: sprite "vehicles" ricolorato con il colore dell'auto (o la striscia del furgone),
 // girato nella direzione in cui sta andando. Finché l'immagine non c'è, le scatoline di prima.
 function vehicleDir(v) {
+  if (v.kind === 'railcar') return v.rdir;
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const dx = b[0] - a[0], dy = b[1] - a[1];
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 1 : 3;
@@ -658,6 +665,7 @@ function vehicleDir(v) {
 // vetri, ruote, fari davanti e luci rosse dietro (sul lato che si vede), ombra a terra.
 // Il furgone ha il cassone bianco con la striscia del colore dell'attività.
 function drawVehicle(c, v) {
+  if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
   const { mx, my, h } = v.pos;

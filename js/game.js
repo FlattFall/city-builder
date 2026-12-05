@@ -361,7 +361,8 @@ function newBuilding(kind, x, y) {
   const hl = houseToolLevel(kind);
   const b = { id: game.nextId++, kind, variant: buildVariant(kind, x, y), ax: x, ay: y, rot: game.rotation || 0 };
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
-  if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // la pensilina guarda la strada
+  if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);
+  if (kind === 'tramStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot, 'tram');   // la pensilina guarda i binari del tram   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (PARK_VARIANTS - 1))) % PARK_VARIANTS;   // il prossimo parco avrà un aspetto diverso
   if (isHome(b)) { b.residents = 0; b.incoming = 0; }
   if (kind === 'apartments' || kind === 'condoPop' || kind === 'condoLux') b.hlevel = 4;
@@ -465,6 +466,7 @@ function newGame(seed, size) {
   { const tb = typeof document !== 'undefined' && document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
   game.buildings = new Map();
   game.nextId = 1;
+  game.trains = []; game.nextTrainId = 1; game.trainNet = null;   // treni (trains.js)
   game.fieldMode = null;
   game.dirty = false;
   game.saveId = null;
@@ -501,7 +503,7 @@ function recount() {
     for (let x = 0; x < game.size; x++) {
       const t = game.map[y][x];
       if (t.elev > game.maxElev) game.maxElev = t.elev;
-      if (t.path) { game.pathKeys.add(y * game.size + x); if (t.path === 'rail') game.rails++; else game.roads++; }
+      if (t.path) { game.pathKeys.add(y * game.size + x); if (netOf(t.path) !== 'road') game.rails++; else game.roads++; }
       if (t.field) game.fields++;
       if (t.pipe) game.pipes.add(y * game.size + x);
       if (t.building && t.building.ax === x && t.building.ay === y) {
@@ -570,7 +572,9 @@ function checkTool(tool, x, y) {
     if (t.path === tool) return (PATHS[tool].oneway && t.dir !== game.pathDir && game.convertRoads !== false) ? null : { silent: true };
     if (t.path) {
       // una strada si può trasformare in un'altra (es. strada -> autostrada), ma non in binario
-      if (netOf(t.path) !== 'road' || PATHS[tool].net !== 'road') return { msg: t.path === 'rail' ? TR("C'è già un binario") : TR("C'è già una strada") };
+      // binario normale -> elettrificato (o al contrario) passandoci sopra
+      if (netOf(t.path) === 'rail' && PATHS[tool].net === 'rail') return game.convertRoads === false ? { silent: true } : null;
+      if (netOf(t.path) !== 'road' || PATHS[tool].net !== 'road') return { msg: netOf(t.path) === 'road' ? TR("C'è già una strada") : netOf(t.path) === 'tram' ? TR("C'è già la via del tram") : TR("C'è già un binario") };
       if (game.convertRoads === false) return { silent: true };   // si passa sopra senza cambiarle
       if (t.main && (t.path === 'highway' || t.path === 'motorway')) return { msg: TR("La strada principale resta un'autostrada") };   // non si cambia (neanche il senso delle carreggiate)
       if (t.main && (PATHS[tool].oneway || tool === 'dirt')) return { msg: TR('La strada principale resta a doppio senso e asfaltata') };
@@ -643,8 +647,9 @@ function checkTool(tool, x, y) {
     }
     return null;
   }
-  if (isBridgeTool(tool) || tool === 'tunnel') {
-    if (t.building || t.bridge || !isBuildable(t) || (t.path && netOf(t.path) !== 'road')) return { msg: tool === 'tunnel' ? TR('Qui non può partire un tunnel') : TR('Qui non può partire un ponte') };
+  if (isBridgeTool(tool) || tool === 'tunnel' || tool === 'railTunnel') {
+    const want = tool === 'railTunnel' ? 'rail' : 'road';
+    if (t.building || t.bridge || !isBuildable(t) || (t.path && netOf(t.path) !== want)) return { msg: tool !== 'bridge' && tool !== 'hwBridge' ? TR('Qui non può partire un tunnel') : TR('Qui non può partire un ponte') };
     return null;
   }
   if (tool === 'demolish') {
@@ -721,7 +726,7 @@ function useTool(tool, x, y) {
     t.main = main;                              // la strada principale resta principale
     if (PATHS[tool].oneway) t.dir = game.pathDir; else delete t.dir;
     if (!replacing) {
-      if (tool === 'rail') game.rails++; else game.roads++;
+      if (PATHS[tool].net !== 'road') game.rails++; else game.roads++;
       fillDips(x, y);
       liftCurves(x, y);
     }
@@ -749,6 +754,7 @@ function useTool(tool, x, y) {
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
     if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);
+    if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);   // si apre la finestra per comporre il primo treno (trains.js)
   } else if (tool === 'raise' || tool === 'lower' || tool === 'level') {
     const target = tool === 'raise' ? t.elev + 1 : tool === 'lower' ? t.elev - 1 : game.levelTarget;
     noteTerrainUndo(x, y, toolCost(tool, x, y));
@@ -769,7 +775,7 @@ function useTool(tool, x, y) {
       return { ok: true, refund: back };
     }
     else if (t.path) {
-      if (t.path === 'rail') game.rails--; else game.roads--;
+      if (netOf(t.path) !== 'road') game.rails--; else game.roads--;
       setPath(x, y, null);
       updateRoundabouts();
     } else if (demolishTarget(x, y) === 'pipe') {
@@ -805,6 +811,7 @@ function removeBuilding(b) {
   for (const f of game.buildings.values()) if (f.dests) f.dests = f.dests.filter(id => id !== b.id);
   if (typeof removeVehiclesFor === 'function') removeVehiclesFor(b.id, b);
   if (typeof onBuildingRemoved === 'function') onBuildingRemoved(b);
+  if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
 }
 
 // Cambia la quota di un tile: sotto il livello del mare diventa acqua, l'acqua alzata diventa sabbia

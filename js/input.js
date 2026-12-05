@@ -98,15 +98,15 @@ canvas.addEventListener('mousedown', e => {
     game.roadDrag = tile; game.hover = tile;
     setPlanMsg(currentLinePlan());
     requestDraw();
-  } else if (e.button === 0 && game.tool === 'tunnel') {
+  } else if (e.button === 0 && isTunnelTool(game.tool)) {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
     const tile = pickTile(e.clientX, e.clientY);
-    const plan = tile && planTunnel(tile, rotationDir());
+    const plan = tile && planTunnel(tile, rotationDir(), tunnelPath(game.tool));
     if (!plan) return;
     const r = buildBridge(plan);
     if (r.ok) { game.dirty = true; updateHud(); toast(TR('Tunnel costruito')); }
     else if (r.msg) toast(r.msg);
-    game.bridgePlan = planTunnel(tile, rotationDir());
+    game.bridgePlan = planTunnel(tile, rotationDir(), tunnelPath(game.tool));
     requestDraw();
   } else if (e.button === 0) {
     painting = true;
@@ -166,7 +166,7 @@ addEventListener('mousemove', e => {
   game.hover = pickTile(e.clientX, e.clientY);
   if (painting && game.hover) paintTo(game.hover);
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
-  if (game.tool === 'tunnel') game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir()) : null;
+  if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
   if (bridgeStart) setPlanMsg(game.bridgePlan);
   if (game.roadDrag) setPlanMsg(currentLinePlan());
   updateInfo();
@@ -260,7 +260,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && act === 'underground') { toggleUnderground(); return; }
   if (!e.repeat && act === 'traffic') { toggleTrafficView(); return; }
   if (!e.repeat && act === 'pause' && game.started) { e.preventDefault(); togglePause(); return; }   // pausa
-  if (manualIsOpen() || progressIsOpen() || statsIsOpen()) return;   // con manuale o progressi aperti il resto è fermo
+  if (manualIsOpen() || progressIsOpen() || statsIsOpen() || (typeof depotIsOpen === 'function' && depotIsOpen())) return;   // con manuale o progressi aperti il resto è fermo
   if (panDir(k)) { keysHeld.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }

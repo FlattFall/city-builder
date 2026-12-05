@@ -33,7 +33,7 @@ function farRange(wx0, wy0, wx1, wy1) {
 }
 
 // Firma di un tile: cambia quando cambia il suo aspetto da lontano
-const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5, avenue: 6, motorway: 7 };
+const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9 };
 function strCode(s) { let h = 0; if (s) for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; }
 function tileSig(t, x, y) {
   let h = t.type + t.elev * 8 + (FAR_PATH[t.path] || 0) * 4096 + ((t.dir || 0) + 1) * 65536;

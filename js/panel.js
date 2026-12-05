@@ -58,7 +58,7 @@ function panelShapeOf(b) {
   return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.closed ? 1 : 0].join('|');
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : ''].join('|');
 }
 
 function openBuildingPanel(b) {
@@ -108,6 +108,9 @@ function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
 // la spiegazione del problema (quella che prima stava sempre scritta nel pannello)
 function statusHelp(b, st) {
   if (st === 'noWorkers' || st === 'fewWorkers') return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: jobRadiusOf(b.kind) });
+  if (st === 'noRoad' && b.kind === 'trainStation') return TR('Davanti alla stazione (lungo il marciapiede) serve un binario.');
+  if (st === 'noRoad' && b.kind === 'tramStop') return TR('Accanto alla fermata serve la via del tram.');
+  if (st === 'noRoad' && b.kind === 'trainDepot') return TR('Davanti al portone del deposito serve un binario o la via del tram.');
   if (st === 'noRoad') return !isHome(b) ? TR("L'entrata non è collegata a una strada.") : !accessTiles(b).length ? TR('Nessuna strada accanto alla casa.') : TR('Non è collegata alla strada principale.');
   if (st === 'trash') return TR('La spazzatura si accumula e nessun camion passa a prenderla: costruisci una discarica (o un centro di riciclaggio) con la strada fin qui.');
   if (st === 'full' && b.kind === 'landfill') return TR('Discarica piena: chiudila (diventa una collina verde), demoliscila o costruiscine un\'altra. Un centro di riciclaggio vicino la svuota piano piano.');
@@ -504,6 +507,7 @@ function renderPanel() {
   if (b.kind === 'police') policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
+  if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
 

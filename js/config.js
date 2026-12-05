@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.5.0';
+const GAME_VERSION = '0.6.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -42,11 +42,14 @@ const PATHS = {
   avenue: { name: 'Viale', net: 'road', cost: 45, speed: 1.4, oneway: true, pair: true, lanes: 2 },
   motorway: { name: 'Autostrada a carreggiate', net: 'road', cost: 70, speed: 2.2, oneway: true, pair: true, lanes: 2, motor: true },
   rail: { name: 'Binari', net: 'rail', cost: 15 },
+  // treni (richiesta dell'utente del 05/12, trains.js): ferrovia con la linea aerea (serve all'alta velocità) e via del tram
+  railEl: { name: 'Ferrovia elettrificata', net: 'rail', cost: 35, wire: true },
+  tram: { name: 'Via del tram', net: 'tram', cost: 25, wire: true },
 };
 // Ponti: si trascinano da una sponda all'altra (dritti, lunghi quanto si vuole).
 // Salgono di un livello per tile dalle teste del ponte; sotto devono restare almeno
 // clear livelli liberi (clearPath se sotto c'è una strada o un binario).
-const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
+const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, railCostPerTile: 55, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
 // Tunnel: dritti, dentro colline e montagne; l'uscita si vede in anteprima prima di costruire
 const TUNNEL = { costPerTile: 80 };
 
@@ -101,6 +104,10 @@ const BUILDINGS = {
   // bus (richiesta dell'utente): portano la gente a lavorare da una fermata all'altra
   busStop:    { name: 'Fermata del bus', w: 1, h: 1, cost: 150, height: 14, group: 'bus', infra: true },
   busDepot:   { name: 'Deposito dei bus', w: 3, h: 4, cost: 2500, height: 40, group: 'bus' },
+  // treni (trains.js): stazione lungo un binario, fermata lungo la via del tram, deposito da dove escono i treni
+  trainStation: { name: 'Stazione', w: 4, h: 2, cost: 5000, height: 32, group: 'trains', anySide: true },   // binario davanti (fuori), strada su un lato qualsiasi
+  tramStop:   { name: 'Fermata del tram', w: 1, h: 1, cost: 300, height: 14, group: 'trains', infra: true },
+  trainDepot: { name: 'Deposito dei treni', w: 3, h: 3, cost: 6000, height: 30, group: 'trains' },
   // municipio (uno solo: da qui si regolano le tasse) e stazione di polizia (contro i ladri): city.js
   townHall:   { name: 'Municipio', w: 2, h: 2, cost: 6000, height: 40, group: 'city', unique: true },
   police:     { name: 'Stazione di polizia', w: 2, h: 2, cost: 4000, height: 24, group: 'city' },
@@ -302,6 +309,7 @@ function natureOf(b) { return b.kind === 'livestock' ? LIVESTOCK[b.animal] : NAT
 
 // Capienze: input = materie prime in attesa, store = merce pronta (o in deposito)
 const CAPS = {
+  trainStation: { store: 400 },
   farm: { store: 100 },
   warehouse: { store: WAREHOUSE_CAPACITY },
   factory: { input: 100, store: 60 },
@@ -337,6 +345,7 @@ const WAREHOUSE_CATS = {
   warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat'],
   goodsWarehouse: ['wood', 'lumber', 'furniture', 'fiber', 'textile', 'clothing', 'energy', 'fuel'],
   port: [...new Set(Object.values(GOODS).map(g => g.cat))],   // porto: magazzino marittimo, tutte le merci
+  trainStation: [...new Set(Object.values(GOODS).map(g => g.cat))],   // stazione: la merce va col treno alla stazione dopo (trains.js)
 };
 // Dove può mandare la merce ogni attività (se ne possono scegliere più di una:
 // ogni merce va alla prima destinazione che la accetta)
@@ -367,6 +376,9 @@ const DEST_KINDS = {
 // porti o (in furgone) a magazzini, fabbriche e negozi
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('port')) list.push('port');
 DEST_KINDS.port = [...new Set(['port', ...DEST_KINDS.warehouse, ...DEST_KINDS.goodsWarehouse, 'refinery', 'coalPlant', 'gasStation'])];
+// la stazione dei treni come il porto: tutti le possono mandare la merce (parte col treno), e lei manda quella arrivata col treno
+for (const list of Object.values(DEST_KINDS)) if (!list.includes('trainStation')) list.push('trainStation');
+DEST_KINDS.trainStation = DEST_KINDS.port.filter(k => k !== 'trainStation');
 
 // ---------- Supermercato e tasse ----------
 // Negozi: ogni "tick" secondi una parte (buyRate) degli abitanti entro "radius" compra qualcosa
@@ -402,7 +414,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

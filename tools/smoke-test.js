@@ -376,8 +376,11 @@ function check(cond, msg) {
   await page.keyboard.press('2');
   const t2 = await page.evaluate(() => game.tool);
   check(t2 !== t1 && await page.isVisible('#submenu'), `tasto 2 ripetuto: ${t1} -> ${t2}, sottomenu aperto`);
+  await page.click('#submenu .sub[data-tool="dirt"]');
+  check(await page.evaluate(() => game.tool) === 'dirt' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie la strada di terra');
+  await page.keyboard.press('6'); await page.keyboard.press('6');   // gruppo Treni (05/12)
   await page.click('#submenu .sub[data-tool="rail"]');
-  check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie i binari');
+  check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu dei treni sceglie i binari');
 
   // 18. strada principale: c'è sempre e collega i due bordi; non si può demolire
   const mr = await page.evaluate(() => {
@@ -1081,7 +1084,7 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
+  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Treni,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
   // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
   await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
   await page.keyboard.press('v');

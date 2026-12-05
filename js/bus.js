@@ -26,6 +26,7 @@ function buildBusNet() {
   game.bus = { served, near, timer: 5 };
 }
 function busLinked(h, b) {
+  if (typeof trainLinked === 'function' && trainLinked(h, b)) return true;   // anche col treno o col tram (trains.js)
   const N = game.bus && game.bus.near;
   if (!N) return false;
   const a = N.get(h.id), c = N.get(b.id);
@@ -177,11 +178,11 @@ function drawBusStop(c, x, y, base, r) {
   for (const k of sortParts(blocks)) k.draw();
 }
 // la fermata guarda la strada: rotazione con il lato aperto (+v) verso una strada accanto
-function busStopRotation(x, y, pref) {
+function busStopRotation(x, y, pref, net = 'road') {
   for (const r of [pref, 0, 1, 2, 3]) {
     const f = rotUV(1, 2.6, r).map(k => k / 2);   // punto davanti alla fermata (v = 1.3)
     const nx = x + Math.floor(f[0]), ny = y + Math.floor(f[1]);
-    if (inMap(nx, ny) && game.map[ny][nx].path && game.map[ny][nx].path !== 'rail') return r;
+    if (inMap(nx, ny) && game.map[ny][nx].path && netOf(game.map[ny][nx].path) === net) return r;
   }
   return pref;
 }

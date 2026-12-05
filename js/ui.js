@@ -10,7 +10,13 @@ const TOOL_INFO = {
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
-  rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni (i treni arriveranno più avanti).' },
+  rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
+  railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
+  tram:      { label: 'Via del tram', cost: PATHS.tram.cost, desc: 'Rotaie in mezzo all\'erba con i fili sopra: solo per il tram. Mettila tra le case con le fermate del tram; sopra le strade passa con il ponte.' },
+  railTunnel: { label: 'Tunnel ferroviario (per tile)', cost: TUNNEL.costPerTile, desc: "Come il tunnel della strada, per i binari: clicca ai piedi della collina su un binario (o dove partirà), vedi già dove esce." },
+  trainStation: { label: 'Stazione (4x2)', cost: BUILDINGS.trainStation.cost, desc: 'Il binario passa davanti, lungo il marciapiede. La gente entro ' + TRAIN.walk + ' tile va col treno a lavorare vicino alle altre stazioni dello stesso treno. Merci: i furgoni la portano qui, il treno la porta alla stazione dopo e da lì i furgoni la consegnano alle destinazioni della stazione. 4 lavoratori.' },
+  tramStop:  { label: 'Fermata del tram', cost: BUILDINGS.tramStop.cost, desc: 'Accanto alla via del tram. Chi abita entro ' + TRAIN.tramWalk + ' tile prende il tram per andare a lavorare vicino alle altre fermate.' },
+  trainDepot: { label: 'Deposito dei treni (3x3)', cost: BUILDINGS.trainDepot.cost, desc: 'Da qui escono i treni e i tram: davanti al portone ci vuole il binario (o la via del tram). Appena costruito si apre la finestra per comporre il primo treno; poi cliccalo per cambiarlo o comprarne altri. 4 lavoratori.' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
   house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
   houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
@@ -78,7 +84,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
@@ -93,6 +99,8 @@ const TOOL_GROUPS = [
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
+  // treni e tram (trains.js, richiesta dell'utente del 05/12)
+  { key: '6', id: 'trains',   label: 'Treni',     tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot', 'tram', 'tramStop'] },
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
@@ -352,13 +360,14 @@ function buildIcons() {
     diamond(c, P, COLORS[T.WATER][0]);
     drawBridgeSpan(c, 0, 0, { d: 1, e: [0.6, 0.6], path: 'highway' }, 1);
   });
-  // tunnel: collina rocciosa nella metà dietro, bocca ad arco sul fianco davanti, strada che ci entra
-  ICONS.tunnel = tileIcon((c, P) => {
+  // tunnel: collina rocciosa nella metà dietro, bocca ad arco sul fianco davanti, strada (o binario) che ci entra
+  const tunnelIcon = rail => tileIcon((c, P) => {
     diamond(c, P, COLORS[T.GRASS][0]);
     const V = 0.5, H = 15;                                   // fianco della collina (v = V), alta H pixel
     const R = (u, v) => iso(0, 0, u, v, 0);
-    poly(c, [R(0.3, V), R(0.7, V), R(0.7, 1), R(0.3, 1)], ROAD_COLOR);           // strada davanti alla bocca
-    line(c, R(0.5, V + 0.08), R(0.5, 0.95), LANE_COLOR);
+    poly(c, [R(0.3, V), R(0.7, V), R(0.7, 1), R(0.3, 1)], rail ? BALLAST : ROAD_COLOR);           // strada davanti alla bocca
+    if (rail) { for (const v of [0.6, 0.75, 0.9]) line(c, R(0.34, v), R(0.66, v), SLEEPER); for (const u of [0.42, 0.58]) line(c, R(u, V), R(u, 1), STEEL); }
+    else line(c, R(0.5, V + 0.08), R(0.5, 0.95), LANE_COLOR);
     box(c, 0, 0, 0, 0, 0, 1, V, H, { l: COLORS[T.ROCK][1], r: COLORS[T.ROCK][2], t: COLORS[T.GRASS][0] });
     const at = (u, z) => iso(0, 0, u, V, z / STEP);           // punto sul fianco: u lungo il fianco, z in pixel
     const arch = (u0, u1, zs, zt) => {
@@ -374,8 +383,20 @@ function buildIcons() {
       c.fillStyle = '#3f8f3a'; c.beginPath(); c.arc(x, y - 1.5, 2.2, 0, Math.PI * 2); c.fill();
     }
   });
+  ICONS.tunnel = tunnelIcon(false);
+  ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
+  ICONS.railEl = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); drawWires(c, P, straight, 0, 0, true); }, 1.1);
+  ICONS.tram = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawTramTile(c, P, straight, 0, 0, true); }, 1.1);
+  ICONS.tramStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawTramStop(c, 0, 0, 0, 0); }, 1.1);
+  ICONS.trainStation = makeIcon(c => {   // 4x2: stazione con il binario davanti
+    const s = 0.52; c.setTransform(s, 0, 0, s, 32 + 6, 50 - 3 * TH * s);
+    for (let u = 0; u < 4; u++) for (let v = 0; v < 3; v++) { const P = (a, b) => iso(0, 0, u + a, v + b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], v < 2 ? '#b9b2a2' : COLORS[T.GRASS][0]); }
+    for (let u = 0; u < 4; u++) drawRail(c, (a, b) => iso(0, 0, u + a, 2 + b, 0), straight);
+    drawTrainStation(c, 0, 0, 0, 0);
+  });
+  ICONS.trainDepot = bigIcon(c => drawTrainDepot(c, 0, 0, 0, 0, ['steam']), '#9a9488', 3);
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#6fbd57');
@@ -632,13 +653,13 @@ function setTool(id, groupId) {
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
   const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
-  const rotatable = !!BUILDINGS[id] || isDir || id === 'tunnel';
+  const rotatable = !!BUILDINGS[id] || isDir || isTunnelTool(id);
   if (typeof bridgeStart !== 'undefined' && !isBridgeTool(id)) bridgeStart = null;
   game.bridgePlan = null;
   if (isDir) game.pathDir = rotationDir();
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
   const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
@@ -717,7 +738,7 @@ function cycleLook() {
 function rotateTool() {
   game.rotation = (game.rotation + 1) % 4;
   game.pathDir = rotationDir();
-  if (game.tool === 'tunnel' && game.hover) game.bridgePlan = planTunnel(game.hover, rotationDir());
+  if (isTunnelTool(game.tool) && game.hover) game.bridgePlan = planTunnel(game.hover, rotationDir(), tunnelPath(game.tool));
   requestDraw();
 }
 

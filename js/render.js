@@ -1009,7 +1009,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1105,6 +1105,7 @@ function drawBuildingOn0(c, x, y, b) {
   if (b.kind === 'waterWell') { drawWaterWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'garden') { drawGarden(c, x, y, game.map[y][x].elev, b.rot || 0, parkVariant(b)); return; }
   if (b.kind === 'busStop') { drawBusStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'tramStop') { drawTramStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'pylon') { drawPylon(c, x, y, game.map[y][x].elev, b.armV !== false, game.map[y][x].type === T.WATER); return; }
   if (b.kind === 'pole') { drawPole(c, x, y, game.map[y][x].elev, b.armV !== false, b.feed); return; }
   if (b.kind === 'substation') { drawSubstation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
@@ -1137,6 +1138,8 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'landfill') drawLandfill(c, b.ax, b.ay, base, b.rot || 0, Math.min(1, (b.fill || 0) / WASTE.landfillCap), !!b.closed);
   else if (b.kind === 'incinerator') drawIncinerator(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'recycling') drawRecycling(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'trainStation') drawTrainStation(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'trainDepot') drawTrainDepot(c, b.ax, b.ay, base, b.rot || 0, [depotLoco(b)]);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
   else if (b.kind === 'shopCorner') drawShopCorner(c, b.ax, b.ay, base, b.rot || 0, b.look | 0);
   else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
@@ -1410,7 +1413,7 @@ function drawTileCached(c, x, y, detail) {
     if (cacheBusy()) return false;
     const h = cornerHeights(x, y), top = Math.max(...h);
     // margini piccoli: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
-    const tall = t.tree || t.type === T.FOREST, mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+    const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
     let low = Math.min(...h);
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
     const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
@@ -1434,7 +1437,7 @@ function drawTileCached(c, x, y, detail) {
   e.f = CACHE_FRAME;
   TCACHE.set(key, e);
   c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
-  if (game.junc && t.path !== 'rail') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  if (game.junc && netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
   return true;
 }
 function drawTile(c, x, y, detail, onlyTop) {
@@ -1505,8 +1508,9 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'highway') drawHighway(c, P, links, x, y, detail);
     else if (t.path === 'avenue' || t.path === 'motorway') drawPairRoad(c, P, links, t, x, y, detail);
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
-    else drawRail(c, P, links);
-    if (detail && t.path !== 'rail' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
+    else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
+    if (detail && netOf(t.path) === 'road' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     return;
   }
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
@@ -1543,6 +1547,7 @@ function drawBridgeSpan(c, x, y, b, i) {
   if (alongU) poly(c, [P(0, 1), P(1, 1), Pd(1, 1, DECK_T), Pd(0, 1, DECK_T)], DECK.l);
   else poly(c, [P(1, 0), P(1, 1), Pd(1, 1, DECK_T), Pd(1, 0, DECK_T)], DECK.r);
   const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway';
+  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp); return; }   // ponte dei binari o del tram (trains.js)
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
@@ -1800,7 +1805,7 @@ let BLD_LAYER = null, ghostCanvas = null;
 const GHOST_ALPHA = 0.35;
 function ghostBuildings() {
   const t = game.tool;
-  return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || t === 'tunnel');
+  return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || isTunnelTool(t));
 }
 function drawFrame() {
   cacheFrameStart();

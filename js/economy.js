@@ -88,7 +88,7 @@ function activeInputs(b) {
 function freeFor(b, g) {
   const caps = CAPS[b.kind];
   if (!caps) return 0;
-  if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store);
+  if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store) - sumOf(b.outbox);
   if (isProcessor(b)) {
     if (!usesInput(b, g)) return 0;
     const share = Math.floor(caps.input / activeInputs(b).length);
@@ -112,6 +112,7 @@ function roomFor(b, g) {
 }
 
 function receive(b, g, q) {
+  if (b.kind === 'trainStation') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno (trains.js)
   if (isProcessor(b) || POWER[b.kind]) addTo(b.input, g, q);
   else addTo(b.store, g, q);
 }
@@ -521,7 +522,7 @@ function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari
 }
 // strade con i cavi sotto: asfalto, senso unico, autostrada. Le strade di terra e i binari no (richiesta
 // dell'utente): chi sta solo su una strada di terra va collegato con i pali della luce
-function cablePath(t) { return !!t.path && t.path !== 'rail' && t.path !== 'dirt';
+function cablePath(t) { return !!t.path && netOf(t.path) === 'road' && t.path !== 'dirt';
 }
 // albero più corto tra punti vicini (per i fili): [[a, b], ...] e unione nel union-find
 function wireTree(list, range, unite) {
@@ -738,6 +739,7 @@ function buildingStatus(b) {
   if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || trashStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
   if (b.kind === 'sewage') return waterStatus(b);
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
+  if (b.kind === 'tramStop' || b.kind === 'trainStation' || b.kind === 'trainDepot') return trainBldStatus(b);   // trains.js
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
   if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti

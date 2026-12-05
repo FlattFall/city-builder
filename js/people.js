@@ -23,7 +23,7 @@ function clearPeds() { peds = []; pedTimer = 0; pedOrigins = null; }
 function pedWalkable(x, y) {
   if (!inMap(x, y)) return false;
   const t = game.map[y][x];
-  return !!t.path && t.path !== 'rail' && t.path !== 'highway' && t.path !== 'motorway';   // niente pedoni in autostrada
+  return !!t.path && netOf(t.path) === 'road' && t.path !== 'highway' && t.path !== 'motorway';   // niente pedoni in autostrada
 }
 // tile di strada su un lato dell'edificio (con il tile dell'edificio da cui si esce)
 function pedDoors(b) {

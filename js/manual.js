@@ -89,7 +89,7 @@ const MANUAL = [
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {
     b.appendChild(mEl('p', null, TR('Le auto e i furgoni si muovono solo sulle strade collegate. Trascina con il mouse per costruire. Le strade salgono da sole sulle colline con le rampe (un livello alla volta, in linea retta).')));
-    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel', 'rail']) b.appendChild(item(id));
+    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel']) b.appendChild(item(id));
     b.appendChild(mEl('p', null, TR('Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell\'altra direzione. Mentre trascini vedi l\'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l\'acqua, sopra i binari e dove l\'autostrada a carreggiate incrocia un\'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.')));
     b.appendChild(mEl('div', 'man-tip', TR('Per trasformare una strada (es. in autostrada) inizia il trascinamento sopra una strada.')));
     b.appendChild(mEl('h4', null, TR('Traffico e incroci')));
@@ -263,6 +263,25 @@ const MANUAL = [
     b.appendChild(item('incinerator'));
     b.appendChild(mEl('p', null, TR('L\'<b>inceneritore</b> non si riempie mai: brucia i rifiuti e fa corrente per la rete elettrica (fino a {o}). Il fumo dà un po\' fastidio alle case entro {s} tile.', { o: POWER.incinerator.out, s: WASTE.smoke })));
     b.appendChild(mEl('div', 'man-tip', TR('All\'inizio basta una discarica lontano dalle case. Quando la città cresce sblocca nei <b>Progressi</b> il riciclaggio (guadagni dai rifiuti) e l\'inceneritore (corrente): così le discariche non riempiono la mappa.')));
+  } },
+
+  { id: 'trains', title: 'Treni e tram', icon: 'trainDepot', build(b) {
+    b.appendChild(item('rail'));
+    b.appendChild(mEl('p', null, TR('I <b>binari</b> si trascinano dritti come le strade: sopra l\'acqua e sopra le strade il ponte si fa da solo (binari e strade non si incrociano mai allo stesso livello). Sotto le colline c\'è il <b>tunnel ferroviario</b>.')));
+    b.appendChild(item('railEl'));
+    b.appendChild(item('trainStation'));
+    b.appendChild(mEl('p', null, TR('La <b>stazione</b> vuole il binario davanti, lungo il marciapiede. Chi abita entro {w} tile va col treno a lavorare vicino alle altre stazioni dello stesso treno; a ogni fermata paga il biglietto ({t} a testa).', { w: TRAIN.walk, t: euro(TRAIN.ticket) })));
+    b.appendChild(mEl('p', null, TR('<b>Merci</b>: scegli la stazione come destinazione nel pannello delle attività. I furgoni ce le portano, il treno le carica nei vagoni giusti e le scarica alla stazione dopo; da lì i furgoni le portano alle destinazioni scelte nel pannello della stazione.')));
+    b.appendChild(item('trainDepot'));
+    b.appendChild(mEl('p', null, TR('Dal <b>deposito</b> escono i treni: il portone deve dare su un binario. Appena costruito si apre la finestra per comporre il primo treno: scegli la locomotiva, attacca i vagoni come vuoi (merci e passeggeri insieme, cambiando l\'ordine) e le fermate. Il treno va da una fermata all\'altra e alla fine torna indietro.')));
+    const tab = mEl('table', 'man-table');
+    tab.innerHTML = '<tr><th>' + TR('Locomotiva') + '</th><th>km/h</th><th>' + TR('Vagoni') + '</th><th>' + TR('Costo') + '</th><th>' + TR('Manutenzione') + '</th></tr>' +
+      Object.entries(LOCOS).map(([k, L]) => '<tr><td>' + TR(L.name) + '</td><td>' + L.kmh + '</td><td>' + L.wagons + '</td><td>' + euro(L.cost) + '</td><td>' + TR('{m} al minuto', { m: euro(TRAIN.upkeep[k]) }) + '</td></tr>').join('');
+    b.appendChild(tab);
+    b.appendChild(mEl('div', 'man-tip', TR("L'<b>alta velocità</b> va solo sulla ferrovia elettrificata (anche davanti al deposito e alle stazioni) e tira solo le sue carrozze. Due treni non si passano mai attraverso: su un binario solo, se si incontrano, uno torna alla fermata di prima.")));
+    b.appendChild(item('tram'));
+    b.appendChild(item('tramStop'));
+    b.appendChild(mEl('p', null, TR('Il <b>tram</b> va sulla sua via con i fili, tra le case: metti le fermate accanto alla via e un deposito con il portone sulla via del tram. Chi abita entro {w} tile da una fermata va in tram a lavorare vicino alle altre.', { w: TRAIN.tramWalk })));
   } },
 
   { id: 'logistics', title: 'Magazzini e furgoni', icon: 'warehouse', build(b) {

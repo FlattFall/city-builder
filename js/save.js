@@ -16,8 +16,8 @@ function writeSaves(list) {
 // (formato 2) "aaaab" -> [["a",4],["b",1]]
 function unrle(runs) { return runs.map(([ch, n]) => ch.repeat(n)).join(''); }
 
-const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5, avenue: 6, motorway: 7 };
-const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway', 6: 'avenue', 7: 'motorway' };
+const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9 };
+const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway', 6: 'avenue', 7: 'motorway', 8: 'railEl', 9: 'tram' };
 
 // dati da salvare di un edificio (senza quelli che valgono solo mentre si gioca)
 function buildingData(b) {
@@ -44,6 +44,7 @@ function serializeGame() {
     unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined })),
+    trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
   };
 }
 
@@ -117,7 +118,9 @@ function loadGame(id) {
     game.grid = null; game.stats = null;
     game.unlocked = Array.isArray(d.unlocked) ? new Set(d.unlocked) : null;
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');   // prima la caserma era sbloccata da subito
-    game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;   // salvataggi di prima: tutto sbloccato
+    game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
+    game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
+    game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato
     game.nextId = d.nextId || 1;
   } else {
     // formati 1 e 2 (prime prove): mappa intera in testo, niente strada principale
@@ -143,7 +146,9 @@ function loadGame(id) {
       for (const p of footprint(b, x, y, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = [];
+    game.trains = [];
   }
+  game.trainNet = null;
   recount();
   game.hover = null;
   game.saveId = id;
