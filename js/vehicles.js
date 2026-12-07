@@ -5,7 +5,31 @@
 
 let vehicles = [];
 let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
-const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1'];
+const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1', '#9aa1aa', '#5fc0c8'];
+// Quattro modelli di auto (richiesta dell'utente del 07/12): 0 berlina, 1 utilitaria, 2 SUV, 3 pick-up.
+// L, W = mezza lunghezza e mezza larghezza in tile, wr = raggio delle ruote in pixel.
+const CAR_SHAPES = [
+  { L: 0.2, W: 0.1, wr: 1.35 },
+  { L: 0.165, W: 0.095, wr: 1.3 },
+  { L: 0.205, W: 0.108, wr: 1.65 },
+  { L: 0.22, W: 0.102, wr: 1.5 },
+];
+function carModel(v) {
+  if (v.kind === 'police') return 0;
+  if (v.model != null) return v.model;
+  let h = 7; for (const ch of String(v.color || '')) h = (h * 31 + ch.charCodeAt(0)) | 0;   // senza modello: dal colore
+  return Math.abs(h) % CAR_SHAPES.length;
+}
+// Auto parcheggiate negli edifici: colore, modello e se il posto è occupato cambiano da edificio a edificio e,
+// ogni PARK_EPOCH secondi di gioco, anche nello stesso posto (la gente va e viene). slot = numero del posto.
+const PARK_EPOCH = 150, PARK_FULL = 0.78;
+const PARKED_KINDS = new Set(['supermarket', 'slaughterhouse', 'furnitureStore', 'hospital', 'warehouse', 'goodsWarehouse']);
+function parkEpoch() { return Math.floor((game.simT || 0) / PARK_EPOCH); }
+function parkedCar(x, y, slot) {
+  const e = parkEpoch(), k = slot * 17 + 3;
+  if (hash(x * 13 + k, y * 7 + e * 31, 91) > PARK_FULL) return null;
+  return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: Math.floor(hash(x * 5 + k, y + e * 11, 93) * 4) % 4 };
+}
 
 function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
 
@@ -310,6 +334,7 @@ function spotFree(p, r) {
 
 function spawnVehicle(v) {
   v.seg = 0; v.s = 0;
+  if (v.kind === 'car' && v.model == null) v.model = Math.floor(Math.random() * CAR_SHAPES.length);
   v.keys = new Set(v.tiles.map(([x, y, L]) => nodeKey(x, y, L)));
   vehicles.push(v);
   return v;
@@ -672,7 +697,8 @@ function drawVehicle(c, v) {
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
   // camion dei pompieri e ambulanza (02/12): come il furgone, con i loro colori, la scala e le sirene
   const fire = v.kind === 'fire', amb = v.kind === 'ambulance', trash = v.kind === 'garbage', van = v.kind === 'van' || fire || amb || trash, bus = v.kind === 'bus';
-  const L = bus ? 0.37 : van ? 0.24 : 0.19, W = bus ? 0.125 : van ? 0.115 : 0.1;
+  const CM = (v.kind === 'car' || v.kind === 'police') ? CAR_SHAPES[carModel(v)] : null;
+  const L = bus ? 0.37 : van ? 0.24 : CM ? CM.L : 0.19, W = bus ? 0.125 : van ? 0.115 : CM ? CM.W : 0.1;
   // rettangolo nel sistema del veicolo (a lungo la marcia, w di lato) -> rettangolo della mappa
   const R = (a0, a1, w0, w1) => {
     const us = [], vs = [];
@@ -689,7 +715,7 @@ function drawVehicle(c, v) {
   // che guarda lo schermo dopo, come i parafanghi.
   const nearSide = (sd[0] + sd[1]) > 0 ? 1 : -1;           // lato (w = +W o -W) verso lo schermo
   const LP = (a, w, z) => iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + z / STEP);
-  const WR = 1.35, WA = 0.052;                             // raggio: in altezza (pixel) e lungo la marcia (tile)
+  const WR = CM ? CM.wr : 1.35, WA = 0.052 * WR / 1.35;                             // raggio: in altezza (pixel) e lungo la marcia (tile)
   const disc = (a, w, r, col) => {
     const pts = [];
     for (let k = 0; k < 14; k++) { const t = k / 14 * Math.PI * 2; pts.push(LP(a + Math.cos(t) * WA * r, w, WR + Math.sin(t) * WR * r)); }
@@ -757,8 +783,7 @@ function drawVehicle(c, v) {
       if (DETAIL) { const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = R(-Lh * 0.95, Lh * 0.4, -W * 0.86, W * 0.86);
         aline(c, P(u0, v1, 6.2), P(u1, v1, 6.2), '#c9b26a', 0.5); }   // filo dorato
     } else {
-    vbox(R(-L, L, -W, W), 1, 3.6, { l: body, r: shade(body, -0.25), t: shade(body, 0.12) });             // carrozzeria
-    vbox(R(-L * 0.55, L * 0.35, -W * 0.86, W * 0.86), 4.6, 3, { l: '#8fc8e2', r: '#6fa6c2', t: shade(body, 0.2) });   // abitacolo con i vetri
+      drawCarBody(c, v, carModel(v), body, R, L, W, h, mx, my, f, sd, nearSide, d);
     }
     if (v.kind === 'police') {   // fascia blu sui fianchi e sirena sul tetto (city.js)
       const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = R(-L, L, -W, W);
@@ -772,8 +797,68 @@ function drawVehicle(c, v) {
   // fari: sul muso se guarda verso lo schermo (+u o +v), altrimenti luci rosse sul retro
   const front = d === 1 || d === 2, a = front ? L : -L, col = front ? '#fff3b0' : '#e83a3a';
   for (const w of [-W * 0.55, W * 0.55]) {
-    const p = iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + 3.2 / STEP);
+    const p = iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + (CM ? 2.3 : 3.2) / STEP);
     c.fillStyle = col; c.fillRect(p[0] - 0.5, p[1] - 0.5, 1, 0.8);
+  }
+}
+
+// Carrozzeria dei 4 modelli (richiesta dell'utente del 07/12), disegnata a mano con le sole facce che si vedono
+// (niente scatole con il bordo chiaro, che facevano sembrare le auto dei giocattoli): scocca bassa, abitacolo
+// con il parabrezza e il lunotto inclinati (faccia di sopra più corta di quella di sotto), tetto del colore,
+// montanti sui vetri del fianco, paraurti scuro. 0 berlina, 1 utilitaria (tetto bianco), 2 SUV (fascia scura,
+// barre sul tetto), 3 pick-up (cabina e cassone aperto).
+function drawCarBody(c, v, m, body, R, L, W, h, mx, my, f, sd, nearSide, d) {
+  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + z / STEP);
+  const front = d === 1 || d === 2;                 // il muso guarda verso lo schermo
+  const sideN = [sd[0] * nearSide, sd[1] * nearSide], endN = front ? [f.dx, f.dy] : [-f.dx, -f.dy];
+  const lit = n => n[1] === 1;                       // la faccia che guarda +v è alla luce, quella +u in ombra
+  const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    if (DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 0.3; c.stroke(); } };
+  // tronco di prisma: sotto da a0 ad a1 (larghezza wb), sopra da t0 a t1 (larghezza wt), da z0 a z1
+  const part = (a0, a1, t0, t1, wb, wt, z0, z1, side, top, end) => {
+    const wn = nearSide;
+    const ae = front ? a1 : a0, te = front ? t1 : t0;
+    fill([LP(ae, -wb, z0), LP(ae, wb, z0), LP(te, wt, z1), LP(te, -wt, z1)], end || side(endN));
+    fill([LP(a0, wn * wb, z0), LP(a1, wn * wb, z0), LP(t1, wn * wt, z1), LP(t0, wn * wt, z1)], side(sideN));
+    fill([LP(t0, -wt, z1), LP(t1, -wt, z1), LP(t1, wt, z1), LP(t0, wt, z1)], top);
+  };
+  const paint = n => lit(n) ? body : shade(body, -0.22);
+  const glass = n => lit(n) ? '#9fd0e6' : '#7fb0c8';
+  const darkC = n => lit(n) ? '#3a3f47' : '#2b2f36';
+  const roofC = shade(body, 0.14);
+  const pillar = (a, z0, z1, aTop) => { if (!DETAIL) return; const p0 = LP(a, nearSide * W * 0.9, z0), p1 = LP(aTop ?? a, nearSide * W * 0.8, z1); c.strokeStyle = shade(body, -0.05); c.lineWidth = 0.6; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); };
+  const bumper = z => { const a = front ? L + 0.004 : -L - 0.004; fill([LP(a, -W, 0.9), LP(a, W, 0.9), LP(a, W, z), LP(a, -W, z)], '#2b2f36'); };
+  if (m === 0) {          // berlina
+    part(-L, L, -L, L, W, W, 0.9, 3.0, paint, roofC);
+    bumper(1.6);
+    part(-L * 0.55, L * 0.42, -L * 0.3, L * 0.16, W * 0.9, W * 0.78, 3.0, 5.0, glass, roofC);
+    pillar(-L * 0.06, 3.0, 5.0, -L * 0.07);
+  } else if (m === 1) {   // utilitaria con il tetto bianco
+    part(-L, L, -L, L, W, W, 0.9, 3.1, paint, roofC);
+    bumper(1.6);
+    part(-L * 0.98, L * 0.34, -L * 0.9, L * 0.04, W * 0.9, W * 0.8, 3.1, 5.4, glass, '#f4f4f2');
+    pillar(-L * 0.36, 3.1, 5.4, -L * 0.4);
+  } else if (m === 2) {   // SUV
+    part(-L, L, -L, L, W, W, 0.8, 1.7, darkC, '#2b2f36');
+    part(-L, L, -L, L, W, W, 1.7, 3.8, paint, roofC);
+    part(-L * 0.96, L * 0.46, -L * 0.92, L * 0.24, W * 0.92, W * 0.84, 3.8, 6.0, glass, roofC);
+    pillar(-L * 0.36, 3.8, 6.0); pillar(L * 0.04, 3.8, 6.0, 0);
+    if (DETAIL) for (const w of [-W * 0.6, W * 0.6]) { const p0 = LP(-L * 0.8, w, 6.7), p1 = LP(L * 0.15, w, 6.7); c.strokeStyle = '#2b2f36'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
+  } else {                // pick-up: cabina davanti, cassone aperto dietro
+    part(-L, L, -L, L, W, W, 1.0, 3.0, paint, roofC);
+    bumper(1.7);
+    const cab = () => part(-L * 0.08, L * 0.5, -L * 0.04, L * 0.28, W * 0.9, W * 0.8, 3.0, 5.2, glass, roofC);
+    const bed = () => {   // sponde del cassone (il fondo scuro si vede dentro)
+      const a0 = -L, a1 = -L * 0.12;
+      fill([LP(a0, -W, 3.0), LP(a1, -W, 3.0), LP(a1, W, 3.0), LP(a0, W, 3.0)], '#2f343b');
+      const wf = -nearSide * W;   // sponda lontana e testata lontana prima, poi quelle vicine
+      fill([LP(a0, wf, 3.0), LP(a1, wf, 3.0), LP(a1, wf, 4.2), LP(a0, wf, 4.2)], shade(body, -0.3));
+      const af = front ? a0 : a1, an = front ? a1 : a0;
+      fill([LP(af, -W, 3.0), LP(af, W, 3.0), LP(af, W, 4.2), LP(af, -W, 4.2)], shade(body, -0.3));
+      fill([LP(an, -W, 3.0), LP(an, W, 3.0), LP(an, W, 4.2), LP(an, -W, 4.2)], paint(endN));
+      fill([LP(a0, nearSide * W, 3.0), LP(a1, nearSide * W, 3.0), LP(a1, nearSide * W, 4.2), LP(a0, nearSide * W, 4.2)], paint(sideN));
+    };
+    if (front) { bed(); cab(); } else { cab(); bed(); }
   }
 }
 

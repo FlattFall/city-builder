@@ -76,7 +76,12 @@ function agVehicle(kind, u, v, alongV, color, len = 0.14) {
   const w = 0.08;
   return { box: alongV ? [u - w, v - len, u + w, v + len] : [u - len, v - w, u + len, v + w], h: kind === 'car' ? 8 : 11, draw(b) {
     const mx = SB_X + (b[0] + b[2]) / 2, my = SB_Y + (b[1] + b[3]) / 2, d = rotVec(alongV ? 0 : 1, alongV ? 1 : 0, SB_R);
-    drawVehicle(R_C, { kind, color, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + d[0], my + d[1]]], seg: 0 });
+    let model;
+    if (kind === 'car') {   // auto parcheggiate: modello e colore cambiano (parkedCar), a volte il posto è libero
+      const pc = parkedCar(SB_X, SB_Y, Math.round(u * 50 + v * 7)); if (!pc) return;
+      color = pc.color; model = pc.model;
+    }
+    drawVehicle(R_C, { kind, color, model, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + d[0], my + d[1]]], seg: 0 });
   } };
 }
 // bancale con sacchi o casse sopra

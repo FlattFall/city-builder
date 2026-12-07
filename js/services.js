@@ -259,8 +259,9 @@ function drawHospital3(c, ax, ay, base, r) {
   const floors = [[5, 10], [14, 19], [23, 28], [32, 37]];
   const rows = (face, list) => floors.flatMap(([a, b]) => winRow(face, list, a, b, 0.14, glass));
   const car = (u, v, col) => ({ box: [u - 0.08, v - 0.14, u + 0.08, v + 0.14], h: 8, draw(b) {
-    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
-    drawVehicle(c, { kind: 'car', color: col, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2, pc = parkedCar(ax, ay, Math.round(u * 50 + v * 7));   // cambiano come negli altri parcheggi
+    if (!pc) return;
+    drawVehicle(c, { kind: 'car', color: pc.color, model: pc.model, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
   } });
   drawParts2(c, ax, ay, base, r, [
     // palazzo principale
