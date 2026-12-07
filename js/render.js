@@ -1812,6 +1812,7 @@ function drawFrame() {
   cacheFrameStart();
   const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
   if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
+  if (game.roadEnd && typeof placeRoadAsk === 'function') placeRoadAsk();   // finestrella di conferma della strada
 }
 function drawFrameInner(linePlan) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -685,3 +685,13 @@ body.touch #topbar img.ticon { width: 20px; height: 20px; }
   .tw-wagons { grid-template-columns: repeat(3, 1fr); }
   .tw-sum { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* conferma della strada (roadline.js): finestrella accanto alla fine della linea */
+#roadask { position: fixed; z-index: 30; background: rgba(20, 26, 38, 0.94); border: 2px solid #6fbf4a; border-radius: 8px; padding: 8px 10px; color: #e8f0e0; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,0.45); text-align: center; pointer-events: auto; }
+#roadask.bad { border-color: #e06a4a; }
+#roadask .ra-text { margin-bottom: 6px; white-space: nowrap; }
+#roadask .ra-btns { display: flex; gap: 6px; justify-content: center; }
+#roadask button { font: inherit; padding: 5px 10px; border-radius: 5px; border: 1px solid #555; cursor: pointer; background: #2d3648; color: #fff; white-space: nowrap; }
+#roadask .ra-yes { background: #3f8f2f; border-color: #6fbf4a; }
+#roadask .ra-yes:disabled { background: #444; border-color: #555; color: #999; cursor: default; }
+body.touch #roadask button { padding: 9px 14px; font-size: 15px; }

@@ -641,6 +641,7 @@ function selectGroupByKey(key) {
 function firstFree(g, id) { return !toolLocked(id) ? id : g.tools.find(t => !toolLocked(t)) || null; }
 
 function setTool(id, groupId) {
+  if (id !== game.tool && (game.roadDrag || game.roadEnd) && typeof roadCancel === 'function') roadCancel();   // strada a metà: si lascia perdere
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   game.tool = id;
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria

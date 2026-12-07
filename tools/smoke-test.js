@@ -118,6 +118,9 @@ function check(cond, msg) {
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 12 });
   await page.mouse.up();
+  const askShown = await page.evaluate(() => !document.getElementById('roadask').hidden && game.roads);
+  check(askShown === roads0, 'strada: prima di costruire chiede la conferma (niente costruito)');
+  await page.keyboard.press('Enter');   // conferma (07/12: si costruisce solo dopo la conferma)
   const roads = await page.evaluate(() => game.roads);
   check(roads - roads0 === 6, `strade costruite trascinando: ${roads - roads0} (attese 6)`);
 
@@ -127,6 +130,7 @@ function check(cond, msg) {
   await page.mouse.down();
   await page.mouse.move(d.x, d.y, { steps: 12 });
   await page.mouse.up();
+  await page.keyboard.press('Enter');
   const roads2 = await page.evaluate(() => game.roads);
   const straight = await page.evaluate(r => [1, 2, 3].every(k => game.map[r.y + k][r.x].path === 'road') && !game.map[r.y + 1][r.x + 1].path, run);
   check(roads2 - roads === 3 && straight, `strada trascinata in diagonale: resta dritta (${roads2 - roads} tile)`);

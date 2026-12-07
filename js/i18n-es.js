@@ -891,3 +891,11 @@ Object.assign(DICT.es, {
   "Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all'entrata.": "¡Incendio en {name}! Los bomberos no pueden llegar: falta una calle que una el parque de bomberos con la entrada.",
   "Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all'entrata dell'edificio.": "Está ardiendo, pero los bomberos no pueden llegar: une el parque de bomberos con la entrada del edificio con una calle.",
 });
+// strade con la conferma (roadline.js)
+Object.assign(DICT.es, {
+  "✓ Costruisci (Invio)": "✓ Construir (Intro)",
+  "✕ Annulla (Esc)": "✕ Cancelar (Esc)",
+  "{n} tile, costo {m}": "{n} casillas, coste {m}",
+  "Qui non si può costruire": "Aquí no se puede construir",
+  "Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)": "Ahora mueve el ratón y haz clic donde termina la calle (clic en el mismo punto = una sola casilla)",
+});

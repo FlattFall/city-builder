@@ -73,12 +73,12 @@ function paintTo(tile) {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-let downX = 0, downY = 0, handDown = false;
+let downX = 0, downY = 0, handDown = false, roadDownTile = null;
 
 canvas.addEventListener('mousedown', e => {
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
-  if (e.button === 2 && game.roadDrag) { game.roadDrag = null; setPlanMsg(null); requestDraw(); return; }   // annulla la strada
+  if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
     downX = e.clientX; downY = e.clientY; handDown = e.button === 0;
@@ -92,10 +92,13 @@ canvas.addEventListener('mousedown', e => {
     game.bridgePlan = planBridge(bridgeStart, tile, game.tool === 'hwBridge' ? 'highway' : 'road');
     requestDraw();
   } else if (e.button === 0 && PATHS[game.tool]) {
-    // strade e binari: si trascina in linea retta, si costruisce al rilascio (roadline.js)
+    // strade e binari: si preme sul punto di partenza e si trascina (o clic e poi clic sull'arrivo), sempre
+    // dritti; si costruisce solo dopo la conferma nella finestrella (roadline.js, richiesta dell'utente del 07/12)
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
-    game.roadDrag = tile; game.hover = tile;
+    if (game.roadEnd) roadCancel();   // finestra aperta e clic altrove: si ricomincia da qui
+    else if (game.roadDrag) { game.hover = tile; roadAskShow(tile); return; }   // secondo clic = punto di arrivo
+    game.roadDrag = tile; game.hover = tile; roadDownTile = tile;
     setPlanMsg(currentLinePlan());
     requestDraw();
   } else if (e.button === 0 && isTunnelTool(game.tool)) {
@@ -131,13 +134,11 @@ addEventListener('mouseup', e => {
     if (b) openBuildingPanel(b); else if (panelIsOpen()) closePanel();
   }
   handDown = false;
-  if (game.roadDrag) {   // strada trascinata: si costruisce tutta la linea (con i ponti)
-    const plan = currentLinePlan();
-    game.roadDrag = null;
-    const r = buildRoadLine(plan);
-    if (r.ok) { updateHud(); } else if (r.msg) toast(r.msg);
-    setPlanMsg(null);
-    requestDraw();
+  if (game.roadDrag && !game.roadEnd && roadDownTile) {   // strada: trascinata = si chiede la conferma; un clic = si aspetta il punto di arrivo
+    const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownTile;
+    roadDownTile = null;
+    if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
+    else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
   }
   if (bridgeStart && bridgeDown) {
     bridgeDown = false;
@@ -168,7 +169,7 @@ addEventListener('mousemove', e => {
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
   if (bridgeStart) setPlanMsg(game.bridgePlan);
-  if (game.roadDrag) setPlanMsg(currentLinePlan());
+  if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());
   updateInfo();
   requestDraw();
 });

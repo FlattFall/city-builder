@@ -230,7 +230,7 @@ let lineCache = { key: null, plan: null };
 function currentLinePlan() {
   const tool = game.tool;
   if (!PATHS[tool]) return null;
-  const a = game.roadDrag || game.hover, b = game.hover || game.roadDrag;
+  const a = game.roadDrag || game.hover, b = game.roadEnd || game.hover || game.roadDrag;   // con la conferma aperta la fine resta ferma
   if (!a || !b) return null;
   const key = [tool, a.x, a.y, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0].join(',');
   if (lineCache.key !== key) lineCache = { key, plan: planRoadLine(tool, a, b) };
@@ -266,3 +266,77 @@ function drawLineMarks(c, plan) {
     c.beginPath(); c.moveTo(...P(a, a)); c.lineTo(...P(b, a)); c.lineTo(...P(b, b)); c.lineTo(...P(a, b)); c.closePath(); c.stroke();
   }
 }
+
+// ---- Strade con la conferma (richiesta dell'utente del 07/12) ----
+// Si preme sul punto di partenza e si trascina (oppure clic, si sposta il mouse e clic sul punto di arrivo):
+// la strada resta come anteprima, sempre dritta lungo x o y, e una finestrella accanto alla fine chiede
+// "Costruisci" (Invio) o "Annulla" (Esc / tasto destro). Si costruisce solo dopo la conferma.
+// game.roadDrag = inizio, game.roadEnd = fine fissata (finestra aperta).
+function roadAskOpen() { return !!game.roadEnd; }
+function roadCancel() {
+  game.roadDrag = null; game.roadEnd = null;
+  setPlanMsg(null); roadAskHide(); requestDraw();
+}
+function roadAskShow(end) {
+  game.roadEnd = end;
+  const plan = currentLinePlan(), box = document.getElementById('roadask');
+  if (!box) return;
+  const n = plan ? plan.rows.reduce((k, r) => k + r.length, 0) + (plan.fix || []).length : 0;
+  box.querySelector('.ra-text').textContent = !plan ? '' : plan.ok
+    ? TR('{n} tile, costo {m}', { n: Math.max(1, n), m: money(plan.cost) }) : (plan.msg || TR('Qui non si può costruire'));
+  box.querySelector('.ra-yes').disabled = !(plan && plan.ok);
+  box.classList.toggle('bad', !(plan && plan.ok));
+  if (document.body.classList.contains('touch'))   // sul telefono niente tasti tra parentesi
+    for (const btn of box.querySelectorAll('button')) btn.textContent = btn.textContent.replace(/\s*\([^)]*\)\s*$/, '');
+  box.hidden = false;
+  setPlanMsg(plan);
+  placeRoadAsk(); requestDraw();
+}
+function roadAskHide() { const box = document.getElementById('roadask'); if (box) box.hidden = true; }
+function roadConfirm() {
+  if (!game.roadEnd) return;
+  const plan = currentLinePlan();
+  game.roadDrag = null; game.roadEnd = null; roadAskHide();
+  const r = plan ? buildRoadLine(plan) : { ok: false };
+  if (r.ok) { game.dirty = true; updateHud(); } else if (r.msg) toast(r.msg);
+  setPlanMsg(null); requestDraw();
+}
+// la finestrella segue la fine della strada sullo schermo (chiamata a ogni fotogramma)
+function placeRoadAsk() {
+  const box = document.getElementById('roadask');
+  if (!box || box.hidden || !game.roadEnd || !game.map) return;
+  const e = game.roadEnd, t = game.map[e.y] && game.map[e.y][e.x];
+  if (!t) return;
+  // oltre la fine della strada, dalla parte dove la linea andava (così non copre la strada)
+  const z = zoomLevel(), sp = (q, tt) => { const p = iso(q.x, q.y, 0.5, 0.5, (tt && tt.elev) || 0); return [cam.x + p[0] * z, cam.y + p[1] * z]; };
+  const [x, y] = sp(e, t), s = game.roadDrag || e, [sx, sy] = sp(s, game.map[s.y] && game.map[s.y][s.x]);
+  const W = box.offsetWidth || 220, H = box.offsetHeight || 70, gap = 14 + 10 * z;
+  const right = x >= sx, down = y >= sy;
+  let left = right ? x + gap : x - gap - W, top = down ? y + gap * 0.5 : y - gap * 0.5 - H;
+  if (x === sx && y === sy) { left = x - W / 2; top = y - H - 16 * z; }   // un tile solo: sopra
+  const clampL = v => Math.max(6, Math.min(innerWidth - W - 6, v)), clampT = v => Math.max(50, Math.min(innerHeight - H - 90, v));
+  // se, spinta dentro lo schermo, copre la fine o l'inizio della strada, va dall'altra parte (sopra / sotto)
+  const covers = (L, T) => [[x, y], [sx, sy], [(x + sx) / 2, (y + sy) / 2]].some(([px, py]) => px > L - 8 && px < L + W + 8 && py > T - 8 && py < T + H + 8);
+  let L = clampL(left), T = clampT(top);
+  if (covers(L, T)) {
+    const alt = [[L, clampT(down ? y - gap * 0.5 - H : y + gap * 0.5)], [clampL(right ? x - gap - W : x + gap), T], [clampL(x - W / 2), clampT(Math.min(y, sy) - H - 20 * z)], [clampL(x - W / 2), clampT(Math.max(y, sy) + 20 * z)]];
+    const ok = alt.find(([l, tp]) => !covers(l, tp));
+    if (ok) [L, T] = ok;
+  }
+  box.style.left = L + 'px';
+  box.style.top = T + 'px';
+}
+addEventListener('keydown', e => {
+  if (!game.roadEnd || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
+  const c = document.getElementById('confirm');
+  if (c && !c.hidden) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); roadCancel(); }
+}, true);
+addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('roadask');
+  if (!box) return;
+  box.querySelector('.ra-yes').addEventListener('click', e => { e.stopPropagation(); roadConfirm(); });
+  box.querySelector('.ra-no').addEventListener('click', e => { e.stopPropagation(); roadCancel(); });
+  for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(ev, e => e.stopPropagation());
+});

@@ -37,6 +37,7 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     if (shot) await page.screenshot({ path: SHOTS + '/' + shot + '.png' });
     const plan = await page.evaluate(() => { const p = currentLinePlan(); return p && { rows: p.rows.length, n: p.n, bridges: p.bridges.length, ok: p.ok, msg: p.msg, cost: p.cost }; });
     await page.mouse.up();
+    await page.keyboard.press('Enter');   // conferma della strada
     return plan;
   };
   let c = await setup();
