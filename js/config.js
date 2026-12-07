@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.8.0';
+const GAME_VERSION = '0.9.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -65,14 +65,14 @@ const BUILDINGS = {
   shopHouse: { name: 'Palazzo con bottega', w: 1, h: 1, cost: 700, height: 48, group: 'homes' },
   shopCorner: { name: "Palazzo d'angolo", w: 2, h: 2, cost: 1800, height: 62, group: 'homes', anySide: true },
   apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // vecchio condominio 2x2 (solo salvataggi)
-  farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 34, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
+  farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 38, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
-  warehouse: { name: 'Magazzino alimenti', w: 2, h: 2, cost: 400, height: 20, group: 'industry' },
-  factory:   { name: 'Fabbrica alimentare', w: 2, h: 2, cost: 1500, height: 40, group: 'industry' },
-  bakery:    { name: 'Panificio', w: 1, h: 1, cost: 400, height: 18, group: 'industry' },
-  dairy:     { name: 'Caseificio', w: 2, h: 2, cost: 1200, height: 26, group: 'industry' },
-  slaughterhouse: { name: 'Macello e industria della carne', w: 2, h: 2, cost: 1400, height: 24, group: 'industry' },
-  supermarket: { name: 'Supermercato', w: 2, h: 2, cost: 1200, height: 20, group: 'industry', wide: true },   // wide: strada su tutte e due le caselle davanti
+  warehouse: { name: 'Magazzino alimenti', w: 2, h: 2, cost: 400, height: 24, group: 'industry' },
+  factory:   { name: 'Fabbrica alimentare', w: 2, h: 2, cost: 1500, height: 46, group: 'industry' },
+  bakery:    { name: 'Panificio', w: 1, h: 1, cost: 400, height: 26, group: 'industry' },
+  dairy:     { name: 'Caseificio', w: 2, h: 2, cost: 1200, height: 32, group: 'industry' },
+  slaughterhouse: { name: 'Macello e industria della carne', w: 2, h: 2, cost: 1400, height: 30, group: 'industry' },
+  supermarket: { name: 'Supermercato', w: 2, h: 2, cost: 1200, height: 32, group: 'industry', wide: true },   // wide: strada su tutte e due le caselle davanti
   // settore forestale e del legno
   forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 20, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },

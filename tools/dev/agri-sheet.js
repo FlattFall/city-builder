@@ -1,0 +1,41 @@
+// Foglio degli edifici agroalimentari (agri.js) nelle 4 rotazioni, disegnati da soli sul prato.
+// Uso: NODE_PATH=/opt/npm-tools/node_modules node tools/dev/agri-sheet.js file.png farm,warehouse,... [scala]
+const path = require('path'), fs = require('fs');
+const { chromium } = require('playwright');
+const OUT = process.argv[2] || '/home/claude/shots/agri.png';
+const KEYS = (process.argv[3] || 'farm,cowFarm,chickenFarm,pigFarm,sheepFarm,warehouse,goodsWarehouse,factory,dairy,slaughterhouse,bakery,supermarket').split(',');
+const K = +(process.argv[4] || 3.2);
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+  await page.addInitScript(() => { localStorage.setItem('citybuilder.lang', 'it'); localStorage.setItem('citybuilder.tutorial', 'off'); });
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+  await page.waitForTimeout(300);
+  const data = await page.evaluate(([keys, k]) => {
+    DETAIL = true; FINE = true; animT = 1.3;
+    const D = {
+      farm: (c, r) => drawFarm(c, 0, 0, 0, r), warehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r), goodsWarehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r, true),
+      factory: (c, r) => drawFactory(c, 0, 0, 0, r), dairy: (c, r) => drawDairy(c, 0, 0, 0, r), slaughterhouse: (c, r) => drawSlaughterhouse(c, 0, 0, 0, r),
+      supermarket: (c, r) => drawSupermarket(c, 0, 0, 0, r), bakery: (c, r) => drawBakery(c, 0, 0, 0, r),
+    };
+    for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
+    const cw = Math.round(95 * k), ch = Math.round(80 * k);
+    const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
+    const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
+    keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = key === 'bakery' ? 1 : 2;
+      c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
+      c.translate(x0 + cw / 2, y0 + ch * 0.62); c.scale(k * (n === 1 ? 1.6 : 1), k * (n === 1 ? 1.6 : 1));
+      const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
+      poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
+      try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }
+      c.restore(); c.fillStyle = '#fff'; c.font = '14px monospace'; c.fillText(key + ' r' + (r + 1), x0 + 8, y0 + 18);
+    }));
+    return cv.toDataURL();
+  }, [KEYS, K]);
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, Buffer.from(data.split(',')[1], 'base64'));
+  if (errs.length) console.log(errs.join('\n'));
+  await browser.close();
+})();
