@@ -13,7 +13,7 @@ const OUT = process.argv[2] || '/home/claude/shots/auto.png', K = +(process.argv
     const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     rows.forEach(([kind, m, col], ri) => dirs.forEach(([dx, dy], i) => { c.save(); c.translate(i * cw + cw / 2, ri * ch + ch * 0.62); c.scale(k, k); const o = iso(0, 0, 0.5, 0.5, 0); c.translate(-o[0], -o[1]);
       poly(c, [iso(0,0,0,0,0), iso(0,0,1,0,0), iso(0,0,1,1,0), iso(0,0,0,1,0)], '#5c5f66');
-      try { drawVehicle(c, { kind, model: m, color: col, stripe: '#3fa34d', calm: true, pos: { mx: 0.5, my: 0.5, h: 0 }, pts: [[0.5, 0.5], [0.5 + dx, 0.5 + dy]], seg: 0 }); } catch (e) { console.error(e.stack); } c.restore();
+      try { drawVehicle(c, { kind, model: m, color: kind === 'car' ? CAR_COLORS[(m * 4 + i * 5) % CAR_COLORS.length] : col, stripe: '#3fa34d', calm: true, pos: { mx: 0.5, my: 0.5, h: 0 }, pts: [[0.5, 0.5], [0.5 + dx, 0.5 + dy]], seg: 0 }); } catch (e) { console.error(e.stack); } c.restore();
       if (i === 0) { c.fillStyle = '#ffd966'; c.font = 'bold 16px sans-serif'; c.fillText(kind + (kind === 'car' ? ' ' + m : ''), 8, ri * ch + 20); } }));
     return cv.toDataURL(); }, K);
   fs.writeFileSync(OUT, Buffer.from(data.split(',')[1], 'base64')); if (errs.length) console.log(errs.join('\n')); await b.close(); })();

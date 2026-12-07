@@ -5,7 +5,7 @@
 
 let vehicles = [];
 let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
-const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1', '#9aa1aa', '#5fc0c8'];
+const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1', '#9aa1aa', '#5fc0c8', '#24365e', '#7a2a33', '#2f5d3a', '#d8c9a3', '#c8d43a', '#e86a9a'];
 // Quattro modelli di auto (richiesta dell'utente del 07/12): 0 berlina, 1 utilitaria, 2 SUV, 3 pick-up (CAR_PRO, più sotto).
 function carModel(v) {
   if (v.kind === 'police') return 0;
@@ -698,7 +698,8 @@ function drawVehicle(c, v) {
     return;
   }
   if (v.kind === 'hearse') { drawCarPro(c, v, mx, my, h, d, HEARSE_PRO, '#232328'); return; }
-  if (v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage') { drawVanPro(c, v, mx, my, h, d); return; }
+  if (v.kind === 'garbage') { drawGarbagePro(c, v, mx, my, h, d); return; }
+  if (v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance') { drawVanPro(c, v, mx, my, h, d); return; }
   if (v.kind === 'bus') { drawBusPro(c, v, mx, my, h, d); return; }
   drawVanPro(c, v, mx, my, h, d);   // altri tipi: come un furgone
 }
@@ -891,10 +892,14 @@ function drawVanPro(c, v, mx, my, h, d) {
       for (const w of [-W * 0.45, W * 0.45]) ln(A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
       for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; ln(A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
     }
-    if (amb) { const cp = LP((cargo0 + ca) / 2, wn, 7.4); c.fillStyle = '#d94141'; c.fillRect(cp[0] - 0.4, cp[1] - 1.2, 0.8, 2.4); c.fillRect(cp[0] - 1.2, cp[1] - 0.4, 2.4, 0.8); }
+    if (amb) {   // croce rossa dipinta sul fianco (e dietro), nel piano della parete
+      const ac = (cargo0 + ca) / 2;
+      K.sq(ac - 0.024, ac + 0.024, wn, 6.45, 8.55, '#d94141'); K.sq(ac - 0.075, ac + 0.075, wn, 7.08, 7.92, '#d94141');
+      if (!front) { const e = -L - 0.002; K.eq(e, -W * 0.16, W * 0.16, 6.6, 8.5, '#d94141'); K.eq(e, -W * 0.5, W * 0.5, 7.2, 7.9, '#d94141'); }
+    }
     if (!fire && !amb && !trash) for (let k = 1; k < 3; k++) { const a = cargo0 + (ca - cargo0) * k / 3; ln(LP(a, wn, 6.4), LP(a, wn, ztop - 0.3), 'rgba(0,0,0,0.12)', 0.3); }   // pannelli
     if (trash) ln(LP(cargo0 + 0.01, wn, ztop - 0.6), LP(ca - 0.01, wn, ztop - 0.6), shade(boxC, -0.3), 0.3);
-    if (!front && !trash) {   // porte posteriori: fessura in mezzo, maniglie, fanali in basso
+    if (!front && !trash && !amb) {   // porte posteriori: fessura in mezzo, maniglie, fanali in basso
       ln(K.E(L, 0, z0 + 0.3), K.E(L, 0, ztop - 0.3), shade(boxC, -0.4), 0.3);
       for (const s of [-1, 1]) { const p = K.E(L, s * W * 0.12, 4.0); c.fillStyle = '#5b6068'; c.fillRect(p[0] - 0.2, p[1] - 0.4, 0.4, 0.8); }
     }
@@ -932,10 +937,75 @@ function drawVanPro(c, v, mx, my, h, d) {
   if (fire || amb) drawSirenLights(c, v, mx + K.f.dx * L * 0.6, my + K.f.dy * L * 0.6, h, K.f, K.sd, amb ? '#4d7dff' : '#ff4d4d', 8.1);
 }
 
+// camion della spazzatura come quelli veri (07/12, richiesta dell'utente): cabina avanzata bianca col parabrezza
+// grande, cassone compattatore verde con le nervature, sportellone di carico dietro inclinato con la bocca
+// scura, i bracci per i cassonetti, la pedana e le luci arancioni; tre assi (due dietro)
+function drawGarbagePro(c, v, mx, my, h, d) {
+  const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+  const L = 0.27, W = 0.118, WR = 1.25, WA = 0.046, z0 = 1.4, axles = [-L + 0.09, -L + 0.165, L - 0.075];
+  const G = '#3f8f4a', CW = '#f2f2f2', wn = nearSide * W * 1.003;
+  const sideC = col => n => lit(n) ? col : shade(col, -0.18);
+  const cab0 = 0.6 * L, body0 = -L + 0.1, body1 = 0.56 * L;
+  K.shadow(L, W);
+  K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
+  K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.8, W * 0.8, z0 - 0.7, z0 + 0.4, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');   // telaio
+  const loader = () => {   // sportellone dietro, con il fondo inclinato
+    part(-L - 0.02, body0, -L + 0.04, body0, W * 0.98, W * 0.95, 2.0, 9.4, sideC(shade(G, -0.08)), shade(G, 0.05));
+    if (!DETAIL) return;
+    ln(LP(-L - 0.015, wn, 2.4), LP(-L + 0.035, wn, 9.0), shade(G, -0.35), 0.3);   // cerniera sul fianco
+    if (!front) {
+      const E = (w, z, k = 0) => LP(-L - 0.021 + 0.06 * k, w, z);
+      fill([E(-W * 0.78, 2.5), E(W * 0.78, 2.5), E(W * 0.78, 5.4, 0.1), E(-W * 0.78, 5.4, 0.1)], '#1f2226', false);   // bocca di carico
+      fill([E(-W * 0.78, 2.5), E(W * 0.78, 2.5), E(W * 0.78, 3.0), E(-W * 0.78, 3.0)], '#8a9098', false);              // bordo
+      for (const s of [-1, 1]) ln(E(s * W * 0.88, 1.8), E(s * W * 0.88, 6.2, 0.13), '#9aa1aa', 0.6);                    // bracci
+      for (const s of [-1, 1]) { const p = E(s * W * 0.75, 9.0, 0.97); c.fillStyle = '#ffa020'; c.fillRect(p[0] - 0.5, p[1] - 0.4, 1, 0.8); }   // luci in alto
+      for (const s of [-1, 1]) K.eq(-L - 0.022, s * W * 0.82, s * W * 0.97, 2.0, 2.9, '#e0322e');
+      ln(E(-W * 0.9, 6.6, 0.18), E(W * 0.9, 6.6, 0.18), '#f2c230', 0.6);   // striscia gialla
+    }
+  };
+  const step = () => part(-L - 0.055, -L - 0.02, -L - 0.055, -L - 0.02, W * 0.85, W * 0.85, 1.4, 1.8, n => lit(n) ? '#8a9098' : '#6b7078', '#a4aab2');   // pedana
+  const body = () => {   // cassone compattatore: spigoli in alto smussati
+    part(body0, body1, body0 + 0.01, body1 - 0.01, W, W * 0.9, z0 + 0.4, 9.9, sideC(G), shade(G, 0.14));
+    if (!DETAIL) return;
+    for (let k = 1; k < 6; k++) { const a = body0 + (body1 - body0) * k / 6; ln(LP(a, wn, z0 + 0.6), LP(a, nearSide * W * 0.91, 9.7), shade(G, -0.25), 0.3); }   // nervature
+    K.sq(body0 + 0.005, body1 - 0.005, wn, 2.2, 2.7, '#f2c230');   // striscia rifrangente
+    K.sq(body0 + 0.005, body1 - 0.005, wn, 2.7, 3.1, '#f4f4f2');
+  };
+  const cab = () => {   // cabina avanzata: muso piatto, parabrezza grande, porta col finestrino
+    part(cab0, L, cab0, L, W, W, z0, 4.6, sideC(CW), CW);
+    part(cab0, L, cab0, L - 0.014, W * 0.99, W * 0.95, 4.6, 7.8, sideC(CW), '#e6e6e2');
+    if (!DETAIL) return;
+    const S = (a, k) => LP(a - 0.014 * k * (a > L - 0.02 ? 1 : 0), nearSide * W * (0.995 - 0.04 * k), 4.6 + 3.2 * k);
+    fill([S(cab0 + 0.035, 0.08), S(L - 0.012, 0.08), S(L - 0.012, 0.85), S(cab0 + 0.035, 0.85)], lit(K.sideN) ? '#a9d8ec' : '#86b6cc', false);   // finestrino
+    ln(LP(cab0 + 0.03, wn, z0 + 0.2), LP(cab0 + 0.03, wn, 7.6), '#9aa1aa', 0.3);   // porta
+    ln(LP(cab0 + 0.012, nearSide * (W + 0.002), 2.4), LP(cab0 + 0.012, nearSide * (W + 0.002), 4.4), '#5b6068', 0.4);   // maniglione
+    K.sq(cab0 + 0.004, L - 0.004, wn, 2.0, 2.6, '#3f8f4a');   // fascia verde
+    if (front) { const m = LP(L - 0.008, nearSide * (W + 0.02), 6.0); c.fillStyle = '#2b2f36'; c.fillRect(m[0] - 0.25, m[1] - 0.7, 0.5, 1.4); }   // specchio
+    fill([LP(L - 0.028, wn, 2.4), LP(L, wn, 2.4), LP(L, wn, 3.1), LP(L - 0.028, wn, 3.1)], '#f2a030', false);
+    if (front) {
+      const we = W * 0.97, F = (w, k) => LP(L + 0.001 - 0.014 * k, w * (1 - 0.04 * k), 4.6 + 3.2 * k), E = (w, z) => K.E(L, w, z);
+      fill([F(-we * 0.9, 0.1), F(we * 0.9, 0.1), F(we * 0.9, 0.9), F(-we * 0.9, 0.9)], '#86b6cc', false);   // parabrezza
+      ln(F(-we * 0.6, 0.2), F(-we * 0.2, 0.8), 'rgba(255,255,255,0.5)', 0.4);
+      fill([E(-we * 0.5, 2.1), E(we * 0.5, 2.1), E(we * 0.5, 4.1), E(-we * 0.5, 4.1)], '#2b2f36', false);   // griglia
+      for (let k = 1; k < 5; k++) ln(E(-we * 0.48, 2.1 + k * 0.4), E(we * 0.48, 2.1 + k * 0.4), '#9aa1a9', 0.2);
+      for (const s of [-1, 1]) fill([E(s * we * 0.6, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.0), E(s * we * 0.6, 3.0)], '#fff6c8', false);
+      fill([K.EB(L, -we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.52), K.EB(L, -we * 0.22, z0 + 0.52)], '#f4f4f2', false);
+    }
+    animSeen = true; for (const s of [-1, 1]) { const q = LP(L - 0.05, s * W * 0.55, 8.3); c.fillStyle = Math.sin(animT * 8 + (s > 0 ? Math.PI : 0)) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.6, q[1] - 0.5, 1.2, 0.9); }   // lampeggiante
+  };
+  const steps = [step, loader, body, cab];
+  if (!front) steps.reverse();
+  steps.forEach(s => s());
+  K.arches(axles, wn, WR, WA, z0 - 0.7);
+  K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
+  K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
+}
+
 // bus giallo: lungo, finestrini sul fianco con i montanti, parabrezza grande davanti, condizionatore sul tetto
 function drawBusPro(c, v, mx, my, h, d) {
   const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
-  const L = 0.37, W = 0.125, WR = 1.2, WA = 0.044, z0 = 1.2, zt = 10.4, axles = [-L + 0.1, L - 0.09];
+  const L = 0.37, W = 0.125, WR = 1.2, WA = 0.044, z0 = 1.2, zt = 9.1, axles = [-L + 0.1, L - 0.09];
   const Y = '#ffcc33';
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
@@ -943,13 +1013,17 @@ function drawBusPro(c, v, mx, my, h, d) {
   part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.96, W * 0.96, z0 - 0.6, z0, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');
   part(-L, L, -L + 0.004, L - 0.004, W, W * 0.985, z0, zt, n => lit(n) ? Y : '#e0a820', '#f2f2f2');
   const wn = nearSide * W * 1.003;
-  K.sq(-L + 0.03, L - 0.1, wn, 5.4, 8.7, '#2b3f55');   // fascia dei finestrini
+  K.sq(-L + 0.03, L - 0.15, wn, 5.0, 7.7, '#2b3f55');   // fascia dei finestrini
   if (DETAIL) {
-    for (let k = 0; k <= 6; k++) { const a = -L + 0.03 + (L * 2 - 0.13) * k / 6; ln(LP(a, wn, 5.4), LP(a, wn, 8.7), shade(Y, -0.1), 0.45); }
-    for (let k = 0; k < 6; k++) { const a = -L + 0.05 + (L * 2 - 0.13) * k / 6; ln(LP(a, wn, 5.9), LP(a + 0.03, wn, 8.2), 'rgba(255,255,255,0.35)', 0.3); }
-    K.sq(L - 0.085, L - 0.035, wn, z0 + 0.3, 8.7, '#3a5470');   // porta davanti
-    ln(LP(L - 0.06, wn, z0 + 0.3), LP(L - 0.06, wn, 8.7), '#22334a', 0.3);
-    ln(LP(-L + 0.02, wn, 4.6), LP(L - 0.1, wn, 4.6), '#d99a1a', 0.4);   // filetto
+    for (let k = 0; k <= 6; k++) { const a = -L + 0.03 + (L * 2 - 0.18) * k / 6; ln(LP(a, wn, 5.0), LP(a, wn, 7.7), shade(Y, -0.1), 0.45); }
+    for (let k = 0; k < 6; k++) { const a = -L + 0.05 + (L * 2 - 0.18) * k / 6; ln(LP(a, wn, 5.4), LP(a + 0.03, wn, 7.3), 'rgba(255,255,255,0.35)', 0.3); }
+    // porta davanti larga, a due ante di vetro con il bordo grigio e il gradino
+    K.sq(L - 0.135, L - 0.03, wn, z0 + 0.2, 7.9, '#8a9098');
+    K.sq(L - 0.128, L - 0.037, wn, z0 + 0.5, 7.6, '#3a5470');
+    for (const a of [L - 0.0825]) ln(LP(a, wn, z0 + 0.5), LP(a, wn, 7.6), '#8a9098', 0.45);
+    for (const a of [L - 0.11, L - 0.06]) ln(LP(a, wn, 3.0), LP(a + 0.01, wn, 6.8), 'rgba(255,255,255,0.35)', 0.3);
+    K.sq(L - 0.135, L - 0.03, wn, z0 - 0.2, z0 + 0.2, '#2b2f36');
+    ln(LP(-L + 0.02, wn, 4.3), LP(L - 0.13, wn, 4.3), '#d99a1a', 0.4);   // filetto
     fill([LP(L - 0.028, wn, 2.2), LP(L, wn, 2.2), LP(L, wn, 3.0), LP(L - 0.028, wn, 3.0)], '#fff6c8', false);
     fill([LP(-L, wn, 2.2), LP(-L + 0.03, wn, 2.2), LP(-L + 0.03, wn, 3.2), LP(-L, wn, 3.2)], '#e0322e', false);
   }
@@ -958,24 +1032,24 @@ function drawBusPro(c, v, mx, my, h, d) {
   K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
   const we = W * 0.97, E = (w, z) => K.E(L, w, z);
   if (front) {
-    fill([E(-we * 0.9, 4.6), E(we * 0.9, 4.6), E(we * 0.88, 9.0), E(-we * 0.88, 9.0)], '#7fb0c8', false);   // parabrezza
+    fill([E(-we * 0.9, 4.2), E(we * 0.9, 4.2), E(we * 0.88, 7.9), E(-we * 0.88, 7.9)], '#7fb0c8', false);   // parabrezza
     if (DETAIL) {
-      fill([E(-we * 0.8, 9.2), E(we * 0.8, 9.2), E(we * 0.8, 10.0), E(-we * 0.8, 10.0)], '#2b2f36', false);   // indicatore della linea
-      ln(E(-we * 0.55, 9.6), E(we * 0.3, 9.6), '#ffb020', 0.4);
-      ln(E(0, 4.6), E(0, 9.0), '#2b2f36', 0.3);
-      ln(E(-we * 0.7, 5.2), E(-we * 0.3, 8.5), 'rgba(255,255,255,0.45)', 0.35);
+      fill([E(-we * 0.8, 8.05), E(we * 0.8, 8.05), E(we * 0.8, 8.8), E(-we * 0.8, 8.8)], '#2b2f36', false);   // indicatore della linea
+      ln(E(-we * 0.55, 8.42), E(we * 0.3, 8.42), '#ffb020', 0.4);
+      ln(E(0, 4.2), E(0, 7.9), '#2b2f36', 0.3);
+      ln(E(-we * 0.7, 4.7), E(-we * 0.3, 7.5), 'rgba(255,255,255,0.45)', 0.35);
       for (const s of [-1, 1]) fill([E(s * we * 0.6, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.0), E(s * we * 0.6, 3.0)], '#fff6c8', false);
       fill([K.EB(L, -we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.52), K.EB(L, -we * 0.22, z0 + 0.52)], '#f4f4f2', false);
     }
   } else {
-    fill([E(-we * 0.8, 6.0), E(we * 0.8, 6.0), E(we * 0.8, 8.7), E(-we * 0.8, 8.7)], '#2b3f55', false);   // lunotto
+    fill([E(-we * 0.8, 5.2), E(we * 0.8, 5.2), E(we * 0.8, 7.7), E(-we * 0.8, 7.7)], '#2b3f55', false);   // lunotto
     if (DETAIL) {
       for (const s of [-1, 1]) fill([E(s * we * 0.62, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.4), E(s * we * 0.62, 3.4)], '#e0322e', false);
       fill([E(-we * 0.25, 2.3), E(we * 0.25, 2.3), E(we * 0.25, 3.0), E(-we * 0.25, 3.0)], '#f4f4f2', false);
       for (let k = 0; k < 3; k++) ln(E(-we * 0.5, 4.2 + k * 0.4), E(we * 0.5, 4.2 + k * 0.4), '#b88a18', 0.3);   // griglia del motore
     }
   }
-  part(-L * 0.35, L * 0.15, -L * 0.33, L * 0.13, W * 0.55, W * 0.5, zt, zt + 1.0, n => lit(n) ? '#d9dbde' : '#b8bbc0', '#e8eaec');   // condizionatore
+  part(-L * 0.35, L * 0.15, -L * 0.33, L * 0.13, W * 0.55, W * 0.5, zt, zt + 0.9, n => lit(n) ? '#d9dbde' : '#b8bbc0', '#e8eaec');   // condizionatore
 }
 
 
