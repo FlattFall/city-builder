@@ -458,12 +458,12 @@ function drawPolice(c, ax, ay, base, r) {
   ]);
 }
 // luci della sirena sull'auto della polizia (drawVehicle): rossa e blu che si alternano
-function drawSirenLights(c, v, mx, my, h, f, sd, col2) {   // col2: seconda luce (pompieri tutte e due rosse)
+function drawSirenLights(c, v, mx, my, h, f, sd, col2, z = 8) {   // col2: seconda luce (pompieri tutte e due rosse)
   if (!DETAIL) return;
   animSeen = true;
   const on = v.calm ? -1 : Math.floor(animT * 6) % 2;
   for (const [w, col] of [[-0.05, on === 0 ? '#ff4d4d' : '#6a2a2a'], [0.05, on === 1 ? (col2 || '#4d7dff') : col2 === '#ff4d4d' ? '#6a2a2a' : '#2a3d70']]) {
-    const p = iso(0, 0, mx + sd[0] * w, my + sd[1] * w, h + 8 / STEP);
+    const p = iso(0, 0, mx + sd[0] * w, my + sd[1] * w, h + z / STEP);
     const red2 = col2 === '#ff4d4d';
     c.fillStyle = v.calm ? (w < 0 || red2 ? '#c94040' : '#3f6fd9') : col; c.fillRect(p[0] - 0.8, p[1] - 0.6, 1.6, 1.2);
     if (!v.calm && ((w < 0 && on === 0) || (w > 0 && on === 1))) { c.fillStyle = w < 0 || red2 ? 'rgba(255,80,80,0.35)' : 'rgba(80,130,255,0.35)'; c.beginPath(); c.arc(p[0], p[1], 3.2, 0, Math.PI * 2); c.fill(); }
