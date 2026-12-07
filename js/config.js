@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.14';
+const GAME_VERSION = '0.9.15';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -98,8 +98,8 @@ const BUILDINGS = {
   refinery:   { name: 'Raffineria di petrolio', w: 2, h: 2, cost: 6000, height: 50, group: 'energy' },
   gasStation: { name: 'Distributore di carburante', w: 1, h: 1, cost: 1200, height: 18, group: 'energy' },
   // acqua (richiesta dell'utente): tubi sotto tutte le strade; pozzo sulle falde, depuratore sul mare, scarico sull'acqua
-  waterWell:  { name: "Pozzo dell'acqua", w: 1, h: 1, cost: 700, height: 18, group: 'water', groundwater: true },
-  waterPlant: { name: "Depuratore dell'acqua di mare", w: 2, h: 2, cost: 12000, height: 22, group: 'water', coast: true },   // il retro sul mare
+  waterWell:  { name: "Pozzo dell'acqua", w: 1, h: 1, cost: 700, height: 32, group: 'water', groundwater: true },
+  waterPlant: { name: "Depuratore dell'acqua di mare", w: 2, h: 2, cost: 12000, height: 26, group: 'water', coast: true },   // il retro sul mare
   sewage:     { name: 'Scarico delle acque sporche', w: 2, h: 2, cost: 800, height: 16, group: 'water', infra: true, coast: true },   // in riva al mare: il tubo scarica dal retro
   // bus (richiesta dell'utente): portano la gente a lavorare da una fermata all'altra
   busStop:    { name: 'Fermata del bus', w: 1, h: 1, cost: 150, height: 14, group: 'bus', infra: true },
