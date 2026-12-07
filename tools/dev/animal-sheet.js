@@ -8,7 +8,7 @@ const OUT = process.argv[2] || '/home/claude/shots/animali.png', K = +(process.a
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html')); await page.waitForTimeout(300);
   const data = await page.evaluate(k => {
     DETAIL = true; FINE = true; animT = 1.3;
-    const kinds = ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm'], dirs = [[false, false], [true, false], [false, true], [true, true]];
+    const kinds = window.__kinds || ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm'], dirs = [[false, false], [true, false], [false, true], [true, true]];
     const cw = 300, ch = 200, cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = ch * kinds.length + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     kinds.forEach((kind, ri) => dirs.forEach(([along, back], di) => {

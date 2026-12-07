@@ -282,6 +282,95 @@ function agAnimal(kind, u, v, alongV, back) {
   } };
 }
 
+// ============ Trattore e orto (disegnati a mano) ============
+// prisma con le sole facce che si vedono, in coordinate locali (a lungo il mezzo, w di lato) -> Q(a, w, z)
+function agHandPrism(Q, a0, a1, w0, w1, z0, z1, col, vis) {
+  const c = R_C, wn = vis.nearW > 0 ? w1 : w0, an = vis.frontA ? a1 : a0;
+  sbFill(c, [Q(a0, wn, z0), Q(a1, wn, z0), Q(a1, wn, z1), Q(a0, wn, z1)], col.r);
+  sbFill(c, [Q(an, w0, z0), Q(an, w1, z0), Q(an, w1, z1), Q(an, w0, z1)], col.l);
+  sbFill(c, [Q(a0, w0, z1), Q(a1, w0, z1), Q(a1, w1, z1), Q(a0, w1, z1)], col.t);
+  if (DETAIL) { R_C.strokeStyle = 'rgba(0,0,0,0.3)'; R_C.lineWidth = 0.3; for (const q of [[Q(a0, wn, z1), Q(a1, wn, z1)], [Q(an, w0, z1), Q(an, w1, z1)]]) { R_C.beginPath(); R_C.moveTo(q[0][0], q[0][1]); R_C.lineTo(q[1][0], q[1][1]); R_C.stroke(); } }
+}
+// trattore verde con i cerchioni gialli: ruote grandi dietro con i parafanghi, cofano con la griglia e i fari,
+// cabina di vetro con i montanti e il tetto, marmitta. Lungo u, muso verso +u, da u0 (dietro) a u0 + 0.32.
+// (07/12, l'utente: "il trattore verde si vede male": prima erano scatole sovrapposte)
+function agTractor(u0, v) {
+  const L = 0.32, G = { l: '#4caa4e', r: '#2f7a35', t: '#6cc46a' };
+  return { box: [u0 - 0.02, v - 0.1, u0 + L + 0.02, v + 0.1], h: 9, draw() {
+    const c = R_C, Q = (a, w, z) => agP(u0 + a, v + w, z);
+    const vis = (nu, nv) => { const n = rotVec(nu, nv, SB_R); return (n[0] === 1 && n[1] === 0) || (n[0] === 0 && n[1] === 1); };
+    const V = { nearW: vis(0, 1) ? 1 : -1, frontA: vis(1, 0) };
+    const wheel = (a, w, R, near) => {   // gomma con i tasselli, cerchione giallo, mozzo
+      const p = Q(a, w, R / 1.0);
+      c.fillStyle = '#1b1b20'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.78, R, 0, 0, Math.PI * 2); c.fill();
+      if (!near) return;
+      if (DETAIL) { c.strokeStyle = '#3a3a40'; c.lineWidth = 0.35; c.beginPath(); for (let k = 0; k < 10; k++) { const t = k / 10 * Math.PI * 2; c.moveTo(p[0] + Math.cos(t) * R * 0.6, p[1] + Math.sin(t) * R * 0.78); c.lineTo(p[0] + Math.cos(t) * R * 0.78, p[1] + Math.sin(t) * R); } c.stroke(); }
+      c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.42, R * 0.54, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c99a1e'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.16, R * 0.2, 0, 0, Math.PI * 2); c.fill();
+    };
+    const fender = (w) => { const p = Q(0.07, w, 2.6); c.strokeStyle = G.r; c.lineWidth = 0.9; c.beginPath(); c.ellipse(p[0], p[1] + 0.2, 2.1, 2.6, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); };
+    // ombra
+    sbFill(c, [Q(-0.02, -0.1, 0), Q(L + 0.02, -0.1, 0), Q(L + 0.02, 0.1, 0), Q(-0.02, 0.1, 0)], 'rgba(0,0,0,0.2)');
+    const wf = -V.nearW;
+    wheel(0.07, wf * 0.075, 2.5, false); wheel(0.26, wf * 0.06, 1.4, false); fender(wf * 0.075);
+    const cab = () => {   // cabina: vetri, montanti, tetto
+      agHandPrism(Q, -0.01, 0.13, -0.055, 0.055, 2.6, 7.2, { l: 'rgba(170,215,235,0.75)', r: 'rgba(150,200,225,0.75)', t: 'rgba(0,0,0,0)' }, V);
+      c.strokeStyle = '#2a5a2c'; c.lineWidth = 0.45; c.beginPath();
+      for (const [a, w] of [[-0.01, -0.055], [0.13, -0.055], [-0.01, 0.055], [0.13, 0.055]]) { const p0 = Q(a, w, 2.6), p1 = Q(a, w, 7.2); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
+      c.stroke();
+      if (DETAIL) { const s0 = Q(0.03, 0, 3.2), s1 = Q(0.07, 0, 4.6); c.fillStyle = '#2b2b30'; c.fillRect(Math.min(s0[0], s1[0]) - 0.6, s1[1], 1.4, s0[1] - s1[1]); }   // sedile
+      agHandPrism(Q, -0.02, 0.14, -0.065, 0.065, 7.2, 7.9, G, V);
+    };
+    const hood = () => {
+      agHandPrism(Q, 0.12, L, -0.035, 0.035, 1.4, 3.6, G, V);
+      if (V.frontA && DETAIL) {   // griglia e fari sul muso
+        for (let k = 0; k < 4; k++) { const z = 1.8 + k * 0.45; aline(c, Q(L, -0.025, z), Q(L, 0.025, z), '#1e1e22', 0.5); }
+        for (const w of [-0.028, 0.028]) { const p = Q(L, w, 3.1); c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(p[0], p[1], 0.4, 0, Math.PI * 2); c.fill(); }
+      }
+      const e0 = Q(0.22, 0, 3.6), e1 = Q(0.22, 0, 6.2); c.strokeStyle = '#3a3a40'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(e0[0], e0[1]); c.lineTo(e1[0], e1[1]); c.stroke();   // marmitta
+    };
+    agHandPrism(Q, 0.0, 0.14, -0.04, 0.04, 1.2, 2.6, G, V);   // corpo sotto la cabina
+    if (V.frontA) { cab(); hood(); } else { hood(); cab(); }
+    wheel(0.26, -wf * 0.06, 1.4, true); wheel(0.07, -wf * 0.075, 2.5, true); fender(-wf * 0.075);
+  } };
+}
+// orto con la staccionata bianca: file di cavoli, pomodori sui pali e carote, spaventapasseri
+// (07/12, l'utente: davanti alla casa "una parte verde, non si capisce cos'è": erano solo righe verdi)
+function agVeggies(u0, v0, u1, v1) {
+  return { box: [u0, v0, u1, v1], h: 12, draw() {
+    const c = R_C;
+    const ctr = rotUV((u0 + u1) / 2, (v0 + v1) / 2, SB_R), edges = [[[u0, v0], [u1, v0]], [[u0, v0], [u0, v1]], [[u1, v0], [u1, v1]], [[u0, v1], [u1, v1]]];
+    const front = ([a, b]) => { const m = rotUV((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, SB_R); return m[0] + m[1] > ctr[0] + ctr[1] + 1e-6; };
+    const fence = ([a, b]) => {
+      for (const z of [1.4, 2.6]) aline(c, agP(a[0], a[1], z), agP(b[0], b[1], z), '#f4f1e6', 0.9);
+      const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.06));
+      for (let i = 0; i <= n; i++) { const u = a[0] + (b[0] - a[0]) * i / n, v = a[1] + (b[1] - a[1]) * i / n, p0 = agP(u, v, 0), p1 = agP(u, v, 3.2);
+        c.strokeStyle = '#f4f1e6'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
+    };
+    edges.filter(e => !front(e)).forEach(fence);
+    // piante: tre file lungo u, dal fondo al davanti
+    const rows = [[v0 + 0.06, 'cabbage'], [v0 + 0.13, 'tomato'], [v0 + 0.2, 'carrot']];
+    const items = [];
+    for (const [v, k] of rows) for (let u = u0 + 0.05; u < u1 - 0.04; u += k === 'tomato' ? 0.09 : 0.06) items.push([u, v, k]);
+    items.push([u1 - 0.12, v0 + 0.13, 'scarecrow']);
+    items.sort((p, q) => { const a = rotUV(p[0], p[1], SB_R), b = rotUV(q[0], q[1], SB_R); return a[0] + a[1] - b[0] - b[1]; });
+    for (const [u, v, k] of items) {
+      const p = agP(u, v, 0);
+      if (k === 'cabbage') { c.fillStyle = '#3f8a3a'; c.beginPath(); c.ellipse(p[0], p[1] - 0.8, 1.5, 1.1, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#8ad06a'; c.beginPath(); c.ellipse(p[0] - 0.2, p[1] - 1.1, 0.8, 0.6, 0, 0, Math.PI * 2); c.fill(); }
+      else if (k === 'carrot') { c.strokeStyle = '#5fae4c'; c.lineWidth = 0.4; c.beginPath(); for (const dx of [-0.6, 0, 0.6]) { c.moveTo(p[0], p[1]); c.lineTo(p[0] + dx, p[1] - 1.8); } c.stroke(); c.fillStyle = '#f08a2a'; c.fillRect(p[0] - 0.4, p[1] - 0.3, 0.8, 0.6); }
+      else if (k === 'tomato') { const t = agP(u, v, 4.2); c.strokeStyle = '#8a6a3c'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(t[0], t[1]); c.stroke();
+        c.fillStyle = '#4c9a3c'; c.beginPath(); c.ellipse(p[0], p[1] - 2.2, 1.2, 1.9, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#e03a2e'; for (const [dx, dy] of [[-0.6, -1.6], [0.5, -2.6], [0.1, -1.0]]) { c.beginPath(); c.arc(p[0] + dx, p[1] + dy, 0.42, 0, Math.PI * 2); c.fill(); } }
+      else {   // spaventapasseri: palo, braccia, camicia a quadri rossa, testa di paglia, cappello
+        const top = agP(u, v, 9); c.strokeStyle = '#8a6a3c'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(top[0], top[1]); c.stroke();
+        c.fillStyle = '#c83232'; c.fillRect(top[0] - 1.1, top[1] + 1.6, 2.2, 2.6); c.strokeStyle = '#c83232'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(top[0] - 2.6, top[1] + 2.2); c.lineTo(top[0] + 2.6, top[1] + 2.2); c.stroke();
+        c.fillStyle = '#e8c86a'; c.beginPath(); c.arc(top[0], top[1] + 0.6, 0.9, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#6b4426'; c.fillRect(top[0] - 1.4, top[1] - 0.2, 2.8, 0.4); c.fillRect(top[0] - 0.7, top[1] - 1.0, 1.4, 0.9);
+      }
+    }
+    edges.filter(front).forEach(fence);
+  } };
+}
+
 // ============ Fattoria 2x2 ============
 // granaio rosso con le cornici bianche e il fienile, silo di cemento con la cupola, silo di lamiera, casa del
 // contadino con il portico e il camino, trattore, balle di fieno, orto, abbeveratoio, alberi
@@ -289,10 +378,8 @@ function drawFarm(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const RED = { l: '#b8402f', r: '#913325', t: '#b8402f' }, TRIM = '#f4efe4';
   groundRect(c, ax, ay, base, [0.24, 0.92, 1.12, 2.0], r, '#a8865a');                 // aia di terra
-  groundRect(c, ax, ay, base, [1.2, 1.74, 1.94, 1.96], r, '#6b4a2e');                  // orto
-  if (DETAIL) for (let i = 0; i < 4; i++) {
-    const v = 1.77 + i * 0.05; groundLine(c, ax, ay, base, r, [[1.23, v], [1.9, v]], i % 2 ? '#5fae4c' : '#8ac04a', 1.2);
-  }
+  groundRect(c, ax, ay, base, [1.2, 1.72, 1.94, 1.97], r, '#7a5434');                  // orto: terra lavorata
+  if (DETAIL) for (const v of [1.78, 1.85, 1.92]) groundLine(c, ax, ay, base, r, [[1.23, v], [1.91, v]], '#5e3e24', 1.4);   // solchi
   groundRect(c, ax, ay, base, [1.42, 1.55, 1.56, 1.74], r, '#c9b890');                 // vialetto alla casa
   const barnB = [0.12, 0.14, 1.0, 0.9], houseB = [1.18, 1.0, 1.8, 1.5];
   drawParts2(c, ax, ay, base, r, [
@@ -328,15 +415,8 @@ function drawFarm(c, ax, ay, base, r) {
       { box: [1.22, 1.6, 1.25, 1.63], h: 7, col: AGC.white }, { box: [1.73, 1.6, 1.76, 1.63], h: 7, col: AGC.white },
       { box: [1.2, 1.5, 1.78, 1.64], h: 0.8, z: 7, col: hflat('#9a3a30', '#7a2f27', '#b04a3c') },
     ] },
-    // trattore verde con le ruote grandi dietro
-    { group: [
-      { box: [0.56, 1.12, 0.62, 1.16], h: 4, col: AGC.dark }, { box: [0.56, 1.32, 0.62, 1.36], h: 4, col: AGC.dark },          // ruote dietro
-      { box: [0.82, 1.15, 0.86, 1.18], h: 2.4, col: AGC.dark }, { box: [0.82, 1.3, 0.86, 1.33], h: 2.4, col: AGC.dark },        // ruote davanti
-      { box: [0.6, 1.17, 0.9, 1.31], h: 2.6, z: 1, col: hflat('#3f9a45', '#2f7a35', '#5fb860') },                              // telaio e cofano
-      { box: [0.54, 1.18, 0.7, 1.3], h: 4.5, z: 3.6, col: hflat('#bfe3f2', '#9fc8da', '#3f9a45') },                           // cabina di vetro
-      { box: [0.53, 1.17, 0.71, 1.31], h: 0.6, z: 8.1, col: hflat('#3f9a45', '#2f7a35', '#5fb860') },                         // tetto
-      { box: [0.84, 1.22, 0.86, 1.24], h: 3, z: 3.6, col: AGC.dark },                                                         // marmitta
-    ] },
+    agTractor(0.4, 1.5),
+    agVeggies(1.2, 1.72, 1.94, 1.97),
     agBale(0.12, 1.08), agBale(0.12, 1.26), agBale(0.28, 1.17), agBale(0.12, 1.44),
     { group: [   // balle quadrate impilate
       { box: [0.9, 0.96, 1.1, 1.06], h: 3, col: AGC.hay }, { box: [0.9, 1.06, 1.1, 1.16], h: 3, col: AGC.hay }, { box: [0.92, 1.0, 1.08, 1.12], h: 3, z: 3, col: AGC.hay },
@@ -354,7 +434,7 @@ function drawFarm(c, ax, ay, base, r) {
     { box: [0.3, 1.86, 0.34, 1.9], h: 4, col: AGC.wood, after(bx, top) {   // cassetta della posta
       if (!DETAIL) return; const p = sbP(0.32, 1.88, top); R_C.fillStyle = '#d23a32'; R_C.fillRect(p[0] - 1.4, p[1] - 1.2, 2.8, 1.6);
     } },
-    partTree(c, ax, ay, base, 1.9, 1.0, 5), partTree(c, ax, ay, base, 0.1, 1.86, 2),
+    partTree(c, ax, ay, base, 1.9, 1.0, 5),
   ]);
 }
 
