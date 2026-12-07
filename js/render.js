@@ -1009,7 +1009,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1148,6 +1148,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'park') drawPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
+  else if (b.kind === 'pitch') drawPitch(c, b.ax, b.ay, base, b.rot || 0, pitchLook(b), b.players | 0);
   else if (b.kind === 'bigPark') drawBigPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
   else if (b.kind === 'livestock') drawLivestock(c, b.ax, b.ay, base, b.rot || 0, b.animal || 'cowFarm', b.level || 0);
   else if (b.kind === 'coalPlant') drawCoalPlant(c, b.ax, b.ay, base, b.rot || 0);
@@ -1883,6 +1884,9 @@ function drawFrameInner(linePlan) {
     // parchi: la zona delle case che diventano più felici, in verde
     const pk = PARKS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && PARKS[sel.kind] ? sel : null;
     if (pk) { const R = PARKS[pk.kind].radius, W = BUILDINGS[pk.kind].w - 1; return { x0: pk.ax - R, y0: pk.ay - R, x1: pk.ax + W + R, y1: pk.ay + W + R, forest: true }; }
+    // campetto da calcio: la zona delle case più felici, in verde (pitch.js)
+    const sp = SPORT[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && SPORT[sel.kind] ? sel : null;
+    if (sp) { const R = SPORT[sp.kind].radius, D = dimsOf(sp); return { x0: sp.ax - R, y0: sp.ay - R, x1: sp.ax + D.w - 1 + R, y1: sp.ay + D.h - 1 + R, forest: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
     return null;

@@ -16,7 +16,7 @@ const POLICE = { radius: 16, carSpeed: 1.9 };
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
   taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
-  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
+  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
 const PARKS = {
@@ -120,6 +120,8 @@ function houseHappiness(h, ctx) {
   let park = 0;
   for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distToBuilding(p, h.ax, h.ay) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
   if (park) why.parks = park;
+  const sport = sportHappy(h, ctx);   // campetto da calcio (pitch.js): si somma al parco
+  if (sport) why.sport = sport;
   if (ctx.locali && ctx.locali.some(s => distToBuilding(s, h.ax, h.ay) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
@@ -160,12 +162,14 @@ function updateSchools(all) {
 function updateHappiness() {
   const all = [...game.buildings.values()];
   updateSchools(all);
+  updatePitches(all);   // ragazzi che giocano nei campetti (pitch.js)
   const ctx = {
     shops: all.filter(b => SHOPS[b.kind] && b.workers > 0),
     police: all.filter(b => b.kind === 'police' && b.workers > 0),
     noisy: all.filter(isNoisy),
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
     parks: all.filter(b => PARKS[b.kind]),
+    sports: all.filter(b => SPORT[b.kind]),
     locali: workingShops(),
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
     waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,

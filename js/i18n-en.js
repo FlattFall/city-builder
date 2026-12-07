@@ -745,6 +745,7 @@ TOOL_TEXT.en = {
   university: { label: 'University (3x3)', desc: 'Students come from every house within 24 tiles (or by bus): a happier city. 400 places, 8 professors.' },
   garden: { label: 'Garden (1x1)', desc: 'A green corner with a tree, flower beds and a bench: houses within 4 tiles are happier (+4). No workers or road needed.' },
   park: { label: 'Park (2x2)', desc: 'Lawn, a pond with ducks, trees and benches: houses within 8 tiles are happier (+7). No workers or road needed.' },
+  pitch: { label: 'Football pitch (3x2)', desc: 'A neighbourhood pitch with small goals and a fence around it: kids from nearby houses play there. Houses within 10 tiles are happier (+5, adds up with a park). No workers or road needed.' },
   bigPark: { label: 'Large park (3x3)', desc: 'A lake with an islet, a gazebo, a playground and lots of trees: houses within 12 tiles are happier (+10). No workers or road needed.' },
   busDepot: { label: 'Bus depot (3x4)', desc: 'Buses leave from here for every stop it reaches by road. 3 drivers.' },
   pylon: { label: 'Pylon', desc: `High voltage: connects to pylons within ${ELEC.pylonRange} tiles and to substations within ${ELEC.linkRange}. Also on water. Drag to place them in a row. On the edge of the map it buys and sells power outside.` },
@@ -873,4 +874,17 @@ Object.assign(DICT.en, {
   "{m} al minuto": "{m} per minute",
   "L'<b>alta velocità</b> va solo sulla ferrovia elettrificata (anche davanti al deposito e alle stazioni) e tira solo le sue carrozze. Due treni non si passano mai attraverso: su un binario solo, se si incontrano, uno torna alla fermata di prima.": "<b>High speed</b> only runs on electrified railway (also in front of the depot and the stations) and only pulls its own coaches. Two trains never pass through each other: on a single track, if they meet, one goes back to the previous stop.",
   "Il <b>tram</b> va sulla sua via con i fili, tra le case: metti le fermate accanto alla via e un deposito con il portone sulla via del tram. Chi abita entro {w} tile da una fermata va in tram a lavorare vicino alle altre.": "The <b>tram</b> runs on its own line with wires, between the houses: put the stops next to the line and a depot with its door on the tram line. Whoever lives within {w} tiles of a stop takes the tram to work near the others.",
+});
+// campetto da calcio (pitch.js)
+Object.assign(DICT.en, {
+  "Campetto da calcio": "Football pitch",
+  "Campetto da calcio vicino": "Football pitch nearby",
+  "In campo ci sono {n} ragazzi che giocano.": "There are {n} kids playing on the pitch.",
+  "Nessuno gioca: costruisci delle case qui vicino.": "Nobody is playing: build some houses nearby.",
+  "Si somma al parco: una casa può avere vicino tutti e due. Non servono lavoratori né strada.": "It adds up with a park: a house can have both nearby. No workers or road needed.",
+  "Fondo: {name} ({n}/{m})": "Surface: {name} ({n}/{m})",
+  "Erba": "Grass",
+  "Terra battuta": "Dirt",
+  "Sintetico": "Artificial turf",
+  "Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.": "The <b>football pitch</b> makes houses within {r} tiles happier (+{h}) and adds up with a park. When people live nearby, kids play there: more residents, more players (up to {n}). With the Hand you can change the surface: grass, dirt or artificial turf.",
 });

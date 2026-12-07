@@ -744,6 +744,7 @@ TOOL_TEXT.es = {
   university: { label: 'Universidad (3x3)', desc: 'Los estudiantes llegan de todas las casas a menos de 24 casillas (o en autobús): una ciudad más feliz. 400 plazas, 8 profesores.' },
   garden: { label: 'Jardín (1x1)', desc: 'Un rincón verde con un árbol, parterres y un banco: las casas a menos de 4 casillas están más felices (+4). Sin trabajadores ni calle.' },
   park: { label: 'Parque (2x2)', desc: 'Césped, estanque con patos, árboles y bancos: las casas a menos de 8 casillas están más felices (+7). Sin trabajadores ni calle.' },
+  pitch: { label: 'Campo de fútbol (3x2)', desc: 'Un campito de barrio con porterías pequeñas y una valla alrededor: los chavales de las casas cercanas juegan allí. Las casas a menos de 10 casillas están más felices (+5, se suma al parque). Sin trabajadores ni calle.' },
   bigPark: { label: 'Parque grande (3x3)', desc: 'Lago con islote, quiosco, columpios y muchos árboles: las casas a menos de 12 casillas están más felices (+10). Sin trabajadores ni calle.' },
   busDepot: { label: 'Cochera de autobuses (3x4)', desc: 'De aquí salen los autobuses hacia todas las paradas que alcanza por calle. 3 conductores.' },
   pylon: { label: 'Torre eléctrica', desc: `Alta tensión: se conecta a las torres a menos de ${ELEC.pylonRange} casillas y a las subestaciones a menos de ${ELEC.linkRange}. También sobre el agua. Arrastrando las pones en fila. En el borde del mapa compra y vende corriente afuera.` },
@@ -871,4 +872,17 @@ Object.assign(DICT.es, {
   "{m} al minuto": "{m} por minuto",
   "L'<b>alta velocità</b> va solo sulla ferrovia elettrificata (anche davanti al deposito e alle stazioni) e tira solo le sue carrozze. Due treni non si passano mai attraverso: su un binario solo, se si incontrano, uno torna alla fermata di prima.": "La <b>alta velocidad</b> solo circula por vía electrificada (también delante del depósito y de las estaciones) y solo arrastra sus coches. Dos trenes nunca se atraviesan: en una vía única, si se encuentran, uno vuelve a la parada anterior.",
   "Il <b>tram</b> va sulla sua via con i fili, tra le case: metti le fermate accanto alla via e un deposito con il portone sulla via del tram. Chi abita entro {w} tile da una fermata va in tram a lavorare vicino alle altre.": "El <b>tranvía</b> va por su vía con cables, entre las casas: pon las paradas junto a la vía y un depósito con la puerta sobre la vía del tranvía. Quien vive a menos de {w} casillas de una parada va en tranvía a trabajar cerca de las otras.",
+});
+// campetto da calcio (pitch.js)
+Object.assign(DICT.es, {
+  "Campetto da calcio": "Campo de fútbol",
+  "Campetto da calcio vicino": "Campo de fútbol cerca",
+  "In campo ci sono {n} ragazzi che giocano.": "Hay {n} chavales jugando en el campo.",
+  "Nessuno gioca: costruisci delle case qui vicino.": "Nadie juega: construye casas cerca.",
+  "Si somma al parco: una casa può avere vicino tutti e due. Non servono lavoratori né strada.": "Se suma al parque: una casa puede tener los dos cerca. No hacen falta trabajadores ni calle.",
+  "Fondo: {name} ({n}/{m})": "Superficie: {name} ({n}/{m})",
+  "Erba": "Césped",
+  "Terra battuta": "Tierra",
+  "Sintetico": "Césped artificial",
+  "Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.": "El <b>campo de fútbol</b> hace más felices las casas a menos de {r} casillas (+{h}) y se suma al parque. Cuando vive gente cerca, unos chavales juegan allí: más habitantes, más jugadores (hasta {n}). Con la Mano puedes cambiar la superficie: césped, tierra o césped artificial.",
 });

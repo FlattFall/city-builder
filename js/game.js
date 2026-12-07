@@ -342,7 +342,7 @@ function setAnimal(b, a) {
 // costruisce (richiesta dell'utente: prima l'anteprima ne faceva vedere uno e poi ne metteva un altro)
 function nextParkVariant(kind) {
   if (!game.parkNext) game.parkNext = {};
-  if (game.parkNext[kind] == null) game.parkNext[kind] = Math.floor(Math.random() * PARK_VARIANTS);
+  if (game.parkNext[kind] == null) game.parkNext[kind] = Math.floor(Math.random() * variantsOf(kind));
   return game.parkNext[kind];
 }
 // aspetto di un edificio nuovo (anche quello finto dell'anteprima)
@@ -363,7 +363,7 @@ function newBuilding(kind, x, y) {
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);
   if (kind === 'tramStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot, 'tram');   // la pensilina guarda i binari del tram   // la pensilina guarda la strada
-  if (BUILDINGS[kind].green) game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (PARK_VARIANTS - 1))) % PARK_VARIANTS;   // il prossimo parco avrà un aspetto diverso
+  if (BUILDINGS[kind].green) { const N = variantsOf(kind); game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (N - 1))) % N; }   // il prossimo parco avrà un aspetto diverso
   if (isHome(b)) { b.residents = 0; b.incoming = 0; }
   if (kind === 'apartments' || kind === 'condoPop' || kind === 'condoLux') b.hlevel = 4;
   if (kind === 'houseMid') b.hlevel = 2;
