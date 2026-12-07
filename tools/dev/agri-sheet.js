@@ -18,6 +18,7 @@ const K = +(process.argv[4] || 3.2);
       farm: (c, r) => drawFarm(c, 0, 0, 0, r), warehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r), goodsWarehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r, true),
       factory: (c, r) => drawFactory(c, 0, 0, 0, r), dairy: (c, r) => drawDairy(c, 0, 0, 0, r), slaughterhouse: (c, r) => drawSlaughterhouse(c, 0, 0, 0, r),
       supermarket: (c, r) => drawSupermarket(c, 0, 0, 0, r), bakery: (c, r) => drawBakery(c, 0, 0, 0, r),
+      forestry: (c, r) => drawForestry(c, 0, 0, 0, r), sawmill: (c, r) => drawSawmill(c, 0, 0, 0, r), furnitureFactory: (c, r) => drawFurnitureFactory(c, 0, 0, 0, r), furnitureStore: (c, r) => drawFurnitureStore(c, 0, 0, 0, r),
     };
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     const cw = Math.round(95 * k), ch = Math.round(80 * k);

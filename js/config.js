@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.1';
+const GAME_VERSION = '0.9.2';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -74,10 +74,10 @@ const BUILDINGS = {
   slaughterhouse: { name: 'Macello e industria della carne', w: 2, h: 2, cost: 1400, height: 30, group: 'industry' },
   supermarket: { name: 'Supermercato', w: 2, h: 2, cost: 1200, height: 32, group: 'industry', wide: true },   // wide: strada su tutte e due le caselle davanti
   // settore forestale e del legno
-  forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 20, group: 'wood' },
+  forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 24, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },
   furnitureFactory: { name: 'Fabbrica di mobili', w: 2, h: 2, cost: 1800, height: 28, group: 'wood' },
-  furnitureStore: { name: "Mercato dell'arredamento", w: 2, h: 2, cost: 1500, height: 22, group: 'wood' },
+  furnitureStore: { name: "Mercato dell'arredamento", w: 2, h: 2, cost: 1500, height: 28, group: 'wood' },
   goodsWarehouse: { name: 'Magazzino merci', w: 2, h: 2, cost: 400, height: 20, group: 'wood' },   // tutto quello che non è cibo
   // settore tessile
   textileMill: { name: 'Fabbrica tessile', w: 2, h: 2, cost: 1600, height: 30, group: 'textile' },
