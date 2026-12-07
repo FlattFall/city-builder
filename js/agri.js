@@ -183,38 +183,103 @@ const agBale = (u, v, rr = 0.07) => ({ box: [u - rr, v - rr, u + rr, v + rr], h:
   R_C.strokeStyle = '#b8952f'; R_C.lineWidth = 0.4; for (const f of [0.66, 0.33]) { R_C.beginPath(); R_C.ellipse(p[0], p[1], rx * f, ry * f, 0, 0, Math.PI * 2); R_C.stroke(); }
 } });
 
-// ============ Animali (con le zampe) ============
+// ============ Animali ============
+// Disegnati a mano (non con i box, che da vicino sembravano scatole): corpo arrotondato fatto di ellissi
+// sovrapposte (più scure sotto, più chiare sopra), zampe, testa con muso/orecchie/occhi, coda. Tutto nel piano
+// della mappa a partire da (u, v) e dalla direzione del muso, così gira con l'edificio.
 const AG_ANIMALS = {
-  cowFarm: { body: hflat('#f4f4f2', '#d2d2ce', '#ffffff'), head: '#f4f4f2', snout: '#f0a8b0', leg: '#3a3a40', L: 0.2, W: 0.085, H: 4.2, legH: 2.4, spots: '#2b2b33', horns: true },
-  chickenFarm: { body: hflat('#f8f8f4', '#dcdcd4', '#ffffff'), head: '#f8f8f4', comb: '#d94141', beak: '#f2b230', leg: '#e8a030', L: 0.045, W: 0.035, H: 1.8, legH: 0.8 },
-  pigFarm: { body: hflat('#f2a6b4', '#d4889a', '#f8bcc8'), head: '#f2a6b4', snout: '#e88a9c', leg: '#d4889a', L: 0.15, W: 0.08, H: 3.2, legH: 1.0 },
-  sheepFarm: { body: hflat('#f6f3ea', '#d8d4c8', '#fbf9f2'), head: '#3a3a40', leg: '#3a3a40', L: 0.13, W: 0.085, H: 3.6, legH: 1.4, wool: true },
+  cowFarm: { L: 0.16, W: 0.064, legH: 1.9, bodyH: 2.5, col: '#f6f5f0', leg: '#e8e6e0', hoof: '#3a3a40', k: 1,
+    head: { a: 0.17, L: 0.05, W: 0.04, z: 2.9, h: 1.9, col: '#f6f5f0' }, spots: '#2b2b33', muzzle: '#f0b0b8', horns: '#e8e0c8', ears: '#f6f5f0', tail: '#2b2b33' },
+  chickenFarm: { L: 0.04, W: 0.03, legH: 0.6, bodyH: 1.3, col: '#fbfaf6', leg: '#f0a030', k: 0.4,
+    head: { a: 0.034, L: 0.017, W: 0.015, z: 1.5, h: 0.9, col: '#fbfaf6' }, comb: '#e03a3a', beak: '#f2b030', tailUp: '#d8d6cc' },
+  pigFarm: { L: 0.13, W: 0.068, legH: 0.9, bodyH: 2.3, col: '#f6b2c0', leg: '#e898aa', k: 0.9,
+    head: { a: 0.14, L: 0.045, W: 0.044, z: 1.2, h: 1.8, col: '#f6b2c0' }, snout: '#e888a0', ears: '#e898aa', curl: '#e888a0' },
+  sheepFarm: { L: 0.11, W: 0.078, legH: 1.2, bodyH: 2.5, col: '#f8f6ee', leg: '#2e2e34', wool: true, k: 0.85,
+    head: { a: 0.12, L: 0.038, W: 0.03, z: 2.4, h: 1.6, col: '#2e2e34' }, ears: '#2e2e34' },
 };
 function agAnimal(kind, u, v, alongV, back) {
-  const A = AG_ANIMALS[kind], s = back ? -1 : 1;
-  // a lungo il corpo, w di lato -> riquadro della mappa
-  const R = (a0, w0, a1, w1) => alongV ? [u + Math.min(w0, w1), v + Math.min(a0 * s, a1 * s), u + Math.max(w0, w1), v + Math.max(a0 * s, a1 * s)]
-    : [u + Math.min(a0 * s, a1 * s), v + Math.min(w0, w1), u + Math.max(a0 * s, a1 * s), v + Math.max(w0, w1)];
-  const L = A.L, W = A.W, lw = Math.max(0.012, W * 0.28), legC = hflat(A.leg, shadeC(A.leg, -0.2), A.leg);
-  const g = [];
-  for (const a of [-L * 0.7, L * 0.7]) for (const w of [-W * 0.7, W * 0.7]) g.push({ box: R(a - lw / 2, w - lw / 2, a + lw / 2, w + lw / 2), h: A.legH, col: legC });
-  g.push({ box: R(-L, -W, L, W), h: A.H - A.legH, z: A.legH, col: A.body, after(bx, top) {
-    if (!DETAIL) return;
-    if (A.spots) for (const [da, dw, rr] of [[-0.35, -0.3, 0.3], [0.25, 0.35, 0.25]]) {
-      const cu = alongV ? u + dw * W : u + da * L * s, cv = alongV ? v + da * L * s : v + dw * W, p = sbP(cu, cv, top);
-      R_C.fillStyle = A.spots; R_C.beginPath(); R_C.ellipse(p[0], p[1], rr * 9, rr * 4, 0.3, 0, Math.PI * 2); R_C.fill();
+  const A = AG_ANIMALS[kind], sg = back ? -1 : 1;
+  const dx = alongV ? 0 : sg, dy = alongV ? sg : 0, sx = -dy, sy = dx;           // muso e lato (non girati)
+  const ext = A.L + A.head.a;
+  return { box: [u - Math.max(ext, A.W) - 0.01, v - Math.max(ext, A.W) - 0.01, u + Math.max(ext, A.W) + 0.01, v + Math.max(ext, A.W) + 0.01].map((x, i) => i < 2 ? x : x),
+    h: A.legH + A.bodyH + 2, draw() {
+    const c = R_C;
+    const Q = (a, w, z) => sbP(u + dx * a + sx * w, v + dy * a + sy * w, SB_B + z / STEP);
+    const ell = (a0, La, Wa, z, n = 18) => { const o = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; o.push(Q(a0 + Math.cos(t) * La, Math.sin(t) * Wa, z)); } return o; };
+    // corpo arrotondato: involucro tra l'ellisse di sotto e quella di sopra, con la sfumatura dall'alto (chiaro)
+    // al basso (scuro); sopra il dorso più chiaro e il riflesso (prima strati di ellissi: si vedevano le righe)
+    const hull = pts => {
+      const P2 = pts.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lo = [], up = [];
+      for (const p of P2) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (const p of P2.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+      return lo.slice(0, -1).concat(up.slice(0, -1));
+    };
+    const blob = (a0, La, Wa, z0, h, col) => {
+      const bot = ell(a0, La * 0.82, Wa * 0.82, z0), mid = ell(a0, La, Wa, z0 + h * 0.45), top = ell(a0, La * 0.86, Wa * 0.86, z0 + h);
+      const hl = hull(bot.concat(mid, top));
+      const ys = hl.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, shadeC(col, 0.08)); g.addColorStop(0.55, col); g.addColorStop(1, shadeC(col, -0.32));
+      c.fillStyle = g; c.beginPath(); hl.forEach((p, j) => j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+      if (DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.4; c.stroke(); }
+      sbFill(c, ell(a0, La * 0.7, Wa * 0.66, z0 + h + 0.05), shadeC(col, 0.1));
+      if (DETAIL) sbFill(c, ell(a0 - La * 0.15, La * 0.38, Wa * 0.28, z0 + h + 0.08), 'rgba(255,255,255,0.4)');
+    };
+    const dR = rotVec(dx, dy, SB_R), headFront = dR[0] + dR[1] > 0;   // il muso guarda verso lo schermo?
+    const sR = rotVec(sx, sy, SB_R), nearW = (sR[0] + sR[1]) > 0 ? 1 : -1;   // lato del corpo verso lo schermo
+    // ombra
+    sbFill(c, ell(A.head.a * 0.3, A.L * 1.25, A.W * 1.4, 0), 'rgba(0,0,0,0.18)');
+    // zampe: prima quelle del lato lontano
+    const legs = [];
+    for (const a of [-A.L * 0.62, A.L * 0.55]) for (const w of [-A.W * 0.55, A.W * 0.55]) legs.push([a, w]);
+    legs.sort((p, q) => (p[1] * nearW) - (q[1] * nearW));
+    const legW = Math.max(0.32, A.W * 7);
+    const drawLegs = far => { for (const [a, w] of legs) { if ((w * nearW < 0) !== far) continue;
+      const p0 = Q(a, w, 0), p1 = Q(a, w, A.legH + 0.6);
+      c.strokeStyle = far ? shadeC(A.leg, -0.25) : A.leg; c.lineWidth = legW; c.lineCap = 'round'; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+      if (A.hoof) { c.strokeStyle = A.hoof; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p0[0], p0[1] - 0.5); c.stroke(); }
+    } c.lineCap = 'butt'; };
+    const H = A.head;
+    const drawHead = () => {
+      const zc = H.z, a = H.a;
+      if (A.ears && kind !== 'chickenFarm') for (const w of [-1, 1]) {   // orecchie ai lati
+        const e = Q(a - H.L * 0.3, w * (H.W + 0.012), zc + H.h * (kind === 'pigFarm' ? 0.85 : 0.7));
+        c.fillStyle = shadeC(A.ears, w === nearW ? 0 : -0.2); c.beginPath(); c.ellipse(e[0], e[1], (kind === 'pigFarm' ? 1.0 : kind === 'sheepFarm' ? 0.8 : 1.1) * A.k, (kind === 'pigFarm' ? 0.8 : 0.45) * A.k, 0, 0, Math.PI * 2); c.fill();
+      }
+      if (A.horns) for (const w of [-1, 1]) { const p0 = Q(a - H.L * 0.2, w * H.W * 0.5, zc + H.h), p1 = Q(a - H.L * 0.3, w * (H.W + 0.02), zc + H.h + 0.9); c.strokeStyle = A.horns; c.lineWidth = 0.6; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
+      blob(a, H.L, H.W, zc, H.h, H.col);
+      if (A.muzzle) sbFill(c, ell(a + H.L * 0.75, H.L * 0.4, H.W * 0.8, zc + H.h * 0.3), A.muzzle);
+      if (A.snout) { const p = Q(a + H.L * 1.05, 0, zc + H.h * 0.45); c.fillStyle = A.snout; c.beginPath(); c.ellipse(p[0], p[1], 0.9, 0.75, 0, 0, Math.PI * 2); c.fill();
+        if (DETAIL && headFront) { c.fillStyle = '#b05a70'; c.fillRect(p[0] - 0.45, p[1] - 0.15, 0.25, 0.35); c.fillRect(p[0] + 0.2, p[1] - 0.15, 0.25, 0.35); } }
+      if (A.comb) { const p = Q(a, 0, zc + H.h + 0.1); c.fillStyle = A.comb; c.beginPath(); c.arc(p[0], p[1] - 0.1, 0.32, 0, Math.PI * 2); c.fill(); const q = Q(a + H.L * 0.6, 0, zc + H.h * 0.1); c.beginPath(); c.arc(q[0], q[1] + 0.15, 0.2, 0, Math.PI * 2); c.fill(); }
+      if (A.beak) { const p = Q(a + H.L * 1.3, 0, zc + H.h * 0.55); c.fillStyle = A.beak; c.beginPath(); c.arc(p[0], p[1], 0.24, 0, Math.PI * 2); c.fill(); }
+      if (DETAIL) {   // occhi sul lato verso lo schermo
+        const p = Q(a + H.L * 0.45, nearW * H.W * 0.75, zc + H.h * 0.7); c.fillStyle = kind === 'sheepFarm' ? '#f4f1e6' : '#1e1e22'; c.beginPath(); c.arc(p[0], p[1], kind === 'chickenFarm' ? 0.13 : kind === 'sheepFarm' ? 0.22 : 0.3, 0, Math.PI * 2); c.fill();
+      }
+    };
+    const drawTail = () => {
+      const p0 = Q(-A.L * 0.95, 0, A.legH + A.bodyH * 0.8);
+      if (A.tail) { const p1 = Q(-A.L * 1.12, 0, A.legH + 0.6); c.strokeStyle = A.tail; c.lineWidth = 0.45; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); c.fillStyle = A.tail; c.beginPath(); c.arc(p1[0], p1[1], 0.4, 0, Math.PI * 2); c.fill(); }
+      if (A.curl) { const p = Q(-A.L * 1.02, 0, A.legH + A.bodyH * 0.7); c.strokeStyle = A.curl; c.lineWidth = 0.45; c.beginPath(); c.arc(p[0], p[1], 0.5, 0, Math.PI * 1.6); c.stroke(); }
+      if (A.tailUp) { const a = Q(-A.L * 0.7, -A.W * 0.5, A.legH + A.bodyH * 0.6), b = Q(-A.L * 0.7, A.W * 0.5, A.legH + A.bodyH * 0.6), t = Q(-A.L * 1.05, 0, A.legH + A.bodyH + 0.45); c.fillStyle = A.tailUp; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(t[0], t[1]); c.lineTo(b[0], b[1]); c.closePath(); c.fill(); }
+    };
+    drawLegs(true);
+    if (!headFront) drawHead(); else drawTail();
+    drawLegs(false);
+    blob(0, A.L, A.W, A.legH, A.bodyH, A.col);
+    if (DETAIL && A.spots) for (const [a, w, r] of [[-0.45, -0.25, 0.5], [0.2, 0.4, 0.4], [0.5, -0.5, 0.3], [-0.1, 0.1, 0.3]]) {   // macchie della mucca, sul dorso e sui fianchi
+      sbFill(c, ell(a * A.L, A.L * r * 0.6, A.W * r * 0.9, A.legH + A.bodyH + 0.05, 12).map(p => p), A.spots);
+      if (w * nearW > 0) { const p = Q(a * A.L, nearW * A.W * 1.02, A.legH + A.bodyH * 0.55); c.fillStyle = A.spots; c.beginPath(); c.ellipse(p[0], p[1], r * 2.2, r * 1.5, 0.2, 0, Math.PI * 2); c.fill(); }
     }
-    if (A.wool) { const p = sbP(u, v, top); R_C.fillStyle = '#ffffff'; for (const [dx, dy] of [[-2, 0], [0, -0.6], [2, 0.2], [-0.8, 0.8], [1, 0.9]]) { R_C.beginPath(); R_C.arc(p[0] + dx, p[1] + dy, 1.1, 0, Math.PI * 2); R_C.fill(); } }
-  } });
-  const hl = kind === 'chickenFarm' ? 0.025 : W * 0.55, hz = A.H - (kind === 'pigFarm' ? 2.2 : 1.6);
-  g.push({ box: R(L - 0.01, -hl, L + hl * 1.6, hl), h: kind === 'chickenFarm' ? 1.2 : 2, z: kind === 'chickenFarm' ? A.H - 0.4 : hz, col: hflat(A.head, shadeC(A.head, -0.2), shadeC(A.head, 0.1)), after(bx, top) {
-    if (!DETAIL) return;
-    const tip = sbP(alongV ? u : u + (L + hl * 1.6) * s, alongV ? v + (L + hl * 1.6) * s : v, top - 1 / STEP);
-    if (A.comb) { R_C.fillStyle = A.comb; R_C.fillRect(tip[0] - 1.6, tip[1] - 2.2, 1.2, 1); R_C.fillStyle = A.beak; R_C.fillRect(tip[0] - 0.2, tip[1] - 0.6, 0.9, 0.7); }
-    if (A.snout) { R_C.fillStyle = A.snout; R_C.fillRect(tip[0] - 0.8, tip[1] - 0.2, 1.4, 1.1); }
-    if (A.horns) { R_C.fillStyle = '#e8e0c8'; const h = sbP(alongV ? u : u + (L + 0.02) * s, alongV ? v + (L + 0.02) * s : v, top); R_C.fillRect(h[0] - 1.8, h[1] - 1.2, 3.6, 0.6); }
-  } });
-  return { group: g };
+    if (DETAIL && A.wool) for (let i = 0; i < 7; i++) {   // lana a riccioli sul dorso
+      const a = (-0.6 + (i % 4) * 0.38) * A.L, w = (i < 4 ? -0.35 : 0.35) * A.W, p = Q(a, w, A.legH + A.bodyH + 0.2);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(p[0], p[1], 0.9, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 0.3; c.stroke();
+    }
+    if (A.comb) {   // ali della gallina
+      const p = Q(-A.L * 0.1, nearW * A.W * 0.9, A.legH + A.bodyH * 0.55); c.fillStyle = '#e6e4da'; c.beginPath(); c.ellipse(p[0], p[1], 0.6, 0.35, -0.2, 0, Math.PI * 2); c.fill();
+    }
+    if (headFront) drawHead(); else drawTail();
+  } };
 }
 
 // ============ Fattoria 2x2 ============
@@ -314,18 +379,44 @@ function drawLivestock(c, ax, ay, base, r, kind, level = UPGRADE.max) {
   const P = (u, v, h) => iso(ax, ay, u, v, h);
   const fence = [[[0, 0], [2, 0]], [[0, 0], [0, 2]], [[2, 0], [2, 2]], [[1, 2], [2, 2]], [[0, 2], [0.2, 2]]].map(([a, b]) => [rotUV(...a, r), rotUV(...b, r)]);
   const isFront = ([a, b]) => (a[0] === 2 && b[0] === 2) || (a[1] === 2 && b[1] === 2);
+  // staccionata: pali spessi con la testa chiara, due traverse con la luce sopra
   const drawFence = seg => {
-    const [a, b] = seg;
-    for (const z of [2, 4]) line(c, P(a[0], a[1], base + z / STEP), P(b[0], b[1], base + z / STEP), '#8a5a32');
-    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4);
-    for (let i = 0; i <= n; i++) {
-      const u = a[0] + (b[0] - a[0]) * i / n, v = a[1] + (b[1] - a[1]) * i / n;
-      line(c, P(u, v, base), P(u, v, base + 5.5 / STEP), '#5e3c20');
+    const [a, b] = seg, n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 5));
+    for (const z of [1.8, 3.8]) {
+      const p0 = P(a[0], a[1], base + z / STEP), p1 = P(b[0], b[1], base + z / STEP);
+      c.strokeStyle = '#7a4e2a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+      if (DETAIL) aline(c, [p0[0], p0[1] - 0.35], [p1[0], p1[1] - 0.35], '#c08a52', 0.9);
     }
+    c.lineWidth = 1.2;
+    for (let i = 0; i <= n; i++) {
+      const u = a[0] + (b[0] - a[0]) * i / n, v = a[1] + (b[1] - a[1]) * i / n, p0 = P(u, v, base), p1 = P(u, v, base + 5 / STEP);
+      c.strokeStyle = '#5e3c20'; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+      if (DETAIL) { c.fillStyle = '#a8784a'; c.fillRect(p1[0] - 0.6, p1[1] - 0.3, 1.2, 0.6); }
+    }
+    c.lineWidth = 1;
+  };
+  // cancello aperto verso dentro, appeso al palo di destra del varco
+  const drawGate = () => {
+    const h0 = rotUV(1.0, 2.0, r), h1 = rotUV(0.86, 1.78, r);
+    for (const z of [1.5, 2.8, 4.1]) line(c, P(h0[0], h0[1], base + z / STEP), P(h1[0], h1[1], base + z / STEP), '#b08a5a');
+    line(c, P(h0[0], h0[1], base + 1.5 / STEP), P(h1[0], h1[1], base + 4.1 / STEP), '#b08a5a');
+    for (const p of [h0, h1]) line(c, P(p[0], p[1], base), P(p[0], p[1], base + 4.4 / STEP), '#7a4e2a');
+  };
+  // ciuffi d'erba sparsi (fissi: dipendono solo dal posto)
+  const tufts = () => {
+    if (!DETAIL) return;
+    c.strokeStyle = '#4c9a3c'; c.lineWidth = 0.45; c.beginPath();
+    for (let i = 0; i < 46; i++) {
+      const u = 0.08 + ((i * 0.618) % 1) * 1.84, v = 0.08 + ((i * 0.377 + 0.13) % 1) * 1.84, q = rotUV(u, v, r), p = P(q[0], q[1], base);
+      c.moveTo(p[0] - 0.7, p[1]); c.lineTo(p[0] - 0.3, p[1] - 1.2); c.moveTo(p[0], p[1]); c.lineTo(p[0], p[1] - 1.5); c.moveTo(p[0] + 0.7, p[1]); c.lineTo(p[0] + 0.4, p[1] - 1.1);
+    }
+    c.stroke();
   };
   // terra battuta, sentieri e (maiali) la pozza di fango
   groundPoly(c, ax, ay, base, r, ellipsePts(0.6, 0.8, 0.55, 0.22, 20, 0.03), '#9c8a5a');
-  groundRect(c, ax, ay, base, [0.24, 1.6, 0.76, 2.0], r, '#a8865a');
+  tufts();
+  { const SBx = AG_SHEDS[kind].box, d0 = SBx[0] + 0.28, d1 = SBx[0] + 0.57;   // sentiero dal cancello alla porta del ricovero
+    const dc = (d0 + d1) / 2; groundPoly(c, ax, ay, base, r, [[0.48, 2.0], [0.72, 2.0], [0.66, 1.7], [dc + 0.1, SBx[3] + 0.06], [dc - 0.1, SBx[3] + 0.06], [0.54, 1.7]], '#b0905e'); }
   if (kind === 'pigFarm') { groundPoly(c, ax, ay, base, r, ellipsePts(1.45, 1.3, 0.32, 0.22, 22, 0.04), '#6b4a2e'); groundPoly(c, ax, ay, base, r, ellipsePts(1.42, 1.3, 0.2, 0.12, 18, 0.03), '#5a3c24'); }
   if (kind === 'chickenFarm') for (let i = 0; i < 14; i++) { const p = rotUV(0.3 + (i * 0.37) % 1.4, 0.75 + ((i * 0.53) % 1), r); const q = P(p[0], p[1], base); c.fillStyle = '#e8d8a0'; c.fillRect(q[0], q[1], 0.8, 0.8); }   // mangime per terra
   fence.filter(f => !isFront(f)).forEach(drawFence);
@@ -368,8 +459,7 @@ function drawLivestock(c, ax, ay, base, r, kind, level = UPGRADE.max) {
   const animals = herd.slice(0, shown).map(([u, v, o], i) => agAnimal(kind, u, v, !!o, i % 3 === 2));
   drawParts2(c, ax, ay, base, r, [shed, ...extra, ...animals]);
   fence.filter(isFront).forEach(drawFence);
-  // pali del cancello
-  if (DETAIL) for (const u of [0.2, 1.0]) { const p = rotUV(u, 2, r); line(c, P(p[0], p[1], base), P(p[0], p[1], base + 8 / STEP), '#5e3c20'); }
+  drawGate();
 }
 
 // ============ Magazzino 2x2 (alimenti, o merci con goods = true) ============
@@ -418,10 +508,11 @@ function drawWarehouse(c, ax, ay, base, r, goods) {
       { face: '+u', a: 0.24, b: 0.96, z0: 13, z1: 14, color: band }, { face: '+v', a: 1.66, b: 1.92, z0: 13, z1: 14, color: band },
     ], after(bx, top) { agFlatRoof([1.66, 0.24, 1.92, 0.96], top); } },
     { box: [1.7, 0.52, 1.86, 0.7], h: 3, z: 14, col: AGC.steel },   // condizionatore
-    agVehicle('van', 1.04, 1.62, true), agForklift(0.88, 1.66),
-    agPallet(1.42, 1.58, goods ? 'boxes' : 'sacks', goods ? '#c9a46a' : '#e8dcc0'), agPallet(1.42, 1.78, goods ? 'boxes' : 'sacks', goods ? '#c9a46a' : '#e8dcc0', 5),
-    agPallet(1.62, 1.58, goods ? 'boxes' : 'boxes', goods ? '#dcbf8a' : '#a0703f'),
-    agVehicle('car', 1.8, 1.78, true, '#8a8f96'), agLamp(0.1, 1.9),
+    // camion in retromarcia alla banchina; bancali e muletto accanto agli uffici, lontani dal camion
+    // (prima il muletto e un bancale stavano davanti al camion e in una rotazione non si capiva cos'erano)
+    agVehicle('van', 1.04, 1.62, true),
+    agPallet(1.5, 1.42, goods ? 'boxes' : 'sacks', goods ? '#c9a46a' : '#e8dcc0'), agPallet(1.68, 1.42, goods ? 'boxes' : 'sacks', goods ? '#c9a46a' : '#e8dcc0', 5),
+    agPallet(1.86, 1.42, 'boxes', goods ? '#dcbf8a' : '#a0703f'), agForklift(1.7, 1.72), agLamp(0.08, 1.36),
   ]);
 }
 
