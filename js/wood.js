@@ -84,18 +84,60 @@ function woodSawtooth(B, top, n, glass = '#7fb0c8', roof = '#7d8590', side = '#8
     if (DETAIL) { aline(c, rf[0], rf[1], '#aab3bc', 0.8); for (let k = 1; k < 8; k++) { const u = u0 + (u1 - u0) * k / 8; aline(c, sbP(u, v0, T), sbP(u, v0, T + RH), '#e8f4fa', 0.5); } }
   }
 }
-// camion del legname: cabina, pianale con i montanti e i tronchi sopra; lungo u, muso verso +u
+// camion del legname, disegnato a mano (prima era fatto di box: i montanti sembravano scatole con il bordo e i
+// tronchi non si vedevano): lungo u con il muso verso +u. Pianale scuro, cabina verde con il parabrezza, ruote a
+// disco, tre coppie di montanti d'acciaio sottili con la traversa, due file di tronchi tra i montanti.
+// Ordine: ruote e montanti del fianco lontano, cassone, tronchi, montanti del fianco vicino, cabina (se sta
+// davanti) e ruote del fianco vicino.
 function woodLogTruck(u0, v, len = 0.62) {
-  const w = 0.08, u1 = u0 + len, cab = 0.16, G = hflat('#3f7a35', '#2f5a2a', '#5a9a48');
-  const parts = [
-    { box: [u0 + 0.04, v - w, u0 + 0.1, v + w], h: 2.2, col: AGC.dark }, { box: [u0 + 0.2, v - w, u0 + 0.26, v + w], h: 2.2, col: AGC.dark },
-    { box: [u1 - 0.12, v - w, u1 - 0.06, v + w], h: 2.2, col: AGC.dark },
-    { box: [u0, v - w + 0.01, u1 - cab, v + w - 0.01], h: 1, z: 1.6, col: AGC.dark },
-    { box: [u1 - cab, v - w, u1, v + w], h: 5.5, z: 1, col: G, doors: [{ face: '+u', a: v - w + 0.015, b: v + w - 0.015, z0: 3.4, z1: 5.8, color: '#9fd3e8' },
-      { face: '-v', a: u1 - cab + 0.02, b: u1 - 0.06, z0: 3.4, z1: 5.6, color: '#9fd3e8' }, { face: '+v', a: u1 - cab + 0.02, b: u1 - 0.06, z0: 3.4, z1: 5.6, color: '#9fd3e8' }] },
-  ];
-  for (const t of [u0 + 0.03, u1 - cab - 0.04]) for (const s of [-1, 1]) parts.push({ box: [t, v + s * (w - 0.012) - 0.005, t + 0.01, v + s * (w - 0.012) + 0.005], h: 4, z: 2.6, col: hflat('#c8cdd2', '#a3a9af') });
-  return { group: [...parts, woodLogPile(u0 + 0.01, v - w + 0.02, u1 - cab - 0.02, v + w - 0.02, 2, true, 1.3, 2.6)] };
+  const W = 0.075, u1 = u0 + len, cab = 0.15;
+  return { box: [u0, v - W - 0.01, u1, v + W + 0.01], h: 9, draw() {
+    const c = R_C, Q = (a, w, z) => agP(a, v + w, z);       // a = u lungo il camion, w = di lato
+    const vis = (nu, nv) => { const n = rotVec(nu, nv, SB_R); return (n[0] === 1 && n[1] === 0) || (n[0] === 0 && n[1] === 1); };
+    const nearW = vis(0, 1) ? 1 : -1, cabFront = vis(1, 0);
+    // prisma: facce visibili (fianco vicino, testata che si vede, sopra)
+    const prism = (a0, a1, w0, w1, z0, z1, col, front) => {
+      const wn = nearW > 0 ? w1 : w0, an = cabFront ? a1 : a0;
+      sbFill(c, [Q(a0, wn, z0), Q(a1, wn, z0), Q(a1, wn, z1), Q(a0, wn, z1)], col.r);
+      const fc = [Q(an, w0, z0), Q(an, w1, z0), Q(an, w1, z1), Q(an, w0, z1)]; sbFill(c, fc, col.l);
+      sbFill(c, [Q(a0, w0, z1), Q(a1, w0, z1), Q(a1, w1, z1), Q(a0, w1, z1)], col.t);
+      if (front) front(an, wn);
+    };
+    const wheel = (a, w) => { const p = Q(a, w, 1.1); c.fillStyle = '#1b1b20'; c.beginPath(); c.ellipse(p[0], p[1], 1.25, 1.15, 0, 0, Math.PI * 2); c.fill();
+      if (w * nearW > 0) { c.fillStyle = '#9aa1a9'; c.beginPath(); c.arc(p[0], p[1], 0.5, 0, Math.PI * 2); c.fill(); } };
+    const axles = [u0 + 0.07, u0 + 0.2, u1 - 0.08];
+    const stakesAt = [u0 + 0.025, (u0 + u1 - cab) / 2, u1 - cab - 0.02];
+    const stake = (a, w) => { const p0 = Q(a, w, 2.4), p1 = Q(a, w, 6.6); c.strokeStyle = '#c8cdd2'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+      c.strokeStyle = '#6f767e'; c.lineWidth = 0.25; c.beginPath(); c.moveTo(p0[0] + 0.3, p0[1]); c.lineTo(p1[0] + 0.3, p1[1]); c.stroke(); };
+    // ombra
+    sbFill(c, [Q(u0 - 0.02, -W - 0.03, 0), Q(u1 + 0.02, -W - 0.03, 0), Q(u1 + 0.02, W + 0.03, 0), Q(u0 - 0.02, W + 0.03, 0)], 'rgba(0,0,0,0.2)');
+    for (const a of axles) wheel(a, -nearW * W);
+    for (const a of stakesAt) stake(a, -nearW * (W - 0.01));
+    if (!cabFront) prism(u1 - cab, u1, -W, W, 1.2, 6.2, { l: '#3f7a35', r: '#2f5a2a', t: '#4f8a42' });
+    prism(u0, u1 - cab, -W + 0.005, W - 0.005, 1.6, 2.4, { l: '#4a4f57', r: '#3a3f47', t: '#5a5f67' });   // pianale
+    // tronchi: 3 sotto e 2 sopra, lungo il pianale, con la testa che si vede ad anelli
+    const rr = 1.05, gap = 2 * rr * 1.02 / (TW * 0.7071), endA = vis(1, 0) ? u1 - cab - 0.03 : u0 + 0.01, startA = vis(1, 0) ? u0 + 0.01 : u1 - cab - 0.03;
+    const logs = [[-gap, 2.4 + rr], [0, 2.4 + rr], [gap, 2.4 + rr], [-gap / 2, 2.4 + rr * 2.7], [gap / 2, 2.4 + rr * 2.7]];
+    logs.sort((p, q) => p[1] - q[1] || (p[0] - q[0]) * nearW);
+    for (const [w, z] of logs) {
+      const A = Q(startA, w, z), B = Q(endA, w, z);
+      c.lineCap = 'butt'; c.strokeStyle = WOOD_C.barkD; c.lineWidth = rr * 2; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke();
+      if (DETAIL) { c.strokeStyle = WOOD_C.bark; c.lineWidth = rr; c.beginPath(); c.moveTo(A[0], A[1] - rr * 0.35); c.lineTo(B[0], B[1] - rr * 0.35); c.stroke(); }
+      c.fillStyle = WOOD_C.cut; c.beginPath(); c.ellipse(B[0], B[1], rr * 0.85, rr, 0, 0, Math.PI * 2); c.fill();
+      if (DETAIL) { c.strokeStyle = WOOD_C.ring; c.lineWidth = 0.25; c.beginPath(); c.ellipse(B[0], B[1], rr * 0.42, rr * 0.5, 0, 0, Math.PI * 2); c.stroke(); }
+    }
+    for (const a of stakesAt) {   // montanti del fianco vicino e traversa in cima
+      stake(a, nearW * (W - 0.01));
+      const t0 = Q(a, -(W - 0.01), 6.6), t1 = Q(a, W - 0.01, 6.6); c.strokeStyle = '#9aa1a9'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(t0[0], t0[1]); c.lineTo(t1[0], t1[1]); c.stroke();
+    }
+    if (cabFront) prism(u1 - cab, u1, -W, W, 1.2, 6.2, { l: '#3f7a35', r: '#2f5a2a', t: '#4f8a42' }, (an, wn) => {
+      sbFill(c, [Q(an, -W + 0.015, 3.6), Q(an, W - 0.015, 3.6), Q(an, W - 0.015, 5.6), Q(an, -W + 0.015, 5.6)], '#9fd3e8');              // parabrezza
+      sbFill(c, [Q(u1 - cab + 0.02, wn, 3.6), Q(u1 - 0.03, wn, 3.6), Q(u1 - 0.03, wn, 5.6), Q(u1 - cab + 0.02, wn, 5.6)], '#9fd3e8');   // finestrino
+      const f = Q(an, nearW * (W - 0.02), 2.2); c.fillStyle = '#fff3b0'; c.fillRect(f[0] - 0.5, f[1] - 0.4, 1, 0.8);                     // faro
+    });
+    else { const wn = nearW > 0 ? W : -W; sbFill(c, [Q(u1 - cab + 0.02, wn, 3.6), Q(u1 - 0.03, wn, 3.6), Q(u1 - 0.03, wn, 5.6), Q(u1 - cab + 0.02, wn, 5.6)], '#9fd3e8'); }
+    for (const a of axles) wheel(a, nearW * W);
+  } };
 }
 
 // ============ Azienda forestale 2x2 ============
@@ -142,7 +184,7 @@ function drawForestry(c, ax, ay, base, r) {
       { box: [1.11, 1.23, 1.13, 1.25], h: 0.1, z: 2, col: AGC.dark, after(bx, top) { if (!DETAIL) return; const p = agP(1.12, 1.24, 2); c.strokeStyle = '#8a5c32'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + 2.4, p[1] - 2.6); c.stroke(); c.fillStyle = '#9aa1a9'; c.beginPath(); c.moveTo(p[0] - 0.8, p[1] - 0.4); c.lineTo(p[0] + 0.8, p[1] + 0.4); c.lineTo(p[0] + 0.4, p[1] - 0.8); c.closePath(); c.fill(); } },
     ] },
     woodLogTruck(1.12, 1.62, 0.74),
-    ...saplings, agLamp(1.92, 1.1, 13),
+    ...saplings,
   ]);
 }
 
