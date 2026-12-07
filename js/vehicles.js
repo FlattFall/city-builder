@@ -7,7 +7,7 @@ let vehicles = [];
 let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
 const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1'];
 
-function clearVehicles() { vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -442,10 +442,14 @@ function blockedAhead(v) {
   }
   return null;
 }
-function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
+function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
 function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
+  LINK_MEMO = new Map();
+  try { simUpdate0(dt); } finally { LINK_MEMO = null; }
+}
+function simUpdate0(dt) {
   dt = Math.min(dt, 0.1);
   const done = [];
   trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)
@@ -461,6 +465,7 @@ function simUpdate(dt) {
     // fermava di nuovo, e due veicoli uno contro l'altro sembravano bloccati per sempre)
     // Un veicolo non passa mai attraverso quello davanti: aspetta. Solo se si bloccano a vicenda
     // (incrocio, rotonda piena) dopo 3 s uno dei due passa per primo, e gli altri aspettano lui.
+    if (v.kind === 'garbage' && v.stops && garbageHold(v)) { v.waited = 0; v.blockBy = null; continue; }   // carica la spazzatura (waste.js)
     if (v.kind === 'bus' && busHold(v, dt)) { v.waited = 0; v.blockBy = null; continue; }   // fermo alla fermata: sale e scende la gente (bus.js)
     if (v.force > 0) v.force -= dt;
     else {
@@ -495,6 +500,7 @@ function simUpdate(dt) {
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
+  if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
   if (vehicles.length || (typeof peds !== 'undefined' && peds.length)) requestDraw();
 }
 
@@ -536,6 +542,7 @@ function removeVehiclesFor(id, b) {
 function onBridgeRemoved(b) {
   const keys = [];
   for (let i = 1; i < b.n; i++) keys.push(nodeKey(...bridgeTile(b, i), 1));
+  if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved(keys);
   const gone = vehicles.filter(v => keys.some(k => v.keys.has(k)));
   vehicles = vehicles.filter(v => !gone.includes(v));
   for (const v of gone) v.cancel && v.cancel();
@@ -544,6 +551,7 @@ function onBridgeRemoved(b) {
 // Una strada demolita: i veicoli che dovevano passarci spariscono (ci riproveranno)
 function onRoadRemoved(x, y) {
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
+  if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
   const k = nodeKey(x, y, 0);
   const gone = vehicles.filter(v => v.keys.has(k));
   vehicles = vehicles.filter(v => !gone.includes(v));
@@ -599,6 +607,7 @@ function drawCrash(c, v) {
 }
 
 function vehiclePos(v) {
+  if (v.kind === 'railcar') return v.rpos;
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const f = Math.min(1, v.s / len);
@@ -611,14 +620,16 @@ function vehiclePos(v) {
 function vehiclesByTile() {
   const m = new Map(), foot = new Map();
   m.foot = foot;
-  for (const v of (typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles)) {   // anche i passanti
+  let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
+  if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
+  for (const v of all) {
     const p = vehiclePos(v);
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
     const dd = v.pts ? vehicleDir(v) : 1, F = v.kind === 'ship' && v.pts ? shipHeading(v) : DIRS[dd];   // la nave anche in diagonale
-    const [front, back, side] = v.kind === 'ship' ? [0.62, 1.1, 0.3] : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
+    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? [0.62, 1.1, 0.3] : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
@@ -644,6 +655,7 @@ function vehiclesByTile() {
 // Veicoli in pixel art: sprite "vehicles" ricolorato con il colore dell'auto (o la striscia del furgone),
 // girato nella direzione in cui sta andando. Finché l'immagine non c'è, le scatoline di prima.
 function vehicleDir(v) {
+  if (v.kind === 'railcar') return v.rdir;
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const dx = b[0] - a[0], dy = b[1] - a[1];
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 1 : 3;
@@ -653,12 +665,13 @@ function vehicleDir(v) {
 // vetri, ruote, fari davanti e luci rosse dietro (sul lato che si vede), ombra a terra.
 // Il furgone ha il cassone bianco con la striscia del colore dell'attività.
 function drawVehicle(c, v) {
+  if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
   // camion dei pompieri e ambulanza (02/12): come il furgone, con i loro colori, la scala e le sirene
-  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', van = v.kind === 'van' || fire || amb, bus = v.kind === 'bus';
+  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', trash = v.kind === 'garbage', van = v.kind === 'van' || fire || amb || trash, bus = v.kind === 'bus';
   const L = bus ? 0.37 : van ? 0.24 : 0.19, W = bus ? 0.125 : van ? 0.115 : 0.1;
   // rettangolo nel sistema del veicolo (a lungo la marcia, w di lato) -> rettangolo della mappa
   const R = (a0, a1, w0, w1) => {
@@ -692,9 +705,9 @@ function drawVehicle(c, v) {
     c.fillStyle = '#dfe4ea'; c.fillRect(hl[0] - 0.25, hl[1] - 0.25, 0.5, 0.5);
   };
   for (const a of axles) wheel(a, -nearSide * (W - 0.01), false);
-  const body = v.color || '#d94141', stripe = fire ? '#d63a2f' : amb ? '#f4f4f4' : v.stripe || '#3fa34d';
-  const boxCol = fire ? { l: '#d63a2f', r: '#ad2c23', t: '#e65a4f' } : { l: '#f2f2f2', r: '#cfd1d4', t: '#ffffff' };
-  const band = fire ? '#f2f2f2' : amb ? '#d94141' : stripe;
+  const body = v.color || '#d94141', stripe = fire ? '#d63a2f' : amb ? '#f4f4f4' : trash ? '#3f8f4a' : v.stripe || '#3fa34d';
+  const boxCol = fire ? { l: '#d63a2f', r: '#ad2c23', t: '#e65a4f' } : trash ? { l: '#4a9a55', r: '#3a7a44', t: '#5fae68' } : { l: '#f2f2f2', r: '#cfd1d4', t: '#ffffff' };
+  const band = fire ? '#f2f2f2' : amb ? '#d94141' : trash ? '#f2c230' : stripe;
   if (bus) {   // bus giallo con la fascia dei finestrini e il tetto bianco
     const rc = R(-L, L, -W, W);
     vbox(rc, 1, 10, { l: '#ffcc33', r: '#e0a820', t: '#f2f2f2' });
@@ -706,7 +719,11 @@ function drawVehicle(c, v) {
     // (marcia verso -u o -v) sta dietro al cassone: va disegnato prima, altrimenti si vede attraverso
     const cargo = () => {
       const rc = R(-L, L * 0.3, -W, W);
-      vbox(rc, 1, 8.5, boxCol);
+      // camion della spazzatura: bocca di carico grigia dietro, più bassa (dietro al cassone se il retro è lontano)
+      const hopper = () => vbox(R(-L - 0.03, -L * 0.7, -W * 0.92, W * 0.92), 1, 6.5, { l: '#7a8088', r: '#5f646b', t: '#4a4f56' });
+      const back = d === 1 || d === 2;
+      if (trash && back) hopper();
+      vbox(rc, 1, trash ? 9.5 : 8.5, boxCol);
       // striscia dipinta sulle due pareti che si vedono (senza coperchio, così non copre il cassone)
       const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = rc;
       poly(c, [P(u0, v1, 4.5), P(u1, v1, 4.5), P(u1, v1, 6.2), P(u0, v1, 6.2)], band);
@@ -716,6 +733,7 @@ function drawVehicle(c, v) {
         for (const w of [-W * 0.45, W * 0.45]) aline(c, A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
         if (DETAIL) for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; aline(c, A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
       }
+      if (trash && !back) hopper();
       if (amb && DETAIL) {   // croce rossa sul fianco che si vede
         const cp = P((u0 + u1) / 2, v1, 7.4);
         c.fillStyle = '#d94141'; c.fillRect(cp[0] - 0.4, cp[1] - 1.2, 0.8, 2.4); c.fillRect(cp[0] - 1.2, cp[1] - 0.4, 2.4, 0.8);
@@ -724,6 +742,10 @@ function drawVehicle(c, v) {
     const nose = () => {
       vbox(R(L * 0.3, L, -W, W), 1, 4, { l: stripe, r: shade(stripe, -0.25), t: shade(stripe, 0.1) });
       vbox(R(L * 0.3, L * 0.8, -W * 0.92, W * 0.92), 5, 3, { l: '#8fc8e2', r: '#6fa6c2', t: shade(stripe, 0.15) });   // cabina con i vetri
+      if (trash && DETAIL) {   // lampeggiante arancione sulla cabina
+        const q = iso(0, 0, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h + 8.6 / STEP);
+        animSeen = true; c.fillStyle = Math.sin(animT * 8) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.2);
+      }
       if (fire || amb) drawSirenLights(c, v, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h, f, sd, amb ? '#4d7dff' : '#ff4d4d');
     };
     if (d === 1 || d === 2) { cargo(); nose(); } else { nose(); cargo(); }

@@ -979,9 +979,110 @@ function drawClothingStore(c, ax, ay, base, r) {
 
 // Disegna la parte di edificio di un tile: case subito, edifici grandi sul tile più avanti
 // dell'impronta (così sono già stati disegnati tutti i tile su cui poggiano)
+// ---------- Edifici già disegnati (02/12, il gioco andava a scatti) ----------
+// Un edificio fermo si disegna una volta in una tela a parte (per zoom e aspetto) e poi a ogni fotogramma si copia
+// con drawImage: prima ogni casa rifaceva centinaia di linee e poligoni (il 70% del tempo di un fotogramma).
+// L'ordine di disegno non cambia (la copia si fa nello stesso punto). Non si mettono in memoria: edifici in
+// fiamme, quelli animati (pale, pompe, fumo, fontane, anatre, luci: si scopre da solo disegnandoli due volte
+// con tempi diversi), l'anteprima e gli zoom fuori da 1-4. window.BCACHE_OFF = true per disegnare come prima.
+// memoria (in pixel: 4 byte l'uno): meno sui telefoni
+const CACHE_SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const BCACHE = new Map(), BCACHE_ANIM = new Map(), BCACHE_MAX = CACHE_SMALL ? 8e6 : 24e6;
+let bcachePx = 0;
+// Ogni fotogramma (CACHE_FRAME) le memorie non buttano quello che serve allo stesso fotogramma: se tutto quello
+// che si vede non ci sta (schermo grande e zoom vicino) il resto si disegna dal vivo invece di buttare e rifare
+// le tele a ogni fotogramma (02/12, l'utente: "va super male"; a 1920x1080 zoom 3-5 si scendeva a 3-5 fps).
+// E al massimo CACHE_MS millisecondi a fotogramma per fare tele nuove (zoom o mappa che cambia): il resto dal vivo
+// e si finisce nei fotogrammi dopo (prima uno scatto di ~300 ms a ogni cambio di zoom).
+let CACHE_FRAME = 0, cacheNewMs = 0, cacheBehind = false;
+const CACHE_MS = 10;
+function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } }
+// posto per una tela nuova di px pixel? toglie le più vecchie non usate in questo fotogramma
+function cacheRoom(map, used, max, px) {
+  let tot = used;
+  while (tot + px > max && map.size) {
+    const [k, o] = map.entries().next().value;
+    if (o.f === CACHE_FRAME) return -1;   // le più vecchie servono già a questo fotogramma: niente posto
+    map.delete(k); tot -= o.px;
+  }
+  return tot;
+}
+function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
+function bcacheSig(b, s) {
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', s, FINE ? 1 : 0].join('|');
+}
+function bcacheRender(b, x, y, s, base) {
+  const D = dimsOf(b), def = BUILDINGS[b.kind];
+  const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
+  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 140 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
+  const x0 = Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1 = Math.ceil(Math.max(...cs.map(p => p[0])) + 26);
+  const y0 = Math.floor(Math.min(...cs.map(p => p[1])) - up), y1 = Math.ceil(Math.max(...cs.map(p => p[1])) + 14);
+  const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);
+  if (W * H > 6e6) return null;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  const ws = waterSeen, as = animSeen;
+  drawBuildingOn0(g, x, y, b);
+  waterSeen = ws; animSeen = as;
+  // si taglia il vuoto intorno (meno memoria e copie più piccole)
+  const d = g.getImageData(0, 0, W, H).data;
+  let L = W, R = -1, Tp = H, B = -1;
+  for (let yy = 0; yy < H; yy++) for (let xx = 0, i = yy * W * 4 + 3; xx < W; xx++, i += 4) if (d[i]) { if (xx < L) L = xx; if (xx > R) R = xx; if (yy < Tp) Tp = yy; if (yy > B) B = yy; }
+  if (R < 0) return { cv, x0, y0, px: 1, w: 0, h: 0 };
+  L = Math.floor(L / s) * s; Tp = Math.floor(Tp / s) * s;   // a passi di s: la copia resta su pixel interi del mondo
+  const w = R - L + 1, h = B - Tp + 1, out = document.createElement('canvas');
+  out.width = w; out.height = h; out.getContext('2d').drawImage(cv, -L, -Tp);
+  return { cv: out, x0: x0 + L / s, y0: y0 + Tp / s, px: w * h, w, h };
+}
+// l'edificio cambia nel tempo? (si disegna due volte in piccolo con animT diversi e si confrontano i pixel)
+function bcacheAnimated(b, x, y, base) {
+  const k = b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0);
+  if (BCACHE_ANIM.has(k)) return BCACHE_ANIM.get(k);
+  const t = animT, as = animSeen;
+  animSeen = false; animT = 1.3; const a = bcacheRender(b, x, y, 1, base);
+  let anim = animSeen; animT = 7.9; const c2 = bcacheRender(b, x, y, 1, base); animT = t;
+  if (!anim && a && c2) {
+    const p = a.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data;
+    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+  }
+  animSeen = as;
+  BCACHE_ANIM.set(k, anim);
+  return anim;
+}
+function drawBuildingCached(c, x, y, b) {
+  if (window.BCACHE_OFF || !DETAIL || !b.id || game.buildings.get(b.id) !== b) return false;
+  const D = dimsOf(b);
+  if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;   // solo il tile dove si disegna davvero
+  const T = c.getTransform(), s = T.a;
+  if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  const base = game.map[b.ay][b.ax].elev;
+  const sig = bcacheSig(b, s) + '|' + base;
+  let e = BCACHE.get(b.id);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(b.id); e = null; }
+  if (!e) {
+    if (cacheBusy()) return false;
+    const t0 = performance.now();
+    try {
+      if (bcacheAnimated(b, x, y, base)) return false;
+      const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
+      if (room < 0) return false;
+      bcachePx = room;
+      e = bcacheRender(b, x, y, s, base);
+      if (!e) return false;
+      const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
+      if (r2 < 0) return false;
+      bcachePx = r2 + e.px; e.sig = sig;
+    } finally { cacheNewMs += performance.now() - t0; }
+  } else BCACHE.delete(b.id);
+  e.f = CACHE_FRAME;
+  BCACHE.set(b.id, e);   // in fondo = usata da poco
+  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);   // con lo zoom intero = pixel per pixel
+  return true;
+}
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
 function drawBuildingOn(c, x, y, b) {
-  if (!b.fire) return drawBuildingOn0(c, x, y, b);
+  if (!b.fire) { if (!drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
   c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
   drawBuildingOn0(c, x, y, b);
@@ -997,10 +1098,14 @@ function drawBuildingOn0(c, x, y, b) {
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'fireSmall') { drawFireSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'clinic') { drawClinic(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'shopHouse') { drawShopHouse(c, x, y, game.map[y][x].elev, b.rot || 0, b.look | 0, (b.ax * 7 + b.ay * 13) & 1); return; }   // facciata ocra o rosa secondo il posto
   if (b.kind === 'charcoalKiln') { drawCharcoalKiln(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'waterWell') { drawWaterWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'garden') { drawGarden(c, x, y, game.map[y][x].elev, b.rot || 0, parkVariant(b)); return; }
   if (b.kind === 'busStop') { drawBusStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'tramStop') { drawTramStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'pylon') { drawPylon(c, x, y, game.map[y][x].elev, b.armV !== false, game.map[y][x].type === T.WATER); return; }
   if (b.kind === 'pole') { drawPole(c, x, y, game.map[y][x].elev, b.armV !== false, b.feed); return; }
   if (b.kind === 'substation') { drawSubstation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
@@ -1024,19 +1129,26 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'furnitureStore') drawFurnitureStore(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'sewage') drawSewage(c, b.ax, b.ay, base, b.rot || 0, b.flow || 0);
   else if (b.kind === 'waterPlant') drawWaterPlant(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'busDepot') drawBusDepot(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'busDepot') { if (b.small) drawBusDepot(c, b.ax, b.ay, base, b.rot || 0); else drawBusDepotBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = deposito 2x2 dei salvataggi di prima
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'fireStation') drawFireStation(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
   else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'landfill') drawLandfill(c, b.ax, b.ay, base, b.rot || 0, Math.min(1, (b.fill || 0) / WASTE.landfillCap), !!b.closed);
+  else if (b.kind === 'incinerator') drawIncinerator(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'recycling') drawRecycling(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'trainStation') drawTrainStation(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'trainDepot') drawTrainDepot(c, b.ax, b.ay, base, b.rot || 0, [depotLoco(b)]);
   else if (b.kind === 'apartments') drawCondo(c, b.ax, b.ay, base, b.rot || 0, b.variant || 0);
+  else if (b.kind === 'shopCorner') drawShopCorner(c, b.ax, b.ay, base, b.rot || 0, b.look | 0);
   else if (b.kind === 'houseMid') drawMidHouse(c, b.ax, b.ay, base, b.rot || 0, b.look);
   else if (b.kind === 'condoPop' || b.kind === 'condoLux') drawCondo3(c, b.ax, b.ay, base, b.rot || 0, b.kind, b.look);
   else if (b.kind === 'school') drawSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'park') drawPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
+  else if (b.kind === 'pitch') drawPitch(c, b.ax, b.ay, base, b.rot || 0, pitchLook(b), b.players | 0);
   else if (b.kind === 'bigPark') drawBigPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
   else if (b.kind === 'livestock') drawLivestock(c, b.ax, b.ay, base, b.rot || 0, b.animal || 'cowFarm', b.level || 0);
   else if (b.kind === 'coalPlant') drawCoalPlant(c, b.ax, b.ay, base, b.rot || 0);
@@ -1268,6 +1380,67 @@ function mixHex(a, b, f) {   // colore tra a e b (f = 0..1), con memoria
   mixCache.set(k, v);
   return v;
 }
+// ---------- Strade già disegnate (02/12, come gli edifici) ----------
+// Un tile di strada (asfalto, marciapiedi, strisce, muri sotto) si disegna una volta in una tela e poi si copia.
+// La firma guarda i 5x5 tile intorno (collegamenti, incroci vicini, quote): se cambia qualcosa si ridisegna.
+// Semafori e stop si disegnano sempre dal vivo (cambiano colore). window.TCACHE_OFF = true per come prima.
+const TCACHE = new Map(), TCACHE_MAX = CACHE_SMALL ? 8e6 : 28e6;
+let tcachePx = 0, TILE_NOPROPS = false;
+function tileCacheSig(x, y) {
+  let s = '';
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const X = x + i, Y = y + j;
+    if (!inMap(X, Y)) { s += '#'; continue; }
+    const t = game.map[Y][X];
+    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + ',';
+  }
+  return s;
+}
+function drawTileCached(c, x, y, detail) {
+  const t = game.map[y][x];
+  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building) return false;
+  const T0 = c.getTransform(), s = T0.a;
+  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+  // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
+  let extra = '';
+  if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
+  if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return false;   // da lontano un prato è un poligono: copiarlo costa di più
+  if (typeof treeCutState === 'function' && treeCutState(x, y)) return false;   // albero che cade: animato
+  if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
+  const key = y * game.size + x, sig = tileCacheSig(x, y) + s + (FINE ? 'f' : '') + extra;
+  let e = TCACHE.get(key);
+  if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
+  if (!e) {
+    if (cacheBusy()) return false;
+    const h = cornerHeights(x, y), top = Math.max(...h);
+    // margini piccoli: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
+    const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+    let low = Math.min(...h);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
+    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
+    const W = (x1 - x0) * s, H = (y1 - y0) * s;
+    if (W * H > 4e6 || W <= 0 || H <= 0) return false;
+    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, W * H);
+    if (room < 0) return false;
+    tcachePx = room;
+    const t0 = performance.now();
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    const ws = waterSeen, as = animSeen;
+    TILE_NOPROPS = true;
+    try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; }
+    waterSeen = ws; animSeen = as;
+    e = { cv, x0, y0, w: W, h: H, px: W * H, sig };
+    tcachePx += e.px;
+    cacheNewMs += performance.now() - t0;
+  } else TCACHE.delete(key);
+  e.f = CACHE_FRAME;
+  TCACHE.set(key, e);
+  c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
+  if (game.junc && netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  return true;
+}
 function drawTile(c, x, y, detail, onlyTop) {
   const t = game.map[y][x];
   const h = cornerHeights(x, y);
@@ -1336,8 +1509,9 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'highway') drawHighway(c, P, links, x, y, detail);
     else if (t.path === 'avenue' || t.path === 'motorway') drawPairRoad(c, P, links, t, x, y, detail);
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
-    else drawRail(c, P, links);
-    if (detail && t.path !== 'rail' && game.junc) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
+    else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
+    if (detail && netOf(t.path) === 'road' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     return;
   }
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
@@ -1354,7 +1528,7 @@ function drawTile(c, x, y, detail, onlyTop) {
 // Impalcato del tile i del ponte b (sopra il tile x, y): pilastri ai lati, fianco visibile,
 // strada con cordoli e ringhiere. alpha < 1 per l'anteprima.
 const DECK_T = 0.4;   // spessore dell'impalcato (livelli)
-function drawBridgeSpan(c, x, y, b, i) {
+function drawBridgeSpan(c, x, y, b, i, noFront) {
   const h = deckCorners(b, i);
   const P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
   const Pd = (u, v, dz) => iso(x, y, u, v, heightIn(h, u, v) - dz);
@@ -1374,6 +1548,7 @@ function drawBridgeSpan(c, x, y, b, i) {
   if (alongU) poly(c, [P(0, 1), P(1, 1), Pd(1, 1, DECK_T), Pd(0, 1, DECK_T)], DECK.l);
   else poly(c, [P(1, 0), P(1, 1), Pd(1, 1, DECK_T), Pd(1, 0, DECK_T)], DECK.r);
   const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway';
+  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); return; }   // ponte dei binari o del tram (trains.js)
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
@@ -1631,9 +1806,10 @@ let BLD_LAYER = null, ghostCanvas = null;
 const GHOST_ALPHA = 0.35;
 function ghostBuildings() {
   const t = game.tool;
-  return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || t === 'tunnel');
+  return !!t && ((PATHS[t] && t !== 'field') || isBridgeTool(t) || isTunnelTool(t));
 }
 function drawFrame() {
+  cacheFrameStart();
   const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
   if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
 }
@@ -1695,15 +1871,22 @@ function drawFrameInner(linePlan) {
     const po = game.tool === 'police' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'police' ? sel : null;
     if (po) { const R = POLICE.radius; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + 1 + R, y1: po.ay + 1 + R, elec: true }; }
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
-    const sv = (game.tool === 'fireStation' || game.tool === 'hospital') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
-      : sel && (sel.kind === 'fireStation' || sel.kind === 'hospital') ? sel : null;
-    if (sv) { const R = sv.kind === 'hospital' ? HEALTH.radius : FIRE.radius, D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
+    const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && SVC[sel.kind] ? sel : null;
+    if (sv) { const R = svcRadius(sv), D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }
+    // rifiuti: la zona dove passano i camion della spazzatura (waste.js)
+    const ws = WASTE_KINDS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && WASTE_KINDS[sel.kind] && !sel.closed ? sel : null;
+    if (ws) { const R = WASTE_KINDS[ws.kind].radius, D = dimsOf(ws); return { x0: ws.ax - R, y0: ws.ay - R, x1: ws.ax + D.w - 1 + R, y1: ws.ay + D.h - 1 + R, elec: true }; }
     // scuole: la zona da cui arrivano gli studenti a piedi (city.js)
     const sc = SCHOOLS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && SCHOOLS[sel.kind] ? sel : null;
     if (sc) { const R = SCHOOLS[sc.kind].radius, W = BUILDINGS[sc.kind].w - 1; return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + W + R, y1: sc.ay + W + R, elec: true }; }
     // parchi: la zona delle case che diventano più felici, in verde
     const pk = PARKS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && PARKS[sel.kind] ? sel : null;
     if (pk) { const R = PARKS[pk.kind].radius, W = BUILDINGS[pk.kind].w - 1; return { x0: pk.ax - R, y0: pk.ay - R, x1: pk.ax + W + R, y1: pk.ay + W + R, forest: true }; }
+    // campetto da calcio: la zona delle case più felici, in verde (pitch.js)
+    const sp = SPORT[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && SPORT[sel.kind] ? sel : null;
+    if (sp) { const R = SPORT[sp.kind].radius, D = dimsOf(sp); return { x0: sp.ax - R, y0: sp.ay - R, x1: sp.ax + D.w - 1 + R, y1: sp.ay + D.h - 1 + R, forest: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
     return null;
@@ -1723,7 +1906,7 @@ function drawFrameInner(linePlan) {
   };
   const drawNode = (x, y) => {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
-    drawTile(ctx, x, y, detail);
+    if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
@@ -1746,13 +1929,18 @@ function drawFrameInner(linePlan) {
     const tb = game.map[y][x].bridge;
     if (tb) {
       const br = game.bridges.get(tb.id);
-      if (!isTunnel(br)) drawBridgeSpan(ctx, x, y, br, tb.i);
+      if (!isTunnel(br)) drawBridgeSpan(ctx, x, y, br, tb.i, true);   // ringhiera davanti dei binari dopo il treno (sotto)
       else if (tb.i === 1) drawPortal(ctx, x, y, (br.d + 2) % 4, br.e[0]);           // bocca verso la prima testa
       if (isTunnel(br) && tb.i === br.n - 1) drawPortal(ctx, x, y, br.d, br.e[br.n - 1]);  // e verso l'altra
     }
     if (planKeys && planKeys.has(y * N + x)) { const [pl, i] = planKeys.get(y * N + x); drawBridgePlanTile(ctx, x, y, pl, i); }
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
+    if (tb) { const br = game.bridges.get(tb.id); if (br && !isTunnel(br)) {
+      drawRailDeckFront(ctx, x, y, br, tb.i);
+      // il vagone sta anche sul tile dietro: la ringhiera davanti di quel tile va ridisegnata sopra di lui
+      if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i); }
+    } }
   };
   if (z < 1 && FAR_CACHE && !window.FAR_OFF) {
     // vista da lontano: il paesaggio fermo viene dalle immagini in memoria (farcache), sopra si
@@ -1958,7 +2146,9 @@ function drawSelection(c, b) {
 // Icone di stato sopra le attività:
 //  persona rossa/arancione = mancano lavoratori, scatola arancione = deposito pieno,
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
-const STATUS_COLORS = { noWorkers: '#d94141', fewWorkers: '#e8a33a', full: '#e07b39', noInput: '#3f6fd9', empty: '#8e5bd1', noRoad: '#5b5b66', noPower: '#c99a1e', noWater: '#2f7fd0', noSewage: '#7a5230', theft: '#2b2b33', unhappy: '#8e5bd1', fire: '#e8562a', sick: '#ffffff' };
+// colori dei segnaposto (04/12, richiesta dell'utente: icone più belle; trash = spazzatura, waste.js)
+const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e8782f', noInput: '#3f76e0', empty: '#9560d8', noRoad: '#6c717e', noPower: '#e0920e',
+  noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   for (const b of game.buildings.values()) {
@@ -1966,63 +2156,149 @@ function drawWorkerIcons(c) {
     if (!st) continue;
     const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
     const [x, y] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + (BUILDINGS[b.kind].height + 10) / STEP);
-    drawStatusIcon(c, st, x, y);
+    drawStatusIconCached(c, st, x, y);
   }
 }
-
-// Icona di stato (cerchio colorato con un simbolo) centrata in (x, y); usata anche dal manuale
-function drawStatusIcon(c, st, x, y) {
-    c.fillStyle = STATUS_COLORS[st];
-    c.strokeStyle = '#1a1c2c'; c.lineWidth = 1;
-    c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = '#ffffff'; c.strokeStyle = '#ffffff';
-    if (st === 'noWorkers' || st === 'fewWorkers') {
-      c.beginPath(); c.arc(x, y - 2.5, 1.6, 0, Math.PI * 2); c.fill();   // testa
-      c.fillRect(x - 2, y - 0.5, 4, 4);                                  // corpo
-      c.fillStyle = STATUS_COLORS[st];
-      c.fillRect(x - 0.5, y + 1.5, 1, 2);                                // gambe
-    } else if (st === 'full') {
-      c.fillRect(x - 3, y - 1, 6, 4); c.fillRect(x - 2, y - 4, 4, 2);   // casse impilate
-    } else if (st === 'noInput') {
-      c.lineWidth = 1; c.strokeRect(x - 3, y - 2, 6, 5);                 // cassa vuota
-      c.fillRect(x - 0.5, y - 4.5, 1, 1.5);
-    } else if (st === 'noRoad') {                                     // strada sbarrata
-      c.fillRect(x - 3.5, y - 3, 1, 6); c.fillRect(x + 2.5, y - 3, 1, 6);
-      c.fillRect(x - 0.5, y - 3, 1, 1.5); c.fillRect(x - 0.5, y + 0.5, 1, 1.5);
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noWater') {                                    // goccia sbarrata
-      c.beginPath(); c.moveTo(x, y - 4.5); c.quadraticCurveTo(x + 3.2, y - 0.5, x + 2.4, y + 1.6); c.arc(x, y + 1.6, 2.4, 0, Math.PI); c.quadraticCurveTo(x - 3.2, y - 0.5, x, y - 4.5); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noSewage') {                                   // tubo di scarico che perde gocce marroni, sbarrato
-      c.fillRect(x - 4.6, y - 2.6, 6, 2.4);                              // tubo
-      c.fillRect(x + 0.8, y - 3.6, 1.8, 4.4);                            // bocca del tubo
-      c.fillStyle = '#e0b98a';                                           // acqua sporca che cola
-      c.beginPath(); c.moveTo(x + 1.7, y + 1); c.quadraticCurveTo(x + 3.2, y + 3.4, x + 1.7, y + 4.2); c.quadraticCurveTo(x + 0.2, y + 3.4, x + 1.7, y + 1); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'noPower') {                                    // fulmine sbarrato
-      c.beginPath(); c.moveTo(x + 1, y - 4.5); c.lineTo(x - 2.5, y + 0.5); c.lineTo(x - 0.2, y + 0.5); c.lineTo(x - 1, y + 4.5); c.lineTo(x + 2.5, y - 0.5); c.lineTo(x + 0.2, y - 0.5); c.closePath(); c.fill();
-      c.strokeStyle = '#ff5d5d'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
-    } else if (st === 'theft') {                                      // ladro: maschera nera con gli occhi
-      c.fillStyle = '#ff5d5d'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = '#ff5d5d'; c.stroke();
-      c.fillStyle = '#f1c9a5'; c.beginPath(); c.arc(x, y, 3.6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#1b1b20'; c.fillRect(x - 4, y - 1.6, 8, 2.2);
-      c.fillStyle = '#ffffff'; c.fillRect(x - 2.2, y - 1, 1.2, 1); c.fillRect(x + 1, y - 1, 1.2, 1);
-    } else if (st === 'unhappy') {                                    // faccina triste
-      c.fillRect(x - 2.4, y - 2.2, 1.3, 1.6); c.fillRect(x + 1.1, y - 2.2, 1.3, 1.6);
-      c.lineWidth = 1.2; c.beginPath(); c.arc(x, y + 3.6, 2.6, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-    } else if (st === 'empty') {
-      for (const dy of [-3, 0, 3]) c.fillRect(x - 3.5, y + dy, 7, 1);    // scaffale vuoto
-    } else if (st === 'fire') {                                       // fiamma gialla
-      c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(x, y - 4.6); c.quadraticCurveTo(x + 4, y, x + 2, y + 3.6); c.lineTo(x - 2, y + 3.6); c.quadraticCurveTo(x - 4, y, x, y - 4.6); c.fill();
-      c.fillStyle = '#fff4c0'; c.beginPath(); c.moveTo(x, y - 0.5); c.quadraticCurveTo(x + 1.8, y + 2, x + 0.8, y + 3.6); c.lineTo(x - 0.8, y + 3.6); c.quadraticCurveTo(x - 1.8, y + 2, x, y - 0.5); c.fill();
-    } else if (st === 'sick') {                                       // croce rossa su bianco
-      c.fillStyle = '#e03a3a'; c.fillRect(x - 1.2, y - 4, 2.4, 8); c.fillRect(x - 4, y - 1.2, 8, 2.4);
-    }
+// icone di stato già disegnate (una tela per tipo e zoom): sopra una città grande ce ne sono centinaia
+const ICON_CACHE = new Map();
+function drawStatusIconCached(c, st, x, y) {
+  const T = c.getTransform(), s = T.a;
+  if (window.BCACHE_OFF || T.b || T.c || s !== Math.round(s) || s < 1) return drawStatusIcon(c, st, x, y);
+  const k = st + '|' + s;
+  let cv = ICON_CACHE.get(k);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = 24 * s; cv.height = 26 * s;
+    const g = cv.getContext('2d'); g.setTransform(s, 0, 0, s, 12 * s, 10 * s);
+    drawStatusIcon(g, st, 0, 0);
+    ICON_CACHE.set(k, cv);
+  }
+  c.drawImage(cv, x - 12, y - 10, 24, 26);
 }
+
+// Icona di stato (04/12, rifatte su richiesta dell'utente: "falle più belle"): segnaposto tondo con la punta verso
+// l'edificio, colore sfumato, bordo scuro, cerchio chiaro dentro, riflesso e il simbolo bianco con l'ombra.
+// flat = solo il tondo (pannello e manuale). Centrata in (x, y).
+function drawStatusIcon(c, st, x, y, flat) {
+  const col = STATUS_COLORS[st] || '#888888', R = 6.3, light = st === 'sick';
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  const shape = (dx, dy) => {
+    c.beginPath();
+    if (flat) c.arc(x + dx, y + dy, R, 0, Math.PI * 2);
+    else { c.arc(x + dx, y + dy, R, Math.PI * 0.68, Math.PI * 2.32); c.lineTo(x + dx, y + dy + R + 3.8); c.closePath(); }
+  };
+  shape(0.9, 1.1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fill();                       // ombra
+  const g = c.createLinearGradient(x, y - R, x, y + R);
+  g.addColorStop(0, shadeC(col, light ? 0 : 0.3)); g.addColorStop(1, shadeC(col, light ? -0.12 : -0.2));
+  shape(0, 0); c.fillStyle = g; c.fill();
+  c.lineWidth = 1.1; c.strokeStyle = '#1a1c2c'; c.stroke();
+  c.beginPath(); c.arc(x, y, R - 1.15, 0, Math.PI * 2); c.lineWidth = 0.6; c.strokeStyle = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.5)'; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(x - 2, y - 3.3, 2.4, 1.1, -0.5, 0, Math.PI * 2); c.fill();   // riflesso
+  // simbolo: prima l'ombra scura spostata, poi bianco
+  const sym = STATUS_SYMBOLS[st];
+  if (sym) { sym(c, x + 0.45, y + 0.55, 'rgba(0,0,0,0.35)', true); sym(c, x, y, '#ffffff', false); }
+  c.restore();
+}
+// barra rossa con il bordo bianco: "senza..." (strada, acqua, corrente, scarico)
+function iconSlash(c, x, y, shadow) {
+  if (shadow) return;
+  c.lineCap = 'round';
+  c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - 3.9, y - 3.9); c.lineTo(x + 3.9, y + 3.9); c.stroke();
+  c.strokeStyle = '#e8303a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 3.9, y - 3.9); c.lineTo(x + 3.9, y + 3.9); c.stroke();
+}
+const STATUS_SYMBOLS = {
+  noWorkers(c, x, y, k, sh) {   // persona: testa e spalle
+    c.fillStyle = k;
+    c.beginPath(); c.arc(x, y - 2.2, 1.75, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x - 3.3, y + 3.6); c.quadraticCurveTo(x - 3.3, y + 0.2, x, y + 0.2); c.quadraticCurveTo(x + 3.3, y + 0.2, x + 3.3, y + 3.6); c.closePath(); c.fill();
+    if (!sh) { c.fillStyle = '#e04848'; c.beginPath(); c.arc(x + 2.9, y - 2.6, 1.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.fillRect(x + 2.2, y - 2.85, 1.4, 0.5); }   // meno
+  },
+  fewWorkers(c, x, y, k, sh) {
+    c.fillStyle = k;
+    c.beginPath(); c.arc(x - 0.8, y - 2.2, 1.6, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x - 3.9, y + 3.6); c.quadraticCurveTo(x - 3.9, y + 0.2, x - 0.8, y + 0.2); c.quadraticCurveTo(x + 2.3, y + 0.2, x + 2.3, y + 3.6); c.closePath(); c.fill();
+    c.globalAlpha = sh ? 1 : 0.55;   // il secondo, sbiadito: ne manca uno
+    c.beginPath(); c.arc(x + 2.4, y - 1.4, 1.3, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(x + 0.4, y + 3.6); c.quadraticCurveTo(x + 0.6, y + 0.8, x + 2.4, y + 0.8); c.quadraticCurveTo(x + 4.4, y + 0.8, x + 4.4, y + 3.6); c.closePath(); c.fill();
+    c.globalAlpha = 1;
+  },
+  full(c, x, y, k, sh) {   // tre casse impilate con le assi
+    c.fillStyle = k;
+    for (const [bx, by] of [[-3.8, 0.2], [0.2, 0.2], [-1.8, -3.6]]) {
+      c.fillRect(x + bx, y + by, 3.6, 3.6);
+      if (!sh) { c.strokeStyle = '#e8782f'; c.lineWidth = 0.5; c.strokeRect(x + bx + 0.6, y + by + 0.6, 2.4, 2.4); c.beginPath(); c.moveTo(x + bx + 0.6, y + by + 0.6); c.lineTo(x + bx + 3, y + by + 3); c.stroke(); }
+    }
+  },
+  noInput(c, x, y, k, sh) {   // scatola aperta vuota con la freccia che dovrebbe entrare
+    c.strokeStyle = k; c.fillStyle = k; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(x - 3.6, y - 0.4); c.lineTo(x - 3.6, y + 3.6); c.lineTo(x + 3.6, y + 3.6); c.lineTo(x + 3.6, y - 0.4); c.stroke();
+    c.beginPath(); c.moveTo(x - 3.6, y - 0.4); c.lineTo(x - 4.6, y - 1.6); c.moveTo(x + 3.6, y - 0.4); c.lineTo(x + 4.6, y - 1.6); c.stroke();
+    c.beginPath(); c.moveTo(x, y - 4.6); c.lineTo(x, y - 0.2); c.stroke();
+    c.beginPath(); c.moveTo(x - 1.7, y - 1.8); c.lineTo(x, y + 0.4); c.lineTo(x + 1.7, y - 1.8); c.closePath(); c.fill();
+  },
+  empty(c, x, y, k) {   // scaffale vuoto
+    c.strokeStyle = k; c.lineWidth = 1;
+    c.strokeRect(x - 3.8, y - 3.8, 7.6, 7.6);
+    c.beginPath(); c.moveTo(x - 3.8, y - 1.2); c.lineTo(x + 3.8, y - 1.2); c.moveTo(x - 3.8, y + 1.4); c.lineTo(x + 3.8, y + 1.4); c.stroke();
+  },
+  noRoad(c, x, y, k, sh) {   // pezzo di strada con la riga a tratti, sbarrato
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x - 1.6, y - 4.4); c.lineTo(x + 1.6, y - 4.4); c.lineTo(x + 3.8, y + 4.2); c.lineTo(x - 3.8, y + 4.2); c.closePath(); c.fill();
+    if (!sh) { c.fillStyle = '#6c717e'; c.fillRect(x - 0.35, y - 3.4, 0.7, 1.6); c.fillRect(x - 0.4, y - 0.6, 0.8, 1.8); c.fillRect(x - 0.45, y + 2.2, 0.9, 1.6); }
+    iconSlash(c, x, y, sh);
+  },
+  noWater(c, x, y, k, sh) {   // goccia sbarrata
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x, y - 4.6); c.bezierCurveTo(x + 1.4, y - 2.4, x + 3.4, y - 0.4, x + 3.4, y + 1.4); c.arc(x, y + 1.4, 3.4, 0, Math.PI); c.bezierCurveTo(x - 3.4, y - 0.4, x - 1.4, y - 2.4, x, y - 4.6); c.fill();
+    if (!sh) { c.fillStyle = 'rgba(47,143,230,0.6)'; c.beginPath(); c.ellipse(x - 1.4, y + 1.6, 0.7, 1.2, 0, 0, Math.PI * 2); c.fill(); }
+    iconSlash(c, x, y, sh);
+  },
+  noSewage(c, x, y, k, sh) {   // tubo che perde acqua sporca, sbarrato
+    c.fillStyle = k;
+    c.fillRect(x - 4.6, y - 3, 5.6, 2.6); c.fillRect(x + 0.6, y - 3.9, 2, 4.2);
+    if (!sh) { c.fillStyle = '#d9a86a'; c.beginPath(); c.moveTo(x + 1.6, y + 1); c.quadraticCurveTo(x + 3.4, y + 3.4, x + 1.6, y + 4.4); c.quadraticCurveTo(x - 0.2, y + 3.4, x + 1.6, y + 1); c.fill(); }
+    iconSlash(c, x, y, sh);
+  },
+  noPower(c, x, y, k, sh) {   // fulmine sbarrato
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x + 1.6, y - 5); c.lineTo(x - 3.2, y + 0.8); c.lineTo(x - 0.3, y + 0.8); c.lineTo(x - 1.4, y + 5); c.lineTo(x + 3.3, y - 0.9); c.lineTo(x + 0.4, y - 0.9); c.closePath(); c.fill();
+    if (!sh) { c.strokeStyle = '#8a5200'; c.lineWidth = 0.5; c.stroke(); }
+    iconSlash(c, x, y, sh);
+  },
+  theft(c, x, y, k, sh) {   // faccia con la mascherina nera
+    if (sh) { c.fillStyle = k; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill(); return; }
+    c.fillStyle = '#f2cda8'; c.beginPath(); c.arc(x, y + 0.3, 3.9, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#26262c'; c.beginPath(); c.arc(x, y - 0.6, 4.05, Math.PI * 1.08, Math.PI * 1.92); c.fill();   // berretto
+    c.fillRect(x - 4.1, y - 0.6, 8.2, 2.1);
+    c.fillStyle = '#ffffff'; c.fillRect(x - 2.4, y - 0.1, 1.3, 1); c.fillRect(x + 1.1, y - 0.1, 1.3, 1);
+    c.strokeStyle = '#8a4a3a'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 1.2, y + 2.6); c.lineTo(x + 1.2, y + 2.6); c.stroke();
+  },
+  unhappy(c, x, y, k, sh) {   // faccina gialla triste
+    c.fillStyle = sh ? k : '#ffd84a'; c.beginPath(); c.arc(x, y, 4.2, 0, Math.PI * 2); c.fill();
+    if (sh) return;
+    c.fillStyle = '#3a2a1a'; c.beginPath(); c.arc(x - 1.5, y - 1, 0.6, 0, Math.PI * 2); c.arc(x + 1.5, y - 1, 0.6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#3a2a1a'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, y + 3.1, 1.9, Math.PI * 1.2, Math.PI * 1.8); c.stroke();
+    c.fillStyle = '#5ab0f0'; c.beginPath(); c.ellipse(x + 2.4, y + 0.6, 0.5, 0.8, 0, 0, Math.PI * 2); c.fill();   // lacrima
+  },
+  fire(c, x, y, k, sh) {   // fiamma a due colori
+    c.fillStyle = sh ? k : '#ffd34d';
+    c.beginPath(); c.moveTo(x, y - 4.8); c.bezierCurveTo(x + 2.2, y - 2.4, x + 4, y - 0.6, x + 3.4, y + 2); c.quadraticCurveTo(x + 2.6, y + 4.4, x, y + 4.4); c.quadraticCurveTo(x - 2.6, y + 4.4, x - 3.4, y + 2); c.bezierCurveTo(x - 3.8, y - 0.2, x - 2, y - 1, x - 1.6, y - 2.6); c.quadraticCurveTo(x - 0.4, y - 1.4, x, y - 4.8); c.fill();
+    if (sh) return;
+    c.fillStyle = '#fff6c8'; c.beginPath(); c.moveTo(x + 0.2, y - 0.4); c.quadraticCurveTo(x + 2.2, y + 1.6, x + 1.4, y + 3.4); c.quadraticCurveTo(x, y + 4.2, x - 1.4, y + 3.4); c.quadraticCurveTo(x - 1.8, y + 1.6, x + 0.2, y - 0.4); c.fill();
+  },
+  sick(c, x, y, k, sh) {   // croce rossa
+    c.fillStyle = sh ? 'rgba(0,0,0,0.15)' : '#e0303a';
+    c.fillRect(x - 1.35, y - 4, 2.7, 8); c.fillRect(x - 4, y - 1.35, 8, 2.7);
+  },
+  trash(c, x, y, k, sh) {   // sacco della spazzatura chiuso con il nodo e due mosche
+    c.fillStyle = sh ? k : '#2b2f36';
+    c.beginPath(); c.moveTo(x - 1.2, y - 2.4); c.quadraticCurveTo(x - 4.4, y - 0.6, x - 3.8, y + 2.6); c.quadraticCurveTo(x - 3.2, y + 4.4, x, y + 4.4); c.quadraticCurveTo(x + 3.2, y + 4.4, x + 3.8, y + 2.6); c.quadraticCurveTo(x + 4.4, y - 0.6, x + 1.2, y - 2.4); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y - 2.2); c.lineTo(x - 1.8, y - 4.6); c.lineTo(x - 0.2, y - 3.6); c.lineTo(x + 1.8, y - 4.6); c.closePath(); c.fill();   // nodo
+    if (sh) return;
+    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 2.2, y - 0.2); c.quadraticCurveTo(x - 2.8, y + 1.6, x - 1.8, y + 3); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + 3.4, y - 3.2, 0.55, 0, Math.PI * 2); c.arc(x + 4.4, y - 1.6, 0.45, 0, Math.PI * 2); c.fill();
+  },
+};
 
 // In modalità campi: zona tratteggiata dove si possono mettere i campi della fattoria
 function drawFieldArea(c, f) {

@@ -376,8 +376,11 @@ function check(cond, msg) {
   await page.keyboard.press('2');
   const t2 = await page.evaluate(() => game.tool);
   check(t2 !== t1 && await page.isVisible('#submenu'), `tasto 2 ripetuto: ${t1} -> ${t2}, sottomenu aperto`);
+  await page.click('#submenu .sub[data-tool="dirt"]');
+  check(await page.evaluate(() => game.tool) === 'dirt' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie la strada di terra');
+  await page.keyboard.press('6'); await page.keyboard.press('6');   // gruppo Treni (05/12)
   await page.click('#submenu .sub[data-tool="rail"]');
-  check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie i binari');
+  check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu dei treni sceglie i binari');
 
   // 18. strada principale: c'è sempre e collega i due bordi; non si può demolire
   const mr = await page.evaluate(() => {
@@ -984,7 +987,8 @@ function check(cond, msg) {
   check(wd.dragKind, 'ruspa: trascinando toglie solo il tipo di cosa del primo clic');
   check(wd.noConvert, 'una strada trascinata non trasforma quelle che incrocia');
   check(wd.underBridge, 'casa sotto il ponte demolita senza togliere il ponte');
-  await page.keyboard.press('6');
+  await page.keyboard.press('5');   // Industrie: la scheda Legno (03/12: le industrie stanno tutte sotto un pulsante)
+  await page.click('#submenu .subtab[data-section="wood"]');
   const desc1 = await page.textContent('#subdesc');
   await page.hover('#submenu .sub[data-tool="sawmill"]');
   const desc2 = await page.textContent('#subdesc');
@@ -1080,7 +1084,7 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Acqua,Agroalimentare,Legno,Tessile,Petrolio,Energia,Demolisci', 'barra: ' + bar);
+  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Treni,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
   // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
   await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
   await page.keyboard.press('v');
@@ -1132,7 +1136,7 @@ function check(cond, msg) {
     r.start = !toolLocked('road') && !toolLocked('house') && !toolLocked('farm') && !toolLocked('warehouse') && !toolLocked('supermarket') && !toolLocked('demolish');
     r.locked = toolLocked('factory') && toolLocked('motorway') && toolLocked('textileMill') && cropLocked('cotton') && cropLocked('corn') && !cropLocked('wheat');
     r.noBuild = !useTool('factory', c, c).ok && !useTool('motorway', c - 5, c - 5).ok;
-    r.lockIcon = document.getElementById('group-wood').classList.contains('locked') && !document.getElementById('group-homes').classList.contains('locked');
+    r.lockIcon = TOOL_GROUPS.find(g => g.id === 'wood').tools.filter(t => t !== 'goodsWarehouse').every(toolLocked) && !document.getElementById('group-factories').classList.contains('locked') && !document.getElementById('group-homes').classList.contains('locked');   // Industrie resta aperto: l'agroalimentare si usa da subito
     r.needs = !buyUnlock('bakery').ok;                               // prima la fabbrica alimentare
     game.money = 3000; r.poor = !buyUnlock('factory').ok && game.money === 3000;
     game.money = 50000; r.buy = buyUnlock('factory').ok && game.money === 50000 - UNLOCK_BY_ID.factory.cost && !toolLocked('factory');
@@ -1179,7 +1183,8 @@ function check(cond, msg) {
   await page.keyboard.press('m');
   const w4 = await page.evaluate(() => document.getElementById('manual').hidden);
   // strumento bloccato nella barra: il clic apre i progressi su quello sblocco
-  await page.keyboard.press('6');
+  await page.keyboard.press('5');
+  await page.click('#submenu .subtab[data-section="wood"]');
   await page.click('#submenu .sub[data-tool="sawmill"]');
   const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pg-card.focus[data-unlock="sawmill"]') && game.tool !== 'sawmill');
   await page.keyboard.press('Escape');

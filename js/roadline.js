@@ -12,10 +12,10 @@ const ROADLINE = { maxHeadGap: 4 };   // tile al massimo tra la testa del ponte 
 function lineNeedsBridge(tool, x, y, convert, d) {
   const t = game.map[y][x];
   if (t.bridge) return false;   // sotto un ponte che c'è già: il tile resta com'è
-  if (PATHS[tool].net !== 'road') return false;
   if (t.type === T.WATER && !t.path) return true;
   if (!t.path) return false;
-  if (t.path === 'rail') return true;
+  if (netOf(t.path) !== PATHS[tool].net) return true;   // binari, tram e strade non si incrociano allo stesso livello: si passa sopra
+  if (PATHS[tool].net !== 'road') return false;
   if (tool === 'motorway' && t.path === 'motorway' && d != null && t.dir % 2 !== d % 2) return true;   // un'autostrada a carreggiate che ne attraversa un'altra: sopra
   if (convert) return false;
   return (tool === 'motorway') !== (t.path === 'motorway');   // l'autostrada a carreggiate non ha incroci
@@ -28,7 +28,7 @@ function planRoadLine(tool, a, b) {
   if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;   // sempre dritto
   let n = Math.abs(dx + dy);
   let d = n ? DIRS.findIndex(D => D.dx === Math.sign(dx) && D.dy === Math.sign(dy)) : (P.oneway ? rotationDir() : 1);
-  const convert = !!(netOf(pathAt(a.x, a.y)) === 'road' && P.net === 'road');
+  const convert = !!(netOf(pathAt(a.x, a.y)) === P.net && P.net !== 'tram');
   let fix = [];
   if (P.pair) {   // viale e autostrada a carreggiate: si attaccano a quelli che ci sono già (dritti o in curva)
     const d0 = d, a0 = { x: a.x, y: a.y }, n0 = n;
@@ -99,7 +99,7 @@ function planRoadLine(tool, a, b) {
   for (const sp of spans) {
     for (let i = sp.from + 1; i < sp.to; i++) for (const row of plan.rows) row[i].bridge = true;
     sp.plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: sp.from, to: sp.to, plan: p }));
-    plan.cost += sp.plans.reduce((s, p) => s + (p.n - 1) * (bridgePath === 'road' ? BRIDGE.costPerTile : BRIDGE.hwCostPerTile), 0);
+    plan.cost += sp.plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
   }
   // costo dei tile a terra (quelli che si possono fare)
   const keep = game.convertRoads; game.convertRoads = convert;
@@ -211,6 +211,15 @@ function buildRoadLine(plan) {
     if (t.path === plan.tool) { t.dir = f.dir; game.pathVer = (game.pathVer || 0) + 1; built++; }
   }
   game.pathDir = keepDir; game.convertRoads = keepConv;
+  // binari trasformati (normali <-> elettrificati): anche i ponti e i tunnel della linea
+  if (plan.convert && PATHS[plan.tool].net === 'rail') {
+    const onLine = new Set(plan.rows.flat().map(p => p.y * game.size + p.x));
+    for (const b of game.bridges.values()) {
+      if (b.main || PATHS[b.path || 'road'].net !== 'rail' || b.path === plan.tool) continue;
+      const [ax, ay] = bridgeTile(b, 0), [bx, by] = bridgeTile(b, b.n);
+      if (onLine.has(ay * game.size + ax) && onLine.has(by * game.size + bx)) { b.path = plan.tool; built++; }
+    }
+  }
   if (built) game.dirty = true;
   return { ok: built > 0, msg: built ? null : msg || plan.msg };
 }

@@ -61,6 +61,188 @@ function drawFireStation(c, ax, ay, base, r) {
   ]);
 }
 
+// Caserma grande 3x3 (04/12, richiesta dell'utente: il disegno della 2x2 portato a 3x3): rimessa di mattoni con
+// quattro portoni, torre delle manichette, palazzina degli uffici con la bandiera, piazzale con due camion e
+// il castello per le esercitazioni. La 2x2 dei salvataggi di prima (`b.small`) resta con `drawFireStation`.
+function drawFireStationBig(c, ax, ay, base, r) { withRotSize(3, () => drawFireStation3(c, ax, ay, base, r)); }
+function drawFireStation3(c, ax, ay, base, r) {
+  const brick = { l: '#c8443a', r: '#a3352d', t: '#8a3a33' };
+  const stone = { l: '#efe9dd', r: '#d3ccbd', t: '#e2dccf', plain: true };
+  const steel = { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true };
+  const red = { l: '#e0463c', r: '#b8362e', t: '#f06a60', plain: true };
+  groundRect(c, ax, ay, base, [0.06, 1.62, 2.94, 2.96], r, '#8d8f94');                 // piazzale
+  groundLine(c, ax, ay, base, r, [[0.12, 2.9], [2.88, 2.9]], '#f2d23c', 0.8);          // linea gialla davanti
+  for (const u of [0.62, 1.1, 1.58]) groundLine(c, ax, ay, base, r, [[u, 1.66], [u, 2.4]], '#e8e8e8', 0.6);
+  groundRect(c, ax, ay, base, [2.2, 1.95, 2.9, 2.6], r, '#b04a3a');                    // campo delle esercitazioni (rosso)
+  const fwd = rotVec(0, 1, r);
+  const door = a => ({ face: '+v', a, b: a + 0.38, z1: 12, color: '#e9e5dc' });
+  const truck = (u0, u1) => ({ box: [u0, 1.72, u1, 2.36], h: 11, draw(b) {
+    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
+    drawVehicle(c, { kind: 'fire', calm: true, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+  } });
+  drawParts2(c, ax, ay, base, r, [
+    // rimessa con quattro portoni
+    { box: [0.12, 0.18, 2.02, 1.6], h: 20, col: brick, doors: [
+      door(0.2), door(0.66), door(1.12), door(1.58),
+      { face: '+v', a: 0.14, b: 2.0, z0: 13.5, z1: 16.5, color: '#f4f0e6' },
+      ...svWin('-v', [0.25, 0.6, 0.95, 1.3, 1.65], 5, 10), ...svWin('-v', [0.25, 0.6, 0.95, 1.3, 1.65], 13, 17),
+      ...svWin('-u', [0.35, 0.75, 1.15], 5, 10), ...svWin('-u', [0.35, 0.75, 1.15], 13, 17),
+      ...svWin('+u', [0.35, 0.75, 1.15], 13, 17),
+    ], after(bx, top) {   // numeri sopra i portoni
+      if (!DETAIL) return;
+      const onV = (u, z) => iso(ax, ay, ...rotUV(u, 1.6, r), z);
+      const n = rotVec(0, 1, r); if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
+      c.fillStyle = '#c8443a';
+      for (const a of [0.39, 0.85, 1.31, 1.77]) { const q = onV(a, base + 14.5 / STEP); c.fillRect(q[0] - 0.8, q[1] - 1.2, 1.6, 1.6); }
+    } },
+    { box: [0.1, 0.16, 2.04, 1.62], h: 1.5, z: 20, col: stone },
+    // palazzina degli uffici con la bandiera
+    { box: [2.14, 0.9, 2.86, 1.58], h: 16, col: { l: '#efe7d6', r: '#cfc5b0', t: '#9aa1a8' }, doors: [
+      { face: '+v', a: 2.38, b: 2.6, z1: 8, color: '#5a3d2b' }, ...svWin('+v', [2.2, 2.66], 3, 8, 0.12), ...svWin('+v', [2.22, 2.44, 2.66], 10, 14, 0.12),
+      ...svWin('+u', [1.0, 1.3], 3, 8, 0.12), ...svWin('+u', [1.0, 1.3], 10, 14, 0.12), ...svWin('-v', [2.25, 2.55], 10, 14, 0.12),
+      { face: '+v', a: 2.14, b: 2.86, z0: 14.5, z1: 16, color: '#c8443a' }, { face: '+u', a: 0.9, b: 1.58, z0: 14.5, z1: 16, color: '#c8443a' },
+    ] },
+    { group: [
+      { box: [2.8, 1.5, 2.82, 1.52], h: 14, z: 16, col: steel },
+      { box: [2.8, 1.52, 2.82, 1.72], h: 4, z: 26, col: red },
+    ] },
+    // torre delle manichette con il tetto a punta
+    { group: [
+      { box: [2.2, 0.2, 2.72, 0.76], h: 44, col: brick, doors: [
+        ...svWin('+v', [2.38], 10, 15, 0.14), ...svWin('+v', [2.38], 22, 27, 0.14), ...svWin('+v', [2.38], 34, 39, 0.14),
+        ...svWin('-v', [2.38], 22, 27, 0.14), ...svWin('-v', [2.38], 34, 39, 0.14),
+        ...svWin('+u', [0.41], 22, 27, 0.14), ...svWin('+u', [0.41], 34, 39, 0.14),
+        ...svWin('-u', [0.41], 22, 27, 0.14), ...svWin('-u', [0.41], 34, 39, 0.14),
+        { face: '+v', a: 2.34, b: 2.58, z1: 7, color: '#5a3d2b' },
+      ] },
+      { box: [2.18, 0.18, 2.74, 0.78], h: 1.5, z: 44, col: stone, after(bx, top) {
+        const cu = (bx[0] + bx[2]) / 2, cv = (bx[1] + bx[3]) / 2, tip = iso(ax, ay, cu, cv, top + 10 / STEP);
+        const q = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]].map(([u, v]) => iso(ax, ay, u, v, top));
+        poly(c, [q[3], q[2], tip], '#7d3a33'); poly(c, [q[2], q[1], tip], '#5e2a25'); poly(c, [q[0], q[3], tip], '#8a4038');
+        if (DETAIL) { aline(c, q[3], tip, '#000', 0.3); aline(c, q[2], tip, '#000', 0.3); aline(c, q[1], tip, '#000', 0.3); }
+      } },
+    ] },
+    // sirena e luci sul tetto della rimessa
+    { box: [0.9, 0.7, 1.06, 0.86], h: 3, z: 21.5, col: steel, after(bx, top) {
+      if (!DETAIL) return;
+      const p = iso(ax, ay, (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2, top);
+      c.fillStyle = '#e8463c'; c.beginPath(); c.arc(p[0], p[1] - 1, 1.4, 0, Math.PI * 2); c.fill();
+    } },
+    // torre delle esercitazioni: cemento con le finestre aperte su tutti i lati e il bordo rosso in cima
+    { box: [2.32, 2.06, 2.76, 2.5], h: 26, col: { l: '#b9b4aa', r: '#9a958c', t: '#a8a39a' }, doors: [
+      ...['+v', '-v', '+u', '-u'].flatMap(f => { const o = f[1] === 'v' ? 2.32 : 2.06; return [4, 12, 20].map(z => ({ face: f, a: o + 0.12, b: o + 0.32, z0: z, z1: z + 4.5, color: '#3a3a3a' })); }),
+      ...['+v', '-v'].map(f => ({ face: f, a: 2.32, b: 2.76, z0: 24.5, z1: 26, color: '#c8443a' })),
+      ...['+u', '-u'].map(f => ({ face: f, a: 2.06, b: 2.5, z0: 24.5, z1: 26, color: '#c8443a' })),
+    ] },
+    truck(0.24, 0.54), truck(0.7, 1.0),
+    { box: [1.9, 2.74, 1.98, 2.82], h: 3, col: red },                                     // idrante
+    partTree(c, ax, ay, base, 0.25, 2.72, 3), partTree(c, ax, ay, base, 2.78, 2.8, 8),
+  ]);
+}
+
+// Presidio dei pompieri 1x1 (04/12, richiesta dell'utente: quello piccolo e conveniente per l'inizio; rifatto lo stesso
+// giorno: "il tetto supera la torre e l'entrata è strana, con un camion dentro"): rimessa aperta davanti (due muri
+// di mattoni e il tetto con l'insegna) con il camion VERO dentro (`drawVehicle`), dietro la palazzina con la torretta
+// della sirena; ogni blocco con il suo tetto in un gruppo, così il tetto non passa sopra la torre
+function drawFireSmall(c, x, y, base, r) { withRotSize(1, () => drawFireSmall1(c, x, y, base, r)); }
+function drawFireSmall1(c, x, y, base, r) {
+  const brick = { l: '#c8443a', r: '#a3352d', t: '#8a3a33' };
+  const stone = { l: '#efe9dd', r: '#d3ccbd', t: '#e2dccf', plain: true };
+  const red = { l: '#e0463c', r: '#b8362e', t: '#f06a60', plain: true };
+  const fwd = rotVec(0, 1, r);
+  groundRect(c, x, y, base, [0.04, 0.34, 0.96, 0.98], r, '#8d8f94');                   // piazzale davanti e pavimento della rimessa
+  groundLine(c, x, y, base, r, [[0.16, 0.94], [0.6, 0.94]], '#f2d23c', 0.6);
+  const pyramid = (bx, top, h) => {
+    const cu = (bx[0] + bx[2]) / 2, cv = (bx[1] + bx[3]) / 2, tip = iso(x, y, cu, cv, top + h / STEP);
+    const q = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]].map(([u, v]) => iso(x, y, u, v, top));
+    poly(c, [q[3], q[2], tip], '#7d3a33'); poly(c, [q[2], q[1], tip], '#5e2a25'); poly(c, [q[0], q[3], tip], '#8a4038');
+  };
+  drawParts2(c, x, y, base, r, [
+    // palazzina dietro (spogliatoio e ufficio) con il suo cornicione
+    { group: [
+      { box: [0.08, 0.08, 0.68, 0.34], h: 17, col: brick, doors: [
+        ...svWin('-v', [0.16, 0.42], 5, 10, 0.12), ...svWin('-v', [0.16, 0.42], 12, 15.5, 0.12),
+        ...svWin('-u', [0.13], 5, 10, 0.1), ...svWin('-u', [0.13], 12, 15.5, 0.1),
+        ...svWin('+v', [0.16, 0.42], 13.5, 16, 0.12),
+      ] },
+      { box: [0.07, 0.07, 0.69, 0.35], h: 1.2, z: 17, col: stone },
+    ] },
+    // torretta della sirena: blocco a parte accanto alla palazzina, con il tetto a punta
+    { group: [
+      { box: [0.7, 0.08, 0.92, 0.34], h: 28, col: brick, doors: [
+        ...['+v', '-v'].flatMap(f => svWin(f, [0.76], 14, 18, 0.1)), ...['+v', '-v'].flatMap(f => svWin(f, [0.76], 21, 25, 0.1)),
+        ...['+u', '-u'].flatMap(f => svWin(f, [0.16], 14, 18, 0.1)), ...['+u', '-u'].flatMap(f => svWin(f, [0.16], 21, 25, 0.1)),
+        { face: '+v', a: 0.75, b: 0.87, z1: 7, color: '#5a3d2b' },
+      ] },
+      { box: [0.69, 0.07, 0.93, 0.35], h: 1, z: 28, col: stone, after(bx, top) { pyramid(bx, top, 7); } },
+    ] },
+    // rimessa aperta davanti: due muri, il tetto con la fascia bianca e la scritta, la luce rossa
+    { box: [0.08, 0.36, 0.14, 0.8], h: 15, col: brick, doors: [...svWin('-u', [0.48], 5, 10, 0.16)] },
+    { box: [0.62, 0.36, 0.68, 0.8], h: 15, col: brick, doors: [...svWin('+u', [0.48], 5, 10, 0.16)] },
+    { box: [0.06, 0.34, 0.7, 0.82], h: 2.2, z: 15, col: { l: '#f4f0e6', r: '#d8d2c4', t: '#c9c3b6', plain: true }, after(bx, top) {
+      if (!DETAIL) return;
+      const n = rotVec(0, 1, r); if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
+      const P = (u, z) => iso(x, y, ...rotUV(u, 0.82, r), z);
+      c.fillStyle = '#c8443a';
+      for (let k = 0; k < 5; k++) { const q = P(0.2 + k * 0.07, base + 16.1 / STEP); c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.4); }   // scritta rossa
+      const l = P(0.62, base + 17.4 / STEP); c.fillStyle = '#ff4a3c'; c.beginPath(); c.arc(l[0], l[1], 1.1, 0, Math.PI * 2); c.fill();   // luce rossa
+    } },
+    // il camion dentro la rimessa, con il muso verso l'uscita
+    { box: [0.22, 0.44, 0.54, 0.98], h: 11, draw(b) {   // il muso esce un po' dalla rimessa
+      const mx = x + (b[0] + b[2]) / 2, my = y + (b[1] + b[3]) / 2;
+      drawVehicle(c, { kind: 'fire', calm: true, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+    } },
+    { box: [0.8, 0.82, 0.87, 0.89], h: 3, col: red },                                    // idrante
+  ]);
+}
+
+// Clinica 1x1 (04/12, richiesta dell'utente: l'ospedale piccolo): palazzina bianca di due piani con la fascia verde
+// acqua, la croce rossa sulla facciata e sul tetto, pensilina dell'entrata, aiuola e panchina
+function drawClinic(c, x, y, base, r) { withRotSize(1, () => drawClinic1(c, x, y, base, r)); }
+function drawClinic1(c, x, y, base, r) {
+  const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
+  const teal = '#3aa3a0', glass = '#8fc3e0';
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#69b058');
+  groundRect(c, x, y, base, [0.36, 0.66, 0.66, 0.98], r, '#cfc8ba');                   // vialetto
+  const seen = f => { const sg = f[0] === '-' ? -1 : 1, n = rotVec(f[1] === 'u' ? sg : 0, f[1] === 'v' ? sg : 0, r); return (n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0); };
+  const cross = (face, cu, cv, z, k) => {   // croce rossa dipinta sulla faccia
+    const P = face === '+v' ? (du, dz) => iso(x, y, ...rotUV(cu + du, cv, r), base + (z + dz) / STEP)
+      : (du, dz) => iso(x, y, ...rotUV(cu, cv + du, r), base + (z + dz) / STEP);
+    const sq = (u0, u1, z0, z1, col) => poly(c, [P(u0, z0), P(u1, z0), P(u1, z1), P(u0, z1)], col);
+    sq(-0.07 * k, 0.07 * k, -2.6 * k, 2.6 * k, '#ffffff');
+    sq(-0.025 * k, 0.025 * k, -1.9 * k, 1.9 * k, '#e0342c'); sq(-0.06 * k, 0.06 * k, -0.7 * k, 0.7 * k, '#e0342c');
+  };
+  drawParts2(c, x, y, base, r, [
+    { box: [0.1, 0.1, 0.9, 0.66], h: 20, col: white, doors: [
+      { face: '+v', a: 0.4, b: 0.62, z1: 7.5, color: glass },
+      ...svWin('+v', [0.14, 0.7], 3, 7, 0.14, glass), ...svWin('+v', [0.14, 0.42, 0.7], 11, 16, 0.14, glass),
+      ...svWin('-v', [0.18, 0.44, 0.7], 3, 7, 0.12, glass), ...svWin('-v', [0.18, 0.44, 0.7], 11, 16, 0.12, glass),
+      ...svWin('+u', [0.18, 0.42], 3, 7, 0.12, glass), ...svWin('+u', [0.18, 0.42], 11, 16, 0.12, glass),
+      ...svWin('-u', [0.18, 0.42], 3, 7, 0.12, glass), ...svWin('-u', [0.18, 0.42], 11, 16, 0.12, glass),
+      ...['+v', '-v'].map(f => ({ face: f, a: 0.1, b: 0.9, z0: 8.5, z1: 10, color: teal })),
+      ...['+u', '-u'].map(f => ({ face: f, a: 0.1, b: 0.66, z0: 8.5, z1: 10, color: teal })),
+    ], after(bx, top) {
+      if (!DETAIL) return;
+      if (seen('+u')) cross('+u', 0.9, 0.38, 13.5, 0.8);
+      else if (seen('-u')) cross('+u', 0.1, 0.38, 13.5, 0.8);
+    } },
+    { box: [0.08, 0.08, 0.92, 0.68], h: 1, z: 20, col: { l: '#e8ecf0', r: '#c8ced6', t: '#dfe4ea', plain: true }, after(bx, top) {
+      if (!DETAIL) return;
+      const p = iso(x, y, ...rotUV(0.5, 0.38, r), top);   // croce rossa sul tetto (dopo la lastra, prima la copriva)
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 4.2, 2.4, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0342c'; c.fillRect(p[0] - 2.6, p[1] - 0.6, 5.2, 1.2); c.fillRect(p[0] - 0.8, p[1] - 1.7, 1.6, 3.4);
+    } },
+    // pensilina dell'entrata con due pilastri
+    { group: [
+      { box: [0.38, 0.8, 0.41, 0.83], h: 8, col: { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true } },
+      { box: [0.61, 0.8, 0.64, 0.83], h: 8, col: { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true } },
+      { box: [0.34, 0.66, 0.68, 0.86], h: 1.2, z: 8, col: { l: teal, r: '#2f8582', t: '#4fb8b5', plain: true } },
+    ] },
+    { box: [0.08, 0.72, 0.3, 0.92], h: 1.8, col: { l: '#4f9a3e', r: '#3f7f32', t: '#e86a9a', plain: true } },   // aiuola fiorita
+    bench(0.78, 0.84, true),
+  ]);
+}
+
 // Ospedale 3x3: palazzo bianco di quattro piani con la fascia verde acqua e l'eliporto sul tetto,
 // ala bassa con il pronto soccorso e l'ambulanza, pensilina dell'entrata, parcheggio e alberi
 function drawHospital(c, ax, ay, base, r) { withRotSize(3, () => drawHospital3(c, ax, ay, base, r)); }
@@ -218,24 +400,56 @@ const FIRE = { minPop: 30, every: 45, perResident: 0.002, max: 0.5, stationCut: 
 const HEALTH = { minPop: 20, every: 30, perResident: 0.0035, max: 0.6, radius: 26, wait: 80, dieInHospital: 0.08,
   oldAge: 0.0008, ambSpeed: 2.0, happy: 6, noHospital: -4, pickup: 3, ambulances: 3 };
 const CEMETERY = { cap: 300, minPop: 120, noCemetery: -6, hearseSpeed: 1.1, pickup: 3 };
+// edifici dei servizi, grandi e piccoli (04/12, richiesta dell'utente: presidio dei pompieri e clinica 1x1 per
+// l'inizio, caserma 3x3 e ospedale per dopo): type = fuoco/salute, radius = tile coperti, out = veicoli fuori insieme
+const SVC = {
+  fireStation: { type: 'fire', radius: FIRE.radius, out: 3 },
+  fireSmall:   { type: 'fire', radius: 12, out: 1 },
+  hospital:    { type: 'health', radius: HEALTH.radius, out: HEALTH.ambulances },
+  clinic:      { type: 'health', radius: 12, out: 1 },
+};
+const svcRadius = s => SVC[s.kind] ? SVC[s.kind].radius : 0;
+const isFireSt = b => !!SVC[b.kind] && SVC[b.kind].type === 'fire';
+const isHealthSt = b => !!SVC[b.kind] && SVC[b.kind].type === 'health';
 Object.assign(HAPPY_LABELS, { fireSafety: 'Vigili del fuoco', fire: 'Incendio', health: 'Ospedale', cemetery: 'Cimitero' });
 
 function svcState() {
   if (!game.svc || game.svc.map !== game.map) game.svc = { map: game.map, fireT: FIRE.every, sickT: HEALTH.every, fires: 0, put: 0, healed: 0, deaths: 0, buried: 0, spreadT: FIRE.spreadEvery };
   return game.svc;
 }
-function svcNearest(kind, b, radius, ok = () => true) {
-  let best = null, bd = Infinity;
-  for (const s of game.buildings.values()) {
-    if (s.kind !== kind || !(s.workers > 0) || !ok(s)) continue;
-    const d = distToBuilding(s, b.ax, b.ay);
-    if (d <= radius && d < bd) { bd = d; best = s; }
-  }
+// distanza tra un servizio e un edificio: dal tile più vicino dell'edificio, come la zona colorata (07/12,
+// segnalazione dell'utente: prima si misurava solo dal tile d'angolo dietro, e un magazzino 2x2 dentro la
+// zona per metà non riceveva i pompieri)
+function svcDist(s, b) {
+  const D = dimsOf(b);
+  let best = Infinity;
+  for (let y = b.ay; y < b.ay + D.h; y++) for (let x = b.ax; x < b.ax + D.w; x++) best = Math.min(best, distToBuilding(s, x, y));
   return best;
 }
-function fireStationFor(b, ok) { return svcNearest('fireStation', b, FIRE.radius, ok); }
+// i servizi di quel tipo ('fire' o 'health') che arrivano fin lì (ognuno con il suo raggio), dal più vicino
+function svcList(type, b, ok = () => true) {
+  const out = [];
+  for (const s of game.buildings.values()) {
+    const D = SVC[s.kind];
+    if (!D || D.type !== type || !(s.workers > 0) || !ok(s)) continue;
+    const d = svcDist(s, b);
+    if (d <= D.radius) out.push([d, s]);
+  }
+  return out.sort((a, c) => a[0] - c[0]).map(e => e[1]);
+}
+function svcNearest(type, b, ok) { return svcList(type, b, ok)[0] || null; }
+// manda il veicolo dal primo servizio che ci arriva davvero per strada (prima si provava solo il più vicino:
+// se lui non era collegato non partiva nessuno). Restituisce 'ok', 'busy' (tutti fuori), 'noRoad' o 'none'.
+function svcDispatch(type, b, vkind, trip) {
+  const all = svcList(type, b);
+  if (!all.length) return 'none';
+  const free = all.filter(s => svcOut(vkind, s) < SVC[s.kind].out);
+  for (const s of free) if (trip(s)) return 'ok';
+  return free.length ? 'noRoad' : 'busy';
+}
+function fireStationFor(b, ok) { return svcNearest('fire', b, ok); }
 function svcOut(kind, s) { let n = 0; for (const v of vehicles) if (v.kind === kind && v.from === s.id) n++; return n; }
-function hospitalFor(b) { return svcNearest('hospital', b, HEALTH.radius); }
+function hospitalFor(b) { return svcNearest('health', b); }
 function cemeteryFree() {
   for (const s of game.buildings.values()) if (s.kind === 'cemetery' && s.workers > 0 && (s.buried || 0) < CEMETERY.cap) return s;
   return null;
@@ -258,28 +472,29 @@ function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
 }
 
 // ---- incendi ----
-function canBurn(b) { return !BUILDINGS[b.kind].infra && b.kind !== 'fireStation' && !BUILDINGS[b.kind].water && b.kind !== 'cemetery'; }
+function canBurn(b) { return !BUILDINGS[b.kind].infra && !isFireSt(b) && !BUILDINGS[b.kind].water && b.kind !== 'cemetery'; }
 function igniteBuilding(b, why) {
   if (b.fire || !canBurn(b)) return;
   b.fire = { t: 0 };
   svcState().fires++;
-  const st = fireStationFor(b);
-  toast(st ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
+  const r = sendFireTruck(b);
+  toast(r === 'ok' || r === 'busy' ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
+    : r === 'noRoad' ? TR('Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all\'entrata.', { name: buildingLabel(b) })
     : TR('Incendio a {name}! Senza vigili del fuoco vicini il fuoco si allarga agli edifici accanto.', { name: buildingLabel(b) }));
-  sendFireTruck(b);
 }
 function sendFireTruck(b) {
-  if (!b.fire || b._truck) return;
-  const st = fireStationFor(b, s => svcOut('fire', s) < FIRE.trucks);   // al massimo FIRE.trucks camion fuori per caserma
-  if (!st) return;
-  const ok = svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
+  if (!b.fire || b._truck) return 'ok';
+  // al massimo SVC.out camion fuori per caserma; se la più vicina non è collegata prova le altre
+  const r = svcDispatch('fire', b, 'fire', st => svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
     b.fire = null; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }));
     game.dirty = true; requestDraw();
-  });
-  if (ok) b._truck = true;
+  }));
+  if (r === 'ok') b._truck = true;
+  b.fire.noRoad = r === 'noRoad';   // per il pannello
+  return r;
 }
 function fireTick(dt) {
   const S = svcState();
@@ -333,17 +548,16 @@ function healthTick(dt) {
   if (Math.random() < Math.min(0.5, game.population * HEALTH.oldAge)) personDies(homes[Math.floor(Math.random() * homes.length)], null);
 }
 function sendAmbulance(h) {
-  const hos = svcNearest('hospital', h, HEALTH.radius, s => svcOut('ambulance', s) < HEALTH.ambulances);
-  if (!hos) return;
-  const ok = svcTrip('ambulance', hos, h, HEALTH.ambSpeed, HEALTH.pickup, () => { if (h.sick) h.sick.ride = true; }, () => {
+  // come i pompieri: se l'ospedale più vicino non è collegato per strada prova gli altri
+  const r = svcDispatch('health', h, 'ambulance', hos => svcTrip('ambulance', hos, h, HEALTH.ambSpeed, HEALTH.pickup, () => { if (h.sick) h.sick.ride = true; }, () => {
     const hb = game.buildings.get(hos.id);
     if (!h.sick) return;
     h.sick = null;
     if (!hb) return;
     if (Math.random() < HEALTH.dieInHospital) personDies(h, hb);
     else { svcState().healed++; hb.healed = (hb.healed || 0) + 1; }
-  });
-  if (ok) h.sick.amb = true;
+  }));
+  if (r === 'ok') h.sick.amb = true;
 }
 // una persona muore: esce dalla casa e il carro funebre la porta dove c'è il cimitero
 function personDies(home, place) {
@@ -364,14 +578,14 @@ function personDies(home, place) {
 function servicesHappy(h, why, ctx) {
   if (h.fire) why.fire = FIRE.happyOwn;
   else if (ctx.burning.some(b => distToBuilding(b, h.ax, h.ay) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
-  if (ctx.fireSt.some(s => distToBuilding(s, h.ax, h.ay) <= FIRE.radius)) why.fireSafety = FIRE.happyNear;
-  if (ctx.hospitals.some(s => distToBuilding(s, h.ax, h.ay) <= HEALTH.radius)) why.health = HEALTH.happy;
+  if (ctx.fireSt.some(s => svcDist(s, h) <= svcRadius(s))) why.fireSafety = FIRE.happyNear;
+  if (ctx.hospitals.some(s => svcDist(s, h) <= svcRadius(s))) why.health = HEALTH.happy;
   else if (game.population >= HEALTH.minPop * 3) why.health = HEALTH.noHospital;
   if (game.population >= CEMETERY.minPop && !ctx.cemetery) why.cemetery = CEMETERY.noCemetery;
 }
 function servicesCtx(all) {
-  return { burning: all.filter(b => b.fire), fireSt: all.filter(b => b.kind === 'fireStation' && b.workers > 0),
-    hospitals: all.filter(b => b.kind === 'hospital' && b.workers > 0), cemetery: all.some(b => b.kind === 'cemetery' && b.workers > 0 && (b.buried || 0) < CEMETERY.cap) };
+  return { burning: all.filter(b => b.fire), fireSt: all.filter(b => isFireSt(b) && b.workers > 0),
+    hospitals: all.filter(b => isHealthSt(b) && b.workers > 0), cemetery: all.some(b => b.kind === 'cemetery' && b.workers > 0 && (b.buried || 0) < CEMETERY.cap) };
 }
 function servicesTick(dt) { fireTick(dt); healthTick(dt); }
 
@@ -420,12 +634,12 @@ function drawFireHose(c) {
 // ---- pannelli ----
 function servicesSection(box, b) {
   const S = svcState();
-  if (b.kind === 'fireStation') {
-    const n = () => [...game.buildings.values()].filter(o => canBurn(o) && distToBuilding(b, o.ax, o.ay) <= FIRE.radius).length;
-    box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} edifici entro {r} tile.', { n: n(), r: FIRE.radius })));
+  if (isFireSt(b)) {
+    const R = svcRadius(b), n = () => [...game.buildings.values()].filter(o => canBurn(o) && svcDist(b, o) <= R).length;
+    box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} edifici entro {r} tile.', { n: n(), r: R })));
     box.appendChild(liveText('div', 'pnote', () => TR('Incendi in città: {a}, spenti: {b}', { a: S.fires, b: S.put })));
-  } else if (b.kind === 'hospital') {
-    box.appendChild(liveText('div', 'pnote', () => TR('Le ambulanze vanno a prendere chi sta male entro {r} tile.', { r: HEALTH.radius })));
+  } else if (isHealthSt(b)) {
+    box.appendChild(liveText('div', 'pnote', () => TR('Le ambulanze vanno a prendere chi sta male entro {r} tile.', { r: svcRadius(b) })));
     box.appendChild(liveText('div', 'pnote', () => TR('Pazienti curati qui: {n}', { n: b.healed || 0 })));
   } else {
     box.appendChild(barWithLabels(() => b.buried || 0, CEMETERY.cap, () => TR('Posti: {a} / {b}', { a: b.buried || 0, b: CEMETERY.cap }), () => ''));

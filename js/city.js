@@ -16,7 +16,7 @@ const POLICE = { radius: 16, carSpeed: 1.9 };
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
   taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
-  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso' };
+  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
 const PARKS = {
@@ -39,7 +39,7 @@ const HOUSE_LEVEL_CAP = [HOUSE_CAPACITY, 8, 16, 32];
 const HOUSE_GROW = { happy: 65, time: 60, down: 35, full: 0.75 };
 const CONDO_CAP = 48;   // vecchio condominio 2x2
 // abitanti per tipo (richiesta dell'utente: nelle case piccole del centro ci sta più gente che nelle ville)
-const HOME_CAP = { houseMid: 4, condoPop: 60, condoLux: 40, apartments: CONDO_CAP };
+const HOME_CAP = { houseMid: 4, condoPop: 60, condoLux: 40, apartments: CONDO_CAP, shopHouse: 8, shopCorner: 24 };
 const HOUSE_COMFORT = 6;   // la casa media con il giardino: ci si vive meglio
 const LUX = { buy: 2, park: 5, noPark: -10 };   // condominio di lusso: comprano il doppio, vogliono un parco vicino
 function houseLevelCap(h) { return HOME_CAP[h.kind] || HOUSE_LEVEL_CAP[Math.min(3, Math.max(0, (h.hlevel || 1) - 1))]; }
@@ -120,9 +120,13 @@ function houseHappiness(h, ctx) {
   let park = 0;
   for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distToBuilding(p, h.ax, h.ay) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
   if (park) why.parks = park;
+  const sport = sportHappy(h, ctx);   // campetto da calcio (pitch.js): si somma al parco
+  if (sport) why.sport = sport;
+  if (ctx.locali && ctx.locali.some(s => distToBuilding(s, h.ax, h.ay) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
-  if (ctx.svc) servicesHappy(h, why, ctx.svc);   // pompieri, incendi, ospedale, cimitero (services.js)
+  if (ctx.svc) servicesHappy(h, why, ctx.svc);
+  if (ctx.waste) wasteHappy(h, why, ctx.waste);   // spazzatura, puzza della discarica, fumo (waste.js)   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
   h.happyWhy = why;
@@ -158,13 +162,17 @@ function updateSchools(all) {
 function updateHappiness() {
   const all = [...game.buildings.values()];
   updateSchools(all);
+  updatePitches(all);   // ragazzi che giocano nei campetti (pitch.js)
   const ctx = {
     shops: all.filter(b => SHOPS[b.kind] && b.workers > 0),
     police: all.filter(b => b.kind === 'police' && b.workers > 0),
     noisy: all.filter(isNoisy),
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
     parks: all.filter(b => PARKS[b.kind]),
+    sports: all.filter(b => SPORT[b.kind]),
+    locali: workingShops(),
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
+    waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,
   };
   let sum = 0, n = 0;
   for (const h of all) if (isHome(h)) {
@@ -262,7 +270,8 @@ let happyTimer = 0;
 function cityUpdate(dt) {
   if ((happyTimer -= dt) <= 0) { happyTimer = HAPPY.every; updateHappiness(); }
   crimeTick(dt);
-  if (typeof servicesTick === 'function') servicesTick(dt);   // incendi, ambulanze, carri funebri (services.js)
+  if (typeof servicesTick === 'function') servicesTick(dt);
+  if (typeof wasteTick === 'function') wasteTick(dt);   // rifiuti e camion della spazzatura (waste.js)   // incendi, ambulanze, carri funebri (services.js)
   // senza municipio le tasse tornano quelle di partenza
   if (game.taxRate != null && !townHallOf()) game.taxRate = null;
 }
@@ -298,12 +307,12 @@ function houseHappySection(box, h) {
   const nm = HOME_CAP[h.kind] ? TR(BUILDINGS[h.kind].name) : TR(HOUSE_LEVEL_NAMES[L - 1]);
   if (!HOUSE_AUTO_GROW) box.appendChild(el('div', 'plabel', TR('{name}: fino a {n} abitanti', { name: nm, n: houseLevelCap(h) })));
   const nl = h.kind === 'house' ? ((h.hlevel || 1) === 1 ? HOME_LOOKS.house : 0) : HOME_LOOKS[h.kind] || 0;
-  if (nl > 1) {   // come i parchi: si può cambiare aspetto
+  if (nl > 1 && !isShopHome(h)) {   // come i parchi: si può cambiare aspetto (nei palazzi con bottega l'aspetto è l'attività: si sceglie sotto)
     const btn = el('button', 'pbuy', TR('Cambia aspetto ({n}/{m})', { n: (h.look | 0) % nl + 1, m: nl }));
     btn.addEventListener('click', () => { h.look = ((h.look | 0) + 1) % nl; game.dirty = true; renderPanel(); requestDraw(); });
     box.appendChild(btn);
   }
-  else box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));
+  else if (!isShopHome(h)) box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));
   if (HOUSE_AUTO_GROW) box.appendChild(liveText('div', 'pnote', () => {
     if ((h.hlevel || 1) >= 4) return TR('Livello massimo.');
     const need = houseGrowNeeds(h, (h.hlevel || 1) + 1);

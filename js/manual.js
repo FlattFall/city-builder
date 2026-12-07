@@ -59,7 +59,7 @@ function item(id, extra) {
 function statusIcon(st) {
   const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
   const c = cv.getContext('2d'); c.setTransform(1.8, 0, 0, 1.8, 12, 12);
-  drawStatusIcon(c, st, 0, 0);
+  drawStatusIcon(c, st, 0, 0, true);
   return cv.toDataURL();
 }
 function destLine(kind) {
@@ -89,7 +89,7 @@ const MANUAL = [
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {
     b.appendChild(mEl('p', null, TR('Le auto e i furgoni si muovono solo sulle strade collegate. Trascina con il mouse per costruire. Le strade salgono da sole sulle colline con le rampe (un livello alla volta, in linea retta).')));
-    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel', 'rail']) b.appendChild(item(id));
+    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel']) b.appendChild(item(id));
     b.appendChild(mEl('p', null, TR('Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell\'altra direzione. Mentre trascini vedi l\'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l\'acqua, sopra i binari e dove l\'autostrada a carreggiate incrocia un\'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.')));
     b.appendChild(mEl('div', 'man-tip', TR('Per trasformare una strada (es. in autostrada) inizia il trascinamento sopra una strada.')));
     b.appendChild(mEl('h4', null, TR('Traffico e incroci')));
@@ -104,7 +104,8 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. In alto vedi quanti <b>Disoccupati</b> ci sono: se sono tanti puoi aprire nuove attività.', { n: JOB_RADIUS })));
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',
-      full: 'Deposito pieno: scegli una destinazione', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)' };
+      full: 'Deposito pieno: scegli una destinazione', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)',
+      fire: 'Incendio: servono i vigili del fuoco vicini', sick: 'Qualcuno sta male: serve una clinica o un ospedale vicino', trash: 'Spazzatura da raccogliere: serve una discarica (o un centro di riciclaggio) che mandi i camion' };
     for (const [st, txt] of Object.entries(names)) {
       const s = mEl('div', 'man-stat'); s.append(mImg(statusIcon(st)), document.createTextNode(TR(txt))); b.appendChild(s);
     }
@@ -221,16 +222,23 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Le case le scegli tu nel gruppo Città: <b>casa piccola</b> del centro ({c1} abitanti), <b>casa media</b> con il giardino ({c2}, ma ci si vive meglio), <b>condominio popolare</b> ({c3}) o <b>di lusso</b> ({c4}: spendono il doppio nei negozi e vogliono un parco vicino). Più gente nello stesso posto vuol dire anche più traffico sulle strade intorno.', { c1: HOUSE_CAPACITY, c2: HOME_CAP.houseMid, c3: HOME_CAP.condoPop, c4: HOME_CAP.condoLux })));
     b.appendChild(mEl('p', null, TR("Prima di costruire una casa premi <b>{k}</b> (o il pulsante <b>Aspetto</b>) per sceglierne l'aspetto: l'anteprima mostra quello che costruisci. Nel <b>Condominio</b> si passa anche dai palazzi popolari a quelli di lusso.", { k: keyName(keyOf('look')) })));   // aspetto scelto prima (tasto V)
     b.appendChild(mEl('p', null, TR('Gente felice compra di più nei negozi. Quando la città ha almeno {n} abitanti, sotto il {a}% nessuno viene più ad abitare in quella casa e sotto il {b}% gli abitanti se ne vanno dalla città.', { n: HAPPY.grace, a: HAPPY.noArrive, b: HAPPY.leave })));
+    b.appendChild(item('shopHouse'));
+    b.appendChild(item('shopCorner'));
+    b.appendChild(mEl('p', null, TR("I <b>palazzi con bottega</b> ({a} abitanti) e i <b>palazzi d'angolo</b> ({b}) hanno un'attività al piano terra: bar, pizzeria, panetteria, alimentari o ristorante. La scegli prima di costruire con <b>{k}</b> o dopo nel pannello. L'attività dà lavoro, prende da sola gli ingredienti dal supermercato più vicino (entro {s} tile), vende i pasti alla gente vicina (tasse) e rende più felici le case entro {n} tile (+{h}).", { a: HOME_CAP.shopHouse, b: HOME_CAP.shopCorner, k: keyName(keyOf('look')), s: SHOP_CFG.supply, n: SHOP_CFG.near, h: SHOP_CFG.happy })));
+    b.appendChild(mEl('div', 'man-tip', TR("Senza un supermercato vicino con gli ingredienti il locale si ferma: sopra il palazzo compare l'icona delle materie prime mancanti.")));
     b.appendChild(item('townHall'));
     b.appendChild(mEl('p', null, TR('Nel pannello del municipio regoli le <b>tasse sulle vendite</b> dal {a}% al {b}% (si parte dal {c}%). Più tasse = più soldi da ogni pezzo venduto, ma la gente è meno felice; tasse basse la rendono più contenta. Senza municipio le tasse restano al {c}%.', { a: Math.round(TAX.min * 100), b: Math.round(TAX.max * 100), c: Math.round(TAX_RATE * 100) })));
     b.appendChild(item('police'));
     b.appendChild(mEl('p', null, TR('Quando la città supera i {n} abitanti arrivano i <b>ladri</b>: rubano soldi e la gente delle case vicine si sente meno sicura per un po\'. La stazione di polizia protegge tutto entro {r} tile: i furti sono molto più rari e quando un ladro ci prova parte la volante e lo arresta.', { n: CRIME.minPop, r: POLICE.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Più la città è grande, più servono stazioni di polizia: una sola non copre tutte le case lontane.')));
+    b.appendChild(item('fireSmall'));
     b.appendChild(item('fireStation'));
+    b.appendChild(item('clinic'));
     b.appendChild(item('hospital'));
     b.appendChild(item('cemetery'));
     b.appendChild(mEl('p', null, TR('Da {n} abitanti ogni tanto un edificio prende <b>fuoco</b>: brucia, non lavora e la gente vicina è scontenta. I <b>vigili del fuoco</b> entro {r} tile mandano il camion e lo spengono; senza, il fuoco continua e poco a poco passa agli edifici accanto.', { n: FIRE.minPop, r: FIRE.radius })));
     b.appendChild(mEl('p', null, TR("Quando qualcuno sta male (croce rossa sopra la casa) l'<b>ospedale</b> entro {r} tile manda l'ambulanza; se non arriva nessuno in tempo, muore. Per ogni morto il <b>carro funebre</b> parte dal cimitero e lo porta lì ({c} posti per cimitero). Da {n} abitanti una città senza cimitero è meno felice.", { r: HEALTH.radius, c: CEMETERY.cap, n: CEMETERY.minPop })));
+    b.appendChild(mEl('div', 'man-tip', TR("All'inizio costruisci il <b>presidio dei pompieri</b> e la <b>clinica</b> (1x1): costano poco, coprono {r} tile e hanno un solo camion o una sola ambulanza. Quando la città cresce sblocca nei <b>Progressi</b> la <b>caserma</b> 3x3 e l'<b>ospedale</b>: coprono {a} e {b} tile e mandano fino a 3 veicoli insieme.", { r: SVC.fireSmall.radius, a: SVC.fireStation.radius, b: SVC.hospital.radius })));
     b.appendChild(item('school'));
     b.appendChild(item('highSchool'));
     b.appendChild(item('university'));
@@ -243,6 +251,39 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('I <b>parchi</b> rendono più felici le case vicine: giardino +{a} entro {ra} tile, parco +{b} entro {rb} tile, grande parco +{c} entro {rc} tile. Se una casa ne ha vicino più di uno, conta il migliore. Non servono lavoratori né strada: basta lo spazio.',
       { a: PARKS.garden.happy, b: PARKS.park.happy, c: PARKS.bigPark.happy, ra: PARKS.garden.radius, rb: PARKS.park.radius, rc: PARKS.bigPark.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Con un parco in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici. La gente ci va a fare una passeggiata.')));
+    b.appendChild(item('pitch'));
+    b.appendChild(mEl('p', null, TR('Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.', { r: SPORT.pitch.radius, h: SPORT.pitch.happy, n: SPORT.pitch.maxPlayers })));
+  } },
+
+  { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
+    b.appendChild(mEl('p', null, TR('Da {n} abitanti case e attività fanno <b>spazzatura</b> (le fabbriche di più). Se nessun camion passa a prenderla compare il sacco nero sopra l\'edificio e la gente è meno felice.', { n: WASTE.minPop })));
+    b.appendChild(item('landfill'));
+    b.appendChild(mEl('p', null, TR('La <b>discarica</b> costa poco e c\'è da subito: i suoi camion verdi fanno il giro delle case entro {r} tile, si fermano davanti, caricano e tornano. Si riempie piano piano ({c} unità). Le case entro {s} tile sentono la puzza.', { r: WASTE_KINDS.landfill.radius, c: WASTE.landfillCap, s: WASTE.smell })));
+    b.appendChild(mEl('div', 'man-tip', TR('Quando è piena puoi <b>chiuderla</b> dal pannello ({c}): diventa una collina verde con l\'erba e i tubi del biogas, smette di puzzare e rende più felici le case vicine (+{h}). Oppure la demolisci.', { c: euro(WASTE.closeCost), h: WASTE.happyHill })));
+    b.appendChild(item('recycling'));
+    b.appendChild(mEl('p', null, TR('Il <b>centro di riciclaggio</b> non si riempie mai: il {p}% dei rifiuti diventa carta, plastica, vetro e metallo e si vende ({m} a unità); gli scarti vanno con un camion in discarica o all\'inceneritore. Quando non ha spazzatura da raccogliere va a riprenderla da una discarica vicina (entro {d} tile) e la svuota piano piano.', { p: Math.round(WASTE.recShare * 100), m: euro(WASTE.recPrice), d: WASTE.mineRange })));
+    b.appendChild(item('incinerator'));
+    b.appendChild(mEl('p', null, TR('L\'<b>inceneritore</b> non si riempie mai: brucia i rifiuti e fa corrente per la rete elettrica (fino a {o}). Il fumo dà un po\' fastidio alle case entro {s} tile.', { o: POWER.incinerator.out, s: WASTE.smoke })));
+    b.appendChild(mEl('div', 'man-tip', TR('All\'inizio basta una discarica lontano dalle case. Quando la città cresce sblocca nei <b>Progressi</b> il riciclaggio (guadagni dai rifiuti) e l\'inceneritore (corrente): così le discariche non riempiono la mappa.')));
+  } },
+
+  { id: 'trains', title: 'Treni e tram', icon: 'trainDepot', build(b) {
+    b.appendChild(item('rail'));
+    b.appendChild(mEl('p', null, TR('I <b>binari</b> si trascinano dritti come le strade: sopra l\'acqua e sopra le strade il ponte si fa da solo (binari e strade non si incrociano mai allo stesso livello). Sotto le colline c\'è il <b>tunnel ferroviario</b>.')));
+    b.appendChild(item('railEl'));
+    b.appendChild(item('trainStation'));
+    b.appendChild(mEl('p', null, TR('La <b>stazione</b> vuole il binario davanti, lungo il marciapiede. Chi abita entro {w} tile va col treno a lavorare vicino alle altre stazioni dello stesso treno; a ogni fermata paga il biglietto ({t} a testa).', { w: TRAIN.walk, t: euro(TRAIN.ticket) })));
+    b.appendChild(mEl('p', null, TR('<b>Merci</b>: scegli la stazione come destinazione nel pannello delle attività. I furgoni ce le portano, il treno le carica nei vagoni giusti e le scarica alla stazione dopo; da lì i furgoni le portano alle destinazioni scelte nel pannello della stazione.')));
+    b.appendChild(item('trainDepot'));
+    b.appendChild(mEl('p', null, TR('Dal <b>deposito</b> escono i treni: il portone deve dare su un binario. Appena costruito si apre la finestra per comporre il primo treno: scegli la locomotiva, attacca i vagoni come vuoi (merci e passeggeri insieme, cambiando l\'ordine) e le fermate. Il treno va da una fermata all\'altra e alla fine torna indietro.')));
+    const tab = mEl('table', 'man-table');
+    tab.innerHTML = '<tr><th>' + TR('Locomotiva') + '</th><th>km/h</th><th>' + TR('Vagoni') + '</th><th>' + TR('Costo') + '</th><th>' + TR('Manutenzione') + '</th></tr>' +
+      Object.entries(LOCOS).map(([k, L]) => '<tr><td>' + TR(L.name) + '</td><td>' + L.kmh + '</td><td>' + L.wagons + '</td><td>' + euro(L.cost) + '</td><td>' + TR('{m} al minuto', { m: euro(TRAIN.upkeep[k]) }) + '</td></tr>').join('');
+    b.appendChild(tab);
+    b.appendChild(mEl('div', 'man-tip', TR("L'<b>alta velocità</b> va solo sulla ferrovia elettrificata (anche davanti al deposito e alle stazioni) e tira solo le sue carrozze. Due treni non si passano mai attraverso: su un binario solo, se si incontrano, uno torna alla fermata di prima.")));
+    b.appendChild(item('tram'));
+    b.appendChild(item('tramStop'));
+    b.appendChild(mEl('p', null, TR('Il <b>tram</b> va sulla sua via con i fili, tra le case: metti le fermate accanto alla via e un deposito con il portone sulla via del tram. Chi abita entro {w} tile da una fermata va in tram a lavorare vicino alle altre.', { w: TRAIN.tramWalk })));
   } },
 
   { id: 'logistics', title: 'Magazzini e furgoni', icon: 'warehouse', build(b) {

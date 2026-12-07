@@ -1,6 +1,8 @@
-// Versione del gioco: un numero solo per menu, segnalazioni dei bug e .exe
+// Versione del gioco (richiesta dell'utente del 04/12): un numero solo per menu, segnalazioni dei bug e .exe
+// (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
+// GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.3.1';
+const GAME_VERSION = '0.7.1';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -40,11 +42,14 @@ const PATHS = {
   avenue: { name: 'Viale', net: 'road', cost: 45, speed: 1.4, oneway: true, pair: true, lanes: 2 },
   motorway: { name: 'Autostrada a carreggiate', net: 'road', cost: 70, speed: 2.2, oneway: true, pair: true, lanes: 2, motor: true },
   rail: { name: 'Binari', net: 'rail', cost: 15 },
+  // treni (richiesta dell'utente del 05/12, trains.js): ferrovia con la linea aerea (serve all'alta velocità) e via del tram
+  railEl: { name: 'Ferrovia elettrificata', net: 'rail', cost: 35, wire: true },
+  tram: { name: 'Via del tram', net: 'tram', cost: 25, wire: true },
 };
 // Ponti: si trascinano da una sponda all'altra (dritti, lunghi quanto si vuole).
 // Salgono di un livello per tile dalle teste del ponte; sotto devono restare almeno
 // clear livelli liberi (clearPath se sotto c'è una strada o un binario).
-const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
+const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, railCostPerTile: 55, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
 // Tunnel: dritti, dentro colline e montagne; l'uscita si vede in anteprima prima di costruire
 const TUNNEL = { costPerTile: 80 };
 
@@ -56,6 +61,9 @@ const BUILDINGS = {
   houseMid:  { name: 'Casa media', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa 2x2 con il giardino
   condoPop:  { name: 'Condominio popolare', w: 3, h: 3, cost: 2500, height: 64, group: 'homes', anySide: true },
   condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 130, group: 'homes', anySide: true },
+  // palazzi con l'attività al piano terra (shops.js, richiesta dell'utente del 03/12): l'attività è `look`
+  shopHouse: { name: 'Palazzo con bottega', w: 1, h: 1, cost: 700, height: 48, group: 'homes' },
+  shopCorner: { name: "Palazzo d'angolo", w: 2, h: 2, cost: 1800, height: 62, group: 'homes', anySide: true },
   apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // vecchio condominio 2x2 (solo salvataggi)
   farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 34, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
@@ -95,7 +103,11 @@ const BUILDINGS = {
   sewage:     { name: 'Scarico delle acque sporche', w: 2, h: 2, cost: 800, height: 16, group: 'water', infra: true, coast: true },   // in riva al mare: il tubo scarica dal retro
   // bus (richiesta dell'utente): portano la gente a lavorare da una fermata all'altra
   busStop:    { name: 'Fermata del bus', w: 1, h: 1, cost: 150, height: 14, group: 'bus', infra: true },
-  busDepot:   { name: 'Deposito dei bus', w: 2, h: 2, cost: 2500, height: 22, group: 'bus' },
+  busDepot:   { name: 'Deposito dei bus', w: 3, h: 4, cost: 2500, height: 40, group: 'bus' },
+  // treni (trains.js): stazione lungo un binario, fermata lungo la via del tram, deposito da dove escono i treni
+  trainStation: { name: 'Stazione', w: 4, h: 2, cost: 5000, height: 32, group: 'trains', anySide: true },   // binario davanti (fuori), strada su un lato qualsiasi
+  tramStop:   { name: 'Fermata del tram', w: 1, h: 1, cost: 300, height: 14, group: 'trains', infra: true },
+  trainDepot: { name: 'Deposito dei treni', w: 3, h: 3, cost: 6000, height: 30, group: 'trains' },
   // municipio (uno solo: da qui si regolano le tasse) e stazione di polizia (contro i ladri): city.js
   townHall:   { name: 'Municipio', w: 2, h: 2, cost: 6000, height: 40, group: 'city', unique: true },
   police:     { name: 'Stazione di polizia', w: 2, h: 2, cost: 4000, height: 24, group: 'city' },
@@ -106,11 +118,18 @@ const BUILDINGS = {
   garden:     { name: 'Giardino', w: 1, h: 1, cost: 400, height: 16, group: 'city', infra: true, green: true, anySide: true },
   park:       { name: 'Parco', w: 2, h: 2, cost: 2000, height: 16, group: 'city', infra: true, green: true, anySide: true },
   bigPark:    { name: 'Grande parco', w: 3, h: 3, cost: 6000, height: 20, group: 'city', infra: true, green: true, anySide: true },
+  pitch:      { name: 'Campetto da calcio', w: 3, h: 2, cost: 1500, height: 12, group: 'city', infra: true, green: true, anySide: true },   // campetto di quartiere 3x2 (pitch.js)
   university: { name: 'Università', w: 3, h: 3, cost: 16000, height: 50, group: 'city' },   // 3x3 (richiesta dell'utente): rotUV con ROT_SIZE = 3
   // servizi (richiesta dell'utente del 02/12): vigili del fuoco, ospedale 3x3, cimitero 3x4 (services.js)
-  fireStation: { name: 'Vigili del fuoco', w: 2, h: 2, cost: 4000, height: 40, group: 'city' },
+  fireStation: { name: 'Caserma dei vigili del fuoco', w: 3, h: 3, cost: 7000, height: 58, group: 'city' },   // 3x3 dal 04/12 (le 2x2 di prima: b.small)
+  fireSmall:   { name: 'Presidio dei pompieri', w: 1, h: 1, cost: 1500, height: 36, group: 'city' },
+  clinic:      { name: 'Clinica', w: 1, h: 1, cost: 2500, height: 30, group: 'city' },
   hospital:    { name: 'Ospedale', w: 3, h: 3, cost: 15000, height: 50, group: 'city' },
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
+  // rifiuti (richiesta dell'utente del 04/12): discarica 4x4, inceneritore 2x2 (fa corrente), riciclaggio 3x3 (waste.js)
+  landfill:    { name: 'Discarica', w: 4, h: 4, cost: 3000, height: 30, group: 'city' },
+  incinerator: { name: 'Inceneritore', w: 2, h: 2, cost: 14000, height: 64, group: 'city' },
+  recycling:   { name: 'Centro di riciclaggio', w: 3, h: 3, cost: 9000, height: 24, group: 'city' },
 };
 // Acqua: consumo per abitante e per attività; quanto dà una fonte con tutto il personale; quanto
 // porta via uno scarico. Senza acqua le case si riempiono solo a metà e le attività lavorano più piano.
@@ -291,6 +310,7 @@ function natureOf(b) { return b.kind === 'livestock' ? LIVESTOCK[b.animal] : NAT
 
 // Capienze: input = materie prime in attesa, store = merce pronta (o in deposito)
 const CAPS = {
+  trainStation: { store: 400 },
   farm: { store: 100 },
   warehouse: { store: WAREHOUSE_CAPACITY },
   factory: { input: 100, store: 60 },
@@ -311,6 +331,7 @@ const POWER = {
   coalPlant: { out: 80, fuel: 'coal', burn: 4 },
   solarPlant: { out: 30 },
   windPlant: { out: 16, perLevel: 4, max: 60 },
+  incinerator: { out: 45, waste: true },   // brucia i rifiuti (waste.js): fa corrente solo quando ha qualcosa da bruciare
 };
 // Rete elettrica (una sola per tutta la mappa): consumo = abitanti + attività; le case pagano la
 // bolletta, le attività con la corrente lavorano più in fretta (boost)
@@ -325,6 +346,7 @@ const WAREHOUSE_CATS = {
   warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat'],
   goodsWarehouse: ['wood', 'lumber', 'furniture', 'fiber', 'textile', 'clothing', 'energy', 'fuel'],
   port: [...new Set(Object.values(GOODS).map(g => g.cat))],   // porto: magazzino marittimo, tutte le merci
+  trainStation: [...new Set(Object.values(GOODS).map(g => g.cat))],   // stazione: la merce va col treno alla stazione dopo (trains.js)
 };
 // Dove può mandare la merce ogni attività (se ne possono scegliere più di una:
 // ogni merce va alla prima destinazione che la accetta)
@@ -355,6 +377,9 @@ const DEST_KINDS = {
 // porti o (in furgone) a magazzini, fabbriche e negozi
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('port')) list.push('port');
 DEST_KINDS.port = [...new Set(['port', ...DEST_KINDS.warehouse, ...DEST_KINDS.goodsWarehouse, 'refinery', 'coalPlant', 'gasStation'])];
+// la stazione dei treni come il porto: tutti le possono mandare la merce (parte col treno), e lei manda quella arrivata col treno
+for (const list of Object.values(DEST_KINDS)) if (!list.includes('trainStation')) list.push('trainStation');
+DEST_KINDS.trainStation = DEST_KINDS.port.filter(k => k !== 'trainStation');
 
 // ---------- Supermercato e tasse ----------
 // Negozi: ogni "tick" secondi una parte (buyRate) degli abitanti entro "radius" compra qualcosa
@@ -390,8 +415,10 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 4, hospital: 10, cemetery: 2,
-  school: 3, highSchool: 5, university: 8 };
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4,
+  school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
+// posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
+function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
 const JOB_RADIUS = 12;
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }
@@ -412,7 +439,7 @@ const COSTS = {
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')
-const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments'];
+const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments', 'shopHouse', 'shopCorner'];
 function isHome(b) { return !!b && HOME_KINDS.includes(b.kind); }
 // quanti aspetti ha ogni tipo di casa (b.look, scelto prima di costruire come i parchi)
-const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2 };
+const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2, shopHouse: 5, shopCorner: 5 };   // palazzi con bottega: il look è l'attività

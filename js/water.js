@@ -13,7 +13,7 @@ function groundwaterAt(x, y) {
   const v = fbm(x / 14, y / 14, (game.seed || 0) * 5 + 77);
   return Math.max(0, Math.min(1, (v - 0.5) / 0.15));
 }
-function pipePath(t) { return !!t.path && t.path !== 'rail'; }
+function pipePath(t) { return !!t.path && netOf(t.path) === 'road'; }
 function hasPipe(t) { return pipePath(t) || !!t.pipe; }   // strada (tubo sotto) o tubo messo a mano
 function isWaterUser(b) { const d = BUILDINGS[b.kind]; return !d.infra && !d.water && !POWER[b.kind] && b.kind !== 'waterWell' && b.kind !== 'waterPlant'; }
 function waterDemand(b) { return isHome(b) ? (b.residents || 0) * WATER.perResident : WATER.perBusiness; }

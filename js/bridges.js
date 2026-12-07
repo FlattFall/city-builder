@@ -17,6 +17,8 @@ function bridgeAt(x, y) {
 }
 function isTunnel(b) { return b && b.kind === 'tunnel'; }
 function isBridgeTool(tool) { return tool === 'bridge' || tool === 'hwBridge'; }
+function isTunnelTool(tool) { return tool === 'tunnel' || tool === 'railTunnel'; }
+function tunnelPath(tool) { return tool === 'railTunnel' ? 'rail' : 'road'; }
 function bridgePath(b) { return (b && b.path) || 'road'; }
 // sopra il tile c'è un ponte vero (non un tunnel sotto terra)
 function bridgeOver(t) { const b = t.bridge && game.bridges.get(t.bridge.id); return b && !isTunnel(b) ? b : null; }
@@ -64,16 +66,18 @@ function deckCorners(b, i) {
 }
 
 // Livelli liberi che servono sotto un ponte per un edificio (le case basse ci stanno)
+// costo di un tile di ponte secondo quello che ci passa sopra
+function bridgeTileCost(path) { return path === 'highway' || path === 'motorway' || path === 'avenue' ? BRIDGE.hwCostPerTile : PATHS[path] && PATHS[path].net !== 'road' ? BRIDGE.railCostPerTile : BRIDGE.costPerTile; }
 function buildingClear(kind) { return Math.ceil((BUILDINGS[kind].height + 3) / STEP); }
 
 // Problemi di una testa (null se va bene). d = direzione verso il ponte/tunnel.
 // Restituisce anche la quota del bordo verso il ponte (deve essere in piano).
-function headInfo(p, d) {
+function headInfo(p, d, net = 'road') {
   const t = game.map[p.y][p.x];
   if (t.building) return { msg: TR("Sulla testa c'è un edificio") };
   if (t.bridge) return { msg: TR("La testa è sopra un altro ponte o tunnel") };
   if (!isBuildable(t)) return { msg: TR("Le teste vanno sulla terraferma, non nell'acqua") };
-  if (t.path && netOf(t.path) !== 'road') return { msg: TR('Le teste vanno su una strada, non sui binari') };
+  if (t.path && netOf(t.path) !== net) return { msg: net === 'road' ? TR('Le teste vanno su una strada, non sui binari') : TR('Le teste vanno sui binari, non su una strada') };
   if (t.rb) return { msg: TR('Le teste non possono stare su una rotonda') };
   const h = cornerHeights(p.x, p.y), [k1, k2] = EDGES[d];
   if (t.path && h[k1] !== h[k2]) return { msg: TR('La strada della testa è inclinata di lato') };
@@ -87,7 +91,7 @@ function linePlan(kind, a, d, n) {
 }
 function planCost(plan, perTile) {
   const heads = [plan.tiles[0], plan.tiles[plan.n]];
-  return (plan.n - 1) * perTile + heads.filter(p => !game.map[p.y][p.x].path).length * PATHS.road.cost;
+  return (plan.n - 1) * perTile + heads.filter(p => !game.map[p.y][p.x].path).length * PATHS[plan.path || 'road'].cost;
 }
 
 // Prova a progettare un ponte da a a b (sulla stessa fila o colonna: si raddrizza da solo).
@@ -101,10 +105,11 @@ function planBridge(a, b, path) {
   const d = DIRS.findIndex(D => D.dx === Math.sign(dx) && D.dy === Math.sign(dy));
   const plan = linePlan('bridge', a, d, n);
   plan.path = path;
+  const net = PATHS[path].net;
   const fail = msg => Object.assign(plan, { msg });
   if (plan.tiles.some(p => !inMap(p.x, p.y))) return fail(TR('Fuori dalla mappa'));
   if (n < 2) return fail(TR('Ponte troppo corto: serve almeno un tile in mezzo'));
-  const A = headInfo(plan.tiles[0], d), B = headInfo(plan.tiles[n], (d + 2) % 4);
+  const A = headInfo(plan.tiles[0], d, net), B = headInfo(plan.tiles[n], (d + 2) % 4, net);
   if (A.msg || B.msg) return fail(A.msg || B.msg);
   for (let i = 1; i < n; i++) {
     const t = game.map[plan.tiles[i].y][plan.tiles[i].x];
@@ -126,17 +131,19 @@ function planBridge(a, b, path) {
     let ok = true;
     for (let i = 1; i < n && ok; i++) if (Math.min(e[i - 1], e[i]) < need[i]) ok = false;
     if (!ok) continue;
-    return Object.assign(plan, { e, ok: true, msg: '', cost: planCost(plan, path === 'highway' ? BRIDGE.hwCostPerTile : BRIDGE.costPerTile) });
+    return Object.assign(plan, { e, ok: true, msg: '', cost: planCost(plan, bridgeTileCost(path)) });
   }
   // dove non ci sta: il primo tile troppo vicino alle teste per salire abbastanza
   return fail(TR('Il ponte non fa in tempo a salire sopra quello che c\'è sotto: allungalo di qualche tile'));
 }
 
 // Tunnel dall'entrata a, verso la collina in direzione d: dritto finché il terreno è più alto
-function planTunnelDir(a, d) {
+function planTunnelDir(a, d, path = 'road') {
   const plan = linePlan('tunnel', a, d, 0);
+  plan.path = path;
+  const net = PATHS[path].net;
   const fail = msg => Object.assign(plan, { msg });
-  const A = headInfo(a, d);
+  const A = headInfo(a, d, net);
   if (A.msg) return fail(A.msg);
   const eA = A.e;
   let i = 1;
@@ -147,9 +154,9 @@ function planTunnelDir(a, d) {
     if (t.bridge) { Object.assign(plan, linePlan('tunnel', a, d, i)); return fail(TR("C'è già un ponte o un tunnel in mezzo")); }
     if (t.elev <= eA) break;      // qui il terreno torna giù: è l'uscita
   }
-  Object.assign(plan, linePlan('tunnel', a, d, i), { d });
+  Object.assign(plan, linePlan('tunnel', a, d, i), { d, path });
   if (i < 2) return fail(TR('Qui davanti non c\'è una collina'));
-  const out = plan.tiles[i], B = headInfo(out, (d + 2) % 4);
+  const out = plan.tiles[i], B = headInfo(out, (d + 2) % 4, net);
   if (B.msg) return fail(TR("All'uscita: {m}", { m: B.msg.charAt(0).toLowerCase() + B.msg.slice(1) }));
   const eB = B.e;
   if (eA - eB > i - 1) return fail(TR("Dall'altra parte il terreno è troppo più basso"));
@@ -159,12 +166,12 @@ function planTunnelDir(a, d) {
 }
 
 // Tunnel a partire dal tile a: prova le direzioni dove c'è una collina (prima quella scelta con R)
-function planTunnel(a, prefer) {
+function planTunnel(a, prefer, path = 'road') {
   let firstFail = null;
   for (let k = 0; k < 4; k++) {
     const d = (prefer + k) % 4, nx = a.x + DIRS[d].dx, ny = a.y + DIRS[d].dy;
     if (!inMap(nx, ny) || game.map[ny][nx].elev <= game.map[a.y][a.x].elev) continue;
-    const p = planTunnelDir(a, d);
+    const p = planTunnelDir(a, d, path);
     if (p.ok) return p;
     firstFail = firstFail || p;
   }
@@ -179,10 +186,12 @@ function buildBridge(plan, opts) {
   const b = { id: game.nextBridgeId++, kind: plan.kind || 'bridge', x0: plan.x0, y0: plan.y0, d: plan.d, n: plan.n, e: plan.e.slice() };
   if (opts.main) b.main = true;
   if (opts.main) b.path = opts.path || MAIN_PATH; else if (plan.path && plan.path !== 'road') b.path = plan.path;
+  // binari: se una testa è già elettrificata (o è la via del tram) il ponte è uguale
+  if (b.path && PATHS[b.path].net !== 'road') for (const i of [0, b.n]) { const p = plan.tiles[i], q = game.map[p.y][p.x].path; if (q && PATHS[q].net === PATHS[b.path].net && PATHS[q].wire) b.path = q; }
   for (const i of [0, b.n]) {   // le teste diventano strada se non lo sono già
     const p = plan.tiles[i], t = game.map[p.y][p.x];
     if (t.field) { t.field = false; t.farm = null; game.fields--; }
-    if (!t.path) { if (t.type === T.FOREST) t.type = T.GRASS; setPath(p.x, p.y, b.path || 'road'); game.roads++; if (opts.main) t.main = true; }
+    if (!t.path) { if (t.type === T.FOREST) t.type = T.GRASS; setPath(p.x, p.y, b.path || 'road'); if (PATHS[b.path || 'road'].net === 'road') game.roads++; else game.rails++; if (opts.main) t.main = true; }
   }
   for (let i = 1; i < b.n; i++) {
     const p = plan.tiles[i], t = game.map[p.y][p.x];

@@ -88,7 +88,7 @@ function activeInputs(b) {
 function freeFor(b, g) {
   const caps = CAPS[b.kind];
   if (!caps) return 0;
-  if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store);
+  if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store) - sumOf(b.outbox);
   if (isProcessor(b)) {
     if (!usesInput(b, g)) return 0;
     const share = Math.floor(caps.input / activeInputs(b).length);
@@ -112,6 +112,7 @@ function roomFor(b, g) {
 }
 
 function receive(b, g, q) {
+  if (b.kind === 'trainStation') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno (trains.js)
   if (isProcessor(b) || POWER[b.kind]) addTo(b.input, g, q);
   else addTo(b.store, g, q);
 }
@@ -377,7 +378,7 @@ function oilUnder(kind, ax, ay) {
 
 // Personale: chi non prende lavoratori dalle case (la piattaforma) lavora sempre a pieno.
 // Con la corrente della rete elettrica si lavora più in fretta.
-function staffOf(b) { return b.fire ? 0 : JOBS[b.kind] ? (b.workers || 0) / JOBS[b.kind] : 1; }   // in fiamme non lavora
+function staffOf(b) { return b.fire ? 0 : jobsOf(b) ? (b.workers || 0) / jobsOf(b) : 1; }   // in fiamme non lavora
 function canUpgrade(b) { return b.kind === 'farm' || !!natureOf(b) || isProcessor(b); }
 function upBoost(b) { return UPGRADE.speed[Math.min(UPGRADE.max, (b && b.level) || 0)]; }
 function upgradeCost(b) { const l = b.level || 0; return l >= UPGRADE.max ? 0 : Math.round(BUILDINGS[b.kind].cost * UPGRADE.cost[l] / 10) * 10; }
@@ -450,7 +451,7 @@ function updateProducer(b, dt) {
 // Supermercato: gli abitanti delle case vicine comprano; le tasse vanno al giocatore
 function updateShop(b, dt) {
   const S = SHOPS[b.kind];
-  const staff = (b.workers || 0) / JOBS[b.kind] * waterFactor(b) * busBoost(b);
+  const staff = (b.workers || 0) / jobsOf(b) * waterFactor(b) * busBoost(b);
   pullGoods(b);
   if (!staff) return;
   b.work += dt * staff / S.tick;
@@ -485,7 +486,8 @@ function updatePower(b, dt) {
   const P = POWER[b.kind], staff = staffOf(b);
   let out = 0;
   if (staff > 0) {
-    if (P.fuel) {
+    if (P.waste) out = b.wasteBurn ? P.out * Math.min(1, staff) : 0;
+    else if (P.fuel) {
       b.burnLeft = (b.burnLeft || 0) - dt * staff;
       if (b.burnLeft <= 0 && (b.input[P.fuel] || 0) >= 1) { addTo(b.input, P.fuel, -1); noteUsed(P.fuel, 1); b.burnLeft += P.burn; }
       b.burnLeft = Math.max(b.burnLeft, 0);
@@ -520,7 +522,7 @@ function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari
 }
 // strade con i cavi sotto: asfalto, senso unico, autostrada. Le strade di terra e i binari no (richiesta
 // dell'utente): chi sta solo su una strada di terra va collegato con i pali della luce
-function cablePath(t) { return !!t.path && t.path !== 'rail' && t.path !== 'dirt';
+function cablePath(t) { return !!t.path && netOf(t.path) === 'road' && t.path !== 'dirt';
 }
 // albero più corto tra punti vicini (per i fili): [[a, b], ...] e unione nel union-find
 function wireTree(list, range, unite) {
@@ -701,11 +703,12 @@ function economyUpdate(dt) {
       updateProducer(b, dt);
       const C = COUNTER[b.kind];   // panificio: vende anche al banco
       if (C && b.workers) {
-        b.counterWork = (b.counterWork || 0) + dt * Math.min(1, b.workers / JOBS[b.kind]) / C.tick;
+        b.counterWork = (b.counterWork || 0) + dt * Math.min(1, b.workers / jobsOf(b)) / C.tick;
         if (b.counterWork >= 1) { b.counterWork -= 1; sellToCustomers(b, C, g => GOODS[g].cat === C.cat); b.empty = false; }
       }
     }
     else if (SHOPS[b.kind]) updateShop(b, dt);
+    else if (isShopHome(b)) updateShopHome(b, dt);   // bar, pizzeria... sotto il palazzo (shops.js)
     else if (POWER[b.kind]) gen += updatePower(b, dt);
     else if (isWarehouse(b)) {
       b.full = sumOf(b.store) >= CAPS[b.kind].store;
@@ -733,15 +736,19 @@ function buildingStatus(b) {
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
   // casa senza strada accanto o non raggiungibile dalla strada principale
-  if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null);
+  if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || trashStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
   if (b.kind === 'sewage') return waterStatus(b);
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
+  if (b.kind === 'tramStop' || b.kind === 'trainStation' || b.kind === 'trainDepot') return trainBldStatus(b);   // trains.js
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
   if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
-  const need = JOBS[b.kind];
+  if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)
+  const need = jobsOf(b);
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';
   if (!accessTiles(b).length) return 'noRoad';
+  if (isWasteSite(b)) return wasteSiteStatus(b) || powerStatus(b);
+  if (trashStatus(b)) return 'trash';
   if (b.full) return 'full';
   if (b.noInput) return 'noInput';
   if (b.empty) return 'empty';

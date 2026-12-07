@@ -2,8 +2,8 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'condoPop', 'condoLux', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
-  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'fireStation', 'school', 'garden', 'park'];   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
+const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
 const UNLOCKS = [
@@ -12,12 +12,19 @@ const UNLOCKS = [
   { id: 'avenue', sector: 'Strade', tools: ['avenue'], cost: 2500, desc: 'Viale a 2 corsie per senso: il doppio delle auto, semafori agli incroci tra viali.' },
   { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
   { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000 },
-  { id: 'rail', sector: 'Strade', tools: ['rail'], cost: 5000 },
+  // treni (trains.js, richiesta dell'utente del 05/12)
+  { id: 'rail', sector: 'Treni', tools: ['rail', 'trainStation', 'trainDepot'], cost: 5000, desc: 'Binari, stazioni e deposito: treni a vapore e diesel per le merci e la gente.' },
+  { id: 'railEl', sector: 'Treni', tools: ['railEl'], cost: 8000, needs: ['rail'], desc: "Ferrovia elettrificata con la linea aerea: serve all'alta velocità (300 km/h)." },
+  { id: 'railTunnel', sector: 'Treni', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
+  { id: 'tram', sector: 'Treni', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
   { id: 'bus', sector: 'Strade', tools: ['busStop', 'busDepot'], cost: 3000, desc: 'Fermate e deposito dei bus: la gente va a lavorare anche lontano da casa.' },
   { id: 'highSchool', sector: 'Istruzione', tools: ['highSchool'], cost: 6000, desc: 'Scuola superiore: le case vicine sono più felici.' },
   { id: 'university', sector: 'Istruzione', tools: ['university'], cost: 15000, needs: ['highSchool'], desc: 'Università: la usa tutta la città entro 24 tile e chi arriva con il bus.' },
+  { id: 'fireBig', sector: 'Servizi', tools: ['fireStation'], cost: 5000, desc: 'Caserma dei vigili del fuoco 3x3: fino a 3 camion insieme, protegge fino a 22 tile.' },
   { id: 'hospital', sector: 'Servizi', tools: ['hospital'], cost: 10000, desc: 'Ospedale 3x3: le ambulanze vanno a prendere chi sta male entro 26 tile.' },
   { id: 'cemetery', sector: 'Servizi', tools: ['cemetery'], cost: 3000, desc: 'Cimitero 3x4: il carro funebre ci porta chi muore. Serve alle città grandi.' },
+  { id: 'recycling', sector: 'Rifiuti', tools: ['recycling'], cost: 6000, desc: 'Centro di riciclaggio 3x3: divide i rifiuti in carta, plastica, vetro e metallo e li vende. Non si riempie mai.' },
+  { id: 'incinerator', sector: 'Rifiuti', tools: ['incinerator'], cost: 8000, desc: 'Inceneritore 2x2: brucia i rifiuti e fa corrente. Non si riempie mai.' },
   { id: 'bigPark', sector: 'Parchi', tools: ['bigPark'], cost: 5000, desc: 'Grande parco 3x3 con il lago e il gazebo: rende felici le case fino a 12 tile.' },
   { id: 'waterPlant', sector: 'Energia', tools: ['waterPlant'], cost: 15000, desc: "Depuratore dell'acqua di mare: tanta acqua per le città grandi." },
   // agroalimentare
@@ -113,9 +120,10 @@ function buyUnlock(id) {
 // Barra strumenti: lucchetto sugli strumenti bloccati
 function refreshLocks() {
   for (const g of TOOL_GROUPS) {
-    const b = document.getElementById('group-' + g.id);
+    const b = document.getElementById(groupBtnId(g));
     if (!b) continue;
-    b.classList.toggle('locked', g.tools.every(toolLocked));
+    const all = g.parent ? sectionsOf(g.parent).flatMap(s => s.tools) : g.tools;   // Industrie: bloccato solo se tutte le sezioni lo sono
+    b.classList.toggle('locked', all.every(toolLocked));
   }
   const sm = document.getElementById('submenu');
   if (sm && !sm.hidden) for (const b of sm.querySelectorAll('.sub')) markLockedSub(b, b.dataset.tool);

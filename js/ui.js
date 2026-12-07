@@ -10,12 +10,20 @@ const TOOL_INFO = {
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
-  rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni (i treni arriveranno più avanti).' },
+  rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
+  railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
+  tram:      { label: 'Via del tram', cost: PATHS.tram.cost, desc: 'Rotaie in mezzo all\'erba con i fili sopra: solo per il tram. Mettila tra le case con le fermate del tram; sopra le strade passa con il ponte.' },
+  railTunnel: { label: 'Tunnel ferroviario (per tile)', cost: TUNNEL.costPerTile, desc: "Come il tunnel della strada, per i binari: clicca ai piedi della collina su un binario (o dove partirà), vedi già dove esce." },
+  trainStation: { label: 'Stazione (4x2)', cost: BUILDINGS.trainStation.cost, desc: 'Il binario passa davanti, lungo il marciapiede. La gente entro ' + TRAIN.walk + ' tile va col treno a lavorare vicino alle altre stazioni dello stesso treno. Merci: i furgoni la portano qui, il treno la porta alla stazione dopo e da lì i furgoni la consegnano alle destinazioni della stazione. 4 lavoratori.' },
+  tramStop:  { label: 'Fermata del tram', cost: BUILDINGS.tramStop.cost, desc: 'Accanto alla via del tram. Chi abita entro ' + TRAIN.tramWalk + ' tile prende il tram per andare a lavorare vicino alle altre fermate.' },
+  trainDepot: { label: 'Deposito dei treni (3x3)', cost: BUILDINGS.trainDepot.cost, desc: 'Da qui escono i treni e i tram: davanti al portone ci vuole il binario (o la via del tram). Appena costruito si apre la finestra per comporre il primo treno; poi cliccalo per cambiarlo o comprarne altri. 4 lavoratori.' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
   house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
   houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
   condoPop:  { label: 'Condominio popolare (3x3)', cost: BUILDINGS.condoPop.cost, desc: 'Palazzo popolare: ci abitano fino a ' + HOME_CAP.condoPop + ' persone. Costa poco, ma porta tanto traffico.' },
   condoLux:  { label: 'Condominio di lusso (3x3)', cost: BUILDINGS.condoLux.cost, desc: 'Ci abitano fino a ' + HOME_CAP.condoLux + ' persone ricche: nei negozi spendono il doppio (più tasse), ma vogliono un parco vicino.' },
+  shopHouse: { label: 'Palazzo con bottega', cost: BUILDINGS.shopHouse.cost, desc: 'Palazzo di città: sopra ci abitano fino a ' + HOME_CAP.shopHouse + ' persone, sotto c\'è un\'attività (bar, pizzeria, panetteria, alimentari o ristorante: V per cambiarla) che dà lavoro, prende gli ingredienti dal supermercato più vicino e rende felici le case intorno.' },
+  shopCorner: { label: "Palazzo d'angolo (2x2)", cost: BUILDINGS.shopCorner.cost, desc: 'Palazzo grande: sopra ci abitano fino a ' + HOME_CAP.shopCorner + ' persone, sotto c\'è un locale più grande (ristorante fino a ' + SHOP_ACTS.restaurant.jobs[1] + ' lavoratori; V per cambiare attività) che prende gli ingredienti dal supermercato più vicino.' },
   apartments: { label: 'Condominio (2x2)', cost: BUILDINGS.apartments.cost, desc: 'Palazzo di sei piani con il cortile: ci abitano fino a ' + CONDO_CAP + ' persone.' },
   farm:      { label: 'Fattoria (2x2)', cost: BUILDINGS.farm.cost, desc: 'Coltiva i campi che scegli intorno (grano, carote, patate, mais, pomodori, cavoli, cotone). Le verdure si vendono anche fresche al supermercato; il cotone va alla fabbrica tessile.' },
   warehouse: { label: 'Magazzino alimenti (2x2)', cost: BUILDINGS.warehouse.cost, desc: 'Conserva cibo e animali: scegli cosa accetta e dove mandarlo (uscita). Fabbriche alimentari e supermercati vengono a prendere qui quello che gli serve.' },
@@ -52,16 +60,22 @@ const TOOL_INFO = {
   busStop: { label: 'Fermata del bus', cost: BUILDINGS.busStop.cost, desc: 'Accanto a una strada. Chi abita entro ' + BUS.walk + ' tile va col bus a lavorare nelle attività vicine a un\'altra fermata dello stesso deposito, anche lontane. Le attività servite lavorano il ' + Math.round(BUS.boost * 100) + '% più in fretta.' },
   townHall: { label: 'Municipio (2x2)', cost: BUILDINGS.townHall.cost, desc: 'Uno per città. Da qui regoli le tasse e vedi quanto è felice la gente. 4 impiegati.' },
   police: { label: 'Stazione di polizia (2x2)', cost: BUILDINGS.police.cost, desc: 'Protegge le case e i negozi entro 16 tile: meno furti, i ladri vengono arrestati e la gente è più felice. 4 agenti.' },
-  fireStation: { label: 'Vigili del fuoco (2x2)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne. Senza pompieri il fuoco continua e passa agli edifici accanto. 4 pompieri.' },
+  fireSmall: { label: 'Presidio dei pompieri (1x1)', cost: BUILDINGS.fireSmall.cost, desc: 'Piccolo e conveniente: un camion che spegne gli incendi entro 12 tile. Senza pompieri il fuoco continua e passa agli edifici accanto. 2 pompieri.' },
+  fireStation: { label: 'Caserma dei vigili del fuoco (3x3)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne: fino a 3 camion insieme. 6 pompieri.' },
+  clinic: { label: 'Clinica (1x1)', cost: BUILDINGS.clinic.cost, desc: 'Piccola e conveniente: un\'ambulanza per chi sta male entro 12 tile. Le case vicine sono più felici. 3 tra medici e infermieri.' },
   hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
+  landfill: { label: 'Discarica (4x4)', cost: BUILDINGS.landfill.cost, desc: 'I camion della spazzatura raccolgono i rifiuti delle case e delle attività entro ' + WASTE_KINDS.landfill.radius + ' tile. Si riempie piano piano: quando è piena la puoi chiudere (diventa una collina verde) o demolire. Le case vicine sentono la puzza. 3 lavoratori.' },
+  recycling: { label: 'Centro di riciclaggio (3x3)', cost: BUILDINGS.recycling.cost, desc: 'I camion portano qui i rifiuti: il ' + Math.round(WASTE.recShare * 100) + '% diventa carta, plastica, vetro e metallo e si vende, gli scarti vanno in discarica o all\'inceneritore. Non si riempie e svuota piano piano le discariche vicine. 6 lavoratori.' },
+  incinerator: { label: 'Inceneritore (2x2)', cost: BUILDINGS.incinerator.cost, desc: 'Brucia i rifiuti raccolti entro ' + WASTE_KINDS.incinerator.radius + ' tile e fa corrente (fino a ' + POWER.incinerator.out + '). Non si riempie mai; il fumo dà un po\' fastidio alle case vicine. 5 lavoratori.' },
   cemetery: { label: 'Cimitero (3x4)', cost: BUILDINGS.cemetery.cost, desc: 'Quando qualcuno muore il carro funebre lo porta qui (' + CEMETERY.cap + ' posti). Una città grande senza cimitero è meno felice. 2 custodi.' },
   school: { label: 'Scuola elementare (2x2)', cost: BUILDINGS.school.cost, desc: 'I bambini delle case entro 10 tile (o vicine a una fermata dello stesso bus) vanno a scuola: famiglie più felici. 80 posti, 3 maestri.' },
   highSchool: { label: 'Scuola superiore (2x2)', cost: BUILDINGS.highSchool.cost, desc: 'I ragazzi delle case entro 14 tile (o con il bus) studiano qui: famiglie più felici. 150 posti, 5 professori.' },
   garden: { label: 'Giardino (1x1)', cost: BUILDINGS.garden.cost, desc: 'Un angolo verde con un albero, le aiuole e una panchina: le case entro 4 tile sono più felici (+4). Niente lavoratori né strada.' },
   park: { label: 'Parco (2x2)', cost: BUILDINGS.park.cost, desc: 'Prato, stagno con le anatre, alberi e panchine: le case entro 8 tile sono più felici (+7). Niente lavoratori né strada.' },
   bigPark: { label: 'Grande parco (3x3)', cost: BUILDINGS.bigPark.cost, desc: 'Lago con l\'isolotto, gazebo, giochi per i bambini e tanti alberi: le case entro 12 tile sono più felici (+10). Niente lavoratori né strada.' },
+  pitch: { label: 'Campetto da calcio (3x2)', cost: BUILDINGS.pitch.cost, desc: 'Un campetto di quartiere con le porte piccole e la rete intorno: i ragazzi delle case vicine ci giocano. Le case entro ' + SPORT.pitch.radius + ' tile sono più felici (+' + SPORT.pitch.happy + ', si somma al parco). Niente lavoratori né strada.' },
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
-  busDepot: { label: 'Deposito dei bus (2x2)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
+  busDepot: { label: 'Deposito dei bus (3x4)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
   demolish:  { label: 'Demolisci', desc: 'Toglie edifici, strade, ponti, tunnel, campi e alberi. Trascinando toglie solo cose dello stesso tipo del primo clic. Un edificio demolito ti ridà il 75% del costo.' },
   raise:     { label: 'Alza terreno', cost: COSTS.terrain, desc: 'Alza il terreno di un livello (solo dove non ci sono strade o edifici).' },
   lower:     { label: 'Abbassa terreno', cost: COSTS.terrain, desc: "Abbassa il terreno di un livello; a quota 0 diventa acqua." },
@@ -71,18 +85,30 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt', 'rail'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
-  // case: tre scelte (piccola, media, condominio); l'aspetto si cambia con V (`cycleLook`), il condominio passa anche da popolare a lusso
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'townHall', 'police', 'fireStation', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'busStop', 'busDepot'] },
-  { key: '4', id: 'water',    label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },   // gruppo a parte (richiesta dell'utente del 30/11)
-  { key: '5', id: 'industry', label: 'Agroalimentare', tools: ['farm', 'livestock',
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
+  // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
+  // 04/12: anche acqua ed energia come schede dello stesso pulsante)
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
+  // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
+  { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
-  { key: '6', id: 'wood',     label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
-  { key: '7', id: 'textile',  label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
-  { key: '8', id: 'oil',      label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
-  { key: '9', id: 'energy',   label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
+  { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
+  { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
+  { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
+  { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
+  // treni e tram (trains.js, richiesta dell'utente del 05/12)
+  { key: '6', id: 'trains',   label: 'Treni',     tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot', 'tram', 'tramStop'] },
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
+// pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
+const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' } };
+const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
+// pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
+const groupBtnId = g => 'group-' + (g.parent || g.id);
 // strumenti che non sono nella barra ma stanno al posto di un altro (il condominio di lusso è un aspetto del Condominio)
 const TOOL_ALIAS = { condoLux: 'condoPop' };
 const groupChoice = {};   // gruppo -> ultimo strumento scelto
@@ -286,11 +312,11 @@ function tileIcon(drawTop, scale) {
   });
 }
 
-function bigIcon(drawBuilding, ground, n = 2) {   // n = lato in tile (3 per l'università)
+function bigIcon(drawBuilding, ground, n = 2, m = n) {   // n = lato in tile (3 per l'università), m = l'altro lato (rettangolari)
   return makeIcon(c => {
     const s = 0.85 * 2 / n;
     c.setTransform(s, 0, 0, s, 32, 46 - n * TH * s);
-    for (let u = 0; u < n; u++) for (let v = 0; v < n; v++) {
+    for (let u = 0; u < n; u++) for (let v = 0; v < m; v++) {
       const P = (a, b) => iso(0, 0, u + a, v + b, 0);
       poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], ground);
     }
@@ -335,13 +361,14 @@ function buildIcons() {
     diamond(c, P, COLORS[T.WATER][0]);
     drawBridgeSpan(c, 0, 0, { d: 1, e: [0.6, 0.6], path: 'highway' }, 1);
   });
-  // tunnel: collina rocciosa nella metà dietro, bocca ad arco sul fianco davanti, strada che ci entra
-  ICONS.tunnel = tileIcon((c, P) => {
+  // tunnel: collina rocciosa nella metà dietro, bocca ad arco sul fianco davanti, strada (o binario) che ci entra
+  const tunnelIcon = rail => tileIcon((c, P) => {
     diamond(c, P, COLORS[T.GRASS][0]);
     const V = 0.5, H = 15;                                   // fianco della collina (v = V), alta H pixel
     const R = (u, v) => iso(0, 0, u, v, 0);
-    poly(c, [R(0.3, V), R(0.7, V), R(0.7, 1), R(0.3, 1)], ROAD_COLOR);           // strada davanti alla bocca
-    line(c, R(0.5, V + 0.08), R(0.5, 0.95), LANE_COLOR);
+    poly(c, [R(0.3, V), R(0.7, V), R(0.7, 1), R(0.3, 1)], rail ? BALLAST : ROAD_COLOR);           // strada davanti alla bocca
+    if (rail) { for (const v of [0.6, 0.75, 0.9]) line(c, R(0.34, v), R(0.66, v), SLEEPER); for (const u of [0.42, 0.58]) line(c, R(u, V), R(u, 1), STEEL); }
+    else line(c, R(0.5, V + 0.08), R(0.5, 0.95), LANE_COLOR);
     box(c, 0, 0, 0, 0, 0, 1, V, H, { l: COLORS[T.ROCK][1], r: COLORS[T.ROCK][2], t: COLORS[T.GRASS][0] });
     const at = (u, z) => iso(0, 0, u, V, z / STEP);           // punto sul fianco: u lungo il fianco, z in pixel
     const arch = (u0, u1, zs, zt) => {
@@ -357,12 +384,26 @@ function buildIcons() {
       c.fillStyle = '#3f8f3a'; c.beginPath(); c.arc(x, y - 1.5, 2.2, 0, Math.PI * 2); c.fill();
     }
   });
+  ICONS.tunnel = tunnelIcon(false);
+  ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
+  ICONS.railEl = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); drawWires(c, P, straight, 0, 0, true); }, 1.1);
+  ICONS.tram = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawTramTile(c, P, straight, 0, 0, true); }, 1.1);
+  ICONS.tramStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawTramStop(c, 0, 0, 0, 0); }, 1.1);
+  ICONS.trainStation = makeIcon(c => {   // 4x2: stazione con il binario davanti
+    const s = 0.52; c.setTransform(s, 0, 0, s, 32 + 6, 50 - 3 * TH * s);
+    for (let u = 0; u < 4; u++) for (let v = 0; v < 3; v++) { const P = (a, b) => iso(0, 0, u + a, v + b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], v < 2 ? '#b9b2a2' : COLORS[T.GRASS][0]); }
+    for (let u = 0; u < 4; u++) drawRail(c, (a, b) => iso(0, 0, u + a, 2 + b, 0), straight);
+    drawTrainStation(c, 0, 0, 0, 0);
+  });
+  ICONS.trainDepot = bigIcon(c => drawTrainDepot(c, 0, 0, 0, 0, ['steam']), '#9a9488', 3);
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#6fbd57');
   ICONS.houseMid = bigIcon(c => drawMidHouse(c, 0, 0, 0, 0, 0), '#72c05c');
+  ICONS.shopHouse = makeIcon(c => { c.setTransform(0.82, 0, 0, 0.82, 32, 46 - 16 * 0.82); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#cfc8ba'); drawShopHouse(c, 0, 0, 0, 0, 0, 0); });
+  ICONS.shopCorner = bigIcon(c => drawShopCorner(c, 0, 0, 0, 0, 4), '#cfc8ba');
   ICONS.condoPop = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoPop', 0), '#7fb85a', 3);
   ICONS.condoLux = bigIcon(c => drawCondo3(c, 0, 0, 0, 0, 'condoLux', 0), '#e2ded5', 3);
   ICONS.farm = bigIcon(c => drawFarm(c, 0, 0, 0, 0), GROUND.farm);
@@ -391,16 +432,23 @@ function buildIcons() {
   ICONS.pipe = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); const m = P(0.5, 0.5); c.strokeStyle = '#4faaff'; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 0.5)); c.lineTo(...P(1, 0.5)); c.stroke(); c.fillStyle = '#4faaff'; c.beginPath(); c.arc(m[0], m[1], 2.5, 0, Math.PI * 2); c.fill(); });
   ICONS.busStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBusStop(c, 0, 0, 0, 0); }, 1.1);
   ICONS.waterPlant = bigIcon(c => drawWaterPlant(c, 0, 0, 0, 0), '#9a9a92');
-  ICONS.busDepot = bigIcon(c => drawBusDepot(c, 0, 0, 0, 0), '#9a9a92');
+  ICONS.busDepot = bigIcon(c => drawBusDepotBig(c, 0, 0, 0, 0), '#62666d', 4);
   ICONS.townHall = bigIcon(c => drawTownHall(c, 0, 0, 0, 0), '#b8b4a8');
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');
-  ICONS.fireStation = bigIcon(c => drawFireStation(c, 0, 0, 0, 0), '#8d8f94');
+  ICONS.fireStation = bigIcon(c => drawFireStationBig(c, 0, 0, 0, 0), '#8d8f94', 3);
+  const icon1 = (fn, g) => makeIcon(c => { c.setTransform(1.1, 0, 0, 1.1, 32, 46 - 16 * 1.1); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], g); fn(c); });
+  ICONS.fireSmall = icon1(c => drawFireSmall(c, 0, 0, 0, 0), '#8d8f94');
+  ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#69b058');
   ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
   ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
+  ICONS.landfill = bigIcon(c => drawLandfill(c, 0, 0, 0, 0, 0.6), '#5fae4c', 4);
+  ICONS.incinerator = bigIcon(c => drawIncinerator(c, 0, 0, 0, 0), '#5fae4c');
+  ICONS.recycling = bigIcon(c => drawRecycling(c, 0, 0, 0, 0), '#5fae4c', 3);
   ICONS.school = bigIcon(c => drawSchool(c, 0, 0, 0, 0), '#e0b84a');
   ICONS.highSchool = bigIcon(c => drawHighSchool(c, 0, 0, 0, 0), '#8fa3b8');
   ICONS.garden = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawGarden(c, 0, 0, 0, 0); }, 1.1);
   ICONS.park = bigIcon(c => drawPark(c, 0, 0, 0, 0), '#5aa845');
+  ICONS.pitch = bigIcon(c => drawPitch(c, 0, 0, 0, 0, 0, 6), '#5aa845', 3, 2);
   ICONS.bigPark = bigIcon(c => drawBigPark(c, 0, 0, 0, 0), '#5aa845', 3);
   ICONS.university = bigIcon(c => drawUniversity(c, 0, 0, 0, 0), '#6bb35a', 3);
   ICONS.substation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawSubstation(c, 0, 0, 0, 0); }, 1.3);
@@ -485,24 +533,31 @@ function onSpritesLoaded(name) {
 function buildToolbar() {
   buildIcons();
   const bar = document.getElementById('toolbar');
+  const made = new Set();
   for (const g of TOOL_GROUPS) {
     groupChoice[g.id] = g.tools[0];
+    const P = g.parent && TOOL_PARENTS[g.parent];
+    if (P && made.has(g.parent)) continue;
+    const label = P ? P.label : g.label, key = P ? P.key : g.key, many = P || g.tools.length > 1;
     const b = document.createElement('button');
     b.className = 'tool';
-    b.id = 'group-' + g.id;
-    b.title = g.tools.map(toolLabel).join('\n');
-    b.innerHTML = '<span class="num">' + g.key + '</span><img alt=""><span class="lbl' + (g.label.length > 10 ? ' long' : '') + '">' + g.label + '</span>' +
-      (g.tools.length > 1 ? '<span class="more">▲</span>' : '');
+    b.id = P ? 'group-' + g.parent : 'group-' + g.id;
+    b.title = P ? sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
+    b.innerHTML = '<span class="num">' + key + '</span><img alt=""><span class="lbl' + (label.length > 10 ? ' long' : '') + '">' + label + '</span>' +
+      (many ? '<span class="more">▲</span>' : '');
     b.querySelector('img').src = ICONS[g.tools[0]];
     b.addEventListener('click', () => {
       b.blur();
+      const gg = P ? TOOL_GROUPS.find(s => s.id === P.section) : g;   // per le industrie: l'ultima sezione aperta
       const open = document.getElementById('submenu').dataset.group;
-      const id = firstFree(g, groupChoice[g.id]);
-      if (id) setTool(id);
-      if (!id && g.tools.length === 1) { openProgress(unlockFor(g.tools[0]).id); return; }
-      if (g.tools.length > 1 && open !== g.id) openSubmenu(g); else closeSubmenu();
+      const id = firstFree(gg, groupChoice[gg.id]);
+      if (id) setTool(id, gg.id);
+      if (!id && gg.tools.length === 1) { openProgress(unlockFor(gg.tools[0]).id); return; }
+      const isOpen = P ? sectionsOf(g.parent).some(s => s.id === open) : open === g.id;
+      if (many && !isOpen) openSubmenu(gg); else closeSubmenu();
     });
     bar.appendChild(b);
+    if (P) made.add(g.parent);
   }
   setTool('hand');
 }
@@ -511,6 +566,22 @@ function openSubmenu(g) {
   const sm = document.getElementById('submenu');
   sm.textContent = '';
   sm.dataset.group = g.id;
+  if (g.parent) {   // schede delle sezioni (Agroalimentare, Legno, Tessile, Petrolio)
+    TOOL_PARENTS[g.parent].section = g.id;
+    const tabs = document.createElement('div');
+    tabs.className = 'subtabs';
+    for (const s of sectionsOf(g.parent)) {
+      const t = document.createElement('button');
+      t.className = 'subtab' + (s.id === g.id ? ' active' : '');
+      t.dataset.section = s.id;
+      const img = document.createElement('img'); img.src = ICONS[s.tools[0]]; img.alt = '';
+      const sp = document.createElement('span'); sp.textContent = s.label;
+      t.append(img, sp);
+      t.addEventListener('click', e => { e.stopPropagation(); openSubmenu(s); });
+      tabs.appendChild(t);
+    }
+    sm.appendChild(tabs);
+  }
   const desc = document.createElement('div');
   desc.id = 'subdesc';
   sm.appendChild(desc);
@@ -536,9 +607,9 @@ function openSubmenu(g) {
   }
   const cur = () => g.tools.includes(TOOL_ALIAS[game.tool] || game.tool) ? game.tool : g.tools[0];
   showToolDesc(cur());
-  sm.addEventListener('mouseleave', () => showToolDesc(cur()));
+  sm.onmouseleave = () => showToolDesc(cur());
   // sopra il pulsante del gruppo
-  const gb = document.getElementById('group-' + g.id).getBoundingClientRect();
+  const gb = document.getElementById(groupBtnId(g)).getBoundingClientRect();
   sm.hidden = false;
   const w = sm.offsetWidth;
   sm.style.left = Math.max(8, Math.min(innerWidth - w - 8, gb.left + gb.width / 2 - w / 2)) + 'px';
@@ -552,16 +623,17 @@ function closeSubmenu() {
 
 // Tasto numerico: sceglie il gruppo; se è già scelto passa allo strumento successivo del gruppo
 function selectGroupByKey(key) {
-  const g = TOOL_GROUPS.find(gr => gr.key === key);
+  const pid = Object.keys(TOOL_PARENTS).find(k => TOOL_PARENTS[k].key === key);
+  const g = pid ? TOOL_GROUPS.find(s => s.id === TOOL_PARENTS[pid].section) : TOOL_GROUPS.find(gr => gr.key === key && !gr.parent);
   if (!g) return false;
   let id = firstFree(g, groupChoice[g.id]);
   const curT = TOOL_ALIAS[game.tool] || game.tool;
-  if (g.tools.includes(curT) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo
+  if (g.tools.includes(curT) && g.tools.length > 1) {   // il prossimo strumento sbloccato del gruppo (per le industrie: della sezione aperta)
     const i = g.tools.indexOf(curT);
     for (let k = 1; k <= g.tools.length; k++) { const t = g.tools[(i + k) % g.tools.length]; if (!toolLocked(t)) { id = t; break; } }
   }
-  if (id) setTool(id);
-  if (g.tools.length > 1) openSubmenu(g); else closeSubmenu();
+  if (id) setTool(id, g.id);
+  if (g.tools.length > 1 || pid) openSubmenu(g); else closeSubmenu();
   return true;
 }
 
@@ -573,21 +645,23 @@ function setTool(id, groupId) {
   game.tool = id;
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
+  if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;
   for (const gr of TOOL_GROUPS) {
-    const b = document.getElementById('group-' + gr.id);
+    if (gr.parent && TOOL_PARENTS[gr.parent].section !== gr.id) continue;   // Industrie: l'icona della sezione aperta
+    const b = document.getElementById(groupBtnId(gr));
     if (!b) continue;
-    b.classList.toggle('active', !!g && gr.id === g.id);
+    b.classList.toggle('active', !!g && (gr.id === g.id || (!!gr.parent && gr.parent === g.parent)));
     b.querySelector('img').src = ICONS[groupChoice[gr.id]];
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
   const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
-  const rotatable = !!BUILDINGS[id] || isDir || id === 'tunnel';
+  const rotatable = !!BUILDINGS[id] || isDir || isTunnelTool(id);
   if (typeof bridgeStart !== 'undefined' && !isBridgeTool(id)) bridgeStart = null;
   game.bridgePlan = null;
   if (isDir) game.pathDir = rotationDir();
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : id === 'tunnel' ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
   const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
@@ -631,6 +705,8 @@ const LOOK_NAMES = {
   houseMid: ['Villetta americana', 'Villa moderna con piscina', 'Villa mediterranea', 'Cottage inglese'],
   condoPop: ['Palazzo popolare', 'Palazzine di mattoni'],
   condoLux: ['Torre di vetro (lusso)', 'Residenza a gradoni (lusso)'],
+  shopHouse: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],   // palazzi con bottega: l'aspetto è l'attività (shops.js)
+  shopCorner: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],
 };
 let lastCondo = 'condoPop';
 const CONDO_CYCLE = [['condoPop', 0], ['condoPop', 1], ['condoLux', 0], ['condoLux', 1]];   // il Condominio: prima i popolari, poi quelli di lusso
@@ -664,7 +740,7 @@ function cycleLook() {
 function rotateTool() {
   game.rotation = (game.rotation + 1) % 4;
   game.pathDir = rotationDir();
-  if (game.tool === 'tunnel' && game.hover) game.bridgePlan = planTunnel(game.hover, rotationDir());
+  if (isTunnelTool(game.tool) && game.hover) game.bridgePlan = planTunnel(game.hover, rotationDir(), tunnelPath(game.tool));
   requestDraw();
 }
 

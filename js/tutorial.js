@@ -22,17 +22,17 @@ const TUT_STEPS = [
     text: 'Case e aziende vogliono la corrente. Lungo la strada principale c\'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.',
     goal: 'Una sottostazione collegata al traliccio', done: () => countKind('substation', b => b.works) >= 1 },
   { title: 'La prima fattoria', icon: 'farm', tool: 'farm',
-    text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
+    text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5, Industrie) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
     goal: 'Una fattoria con almeno un campo', done: () => countKind('farm', b => (b.fields || 0) > 0) >= 1 },
   { title: 'Vendere il raccolto', icon: 'supermarket', tool: 'supermarket',
     text: 'Costruisci un <b>supermercato</b> vicino alle case. Poi apri il pannello della fattoria e scegli il supermercato come <b>destinazione</b>: i furgoni portano la verdura, gli abitanti la comprano e tu incassi le <b>tasse</b>.',
     goal: 'La fattoria manda la merce al supermercato',
     done: () => [...game.buildings.values()].some(f => f.kind === 'farm' && (f.dests || []).some(id => { const s = game.buildings.get(id); return s && s.kind === 'supermarket'; })) },
   { title: 'La gente deve stare bene', icon: 'garden', tool: 'garden', anim: 'happy',
-    text: 'Sopra le case scontente compare una <b>faccina viola</b>: se la gente non sta bene smette di arrivare e poi se ne va. Clicca una casa con la <b>Mano</b>: il pannello dice cosa manca (acqua, corrente, lavoro, negozi, scuola, parco...). Metti un <b>giardino</b> o un <b>parco</b> vicino alle case. In alto vedi la <b>felicità</b> media. Le case le scegli tu nel gruppo Città: <b>piccola</b>, <b>media</b> o <b>condominio</b>.',
+    text: 'Sopra le case scontente compare una <b>faccina viola</b>: se la gente non sta bene smette di arrivare e poi se ne va. Clicca una casa con la <b>Mano</b>: il pannello dice cosa manca (acqua, corrente, lavoro, negozi, scuola, parco...). In <b>Servizi pubblici</b> (tasto 4) trovi parchi, scuole, il <b>presidio dei pompieri</b> e la <b>clinica</b>: metti un <b>giardino</b> o un <b>parco</b> vicino alle case. In alto vedi la <b>felicità</b> media. Le case le scegli tu nel gruppo Città: <b>piccola</b>, <b>media</b>, <b>condominio</b> o <b>palazzo con bottega</b>, con un bar o una pizzeria sotto che dà lavoro e rende felici le case vicine.',
     goal: 'Metti un giardino o un parco vicino alle case', done: () => countKind('garden') + countKind('park') + countKind('bigPark') >= 1 },
   { title: 'E adesso?', icon: 'warehouse', anim: 'end',
-    text: 'Ogni azienda vuole <b>lavoratori</b>: servono case vicine. Le <b>icone</b> sopra gli edifici dicono cosa manca (strada, lavoratori, acqua, corrente). Con i soldi sblocca nuovi settori in <b>Progressi</b>, e nel <b>Manuale</b> trovi spiegato ogni settore.<br><br>La gente va in <b>auto</b> al lavoro, a scuola e a fare la spesa: se le strade si intasano premi <b>T</b> (vista del traffico) e costruisci <b>fermate del bus</b> e <b>viali</b>.<br><br>Buon divertimento!' },
+    text: 'Ogni azienda vuole <b>lavoratori</b>: servono case vicine. Le <b>icone</b> sopra gli edifici dicono cosa manca (strada, lavoratori, acqua, corrente). Con i soldi sblocca nuovi settori in <b>Progressi</b>, e nel <b>Manuale</b> trovi spiegato ogni settore.<br><br>Quando la città cresce arrivano gli <b>incendi</b> e chi sta male: tieni un presidio dei pompieri e una clinica vicino alle case, e più avanti sblocca la <b>caserma</b> e l\'<b>ospedale</b>. E la <b>spazzatura</b>: una discarica lontano dalle case manda i camion a raccoglierla (Servizi pubblici, scheda Rifiuti).<br><br>La gente va in <b>auto</b> al lavoro, a scuola e a fare la spesa: se le strade si intasano premi <b>T</b> (vista del traffico) e costruisci <b>fermate del bus</b> e <b>viali</b>.<br><br>Per le distanze lunghe sblocca i <b>treni</b> (tasto 6): binari, stazioni e un deposito da cui escono i treni che componi tu; in città c\'è il <b>tram</b>.<br><br>Buon divertimento!' },
 ];
 
 let tutStep = 0, tutTimer = null;
@@ -45,7 +45,7 @@ function stopTutAnim() { if (tutStopAnim) tutStopAnim(); tutStopAnim = null; tut
 function tutHighlight(tool) {
   document.querySelectorAll('.tut-pulse').forEach(e => e.classList.remove('tut-pulse'));
   if (!tool || typeof groupOf !== 'function') return;
-  const g = groupOf(tool), gb = g && document.getElementById('group-' + g.id);
+  const g = groupOf(tool), gb = g && document.getElementById(groupBtnId(g));
   if (gb && game.tool !== tool) gb.classList.add('tut-pulse');
   const sb = document.querySelector('#submenu [data-tool="' + tool + '"]');
   if (sb && game.tool !== tool) sb.classList.add('tut-pulse');

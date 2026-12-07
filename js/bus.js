@@ -26,6 +26,7 @@ function buildBusNet() {
   game.bus = { served, near, timer: 5 };
 }
 function busLinked(h, b) {
+  if (typeof trainLinked === 'function' && trainLinked(h, b)) return true;   // anche col treno o col tram (trains.js)
   const N = game.bus && game.bus.near;
   if (!N) return false;
   const a = N.get(h.id), c = N.get(b.id);
@@ -111,7 +112,7 @@ function busHold(v, dt) {
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata
 function busWorkWeight(b) {
   if (!b || isHome(b) || b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) return busHomeWeight(b) * 0.15;
-  if (JOBS[b.kind]) return 4;
+  if (jobsOf(b)) return 4;
   return SHOPS[b.kind] ? 1 : 0;
 }
 function busHomeWeight(b) { return b && isHome(b) && (b.residents || 0) > 0 ? 1 : 0; }
@@ -177,11 +178,11 @@ function drawBusStop(c, x, y, base, r) {
   for (const k of sortParts(blocks)) k.draw();
 }
 // la fermata guarda la strada: rotazione con il lato aperto (+v) verso una strada accanto
-function busStopRotation(x, y, pref) {
+function busStopRotation(x, y, pref, net = 'road') {
   for (const r of [pref, 0, 1, 2, 3]) {
     const f = rotUV(1, 2.6, r).map(k => k / 2);   // punto davanti alla fermata (v = 1.3)
     const nx = x + Math.floor(f[0]), ny = y + Math.floor(f[1]);
-    if (inMap(nx, ny) && game.map[ny][nx].path && game.map[ny][nx].path !== 'rail') return r;
+    if (inMap(nx, ny) && game.map[ny][nx].path && netOf(game.map[ny][nx].path) === net) return r;
   }
   return pref;
 }
@@ -194,5 +195,128 @@ function drawBusDepot(c, ax, ay, base, r) {
       doors: [{ face: '+v', a: 0.25, b: 0.85, z1: 13, color: '#4a4f5a' }, { face: '+v', a: 1.1, b: 1.7, z1: 13, color: '#4a4f5a' },
         { face: '+v', a: 0.1, b: 1.9, z0: 14, z1: 16.5, color: '#e07b39' }] },
     { box: [1.25, 1.4, 1.85, 1.65], h: 7, col: { l: '#ffcc33', r: '#e0a820', t: '#ffe066' } },   // bus parcheggiato
+  ]);
+}
+
+// Deposito dei bus 3x4 (proposta del 02/12, poi "più dettagliato"): rimessa lunga con tre portoni (uno aperto con il
+// muso di un bus dentro), lucernari, sfiati e grondaie; palazzina degli uffici con pensilina dell'entrata e bandiera;
+// piazzale con gli stalli, strisce pedonali e i bus; rifornimento con pompe e cisterna; staccionata, rastrelliera delle
+// bici, cestini, panchina e alberi
+function drawBusDepotBig(c, ax, ay, base, r) { withRotRect(3, 4, () => drawBusDepot34(c, ax, ay, base, r)); }
+function drawBusDepot34(c, ax, ay, base, r) {
+  const hall = { l: '#c9d3dc', r: '#a7b2bd', t: '#8f99a4' };
+  const office = { l: '#efe7d6', r: '#cfc5b0', t: '#9aa1a8' };
+  const steel = { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true };
+  const dark = { l: '#5b616c', r: '#4a4f58', t: '#6e7580', plain: true };
+  const orangeC = { l: '#e07b39', r: '#b85f28', t: '#f39a5e', plain: true };
+  const orange = '#e07b39', glass = '#9fc4e0';
+  const fwd = rotVec(0, 1, r);
+  const seen = face => { const onU = face[1] === 'u', sg = face[0] === '-' ? -1 : 1, n = rotVec(onU ? sg : 0, onU ? 0 : sg, r); return (n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0); };
+  // ---- a terra ----
+  groundRect(c, ax, ay, base, [0.04, 1.6, 2.96, 3.96], r, '#62666d');                  // piazzale d'asfalto
+  groundRect(c, ax, ay, base, [2.02, 1.66, 2.96, 2.98], r, '#b9b4a8');                  // marciapiede degli uffici
+  for (const u of [0.2, 0.68, 1.16, 1.64]) groundLine(c, ax, ay, base, r, [[u, 2.05], [u, 3.15]], '#eeeeee', 0.6);   // stalli
+  groundLine(c, ax, ay, base, r, [[0.2, 3.15], [1.64, 3.15]], '#eeeeee', 0.6);
+  for (const u of [0.44, 0.92, 1.4]) groundLine(c, ax, ay, base, r, [[u - 0.1, 3.08], [u + 0.1, 3.08]], '#f2d23c', 0.9);   // fermaruote
+  groundLine(c, ax, ay, base, r, [[0.1, 1.95], [2.0, 1.95]], '#f2d23c', 0.7);       // linea gialla davanti ai portoni
+  for (let k = 0; k < 5; k++) { const v = 2.2 + k * 0.12; groundRect(c, ax, ay, base, [1.72, v, 2.0, v + 0.06], r, '#e8e8e8'); }   // strisce pedonali
+  groundRect(c, ax, ay, base, [0.04, 3.3, 0.6, 3.96], r, '#69b058');                    // aiuola con gli alberi
+    const bus = (u, v, drv) => ({ box: [u - 0.13, v - 0.42, u + 0.13, v + 0.42], h: 14, draw(b) {
+    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
+    drawVehicle(c, { kind: 'bus', pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+  } });
+  // portoni a rulli (il secondo aperto: dentro è buio e si vede il muso giallo di un bus)
+  const door = (face, a, open) => open ? [{ face, a, b: a + 0.66, z1: 19, color: '#2e3238' }] :
+    [{ face, a, b: a + 0.66, z1: 19, color: '#8a919b' }, ...[4, 8, 12, 16].map(z => ({ face, a: a + 0.02, b: a + 0.64, z0: z, z1: z + 0.6, color: '#737a84' }))];
+  const frame = (face, a) => [{ face, a: a - 0.03, b: a, z1: 20, color: orange }, { face, a: a + 0.66, b: a + 0.69, z1: 20, color: orange }];
+  const P = (u, v, z) => iso(ax, ay, ...rotUV(u, v, r), z);
+  const fu = (u, v, z, w, h, col) => poly(c, [P(u, v, z), P(u + w, v, z), P(u + w, v, z + h), P(u, v, z + h)], col);   // rettangolo sulla faccia +v
+  drawParts2(c, ax, ay, base, r, [
+    // rimessa
+    { box: [0.1, 0.12, 2.9, 1.62], h: 28, col: hall, roof: { rh: 7, back: '#5b616c', roof: '#6e7580', gable: '#a7b2bd' }, doors: [
+      ...door('+v', 0.22), ...door('+v', 1.12, true), ...door('+v', 2.02),
+      ...frame('+v', 0.22), ...frame('+v', 1.12), ...frame('+v', 2.02),
+      { face: '+v', a: 0.1, b: 2.9, z0: 21, z1: 24, color: orange },
+      ...[0.48, 1.38, 2.28].map(a => ({ face: '+v', a, b: a + 0.14, z0: 24.6, z1: 27, color: '#ffffff' })),   // numeri dei portoni
+      ...[0.35, 0.8, 1.25, 1.7, 2.15, 2.6].map(a => ({ face: '-v', a, b: a + 0.22, z0: 15, z1: 21, color: glass })),
+      ...[0.35, 0.8, 1.25, 1.7, 2.15, 2.6].map(a => ({ face: '-v', a, b: a + 0.22, z0: 5, z1: 11, color: glass })),
+      ...[0.3, 0.7, 1.1].map(a => ({ face: '+u', a, b: a + 0.24, z0: 15, z1: 21, color: glass })),
+      ...[0.3, 0.7, 1.1].map(a => ({ face: '-u', a, b: a + 0.24, z0: 15, z1: 21, color: glass })),
+      ...[0.3, 0.7, 1.1].map(a => ({ face: '-u', a, b: a + 0.24, z0: 5, z1: 11, color: glass })),
+      { face: '+u', a: 0.3, b: 0.62, z1: 12, color: '#5b616c' }, { face: '+u', a: 0.8, b: 1.4, z0: 4, z1: 11, color: glass },
+      { face: '+u', a: 0.1, b: 1.62, z0: 24.5, z1: 27, color: orange }, { face: '-u', a: 0.1, b: 1.62, z0: 24.5, z1: 27, color: orange },
+      { face: '-v', a: 0.1, b: 2.9, z0: 24.5, z1: 27, color: orange },
+      ...[0.14, 2.82].map(a => ({ face: '+v', a, b: a + 0.04, z1: 28, color: '#8a919b' })),   // grondaie
+    ], after(bx, top) {
+      if (!DETAIL || !seen('+v')) return;
+      // il bus dentro il portone aperto: muso giallo, parabrezza scuro, fari, numero della linea
+      fu(1.3, 1.62, base + 1 / STEP, 0.3, 12 / STEP, '#ffcc33');
+      fu(1.32, 1.62, base + 6.5 / STEP, 0.26, 4.5 / STEP, '#2b3a4a');
+      fu(1.33, 1.62, base + 11.2 / STEP, 0.24, 1.6 / STEP, '#1a1a1a');
+      c.fillStyle = '#f39a5e'; const l1 = P(1.31, 1.62, base + 2 / STEP), l2 = P(1.56, 1.62, base + 2 / STEP);
+      c.fillRect(l1[0] - 0.6, l1[1] - 2, 1.6, 1.2); c.fillRect(l2[0] - 1, l2[1] - 2, 1.6, 1.2);
+      // lampade sopra i portoni
+      c.fillStyle = '#fff3b0';
+      for (const a of [0.55, 1.45, 2.35]) { const q = P(a, 1.62, base + 20.2 / STEP); c.fillRect(q[0] - 1, q[1] - 0.6, 2, 1); }
+    } },
+    // sfiati e lucernari sul colmo
+    { group: [
+      { box: [0.55, 0.82, 0.71, 0.92], h: 4, z: 34, col: steel },
+      { box: [1.45, 0.82, 1.61, 0.92], h: 4, z: 34, col: steel },
+      { box: [2.35, 0.82, 2.51, 0.92], h: 4, z: 34, col: steel },
+    ] },
+    // cartello sul tetto: giallo con il bus bianco
+    { group: [
+      { box: [1.1, 0.78, 1.16, 0.84], h: 8, z: 35, col: steel }, { box: [1.84, 0.78, 1.9, 0.84], h: 8, z: 35, col: steel },
+      { box: [1.04, 0.78, 1.96, 0.84], h: 9, z: 41, col: { l: '#ffcc33', r: '#e0a820', t: '#ffe066', plain: true }, after(bx, top) {
+        if (!DETAIL || !seen('+v')) return;
+        fu(1.22, 0.84, top - 7.5 / STEP, 0.56, 5.5 / STEP, '#ffffff');
+        fu(1.27, 0.84, top - 5.3 / STEP, 0.46, 2 / STEP, '#5b8fd9');
+        c.fillStyle = '#333'; for (const a of [1.32, 1.68]) { const q = P(a, 0.84, top - 7.5 / STEP); c.beginPath(); c.arc(q[0], q[1], 0.9, 0, Math.PI * 2); c.fill(); }
+      } },
+    ] },
+    // palazzina degli uffici a due piani, con la pensilina dell'entrata e l'insegna
+    { box: [2.1, 1.9, 2.9, 2.9], h: 24, col: office, doors: [
+      { face: '+v', a: 2.2, b: 2.38, z1: 9, color: '#5a3d2b' }, { face: '+v', a: 2.22, b: 2.36, z0: 4.5, z1: 8, color: glass },
+      ...[2.48, 2.68].map(a => ({ face: '+v', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
+      ...[2.2, 2.44, 2.68].map(a => ({ face: '+v', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
+      ...[2.2, 2.44, 2.68].map(a => ({ face: '-v', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
+      ...[2.2, 2.44, 2.68].map(a => ({ face: '-v', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
+      ...[2.05, 2.3, 2.55].map(a => ({ face: '+u', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
+      ...[2.05, 2.3, 2.55].map(a => ({ face: '+u', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
+      ...[2.05, 2.3, 2.55].map(a => ({ face: '-u', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
+      ...[2.05, 2.3, 2.55].map(a => ({ face: '-u', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
+      { face: '+v', a: 2.1, b: 2.9, z0: 21, z1: 23, color: orange }, { face: '+u', a: 1.9, b: 2.9, z0: 21, z1: 23, color: orange },
+      { face: '-u', a: 1.9, b: 2.9, z0: 21, z1: 23, color: orange }, { face: '-v', a: 2.1, b: 2.9, z0: 21, z1: 23, color: orange },
+      { face: '+v', a: 2.1, b: 2.9, z0: 10.5, z1: 11.5, color: '#d8cdb6' }, { face: '+u', a: 1.9, b: 2.9, z0: 10.5, z1: 11.5, color: '#d8cdb6' },   // marcapiano
+    ] },
+    { box: [2.15, 2.9, 2.43, 3.06], h: 1.2, z: 10, col: orangeC },                          // pensilina della porta
+    { box: [2.55, 2.12, 2.75, 2.32], h: 4, z: 24, col: steel },                              // condizionatori sul tetto
+    { box: [2.25, 2.12, 2.4, 2.27], h: 3, z: 24, col: steel },
+    { group: [                                                                                // bandiera
+      { box: [2.84, 2.82, 2.86, 2.84], h: 12, z: 24, col: steel },
+      { box: [2.84, 2.84, 2.86, 3.02], h: 4, z: 31, col: { l: '#3f7ad9', r: '#2f62b8', t: '#5b8fe9', plain: true } },
+    ] },
+    // rifornimento: pensilina con due pompe (con la pistola rossa) e la cisterna del gasolio dietro
+    { group: [
+      ...[[2.18, 3.18], [2.76, 3.18], [2.18, 3.76], [2.76, 3.76]].map(([u, v]) => ({ box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 14, col: steel })),
+      { box: [2.1, 3.1, 2.84, 3.84], h: 2.5, z: 14, col: orangeC },
+      { box: [2.1, 3.1, 2.84, 3.84], h: 0.8, z: 16.5, col: { l: '#ffffff', r: '#e6e6e6', t: '#d9dde2', plain: true } },
+    ] },
+    ...[3.44, 3.66].map(v => ({ group: [
+      { box: [2.38, v - 0.06, 2.5, v + 0.06], h: 7, col: { l: '#e8e8ea', r: '#c4c6ca', t: '#ffffff', plain: true } },
+      { box: [2.5, v - 0.03, 2.53, v + 0.01], h: 2, z: 3, col: { l: '#d94141', r: '#b03030', t: '#e86060', plain: true } },
+    ] })),
+    { box: [2.88, 3.2, 2.96, 3.8], h: 6, cyl: false, col: { l: '#4f8a40', r: '#3f7233', t: '#58974a', plain: true } },   // cisterna verde (in basso, dietro le pompe)
+    // staccionata grigia sul lato sinistro e dietro
+    { box: [0.04, 1.66, 0.07, 3.28], h: 4, col: steel },
+    { box: [0.04, 0.04, 2.96, 0.07], h: 4, col: steel },
+    // rastrelliera delle bici, cestini, panchina dei conducenti
+    { box: [2.92, 1.7, 2.96, 1.86], h: 3, col: dark },
+    { box: [1.76, 1.68, 1.84, 1.76], h: 4, cyl: true, col: { l: '#3f8a4a', r: '#2f6a38', t: '#4fa05a' } },
+    { box: [2.04, 3.0, 2.1, 3.06], h: 4, cyl: true, col: { l: '#3f8a4a', r: '#2f6a38', t: '#4fa05a' } },
+    bench(1.88, 3.12, false),
+    bus(0.44, 2.6), bus(0.92, 2.6), bus(1.4, 2.6),
+    partTree(c, ax, ay, base, 0.22, 3.75, 4), partTree(c, ax, ay, base, 0.3, 3.45, 9),
   ]);
 }

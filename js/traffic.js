@@ -414,9 +414,9 @@ function tripCache(S) {
   S.cacheT = 5;
   const all = [...game.buildings.values()];
   S.cache = {
-    jobs: all.filter(b => JOBS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
+    jobs: all.filter(b => jobsOf(b) && (b.workers || 0) > 0 && accessTiles(b).length),
     shops: all.filter(b => SHOPS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
-    parks: all.filter(b => PARKS[b.kind] && accessTiles(b).length),
+    parks: all.filter(b => (PARKS[b.kind] || SPORT[b.kind]) && accessTiles(b).length),   // anche al campetto
     homes: all.filter(b => isHome(b) && (b.residents || 0) > 0 && accessTiles(b).length),
   };
   return S.cache;

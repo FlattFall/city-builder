@@ -231,6 +231,7 @@ function initMenu() {
       if (typeof manualIsOpen === 'function' && manualIsOpen()) { closeManual(); return; }
       if (progressIsOpen()) { closeProgress(); return; }
       if (statsIsOpen()) { closeStats(); return; }
+      if (typeof depotIsOpen === 'function' && depotIsOpen()) { closeDepot(); return; }
       if (!document.getElementById('submenu').hidden) { closeSubmenu(); return; }
       if (game.fieldMode) { exitFieldMode(); return; }
       if (panelIsOpen()) { closePanel(); return; }
