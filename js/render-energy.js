@@ -104,83 +104,6 @@ const STEEL_PART = { l: '#b8bec6', r: '#8f959d', t: '#d6dbe0' };
 const TANK = { l: '#f2f2ee', r: '#cfd1cc', t: '#e4e6e2' };
 const CRANE = { l: '#e8c23a', r: '#c9a42a', t: '#f2d870' };
 
-// Carbonaia 1x1: cumulo di terra a cupola che fuma, legna accatastata, sacchi di carbone
-function drawCharcoalKiln(c, x, y, base, r) {
-  const P = (u, v, h) => iso(x, y, u, v, base + h / STEP);
-  const pile = { l: '#b07a48', r: '#8a5a32', t: '#c99a62' };
-  drawParts1(c, x, y, base, r, [
-    { box: [0.18, 0.18, 0.62, 0.62], h: 3, col: { l: '#6b5232', r: '#54401f', t: '#5a4630' } },
-    { box: [0.24, 0.24, 0.56, 0.56], h: 3, z: 3, col: { l: '#5a4630', r: '#46361f', t: '#4a3a28' } },
-    { box: [0.3, 0.3, 0.5, 0.5], h: 2.5, z: 6, col: { l: '#4a3a28', r: '#3a2c1c', t: '#2e2418' } },
-    { box: [0.68, 0.16, 0.86, 0.6], h: 4, col: pile },                        // legna accatastata
-    { box: [0.22, 0.7, 0.4, 0.86], h: 3, col: { l: '#3a3a40', r: '#2b2b30', t: '#4a4a52' } },   // sacchi di carbone
-    { box: [0.46, 0.7, 0.62, 0.86], h: 3, col: { l: '#3a3a40', r: '#2b2b30', t: '#4a4a52' } },
-  ]);
-  const top = P(0.4, 0.4, 9);
-  smokePuff(c, top[0], top[1], hash(x, y, 3));
-}
-
-// Centrale a carbone 2x2: capannone delle caldaie, ciminiera a strisce, torre di raffreddamento,
-// mucchio di carbone vicino all'entrata
-function drawCoalPlant(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#6f6f6a');
-  drawParts2(c, ax, ay, base, r, [
-    { box: [0.12, 0.15, 1.05, 1.0], h: 18, col: { l: '#a8a39a', r: '#86827a', t: '#7a766e' },
-      doors: [{ face: '+v', a: 0.35, b: 0.75, z1: 10, color: '#4a4a52' }, { face: '+u', a: 0.3, b: 0.8, z0: 11, z1: 15, color: '#9fd3e8' }] },
-    { box: [0.62, 0.22, 0.86, 0.46], h: 46, cyl: true, col: { l: '#d8d4cc', r: '#b2aea6', t: '#3a3a40', hollow: '#1a1a1e', band: [0.8, 0.92], bandColor: '#d94141' },
-      after(b, top) { const p = P((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, top); smokePuff(c, p[0], p[1], 0.3); } },
-    { box: [1.2, 0.2, 1.85, 0.85], h: 30, cyl: true, col: { l: '#d6d3cb', r: '#aeaba3', t: '#bdbab2', hollow: '#6a6862' },
-      after(b, top) { const p = P((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, top); smokePuff(c, p[0], p[1] - 1, 0.7); } },
-    { box: [1.1, 1.15, 1.8, 1.75], h: 4, col: { l: '#2b2b30', r: '#202024', t: '#3a3a40' },
-      after(b, top) { poly(c, [P(b[0] + 0.1, b[1] + 0.1, top), P(b[2] - 0.1, b[1] + 0.1, top), P((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, top + 0.6)], '#4a4a52'); } },
-    { box: [1.05, 0.95, 1.2, 1.25], h: 10, col: STEEL_PART },   // nastro trasportatore
-  ]);
-}
-
-// Centrale solare 2x2: file di pannelli inclinati e una cabina degli inverter
-function drawSolarPlant(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, base + h / STEP);
-  box(c, ax, ay, base, 0.1, 0.1, 0.42, 0.38, 8, CONCRETE);
-  for (let i = 0; i < 4; i++) {
-    const v0 = 0.5 + i * 0.36, v1 = v0 + 0.24, u0 = i === 0 ? 0.52 : 0.12, u1 = 1.88;
-    const q = [P(u0, v0, 5), P(u1, v0, 5), P(u1, v1, 2), P(u0, v1, 2)];
-    for (const u of [u0 + 0.05, u1 - 0.05]) line(c, P(u, v1 - 0.02, 0), P(u, v1 - 0.02, 2), '#6b7077');   // gambe
-    poly(c, q, '#2f4a85');
-    poly(c, [P(u0, v1, 2), P(u1, v1, 2), P(u1, v1, 1.4), P(u0, v1, 1.4)], '#1f2f55');
-    if (DETAIL) {
-      for (let k = 1; k < 8; k++) { const u = u0 + (u1 - u0) * k / 8; aline(c, P(u, v0, 5), P(u, v1, 2), '#9fc3f0', 0.5); }
-      aline(c, P(u0, (v0 + v1) / 2, 3.5), P(u1, (v0 + v1) / 2, 3.5), '#9fc3f0', 0.5);
-      aline(c, P(u0 + 0.1, v0 + 0.03, 4.9), P(u0 + 0.5, v0 + 0.03, 4.9), '#ffffff', 0.6);   // riflesso
-    }
-  }
-}
-
-// Centrale eolica 2x2: due torri bianche con la navicella e le pale che girano
-function drawWindPlant(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, base + h / STEP);
-  const spots = [[0.6, 0.6], [1.42, 1.42]];
-  if (r & 1) spots.reverse();
-  spots.sort((a, b) => a[0] + a[1] - b[0] - b[1]);
-  for (const [u, v] of spots) {
-    box(c, ax, ay, base, u - 0.16, v - 0.16, u + 0.16, v + 0.16, 2, CONCRETE);
-    const H = 52, b = P(u, v, 2), t = P(u, v, H);
-    c.fillStyle = '#f2f4f6'; c.beginPath(); c.moveTo(b[0] - 1.6, b[1]); c.lineTo(t[0] - 0.7, t[1]); c.lineTo(t[0] + 0.7, t[1]); c.lineTo(b[0] + 1.6, b[1]); c.closePath(); c.fill();
-    c.fillStyle = '#c9ced4'; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.lineTo(t[0] + 0.7, t[1]); c.lineTo(b[0] + 1.6, b[1]); c.closePath(); c.fill();
-    box(c, ax, ay, base + H / STEP, u - 0.08, v - 0.14, u + 0.08, v + 0.1, 3, { l: '#f2f4f6', r: '#c9ced4', t: '#ffffff' });   // navicella
-    const hub = P(u + 0.02, v + 0.12, H + 1.5);
-    if (DETAIL) animSeen = true;
-    const a0 = animT * 2.2 + u * 3;
-    c.strokeStyle = '#fafbfc'; c.lineWidth = 1.3; c.lineCap = 'round';
-    for (let k = 0; k < 3; k++) {
-      const a = a0 + k * Math.PI * 2 / 3;
-      c.beginPath(); c.moveTo(hub[0], hub[1]); c.lineTo(hub[0] + Math.cos(a) * 13, hub[1] + Math.sin(a) * 13); c.stroke();
-    }
-    c.lineCap = 'butt';
-    c.fillStyle = '#8f959d'; c.beginPath(); c.arc(hub[0], hub[1], 1, 0, Math.PI * 2); c.fill();
-  }
-}
-
 // Giacimenti di petrolio: con il pozzo o la piattaforma in mano si vedono le macchie scure
 function drawOilSpot(c, x, y) {
   const o = oilAt(x, y);
@@ -265,37 +188,6 @@ function poleArmEnds(x, y, base, armV) {
   return armV ? [P(0.5, 0.28), P(0.5, 0.72)] : [P(0.28, 0.5), P(0.72, 0.5)];
 }
 
-// Sottostazione elettrica: piazzale recintato con due trasformatori, sostegni e una casetta di controllo
-function drawSubstation(c, x, y, base, r) {
-  const steel = { l: '#9aa0a8', r: '#7a8088', t: '#b8bec6' }, tr = { l: '#6f7a72', r: '#56605a', t: '#86918a' };
-  // piazzale prima di tutto (è sotto a ogni altro pezzo); poi i pezzi che stanno uno sopra l'altro
-  // (isolatori sui trasformatori, traversa sui sostegni) come gruppi: girando non si mescolano più
-  box(c, x, y, base, 0.05, 0.05, 0.95, 0.95, 1, { l: '#a9a9a2', r: '#8f8f88', t: '#bdbdb5', plain: true });
-  const ins = { l: '#c96a3a', r: '#a65530', t: '#d9844e' };
-  drawParts2(c, x, y, base + 1 / STEP, r, [
-    { group: [{ box: [0.14, 0.16, 0.44, 0.46], h: 9, col: tr }, { box: [0.22, 0.24, 0.36, 0.38], h: 3, z: 9, col: ins }] },   // trasformatori con isolatori
-    { group: [{ box: [0.54, 0.16, 0.84, 0.46], h: 9, col: tr }, { box: [0.62, 0.24, 0.76, 0.38], h: 3, z: 9, col: ins }] },
-    { box: [0.16, 0.58, 0.48, 0.86], h: 10, col: { l: '#e8dcc0', r: '#c9bc9e', t: '#b5473a' } },                               // casetta di controllo
-    { group: [{ box: [0.6, 0.6, 0.65, 0.65], h: 18, col: steel }, { box: [0.78, 0.6, 0.83, 0.65], h: 18, col: steel },     // sostegni dei fili
-      { box: [0.6, 0.8, 0.65, 0.85], h: 14, col: steel }, { box: [0.6, 0.6, 0.83, 0.65], h: 1.5, z: 16, col: steel }] },
-  ], true);
-  if (DETAIL) {   // recinzione sui due lati davanti
-    const P = (u, v, h) => iso(x, y, u, v, base + h / STEP);
-    c.strokeStyle = 'rgba(60,64,70,0.8)'; c.lineWidth = 0.6;
-    for (const h of [2, 5]) {
-      c.beginPath(); c.moveTo(...P(0.05, 0.95, h)); c.lineTo(...P(0.95, 0.95, h)); c.lineTo(...P(0.95, 0.05, h)); c.stroke();
-    }
-    for (let k = 0; k <= 6; k++) {
-      const t = 0.05 + k * 0.15;
-      c.beginPath(); c.moveTo(...P(t, 0.95, 1)); c.lineTo(...P(t, 0.95, 5.5)); c.stroke();
-      c.beginPath(); c.moveTo(...P(0.95, t, 1)); c.lineTo(...P(0.95, t, 5.5)); c.stroke();
-    }
-    // cartello giallo di pericolo
-    const s = P(0.95, 0.45, 4);
-    c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(s[0], s[1] - 2.5); c.lineTo(s[0] + 2.2, s[1] + 1.3); c.lineTo(s[0] - 2.2, s[1] + 1.3); c.closePath(); c.fill();
-  }
-}
-
 // Fili: alta tensione tra i tralicci (due fili che pendono un po') e dal traliccio alla sottostazione;
 // bassa tensione tra i pali di legno e dal palo agli edifici. Sopra la città, dopo tutti i tile.
 function drawPowerLines(c) {
@@ -311,7 +203,7 @@ function drawPowerLines(c) {
     const d1 = Math.hypot(ea[0][0] - eb[1][0], ea[0][1] - eb[1][1]) + Math.hypot(ea[1][0] - eb[0][0], ea[1][1] - eb[0][1]);
     if (d0 <= d1) { sag(ea[0], eb[0]); sag(ea[1], eb[1]); } else { sag(ea[0], eb[1]); sag(ea[1], eb[0]); }
   };
-  const top = o => { const d = BUILDINGS[o.kind]; return o.kind === 'substation' ? iso(o.ax, o.ay, 0.7, 0.62, elevOf(o) + 17 / STEP) : iso(o.ax, o.ay, d.w / 2, d.h / 2, elevOf(o) + Math.min(d.height, 30) * 0.6 / STEP); };
+  const top = o => { const d = BUILDINGS[o.kind]; return o.kind === 'substation' ? substationTop(o, elevOf(o)) : iso(o.ax, o.ay, d.w / 2, d.h / 2, elevOf(o) + Math.min(d.height, 30) * 0.6 / STEP); };
   c.lineWidth = DETAIL ? 0.7 : 0.9; c.strokeStyle = 'rgba(28, 30, 36, 0.85)';
   for (const [a, b] of E.wires) pair(pylonArmEnds(a.ax, a.ay, elevOf(a), a.armV), pylonArmEnds(b.ax, b.ay, elevOf(b), b.armV));
   // tralicci sul bordo: i fili escono dalla mappa (si vede che la rete è collegata fuori)

@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.12';
+const GAME_VERSION = '0.9.13';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -89,9 +89,9 @@ const BUILDINGS = {
   pole:       { name: 'Palo della luce', w: 1, h: 1, cost: 20, height: 24, group: 'power', infra: true },          // palo di legno: bassa tensione
   substation: { name: 'Sottostazione elettrica', w: 1, h: 1, cost: 900, height: 20, group: 'power', infra: true },   // vuole la strada, ma niente lavoratori (va da sola)
   charcoalKiln: { name: 'Carbonaia', w: 1, h: 1, cost: 600, height: 16, group: 'energy' },
-  coalPlant:  { name: 'Centrale a carbone', w: 2, h: 2, cost: 4000, height: 44, group: 'energy' },
+  coalPlant:  { name: 'Centrale a carbone', w: 2, h: 2, cost: 4000, height: 70, group: 'energy' },
   solarPlant: { name: 'Centrale solare', w: 2, h: 2, cost: 5000, height: 10, group: 'energy' },
-  windPlant:  { name: 'Centrale eolica', w: 2, h: 2, cost: 4500, height: 60, group: 'energy', anySide: true },   // strada da qualsiasi lato
+  windPlant:  { name: 'Centrale eolica', w: 2, h: 2, cost: 4500, height: 74, group: 'energy', anySide: true },   // strada da qualsiasi lato
   oilWell:    { name: 'Pozzo petrolifero', w: 1, h: 1, cost: 1500, height: 26, group: 'energy', oil: true },
   oilPlatform: { name: 'Piattaforma petrolifera', w: 2, h: 2, cost: 6000, height: 52, group: 'energy', oil: true, water: true },   // sull'acqua
   port:       { name: 'Porto', w: 2, h: 2, cost: 3500, height: 36, group: 'energy', coast: true },   // il retro sull'acqua

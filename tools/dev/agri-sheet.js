@@ -23,15 +23,17 @@ const K = +(process.argv[4] || 3.2);
       oilWell: (c, r) => drawOilWell(c, 0, 0, 0, r), gasStation: (c, r) => drawGasStation(c, 0, 0, 0, r), refinery: (c, r) => drawRefinery(c, 0, 0, 0, r), oilPlatform: (c, r) => drawOilPlatform(c, 0, 0, 0, r), port: (c, r) => drawPort(c, 0, 0, 0, r),
       landfill: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.6, false), landfillLow: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.15, false), landfillClosed: (c, r) => drawLandfill(c, 0, 0, 0, r, 1, true),
       incinerator: (c, r) => drawIncinerator(c, 0, 0, 0, r), recycling: (c, r) => drawRecycling(c, 0, 0, 0, r),
+      coalPlant: (c, r) => drawCoalPlant(c, 0, 0, 0, r), solarPlant: (c, r) => drawSolarPlant(c, 0, 0, 0, r), windPlant: (c, r) => drawWindPlant(c, 0, 0, 0, r),
+      charcoalKiln: (c, r) => drawCharcoalKiln(c, 0, 0, 0, r), substation: (c, r) => drawSubstation(c, 0, 0, 0, r),
     };
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     const cw = Math.round(95 * k), ch = Math.round(80 * k);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation'].includes(key) ? 1 : key.startsWith('landfill') ? 4 : key === 'recycling' ? 3 : 2;
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation'].includes(key) ? 1 : key.startsWith('landfill') ? 4 : key === 'recycling' ? 3 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
-      c.translate(x0 + cw / 2, y0 + ch * 0.62); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1); c.scale(sk, sk);
+      const tall = ['coalPlant', 'windPlant'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }
