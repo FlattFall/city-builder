@@ -18,10 +18,13 @@ function carModel(v) {
 const PARK_EPOCH = 150, PARK_FULL = 0.78;
 const PARKED_KINDS = new Set(['supermarket', 'slaughterhouse', 'furnitureStore', 'hospital', 'warehouse', 'goodsWarehouse']);
 function parkEpoch() { return Math.floor((game.simT || 0) / PARK_EPOCH); }
-function parkedCar(x, y, slot) {
+// maxL = mezza lunghezza massima del posto: i veicoli hanno grandezze diverse (il pick-up è più lungo
+// dell'utilitaria), in un posto corto ci va solo un modello che ci sta (richiesta dell'utente)
+function parkedCar(x, y, slot, maxL = 1) {
   const e = parkEpoch(), k = slot * 17 + 3;
   if (hash(x * 13 + k, y * 7 + e * 31, 91) > PARK_FULL) return null;
-  return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: Math.floor(hash(x * 5 + k, y + e * 11, 93) * 4) % 4 };
+  const fit = [0, 1, 2, 3].filter(m => CAR_PRO[m].L <= maxL + 1e-6), list = fit.length ? fit : [1];
+  return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: list[Math.floor(hash(x * 5 + k, y + e * 11, 93) * list.length) % list.length] };
 }
 
 function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }

@@ -72,13 +72,13 @@ function agSignPaint(B, doors) {
 // finestre in fila su una faccia
 const agWins = (face, list, z0, z1, w = 0.14, color = '#9fd3e8') => list.map(a => ({ face, a, b: a + w, z0, z1, color }));
 // veicolo parcheggiato: lungo v (muso verso +v) o lungo u (muso verso +u)
-function agVehicle(kind, u, v, alongV, color, len = 0.14) {
+function agVehicle(kind, u, v, alongV, color, len = 0.14, maxL = len + 0.065) {
   const w = 0.08;
   return { box: alongV ? [u - w, v - len, u + w, v + len] : [u - len, v - w, u + len, v + w], h: kind === 'car' ? 8 : 11, draw(b) {
     const mx = SB_X + (b[0] + b[2]) / 2, my = SB_Y + (b[1] + b[3]) / 2, d = rotVec(alongV ? 0 : 1, alongV ? 1 : 0, SB_R);
     let model;
     if (kind === 'car') {   // auto parcheggiate: modello e colore cambiano (parkedCar), a volte il posto è libero
-      const pc = parkedCar(SB_X, SB_Y, Math.round(u * 50 + v * 7)); if (!pc) return;
+      const pc = parkedCar(SB_X, SB_Y, Math.round(u * 50 + v * 7), maxL); if (!pc) return;
       color = pc.color; model = pc.model;
     }
     drawVehicle(R_C, { kind, color, model, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + d[0], my + d[1]]], seg: 0 });
@@ -305,8 +305,8 @@ function agTractor(u0, v) {
   // Ruote dietro grandi e larghe con i tasselli e il cerchione giallo, parafanghi curvi, ruote davanti piccole,
   // cofano lungo con la griglia, i fari e la fascia gialla, marmitta, cabina di vetro con i montanti, il sedile e il
   // volante, tetto bianco con i fari da lavoro, gancio dietro.
-  const L = 0.16, SC = 1.2, uc = u0 + L * SC;   // un po' più grande della scala dei veicoli (richiesta dell'utente)
-  return { box: [u0 - 0.02, v - 0.14, u0 + 2 * L * SC + 0.02, v + 0.14], h: 11, draw() {
+  const L = 0.16, SC = 1.4, uc = u0 + L * SC;   // un po' più grande della scala dei veicoli (richiesta dell'utente)
+  return { box: [u0 - 0.02, v - 0.16, u0 + 2 * L * SC + 0.02, v + 0.16], h: 13, draw() {
     const c = R_C, p = rotUV(uc, v, SB_R), n = rotVec(1, 0, SB_R);
     const d = DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1]);
     const K = vehKit(c, SB_X + p[0], SB_Y + p[1], SB_B, d, SC), { LP, fill, ln, part, front, nearSide, lit } = K;
@@ -369,7 +369,12 @@ function agTractor(u0, v) {
       prism(a0 + 0.03, a0 + 0.05, -0.012, 0.012, z1 + 0.7, z1 + 1.5, '#f08a1a', '#ffb040');   // lampeggiante arancione
       if (DETAIL) { const m = LP(a1 - 0.005, wn * (hw + 0.022), z0 + 3.2); c.fillStyle = '#2b2f36'; c.fillRect(m[0] - 0.25, m[1] - 0.55, 0.5, 1.1); }   // specchietto
     };
+    const ballast = () => {   // zavorre sul muso: in basso davanti al cofano (se il muso è lontano, il cofano le copre)
+      prism(L - 0.004, L + 0.02, -0.032, 0.032, 1.6, 3.0, '#33363c', '#4a4f56');
+      if (DETAIL && front) for (let k = 1; k < 4; k++) ln(K.E(L + 0.019, -0.03, 1.6 + k * 0.35), K.E(L + 0.019, 0.03, 1.6 + k * 0.35), '#5b6068', 0.3);
+    };
     const hood = () => {   // cofano lungo, più stretto, con la griglia e la fascia gialla
+      if (!front) ballast();
       part(-0.01, L, -0.01, L - 0.008, 0.04, 0.036, 2.0, 4.6, side(G), shade(G, 0.12));
       if (DETAIL) {
         K.sq(0.0, L - 0.004, wn * 0.0402, 3.7, 4.05, Y);
@@ -381,8 +386,7 @@ function agTractor(u0, v) {
           for (const s of [-1, 1]) fill([E(s * 0.031, 3.2), E(s * 0.039, 3.2), E(s * 0.039, 3.9), E(s * 0.031, 3.9)], '#fff6c8', false);
         }
       }
-      prism(L - 0.004, L + 0.02, -0.032, 0.032, 1.6, 3.0, '#33363c', '#4a4f56');   // zavorre davanti
-      if (DETAIL && front) for (let k = 1; k < 4; k++) ln(K.E(L + 0.019, -0.03, 1.6 + k * 0.35), K.E(L + 0.019, 0.03, 1.6 + k * 0.35), '#5b6068', 0.3);
+      if (front) ballast();
       // marmitta dritta con il cappelletto, accanto al montante davanti
       const ma = 0.035, mw = -0.026; prism(ma - 0.005, ma + 0.005, mw - 0.005, mw + 0.005, 4.6, 8.6, '#3a3a40');
       if (DETAIL) prism(ma - 0.007, ma + 0.007, mw - 0.007, mw + 0.007, 8.6, 8.9, '#55555c');

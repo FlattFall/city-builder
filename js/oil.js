@@ -176,7 +176,7 @@ function drawRefinery(c, ax, ay, base, r) {
   if (DETAIL) { groundLine(c, ax, ay, base, r, [[0.04, 0.04], [0.82, 0.04], [0.82, 1.3], [0.04, 1.3]], '#d6d2c6', 1.2, true); }
   const PIPE = ['#c8382e', '#e8c23a', '#3f6fd9', '#8a8f96'];
   drawParts2(c, ax, ay, base, r, [
-    oilTank([0.08, 0.08, 0.66, 0.66], 14, TANK, 0, '#2f8f4a'),
+    oilTank([0.08, 0.08, 0.66, 0.66], 14, { l: '#f2f2ee', r: '#cfd1cc', t: '#e4e6e2', band: [0.62], bandColor: '#2f8f4a' }),
     oilTank([0.1, 0.76, 0.52, 1.18], 11),
     { box: [0.6, 0.86, 0.76, 1.02], h: 6, cyl: true, col: { l: '#e0e2de', r: '#bcc0ba', t: '#eceeea' } },
     oilColumn([0.96, 0.12, 1.14, 0.3], 48, [0.35, 0.62, 0.88]),
@@ -242,19 +242,29 @@ function drawOilPlatform(c, ax, ay, base, r) {
     for (let k = 1; k < 8; k++) aline(c, agP(0.08 + k * 0.23, 0.08, DK), agP(0.08 + k * 0.23, 1.92, DK), 'rgba(0,0,0,0.12)', 0.4); }
   const deck = (p) => Object.assign(p, { z: DK + (p.z || 0) });
   // eliporto sopra gli alloggi: ottagono verde con il cerchio giallo e la H, sostegni
-  const heli = { box: [0.1, 1.06, 0.9, 1.86], h: 1, z: DK + 17, draw() {
+  // eliporto sopra gli alloggi, più in alto del tetto: telaio d'acciaio (pali dritti e crociere che partono dal tetto,
+  // non dalle finestre), piano scuro sotto, ottagono verde con il cerchio giallo, la H e la rete di bordo
+  const HZ = DK + 16, HD = HZ + 6;
+  const heli = { box: [0.1, 1.06, 0.9, 1.86], h: 1, z: HD, draw() {
     const cu = 0.5, cv = 1.46, R = 0.42, pts = []; for (let k = 0; k < 8; k++) { const t = Math.PI / 8 + k * Math.PI / 4; pts.push([cu + Math.cos(t) * R, cv + Math.sin(t) * R]); }
-    const z = DK + 17;
-    for (const [u, v] of pts.filter((_, i) => i % 2 === 0)) aline(c, agP(u, v, z), agP(u * 0.6 + cu * 0.4, v * 0.6 + cv * 0.4, z - 5), '#6b7077', 0.8);   // sostegni
-    sbFill(c, pts.map(([u, v]) => agP(u, v, z - 0.8)), '#3a3f47');
+    const posts = [[0.26, 1.18], [0.74, 1.18], [0.74, 1.74], [0.26, 1.74]];
+    const order = posts.map(p => { const q = rotUV(...p, r); return { p, d: q[0] + q[1] }; }).sort((a, b) => a.d - b.d).map(o => o.p);
+    for (const [u, v] of order) {   // pali dal tetto al piano, con il piede
+      oilPrism(u - 0.018, v - 0.018, u + 0.018, v + 0.018, HZ, HD - 0.8, '#6b7077');
+    }
+    if (DETAIL) for (let i = 0; i < 4; i++) { const [a, b2] = [order[i], order[(i + 1) % 4]]; aline(c, agP(a[0], a[1], HZ + 0.4), agP(b2[0], b2[1], HD - 1), '#8a9098', 0.45); }
+    sbFill(c, pts.map(([u, v]) => agP(u, v, HD - 0.9)), '#2b2f36');
+    const z = HD;
     sbFill(c, pts.map(([u, v]) => agP(u, v, z)), '#3f8f4a');
     if (!DETAIL) return;
+    for (let i = 0; i < 8; i++) { const a = pts[i], b2 = pts[(i + 1) % 8]; sbFill(c, [agP(a[0], a[1], z - 0.9), agP(b2[0], b2[1], z - 0.9), agP(b2[0], b2[1], z), agP(a[0], a[1], z)], 'rgba(30,34,40,0.6)'); }
     const ring = []; for (let k = 0; k < 20; k++) { const t = k / 20 * Math.PI * 2; ring.push(agP(cu + Math.cos(t) * 0.26, cv + Math.sin(t) * 0.26, z)); }
     c.strokeStyle = Y; c.lineWidth = 0.8; c.beginPath(); ring.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke();
     c.strokeStyle = '#ffffff'; c.lineWidth = 0.9; c.beginPath();
-    for (const [a, b] of [[[-0.08, -0.11], [-0.08, 0.11]], [[0.08, -0.11], [0.08, 0.11]], [[-0.08, 0], [0.08, 0]]]) { const p = agP(cu + a[0], cv + a[1], z), q = agP(cu + b[0], cv + b[1], z); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
+    for (const [a, b2] of [[[-0.08, -0.11], [-0.08, 0.11]], [[0.08, -0.11], [0.08, 0.11]], [[-0.08, 0], [0.08, 0]]]) { const p = agP(cu + a[0], cv + a[1], z), q = agP(cu + b2[0], cv + b2[1], z); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
     c.stroke();
     c.strokeStyle = '#ffffff'; c.lineWidth = 0.5; c.beginPath(); pts.forEach(([u, v], i) => { const p = agP(u, v, z); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.stroke();
+    for (let i = 0; i < 8; i++) { const [u, v] = pts[i]; aline(c, agP(u, v, z), agP(u, v, z + 1), '#c8cdd2', 0.35); }   // rete di bordo
   } };
   drawParts2(c, ax, ay, base, r, [
     // alloggi: tre piani con le finestre, fascia arancione, scialuppe arancioni sul fianco, eliporto in cima

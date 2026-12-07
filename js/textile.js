@@ -188,7 +188,7 @@ function drawClothingStore(c, ax, ay, base, r) {
   groundRect(c, ax, ay, base, [0.02, FV, 1.98, 1.46], r, '#e0dbd2');
   groundRect(c, ax, ay, base, [0.02, 1.46, 1.98, 1.98], r, '#4f5258');
   if (DETAIL) {
-    for (const u of [0.86, 1.14, 1.42, 1.7]) groundLine(c, ax, ay, base, r, [[u, 1.5], [u, 1.82]], '#eeeeee', 0.6);
+    for (const u of [0.88, 1.2, 1.52, 1.84]) groundLine(c, ax, ay, base, r, [[u, 1.5], [u, 1.86]], '#eeeeee', 0.6);
     for (let i = 0; i < 6; i++) groundRect(c, ax, ay, base, [0.32, 1.5 + i * 0.075, 0.68, 1.535 + i * 0.075], r, '#f2f2f2');   // strisce pedonali
     for (let k = 0; k < 9; k++) groundLine(c, ax, ay, base, r, [[0.02 + k * 0.22, FV], [0.02 + k * 0.22, 1.46]], '#cfc9be', 0.4);
   }
@@ -236,8 +236,6 @@ function drawClothingStore(c, ax, ay, base, r) {
         }
         agSignPaint(BB, this.doors);
       } },
-      { box: [1.35, 0.42, 1.65, 0.66], h: 4, z: H, col: AGC.steel },
-      { box: [0.4, 0.9, 0.56, 1.04], h: 3, z: H, col: AGC.steel },
     ] },
     // insegna con la gruccia sopra le vetrine
     { box: [0.76, FV, 1.8, FV + 0.04], h: 4, z: 15.5, col: hflat(PK, '#a83a6a', '#ef7fac'), after(bx, top) {
@@ -259,7 +257,8 @@ function drawClothingStore(c, ax, ay, base, r) {
     { box: [0.2, FV + 0.06, 0.24, FV + 0.1], h: 9, col: AGC.dark, after(bx, top) {   // cavalletto con i saldi
       if (!DETAIL) return; const p = agP(0.22, FV + 0.08, 6); c.fillStyle = PK; c.fillRect(p[0] - 1.6, p[1] - 3, 3.2, 3.4); c.fillStyle = '#ffffff'; c.fillRect(p[0] - 1.1, p[1] - 2, 2.2, 0.5); c.fillRect(p[0] - 1.1, p[1] - 1, 1.4, 0.5);
     } },
-    agVehicle('car', 1.0, 1.66, true), agVehicle('car', 1.28, 1.66, true), agVehicle('car', 1.56, 1.66, true), agVehicle('car', 1.84, 1.66, true),
-    agVehicle('car', 0.16, 1.7, true),
+    // parcheggio: tre posti larghi (i modelli hanno grandezze diverse), accanto all'entrata solo un'utilitaria
+    agVehicle('car', 1.04, 1.68, true, null, 0.2, 0.22), agVehicle('car', 1.36, 1.68, true, null, 0.2, 0.22), agVehicle('car', 1.68, 1.68, true, null, 0.2, 0.22),
+    agVehicle('car', 0.15, 1.76, true, null, 0.17, 0.17),
   ]);
 }
