@@ -417,16 +417,35 @@ function svcState() {
   if (!game.svc || game.svc.map !== game.map) game.svc = { map: game.map, fireT: FIRE.every, sickT: HEALTH.every, fires: 0, put: 0, healed: 0, deaths: 0, buried: 0, spreadT: FIRE.spreadEvery };
   return game.svc;
 }
-// il servizio più vicino di quel tipo ('fire' o 'health') che arriva fin lì (ognuno con il suo raggio)
-function svcNearest(type, b, ok = () => true) {
-  let best = null, bd = Infinity;
+// distanza tra un servizio e un edificio: dal tile più vicino dell'edificio, come la zona colorata (07/12,
+// segnalazione dell'utente: prima si misurava solo dal tile d'angolo dietro, e un magazzino 2x2 dentro la
+// zona per metà non riceveva i pompieri)
+function svcDist(s, b) {
+  const D = dimsOf(b);
+  let best = Infinity;
+  for (let y = b.ay; y < b.ay + D.h; y++) for (let x = b.ax; x < b.ax + D.w; x++) best = Math.min(best, distToBuilding(s, x, y));
+  return best;
+}
+// i servizi di quel tipo ('fire' o 'health') che arrivano fin lì (ognuno con il suo raggio), dal più vicino
+function svcList(type, b, ok = () => true) {
+  const out = [];
   for (const s of game.buildings.values()) {
     const D = SVC[s.kind];
     if (!D || D.type !== type || !(s.workers > 0) || !ok(s)) continue;
-    const d = distToBuilding(s, b.ax, b.ay);
-    if (d <= D.radius && d < bd) { bd = d; best = s; }
+    const d = svcDist(s, b);
+    if (d <= D.radius) out.push([d, s]);
   }
-  return best;
+  return out.sort((a, c) => a[0] - c[0]).map(e => e[1]);
+}
+function svcNearest(type, b, ok) { return svcList(type, b, ok)[0] || null; }
+// manda il veicolo dal primo servizio che ci arriva davvero per strada (prima si provava solo il più vicino:
+// se lui non era collegato non partiva nessuno). Restituisce 'ok', 'busy' (tutti fuori), 'noRoad' o 'none'.
+function svcDispatch(type, b, vkind, trip) {
+  const all = svcList(type, b);
+  if (!all.length) return 'none';
+  const free = all.filter(s => svcOut(vkind, s) < SVC[s.kind].out);
+  for (const s of free) if (trip(s)) return 'ok';
+  return free.length ? 'noRoad' : 'busy';
 }
 function fireStationFor(b, ok) { return svcNearest('fire', b, ok); }
 function svcOut(kind, s) { let n = 0; for (const v of vehicles) if (v.kind === kind && v.from === s.id) n++; return n; }
@@ -458,23 +477,24 @@ function igniteBuilding(b, why) {
   if (b.fire || !canBurn(b)) return;
   b.fire = { t: 0 };
   svcState().fires++;
-  const st = fireStationFor(b);
-  toast(st ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
+  const r = sendFireTruck(b);
+  toast(r === 'ok' || r === 'busy' ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
+    : r === 'noRoad' ? TR('Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all\'entrata.', { name: buildingLabel(b) })
     : TR('Incendio a {name}! Senza vigili del fuoco vicini il fuoco si allarga agli edifici accanto.', { name: buildingLabel(b) }));
-  sendFireTruck(b);
 }
 function sendFireTruck(b) {
-  if (!b.fire || b._truck) return;
-  const st = fireStationFor(b, s => svcOut('fire', s) < SVC[s.kind].out);   // al massimo SVC.out camion fuori per caserma
-  if (!st) return;
-  const ok = svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
+  if (!b.fire || b._truck) return 'ok';
+  // al massimo SVC.out camion fuori per caserma; se la più vicina non è collegata prova le altre
+  const r = svcDispatch('fire', b, 'fire', st => svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
     b.fire = null; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }));
     game.dirty = true; requestDraw();
-  });
-  if (ok) b._truck = true;
+  }));
+  if (r === 'ok') b._truck = true;
+  b.fire.noRoad = r === 'noRoad';   // per il pannello
+  return r;
 }
 function fireTick(dt) {
   const S = svcState();
@@ -528,17 +548,16 @@ function healthTick(dt) {
   if (Math.random() < Math.min(0.5, game.population * HEALTH.oldAge)) personDies(homes[Math.floor(Math.random() * homes.length)], null);
 }
 function sendAmbulance(h) {
-  const hos = svcNearest('health', h, s => svcOut('ambulance', s) < SVC[s.kind].out);
-  if (!hos) return;
-  const ok = svcTrip('ambulance', hos, h, HEALTH.ambSpeed, HEALTH.pickup, () => { if (h.sick) h.sick.ride = true; }, () => {
+  // come i pompieri: se l'ospedale più vicino non è collegato per strada prova gli altri
+  const r = svcDispatch('health', h, 'ambulance', hos => svcTrip('ambulance', hos, h, HEALTH.ambSpeed, HEALTH.pickup, () => { if (h.sick) h.sick.ride = true; }, () => {
     const hb = game.buildings.get(hos.id);
     if (!h.sick) return;
     h.sick = null;
     if (!hb) return;
     if (Math.random() < HEALTH.dieInHospital) personDies(h, hb);
     else { svcState().healed++; hb.healed = (hb.healed || 0) + 1; }
-  });
-  if (ok) h.sick.amb = true;
+  }));
+  if (r === 'ok') h.sick.amb = true;
 }
 // una persona muore: esce dalla casa e il carro funebre la porta dove c'è il cimitero
 function personDies(home, place) {
@@ -559,8 +578,8 @@ function personDies(home, place) {
 function servicesHappy(h, why, ctx) {
   if (h.fire) why.fire = FIRE.happyOwn;
   else if (ctx.burning.some(b => distToBuilding(b, h.ax, h.ay) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
-  if (ctx.fireSt.some(s => distToBuilding(s, h.ax, h.ay) <= svcRadius(s))) why.fireSafety = FIRE.happyNear;
-  if (ctx.hospitals.some(s => distToBuilding(s, h.ax, h.ay) <= svcRadius(s))) why.health = HEALTH.happy;
+  if (ctx.fireSt.some(s => svcDist(s, h) <= svcRadius(s))) why.fireSafety = FIRE.happyNear;
+  if (ctx.hospitals.some(s => svcDist(s, h) <= svcRadius(s))) why.health = HEALTH.happy;
   else if (game.population >= HEALTH.minPop * 3) why.health = HEALTH.noHospital;
   if (game.population >= CEMETERY.minPop && !ctx.cemetery) why.cemetery = CEMETERY.noCemetery;
 }
@@ -616,7 +635,7 @@ function drawFireHose(c) {
 function servicesSection(box, b) {
   const S = svcState();
   if (isFireSt(b)) {
-    const R = svcRadius(b), n = () => [...game.buildings.values()].filter(o => canBurn(o) && distToBuilding(b, o.ax, o.ay) <= R).length;
+    const R = svcRadius(b), n = () => [...game.buildings.values()].filter(o => canBurn(o) && svcDist(b, o) <= R).length;
     box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} edifici entro {r} tile.', { n: n(), r: R })));
     box.appendChild(liveText('div', 'pnote', () => TR('Incendi in città: {a}, spenti: {b}', { a: S.fires, b: S.put })));
   } else if (isHealthSt(b)) {

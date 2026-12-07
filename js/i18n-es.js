@@ -886,3 +886,8 @@ Object.assign(DICT.es, {
   "Sintetico": "Césped artificial",
   "Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.": "El <b>campo de fútbol</b> hace más felices las casas a menos de {r} casillas (+{h}) y se suma al parque. Cuando vive gente cerca, unos chavales juegan allí: más habitantes, más jugadores (hasta {n}). Con la Mano puedes cambiar la superficie: césped, tierra o césped artificial.",
 });
+// vigili del fuoco che non arrivano (services.js)
+Object.assign(DICT.es, {
+  "Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all'entrata.": "¡Incendio en {name}! Los bomberos no pueden llegar: falta una calle que una el parque de bomberos con la entrada.",
+  "Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all'entrata dell'edificio.": "Está ardiendo, pero los bomberos no pueden llegar: une el parque de bomberos con la entrada del edificio con una calle.",
+});

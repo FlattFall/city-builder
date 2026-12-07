@@ -124,7 +124,7 @@ function statusHelp(b, st) {
     return TR('Mancano materie prime: mandale qui da una fattoria o mettile in un magazzino.');
   }
   if (st === 'empty') return TR('Scaffali vuoti: mandagli merce o mettila in un magazzino.');
-  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
+  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
   if (st === 'sick') return b.sick && b.sick.amb ? TR("Qualcuno sta male: l'ambulanza sta arrivando.") : TR("Qualcuno sta male e nessuna ambulanza arriva: costruisci un ospedale entro {n} tile, altrimenti muore.", { n: HEALTH.radius });
   if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.radius });
   if (st === 'unhappy') {

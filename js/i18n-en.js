@@ -888,3 +888,8 @@ Object.assign(DICT.en, {
   "Sintetico": "Artificial turf",
   "Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.": "The <b>football pitch</b> makes houses within {r} tiles happier (+{h}) and adds up with a park. When people live nearby, kids play there: more residents, more players (up to {n}). With the Hand you can change the surface: grass, dirt or artificial turf.",
 });
+// vigili del fuoco che non arrivano (services.js)
+Object.assign(DICT.en, {
+  "Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all'entrata.": "Fire at {name}! The firefighters can't get there: no road links the fire station to the entrance.",
+  "Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all'entrata dell'edificio.": "It's burning, but the firefighters can't get there: connect the fire station to the building's entrance with a road.",
+});
