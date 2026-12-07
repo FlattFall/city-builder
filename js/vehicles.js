@@ -935,9 +935,6 @@ function drawVanPro(c, v, mx, my, h, d) {
     if (!DETAIL) return;
     if (fire) {   // serrande sul fianco e scala sul tetto
       for (let k = 1; k < 4; k++) { const a = cargo0 + (ca - cargo0) * k / 4; ln(LP(a, wn, z0 + 0.4), LP(a, wn, ztop - 0.4), shade(boxC, -0.35), 0.3); }
-      const A = (a, w) => LP(a, w, ztop + 0.6);
-      for (const w of [-W * 0.45, W * 0.45]) ln(A(-L, w), A(L * 0.3, w), '#c9ced6', 0.9);
-      for (let k = 0; k <= 6; k++) { const a = -L + k / 6 * L * 1.3; ln(A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
     }
     if (amb) {   // croce rossa dipinta sul fianco (e dietro), nel piano della parete
       const ac = (cargo0 + ca) / 2;
@@ -973,7 +970,9 @@ function drawVanPro(c, v, mx, my, h, d) {
     }
     if (trash) { const q = LP(L * 0.62, 0, 8.3); animSeen = true; c.fillStyle = Math.sin(animT * 8) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.2); }
   };
-  const steps = trash ? [hopper, cargo, cab] : [cargo, cab];
+  // la barra delle luci sta sulla cabina e si disegna con lei: guardando da dietro il cassone la copre
+  const cabBar = () => { cab(); if (fire || amb) drawLightBar(K, 0.4 * L, 7.6, W * 0.9 * 0.9, amb ? ['blue', 'blue'] : ['red', 'red'], lightPhase(v)); };
+  const steps = trash ? [hopper, cargo, cabBar] : [cargo, cabBar];
   if (!front) steps.reverse();
   // le ruote vicine dopo la scocca bassa: qui il cassone e la cabina partono da terra, quindi prima i passaruota
   // dentro i loro pezzi sarebbero coperti: si disegnano dopo i pezzi, come i parafanghi
@@ -981,7 +980,12 @@ function drawVanPro(c, v, mx, my, h, d) {
   K.arches(axles, nearSide * W * 1.004, WR, WA, z0 - 0.6);
   K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
   K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
-  if (fire || amb) drawLightBar(K, 0.4 * L, 7.6, W * 0.9 * 0.9, amb ? ['blue', 'blue'] : ['red', 'red'], lightPhase(v));
+  if (fire && DETAIL) {   // scala sul tetto: lunga fino sopra la cabina, passa sopra la barra delle luci
+    const A = (a, w) => LP(a, w, ztop + 0.6);
+    for (const a of [-L * 0.8, ca - 0.02]) for (const w of [-W * 0.45, W * 0.45]) ln(LP(a, w, ztop), A(a, w), '#8a9098', 0.5);   // supporti
+    for (const w of [-W * 0.45, W * 0.45]) ln(A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
+    for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; ln(A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
+  }
 }
 
 // camion della spazzatura come quelli veri (07/12, richiesta dell'utente): cabina avanzata bianca col parabrezza
@@ -1040,13 +1044,13 @@ function drawGarbagePro(c, v, mx, my, h, d) {
       fill([K.EB(L, -we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.52), K.EB(L, -we * 0.22, z0 + 0.52)], '#f4f4f2', false);
     }
   };
-  const steps = [step, loader, body, cab];
+  const cabBar = () => { cab(); drawLightBar(K, 0.8 * L, 7.8, W * 0.95 * 0.85, ['amber', 'amber'], lightPhase(v)); };   // lampeggiante con la cabina
+  const steps = [step, loader, body, cabBar];
   if (!front) steps.reverse();
   steps.forEach(s => s());
   K.arches(axles, wn, WR, WA, z0 - 0.7);
   K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
   K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
-  drawLightBar(K, 0.8 * L, 7.8, W * 0.95 * 0.85, ['amber', 'amber'], lightPhase(v));   // lampeggiante
 }
 
 // bus giallo: lungo, finestrini sul fianco con i montanti, parabrezza grande davanti, condizionatore sul tetto

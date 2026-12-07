@@ -300,43 +300,94 @@ function agHandPrism(Q, a0, a1, w0, w1, z0, z1, col, vis) {
 // cabina di vetro con i montanti e il tetto, marmitta. Lungo u, muso verso +u, da u0 (dietro) a u0 + 0.32.
 // (07/12, l'utente: "il trattore verde si vede male": prima erano scatole sovrapposte)
 function agTractor(u0, v) {
-  const L = 0.32, G = { l: '#4caa4e', r: '#2f7a35', t: '#6cc46a' };
-  return { box: [u0 - 0.02, v - 0.1, u0 + L + 0.02, v + 0.1], h: 9, draw() {
-    const c = R_C, Q = (a, w, z) => agP(u0 + a, v + w, z);
-    const vis = (nu, nv) => { const n = rotVec(nu, nv, SB_R); return (n[0] === 1 && n[1] === 0) || (n[0] === 0 && n[1] === 1); };
-    const V = { nearW: vis(0, 1) ? 1 : -1, frontA: vis(1, 0) };
-    const wheel = (a, w, R, near) => {   // gomma con i tasselli, cerchione giallo, mozzo
-      const p = Q(a, w, R / 1.0);
-      c.fillStyle = '#1b1b20'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.78, R, 0, 0, Math.PI * 2); c.fill();
-      if (!near) return;
-      if (DETAIL) { c.strokeStyle = '#3a3a40'; c.lineWidth = 0.35; c.beginPath(); for (let k = 0; k < 10; k++) { const t = k / 10 * Math.PI * 2; c.moveTo(p[0] + Math.cos(t) * R * 0.6, p[1] + Math.sin(t) * R * 0.78); c.lineTo(p[0] + Math.cos(t) * R * 0.78, p[1] + Math.sin(t) * R); } c.stroke(); }
-      c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.42, R * 0.54, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#c99a1e'; c.beginPath(); c.ellipse(p[0], p[1], R * 0.16, R * 0.2, 0, 0, Math.PI * 2); c.fill();
+  // trattore disegnato come i veicoli (07/12, richiesta dell'utente: "adesso che fai bene i veicoli rifallo"): usa
+  // gli aiuti di vehKit nel sistema del trattore (a = lungo la marcia, verso +u del riquadro; w = di lato, +v).
+  // Ruote dietro grandi e larghe con i tasselli e il cerchione giallo, parafanghi curvi, ruote davanti piccole,
+  // cofano lungo con la griglia, i fari e la fascia gialla, marmitta, cabina di vetro con i montanti, il sedile e il
+  // volante, tetto bianco con i fari da lavoro, gancio dietro.
+  const L = 0.16, uc = u0 + L;
+  return { box: [u0 - 0.02, v - 0.12, u0 + 2 * L + 0.02, v + 0.12], h: 9, draw() {
+    const c = R_C, p = rotUV(uc, v, SB_R), n = rotVec(1, 0, SB_R);
+    const d = DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1]);
+    const K = vehKit(c, SB_X + p[0], SB_Y + p[1], SB_B, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+    const G = '#3f9a42', GD = '#2f7a35', Y = '#f2c230', wn = nearSide;
+    const side = col => q => lit(q) ? col : shade(col, -0.2);
+    // prisma non simmetrico (da w0 a w1): faccia verso lo schermo, fianco vicino, sopra
+    const prism = (a0, a1, w0, w1, z0, z1, col, top) => {
+      const ae = front ? a1 : a0, wf = wn > 0 ? w1 : w0, S = side(col);
+      fill([LP(ae, w0, z0), LP(ae, w1, z0), LP(ae, w1, z1), LP(ae, w0, z1)], S(K.endN));
+      fill([LP(a0, wf, z0), LP(a1, wf, z0), LP(a1, wf, z1), LP(a0, wf, z1)], S(K.sideN));
+      fill([LP(a0, w0, z1), LP(a1, w0, z1), LP(a1, w1, z1), LP(a0, w1, z1)], top || shade(col, 0.12));
     };
-    const fender = (w) => { const p = Q(0.07, w, 2.6); c.strokeStyle = G.r; c.lineWidth = 0.9; c.beginPath(); c.ellipse(p[0], p[1] + 0.2, 2.1, 2.6, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); };
-    // ombra
-    sbFill(c, [Q(-0.02, -0.1, 0), Q(L + 0.02, -0.1, 0), Q(L + 0.02, 0.1, 0), Q(-0.02, 0.1, 0)], 'rgba(0,0,0,0.2)');
-    const wf = -V.nearW;
-    wheel(0.07, wf * 0.075, 2.5, false); wheel(0.26, wf * 0.06, 1.4, false); fender(wf * 0.075);
-    const cab = () => {   // cabina: vetri, montanti, tetto
-      agHandPrism(Q, -0.01, 0.13, -0.055, 0.055, 2.6, 7.2, { l: 'rgba(170,215,235,0.75)', r: 'rgba(150,200,225,0.75)', t: 'rgba(0,0,0,0)' }, V);
-      c.strokeStyle = '#2a5a2c'; c.lineWidth = 0.45; c.beginPath();
-      for (const [a, w] of [[-0.01, -0.055], [0.13, -0.055], [-0.01, 0.055], [0.13, 0.055]]) { const p0 = Q(a, w, 2.6), p1 = Q(a, w, 7.2); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
-      c.stroke();
-      if (DETAIL) { const s0 = Q(0.03, 0, 3.2), s1 = Q(0.07, 0, 4.6); c.fillStyle = '#2b2b30'; c.fillRect(Math.min(s0[0], s1[0]) - 0.6, s1[1], 1.4, s0[1] - s1[1]); }   // sedile
-      agHandPrism(Q, -0.02, 0.14, -0.065, 0.065, 7.2, 7.9, G, V);
+    const ra = -L + 0.055, fa = L - 0.045;   // assi
+    const RW = 2.7, RA = 0.098, FW = 1.45, FA = 0.053, rw0 = 0.062, rw1 = 0.098, fw0 = 0.045, fw1 = 0.065;
+    const circ = (a, w, R, A, k = 1, from = 0, to = Math.PI * 2, N = 20) => { const pts = []; for (let i = 0; i <= N; i++) { const t = from + (to - from) * i / N; pts.push(LP(a + Math.cos(t) * A * k, w, R + Math.sin(t) * R * k)); } return pts; };
+    // ruota larga: gomma dentro, fascia del battistrada, gomma fuori con i tasselli, cerchione giallo, mozzo
+    const wheel = (a, R, A, w0, w1, near) => {
+      const s = Math.sign(w1), wi = w0 * s, wo = w1;
+      fill(circ(a, wi, R, A), near ? '#141418' : '#2a2a30', false);
+      const ci = circ(a, wi, R, A), co = circ(a, wo, R, A);   // battistrada: unione dei due cerchi
+      for (let i = 0; i < ci.length - 1; i++) fill([ci[i], ci[i + 1], co[i + 1], co[i]], '#17171b', false);
+      fill(co, near ? '#1d1d22' : '#2a2a30', false);
+      if (!near || !DETAIL) return;
+      for (let k = 0; k < 14; k++) { const t = k / 14 * Math.PI * 2; ln(LP(a + Math.cos(t) * A * 0.78, wo + 0.001 * s, R + Math.sin(t) * R * 0.78), LP(a + Math.cos(t + 0.15) * A * 0.98, wo + 0.001 * s, R + Math.sin(t + 0.15) * R * 0.98), '#3a3a42', 0.4); }   // tasselli
+      fill(circ(a, wo + 0.002 * s, R, A, 0.55), Y, false);
+      fill(circ(a, wo + 0.003 * s, R, A, 0.42), '#d9a81c', false);
+      for (let k = 0; k < 6; k++) { const t = k / 6 * Math.PI * 2; fill(circ(a + Math.cos(t) * A * 0.3, wo + 0.004 * s, R + Math.sin(t) * R * 0.3, A, 0.05, 0, Math.PI * 2, 8), '#8a6a12', false); }   // bulloni
+      fill(circ(a, wo + 0.005 * s, R, A, 0.16), '#6b5410', false);
+      const hl = LP(a - A * 0.25, wo + 0.005 * s, R + R * 0.32); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(hl[0] - 0.25, hl[1] - 0.25, 0.5, 0.5);
     };
-    const hood = () => {
-      agHandPrism(Q, 0.12, L, -0.035, 0.035, 1.4, 3.6, G, V);
-      if (V.frontA && DETAIL) {   // griglia e fari sul muso
-        for (let k = 0; k < 4; k++) { const z = 1.8 + k * 0.45; aline(c, Q(L, -0.025, z), Q(L, 0.025, z), '#1e1e22', 0.5); }
-        for (const w of [-0.028, 0.028]) { const p = Q(L, w, 3.1); c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(p[0], p[1], 0.4, 0, Math.PI * 2); c.fill(); }
+    const fender = (s) => {   // parafango curvo sopra la ruota dietro: fascia di sopra e bordo verso fuori
+      const wi = s * (rw0 - 0.004), wo = s * (rw1 + 0.006), a = circ(ra, wi, RW, RA, 1.12, Math.PI * 0.05, Math.PI * 0.95, 12), b = circ(ra, wo, RW, RA, 1.12, Math.PI * 0.05, Math.PI * 0.95, 12);
+      for (let i = 0; i < a.length - 1; i++) fill([a[i], a[i + 1], b[i + 1], b[i]], i < 6 === front ? G : shade(G, 0.15), false);
+      const o1 = circ(ra, wo, RW, RA, 1.12, Math.PI * 0.05, Math.PI * 0.95, 12), o2 = circ(ra, wo, RW, RA, 1.02, Math.PI * 0.95, Math.PI * 0.05, 12);
+      if (s === wn) fill(o1.concat(o2), GD, false);
+    };
+    K.shadow(L + 0.02, rw1);
+    const far = -wn;
+    wheel(ra, RW, RA, rw0, far * rw1, false); wheel(fa, FW, FA, fw0, far * fw1, false);
+    if (DETAIL) fender(far);
+    prism(-L + 0.03, fa + 0.02, -0.03, 0.03, FW * 0.6, FW * 1.4, '#3a3f47');                  // telaio e assale davanti
+    for (const s of [-1, 1]) prism(fa - 0.008, fa + 0.008, s < 0 ? -fw0 : 0.03, s < 0 ? -0.03 : fw0, FW - 0.3, FW + 0.3, '#3a3f47');
+    prism(-L - 0.02, -L + 0.01, -0.012, 0.012, 1.2, 1.9, '#5b6068');                             // gancio dietro
+    const body = () => prism(-L + 0.02, -0.01, -rw0 + 0.004, rw0 - 0.004, 2.0, 3.9, G);           // trasmissione e pedana
+    const cab = () => {   // cabina: montanti lontani, sedile e volante, vetri, montanti vicini, tetto bianco
+      const a0 = -L + 0.02, a1 = 0.01, hw = 0.058, z0 = 3.9, z1 = 8.3;
+      const post = (a, w) => prism(a - 0.005, a + 0.005, w - 0.005, w + 0.005, z0, z1, '#2b2f36');
+      const ae = front ? a1 : a0, an = front ? a0 : a1;
+      post(an, -wn * hw); post(ae, -wn * hw); post(an, wn * hw);
+      if (DETAIL) {
+        prism(a0 + 0.02, a0 + 0.045, -0.025, 0.025, z0, z0 + 1.0, '#2b2b30'); prism(a0 + 0.015, a0 + 0.025, -0.025, 0.025, z0 + 1.0, z0 + 2.4, '#2b2b30');   // sedile
+        const sw = LP(a1 - 0.025, 0, z0 + 2.0); c.strokeStyle = '#1e1e22'; c.lineWidth = 0.45; c.beginPath(); c.ellipse(sw[0], sw[1], 0.9, 0.5, 0, 0, Math.PI * 2); c.stroke();   // volante
       }
-      const e0 = Q(0.22, 0, 3.6), e1 = Q(0.22, 0, 6.2); c.strokeStyle = '#3a3a40'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(e0[0], e0[1]); c.lineTo(e1[0], e1[1]); c.stroke();   // marmitta
+      fill([LP(ae, -hw, z0), LP(ae, hw, z0), LP(ae, hw, z1), LP(ae, -hw, z1)], 'rgba(150,205,230,0.55)', false);          // vetro verso lo schermo
+      fill([LP(a0, wn * hw, z0), LP(a1, wn * hw, z0), LP(a1, wn * hw, z1), LP(a0, wn * hw, z1)], 'rgba(170,215,235,0.5)', false);   // vetro del fianco
+      if (DETAIL) { ln(LP(a0 + 0.015, wn * hw, z0 + 1.2), LP(a0 + 0.05, wn * hw, z1 - 0.8), 'rgba(255,255,255,0.6)', 0.35); ln(LP(a0, wn * hw, z0 + 2.2), LP(a1, wn * hw, z0 + 2.2), '#2b2f36', 0.3); }
+      post(ae, wn * hw);
+      part(a0 - 0.01, a1 + 0.012, a0 - 0.006, a1 + 0.008, hw + 0.012, hw + 0.008, z1, z1 + 0.7, n2 => lit(n2) ? '#f2f2f0' : '#d4d4d0', '#ffffff');   // tetto
+      if (DETAIL) for (const s of [-1, 1]) { const q = K.E(front ? a1 + 0.012 : -(a0 - 0.01), s * hw * 0.6, z1 + 0.35); c.fillStyle = '#fff6c8'; c.fillRect(q[0] - 0.35, q[1] - 0.25, 0.7, 0.5); }   // fari da lavoro
     };
-    agHandPrism(Q, 0.0, 0.14, -0.04, 0.04, 1.2, 2.6, G, V);   // corpo sotto la cabina
-    if (V.frontA) { cab(); hood(); } else { hood(); cab(); }
-    wheel(0.26, -wf * 0.06, 1.4, true); wheel(0.07, -wf * 0.075, 2.5, true); fender(-wf * 0.075);
+    const hood = () => {   // cofano lungo, più stretto, con la griglia e la fascia gialla
+      part(-0.01, L, -0.01, L - 0.008, 0.04, 0.036, 2.0, 4.6, side(G), shade(G, 0.12));
+      if (DETAIL) {
+        K.sq(0.0, L - 0.004, wn * 0.0402, 3.7, 4.05, Y);
+        for (let k = 0; k < 4; k++) ln(LP(0.03 + k * 0.022, wn * 0.0402, 2.5), LP(0.03 + k * 0.022, wn * 0.0402, 3.4), GD, 0.35);   // feritoie
+        if (front) {
+          const E = (w, z) => K.E(L, w, z);
+          fill([E(-0.03, 2.2), E(0.03, 2.2), E(0.027, 4.3), E(-0.027, 4.3)], '#1e1e22', false);
+          for (let k = 1; k < 5; k++) ln(E(-0.028, 2.2 + k * 0.42), E(0.028, 2.2 + k * 0.42), '#4a4f56', 0.3);
+          for (const s of [-1, 1]) fill([E(s * 0.031, 3.2), E(s * 0.039, 3.2), E(s * 0.039, 3.9), E(s * 0.031, 3.9)], '#fff6c8', false);
+        }
+      }
+      // marmitta dritta con il cappelletto, accanto al montante davanti
+      const ma = 0.035, mw = -0.026; prism(ma - 0.005, ma + 0.005, mw - 0.005, mw + 0.005, 4.6, 8.6, '#3a3a40');
+      if (DETAIL) prism(ma - 0.007, ma + 0.007, mw - 0.007, mw + 0.007, 8.6, 8.9, '#55555c');
+    };
+    body();
+    if (front) { cab(); hood(); } else { hood(); cab(); }
+    wheel(fa, FW, FA, fw0, wn * fw1, true);
+    wheel(ra, RW, RA, rw0, wn * rw1, true);
+    if (DETAIL) { fender(wn); prism(-0.02, 0.005, wn > 0 ? rw0 - 0.004 : -rw0 - 0.006, wn > 0 ? rw0 + 0.006 : -rw0 + 0.004, 1.6, 2.0, '#5b6068'); }   // gradino
   } };
 }
 // orto con la staccionata bianca: file di cavoli, pomodori sui pali e carote, spaventapasseri

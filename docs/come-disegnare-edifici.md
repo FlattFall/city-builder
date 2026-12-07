@@ -1,4 +1,4 @@
-# Come si disegna un edificio di Supplyville
+# Come si disegna un edificio di Supplyville (e un veicolo: sezione 10)
 
 Questa è la ricetta usata per gli edifici agroalimentari (`js/agri.js`, dicembre 2026). Seguirla dall'inizio alla fine:
 così un edificio nuovo esce già bello, si legge in tutte e 4 le rotazioni e non ha pezzi che si coprono male.
@@ -138,3 +138,38 @@ E da `shops.js`: `sbAwning` (tenda a righe), `sbShopFront` (facciata di bottega)
 4. `node tools/smoke-test.js`: tutti OK, nessun errore in console.
 5. Per un edificio nuovo o rifatto da zero: prima UNA immagine di prova (vecchio e nuovo, o nuovo nelle 4 rotazioni) e
    aspettare il sì dell'utente.
+
+## 10. Veicoli (auto, furgoni, camion, mezzi dentro gli edifici)
+
+Tutti i veicoli di strada sono in `js/vehicles.js` e si disegnano a mano con lo stesso metodo (approvato dall'utente il
+07/12 dopo tre prove della berlina). Un veicolo nuovo si fa così:
+
+1. **Il sistema del veicolo.** `const K = vehKit(c, mx, my, h, d)`: `a` = lungo la marcia (+a = muso), `w` = di lato,
+   `z` = altezza in pixel. `K.LP(a, w, z)` = punto sullo schermo. `K.front` = il muso guarda lo schermo (d 1 o 2),
+   `K.nearSide` = segno del fianco che si vede, `K.lit(n)` = faccia alla luce. Per un mezzo dentro un edificio
+   (trattore della fattoria) si passa la posizione girata: `p = rotUV(u, v, SB_R)`, `n = rotVec(1, 0, SB_R)`,
+   `d = DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1])`, `vehKit(R_C, SB_X + p[0], SB_Y + p[1], SB_B, d)`
+   (vedi `agTractor` in agri.js).
+2. **Solo le facce che si vedono.** `K.part(a0, a1, t0, t1, wb, wt, z0, z1, lati, sopra)` = tronco di prisma: sotto
+   da a0 ad a1 largo wb, sopra da t0 a t1 largo wt (così parabrezza e lunotto sono inclinati). Disegna testata verso lo
+   schermo, fianco vicino e sopra. `K.sq` = riquadro dipinto sul fianco, `K.eq` = sulla testata, `K.E`/`K.EB` = punti
+   sulla testata e sulla faccia del paraurti. Niente `box` con il bordo chiaro: fanno sembrare i veicoli giocattoli.
+3. **Ordine** (dal più lontano):
+   ombra (`K.shadow`) → ruote lontane (solo gomma) → paraurti lontano → sottoscocca → scocca → passaruota scuri sul
+   fianco vicino (`K.arches`) → ruote vicine (`K.wheels(..., true)`: gomma, cerchione a 5 raggi, mozzo) → pezzi alti
+   in ordine lungo la marcia (se `front` dal fondo al muso, altrimenti al contrario) → dettagli del fianco → paraurti
+   vicino → dettagli della testata → abitacolo di vetro → roba sul tetto.
+   Quando i pezzi partono da terra (furgoni, camion) passaruota e ruote vicine si disegnano DOPO i pezzi.
+4. **Le cose sul tetto vanno con il pezzo che le porta.** La barra delle luci (`drawLightBar`) si disegna dentro il passo
+   della cabina: guardando da dietro il cassone la copre (l'utente l'ha notato su ambulanza e camion della spazzatura).
+   Quello che sta sopra a tutto (la scala dei pompieri) va per ultimo.
+5. **Si deve capire il verso da ogni lato.** Luci sugli spigoli: bianche davanti, rosse dietro, anche sul fianco;
+   paraurti che sporgono poco (`BP` 0.01) e larghi come la scocca, davanti e dietro (sporgenti di più sembravano
+   staccati, "tagliati"); targa sul paraurti davanti e sulla coda dietro; muso e coda con forme diverse.
+6. **Misure.** Auto: L 0.165-0.22, W 0.09-0.105 (mezze, in tile), ruote WR ~1 px con WA ~0.036 tile (1 px ≈ 0.036 tile
+   lungo la marcia). Furgone L 0.24, camion 0.27, bus 0.37. Se un veicolo diventa più lungo, controllare `halfLen`.
+7. **Dettagli** (porte, maniglie, griglie, riflessi, lampadine) solo con `DETAIL`. Le animazioni (luci che lampeggiano:
+   `lightPhase`) mettono `animSeen = true`.
+8. **Controllo:** `NODE_PATH=/opt/npm-tools/node_modules node tools/dev/car-sheet.js foto.png [scala]` = tutti i veicoli
+   nelle 4 direzioni (aggiungere lì la riga del veicolo nuovo); guardare anche la grandezza vera (scala 4-5). Per un
+   veicolo nuovo o rifatto: prima UNA immagine di prova e aspettare il sì dell'utente.
