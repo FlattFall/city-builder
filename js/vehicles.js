@@ -709,11 +709,11 @@ function drawVehicle(c, v) {
 // tronco di prisma (parabrezza e lunotto inclinati), ruote piccole nel piano del fianco con cerchione a raggi,
 // passaruota scuri, paraurti che sporgono appena (larghi come la scocca: più sporgenti sembravano staccati),
 // luci sugli spigoli (bianche davanti, rosse dietro) così si capisce il verso anche dal fianco.
-function vehKit(c, mx, my, h, d) {
+function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fattoria è un po' più grande)
   const f = DIRS[d], sd = [-f.dy, f.dx];
   const front = d === 1 || d === 2, nearSide = (sd[0] + sd[1]) > 0 ? 1 : -1;
   const K = { c, f, sd, front, nearSide, sideN: [sd[0] * nearSide, sd[1] * nearSide], endN: front ? [f.dx, f.dy] : [-f.dx, -f.dy] };
-  const LP = K.LP = (a, w, z) => iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + z / STEP);
+  const LP = K.LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP);
   K.lit = n => n[1] === 1;
   const fill = K.fill = (pts, col, edge) => {
     c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();

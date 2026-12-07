@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.9';
+const GAME_VERSION = '0.9.10';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -80,9 +80,9 @@ const BUILDINGS = {
   furnitureStore: { name: "Mercato dell'arredamento", w: 2, h: 2, cost: 1500, height: 28, group: 'wood' },
   goodsWarehouse: { name: 'Magazzino merci', w: 2, h: 2, cost: 400, height: 20, group: 'wood' },   // tutto quello che non è cibo
   // settore tessile
-  textileMill: { name: 'Fabbrica tessile', w: 2, h: 2, cost: 1600, height: 30, group: 'textile' },
+  textileMill: { name: 'Fabbrica tessile', w: 2, h: 2, cost: 1600, height: 46, group: 'textile' },
   clothingFactory: { name: 'Fabbrica di abbigliamento', w: 2, h: 2, cost: 1700, height: 24, group: 'textile' },
-  clothingStore: { name: 'Negozio di abbigliamento', w: 2, h: 2, cost: 1300, height: 20, group: 'textile' },
+  clothingStore: { name: 'Negozio di abbigliamento', w: 2, h: 2, cost: 1300, height: 26, group: 'textile' },
   // settore energia e petrolio
   // rete elettrica (gruppo Energia): tralicci e sottostazioni, senza lavoratori né strada (infra: non contano tra le industrie)
   pylon:      { name: 'Traliccio', w: 1, h: 1, cost: 80, height: 46, group: 'power', infra: true, anyWater: true },   // anche sull'acqua
@@ -94,9 +94,9 @@ const BUILDINGS = {
   windPlant:  { name: 'Centrale eolica', w: 2, h: 2, cost: 4500, height: 60, group: 'energy', anySide: true },   // strada da qualsiasi lato
   oilWell:    { name: 'Pozzo petrolifero', w: 1, h: 1, cost: 1500, height: 26, group: 'energy', oil: true },
   oilPlatform: { name: 'Piattaforma petrolifera', w: 2, h: 2, cost: 6000, height: 52, group: 'energy', oil: true, water: true },   // sull'acqua
-  port:       { name: 'Porto', w: 2, h: 2, cost: 3500, height: 30, group: 'energy', coast: true },   // il retro sull'acqua
-  refinery:   { name: 'Raffineria di petrolio', w: 2, h: 2, cost: 6000, height: 44, group: 'energy' },
-  gasStation: { name: 'Distributore di carburante', w: 1, h: 1, cost: 1200, height: 14, group: 'energy' },
+  port:       { name: 'Porto', w: 2, h: 2, cost: 3500, height: 36, group: 'energy', coast: true },   // il retro sull'acqua
+  refinery:   { name: 'Raffineria di petrolio', w: 2, h: 2, cost: 6000, height: 50, group: 'energy' },
+  gasStation: { name: 'Distributore di carburante', w: 1, h: 1, cost: 1200, height: 18, group: 'energy' },
   // acqua (richiesta dell'utente): tubi sotto tutte le strade; pozzo sulle falde, depuratore sul mare, scarico sull'acqua
   waterWell:  { name: "Pozzo dell'acqua", w: 1, h: 1, cost: 700, height: 18, group: 'water', groundwater: true },
   waterPlant: { name: "Depuratore dell'acqua di mare", w: 2, h: 2, cost: 12000, height: 22, group: 'water', coast: true },   // il retro sul mare

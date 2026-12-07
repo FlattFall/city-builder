@@ -305,11 +305,11 @@ function agTractor(u0, v) {
   // Ruote dietro grandi e larghe con i tasselli e il cerchione giallo, parafanghi curvi, ruote davanti piccole,
   // cofano lungo con la griglia, i fari e la fascia gialla, marmitta, cabina di vetro con i montanti, il sedile e il
   // volante, tetto bianco con i fari da lavoro, gancio dietro.
-  const L = 0.16, uc = u0 + L;
-  return { box: [u0 - 0.02, v - 0.12, u0 + 2 * L + 0.02, v + 0.12], h: 9, draw() {
+  const L = 0.16, SC = 1.2, uc = u0 + L * SC;   // un po' più grande della scala dei veicoli (richiesta dell'utente)
+  return { box: [u0 - 0.02, v - 0.14, u0 + 2 * L * SC + 0.02, v + 0.14], h: 11, draw() {
     const c = R_C, p = rotUV(uc, v, SB_R), n = rotVec(1, 0, SB_R);
     const d = DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1]);
-    const K = vehKit(c, SB_X + p[0], SB_Y + p[1], SB_B, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+    const K = vehKit(c, SB_X + p[0], SB_Y + p[1], SB_B, d, SC), { LP, fill, ln, part, front, nearSide, lit } = K;
     const G = '#3f9a42', GD = '#2f7a35', Y = '#f2c230', wn = nearSide;
     const side = col => q => lit(q) ? col : shade(col, -0.2);
     // prisma non simmetrico (da w0 a w1): faccia verso lo schermo, fianco vicino, sopra
@@ -366,6 +366,8 @@ function agTractor(u0, v) {
       post(ae, wn * hw);
       part(a0 - 0.01, a1 + 0.012, a0 - 0.006, a1 + 0.008, hw + 0.012, hw + 0.008, z1, z1 + 0.7, n2 => lit(n2) ? '#f2f2f0' : '#d4d4d0', '#ffffff');   // tetto
       if (DETAIL) for (const s of [-1, 1]) { const q = K.E(front ? a1 + 0.012 : -(a0 - 0.01), s * hw * 0.6, z1 + 0.35); c.fillStyle = '#fff6c8'; c.fillRect(q[0] - 0.35, q[1] - 0.25, 0.7, 0.5); }   // fari da lavoro
+      prism(a0 + 0.03, a0 + 0.05, -0.012, 0.012, z1 + 0.7, z1 + 1.5, '#f08a1a', '#ffb040');   // lampeggiante arancione
+      if (DETAIL) { const m = LP(a1 - 0.005, wn * (hw + 0.022), z0 + 3.2); c.fillStyle = '#2b2f36'; c.fillRect(m[0] - 0.25, m[1] - 0.55, 0.5, 1.1); }   // specchietto
     };
     const hood = () => {   // cofano lungo, più stretto, con la griglia e la fascia gialla
       part(-0.01, L, -0.01, L - 0.008, 0.04, 0.036, 2.0, 4.6, side(G), shade(G, 0.12));
@@ -379,6 +381,8 @@ function agTractor(u0, v) {
           for (const s of [-1, 1]) fill([E(s * 0.031, 3.2), E(s * 0.039, 3.2), E(s * 0.039, 3.9), E(s * 0.031, 3.9)], '#fff6c8', false);
         }
       }
+      prism(L - 0.004, L + 0.02, -0.032, 0.032, 1.6, 3.0, '#33363c', '#4a4f56');   // zavorre davanti
+      if (DETAIL && front) for (let k = 1; k < 4; k++) ln(K.E(L + 0.019, -0.03, 1.6 + k * 0.35), K.E(L + 0.019, 0.03, 1.6 + k * 0.35), '#5b6068', 0.3);
       // marmitta dritta con il cappelletto, accanto al montante davanti
       const ma = 0.035, mw = -0.026; prism(ma - 0.005, ma + 0.005, mw - 0.005, mw + 0.005, 4.6, 8.6, '#3a3a40');
       if (DETAIL) prism(ma - 0.007, ma + 0.007, mw - 0.007, mw + 0.007, 8.6, 8.9, '#55555c');

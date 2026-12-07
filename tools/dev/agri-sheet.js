@@ -19,13 +19,15 @@ const K = +(process.argv[4] || 3.2);
       factory: (c, r) => drawFactory(c, 0, 0, 0, r), dairy: (c, r) => drawDairy(c, 0, 0, 0, r), slaughterhouse: (c, r) => drawSlaughterhouse(c, 0, 0, 0, r),
       supermarket: (c, r) => drawSupermarket(c, 0, 0, 0, r), bakery: (c, r) => drawBakery(c, 0, 0, 0, r),
       forestry: (c, r) => drawForestry(c, 0, 0, 0, r), sawmill: (c, r) => drawSawmill(c, 0, 0, 0, r), furnitureFactory: (c, r) => drawFurnitureFactory(c, 0, 0, 0, r), furnitureStore: (c, r) => drawFurnitureStore(c, 0, 0, 0, r),
+      textileMill: (c, r) => drawTextileMill(c, 0, 0, 0, r), clothingFactory: (c, r) => drawClothingFactory(c, 0, 0, 0, r), clothingStore: (c, r) => drawClothingStore(c, 0, 0, 0, r),
+      oilWell: (c, r) => drawOilWell(c, 0, 0, 0, r), gasStation: (c, r) => drawGasStation(c, 0, 0, 0, r), refinery: (c, r) => drawRefinery(c, 0, 0, 0, r), oilPlatform: (c, r) => drawOilPlatform(c, 0, 0, 0, r), port: (c, r) => drawPort(c, 0, 0, 0, r),
     };
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     const cw = Math.round(95 * k), ch = Math.round(80 * k);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = key === 'bakery' ? 1 : 2;
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation'].includes(key) ? 1 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
       c.translate(x0 + cw / 2, y0 + ch * 0.62); c.scale(k * (n === 1 ? 1.6 : 1), k * (n === 1 ? 1.6 : 1));
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
