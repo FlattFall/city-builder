@@ -731,7 +731,7 @@ TOOL_TEXT.es = {
   furnitureFactory: { label: 'Fábrica de muebles (2x2)', desc: 'Construye muebles con las tablas y los paneles del aserradero.' },
   furnitureStore: { label: 'Mercado del mueble (2x2)', desc: 'Vende muebles (y madera) a los habitantes cercanos: cobras impuestos en cada venta. Los muebles se compran menos a menudo pero cuestan más.' },
   charcoalKiln: { label: 'Carbonera', desc: 'Hace carbón quemando despacio la leña bajo la tierra: leña de la empresa forestal.' },
-  coalPlant: { label: 'Central de carbón (2x2)', desc: 'Quema el carbón de la carbonera y produce mucha energía para la red eléctrica.' },
+  coalPlant: { label: 'Central de carbón (3x3)', desc: 'Quema el carbón de la carbonera y produce mucha energía para la red eléctrica.' },
   waterWell: { label: 'Pozo de agua', desc: `Saca el agua del acuífero (zonas azules): hasta ${WATER.well} unidades. Va junto a una calle (tuberías bajo todas las calles). 1 trabajador.` },
   waterPlant: { label: 'Desalinizadora de agua de mar (2x2)', desc: `Quita la sal al agua del mar: ${WATER.plant} unidades. La parte trasera al mar, la calle delante. 3 trabajadores.` },
   sewage: { label: 'Desagüe de aguas residuales (2x2)', desc: `A la orilla del mar (la parte trasera sobre el agua): una tubería vierte al mar las aguas residuales (hasta ${WATER.sewage} unidades). Se conecta a las tuberías bajo las calles, también con una tubería. Sin trabajadores. El agua alrededor se vuelve marrón.` },

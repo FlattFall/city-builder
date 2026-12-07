@@ -100,28 +100,10 @@ function enBolt(fn, s, col = '#ffd34d') {
   sbFill(R_C, pts, col);
 }
 
-// ============ Centrale a carbone 2x2 ============
-// dietro la torre di raffreddamento a iperboloide che fa il vapore e la ciminiera a strisce bianche e rosse con le luci;
-// in mezzo l'edificio delle caldaie di lamiera con il condotto dei fumi e la sala delle turbine di mattoni con il
-// fulmine; a destra il parco del carbone (cumulo con la ruspa sopra) e il nastro coperto che sale alla caldaia;
-// davanti il trasformatore, il parcheggio e il lampione
-function drawCoalPlant(c, ax, ay, base, r) {
-  agSet(c, ax, ay, base, r);
-  groundRect(c, ax, ay, base, [0.04, 0.04, 1.96, 1.96], r, '#8f8d86');
-  groundRect(c, ax, ay, base, [1.08, 0.94, 1.96, 1.96], r, '#4e4a44');   // piazzale del carbone
-  groundRect(c, ax, ay, base, [0.28, 1.42, 0.72, 2.0], r, '#6f7278');
-  groundRect(c, ax, ay, base, [0.06, 1.48, 0.26, 1.96], r, '#6f7278');
-  if (DETAIL) {
-    groundLine(c, ax, ay, base, r, [[0.5, 1.5], [0.5, 1.96]], '#e8e8e8', 0.4);
-    for (const v of [1.58, 1.76]) groundLine(c, ax, ay, base, r, [[0.06, v], [0.26, v]], '#e8e8e8', 0.4);
-    groundLine(c, ax, ay, base, r, [[1.08, 0.94], [1.08, 1.96]], '#e8c23a', 0.8);
-  }
-  const TB = [1.08, 0.06, 1.94, 0.9], CH = [0.1, 0.1, 0.26, 0.26], BO = [0.1, 0.34, 0.78, 1.02], TU = [0.1, 1.02, 1.0, 1.42];
-  const METAL = hflat('#b9c0c6', '#959ca3', '#7d848b');
-  drawParts2(c, ax, ay, base, r, [
-    // torre di raffreddamento: iperboloide di cemento disegnato a mano con le gambe alla base e il vapore
-    { box: TB, h: 44, draw() {
-      const cu = (TB[0] + TB[2]) / 2, cv = (TB[1] + TB[3]) / 2, R0 = (TB[2] - TB[0]) / 2 * 0.95, H = 44, N = 14;
+// torre di raffreddamento: iperboloide di cemento disegnato a mano con le gambe alla base e il vapore
+function enCoolingTower(TB, H, k = 0) {
+  return { box: TB, h: H, draw() {
+      const c = R_C, cu = (TB[0] + TB[2]) / 2, cv = (TB[1] + TB[3]) / 2, R0 = (TB[2] - TB[0]) / 2 * 0.95, N = 14;
       const rad = t => R0 * (0.6 + 0.4 * Math.pow((t - 0.74) / 0.74, 2));
       const ring = t => { const p = agP(cu, cv, H * t), rr = rad(t); return { x: p[0], y: p[1], rx: rr * TW * 0.7071, ry: rr * TH * 0.7071 }; };
       const R = []; for (let i = 0; i <= N; i++) R.push(ring(i / N));
@@ -149,23 +131,48 @@ function drawCoalPlant(c, ax, ay, base, r) {
       c.fillStyle = '#d9d6cd'; c.beginPath(); c.ellipse(T.x, T.y, T.rx, T.ry, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#3d3b37'; c.beginPath(); c.ellipse(T.x, T.y + 0.2, T.rx * 0.88, T.ry * 0.88, 0, 0, Math.PI * 2); c.fill();
       if (DETAIL) { c.fillStyle = '#5a5751'; c.beginPath(); c.ellipse(T.x, T.y + T.ry * 0.3, T.rx * 0.8, T.ry * 0.5, 0, 0, Math.PI); c.fill(); }
-      enSteam([T.x, T.y], T.rx * 0.9, 0.1);
-    } },
-    // ciminiera a strisce con la piattaforma e le luci rosse in cima
-    { box: CH, h: 68, cyl: true, col: { l: '#ebe9e3', r: '#c4c1ba', t: '#3a3a40', hollow: '#1a1a1e', band: [0.78, 0.84, 0.9, 0.96], bandColor: '#d23b32' }, after(bx, top) {
-      const cu = 0.18, cv = 0.18, rr = 0.08 * TW * 0.7071 * 1.5, ry = rr * TH / TW;
-      if (DETAIL) {
-        const p = agP(cu, cv, 68 * 0.7);
-        c.strokeStyle = '#4a4f57'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(p[0], p[1], rr, ry, 0, 0, Math.PI); c.stroke();
-        c.strokeStyle = '#e8c23a'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(p[0], p[1] - 1.5, rr, ry, 0, 0, Math.PI); c.stroke();
-        const b = agP(cu, cv, 0), x = b[0] + rr * 0.25;   // scaletta
-        c.strokeStyle = '#6b7077'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(x, b[1] + 1); c.lineTo(x, p[1] + 1); c.moveTo(x + 1.1, b[1] + 1); c.lineTo(x + 1.1, p[1] + 1);
-        for (let y = b[1]; y > p[1] + 2; y -= 1.4) { c.moveTo(x, y); c.lineTo(x + 1.1, y); } c.stroke();
-        const blink = (Math.sin(animT * 3) > 0) ? '#ff3b30' : '#9a2a24'; animSeen = true;
-        for (const s of [-1, 1]) { const q = agP(cu, cv, 66); c.fillStyle = blink; c.beginPath(); c.arc(q[0] + s * rr * 0.6, q[1] + 0.5, 0.7, 0, Math.PI * 2); c.fill(); }
-      }
-      agSmoke(...agP(cu, cv, 69), 0.35, false);
-    } },
+      enSteam([T.x, T.y], T.rx * 0.9, k);
+    } };
+}
+// ciminiera a strisce bianche e rosse con la piattaforma, la scaletta, le luci rosse e il fumo (centro cu, cv; raggio in tile)
+function enStack(cu, cv, rad, H) {
+  return { box: [cu - rad, cv - rad, cu + rad, cv + rad], h: H, cyl: true, col: { l: '#ebe9e3', r: '#c4c1ba', t: '#3a3a40', hollow: '#1a1a1e', band: [0.78, 0.84, 0.9, 0.96], bandColor: '#d23b32' }, after() {
+    const c = R_C, rr = rad * TW * 0.7071 * 1.5, ry = rr * TH / TW;
+    if (DETAIL) {
+      const p = agP(cu, cv, H * 0.7);
+      c.strokeStyle = '#4a4f57'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(p[0], p[1], rr, ry, 0, 0, Math.PI); c.stroke();
+      c.strokeStyle = '#e8c23a'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(p[0], p[1] - 1.5, rr, ry, 0, 0, Math.PI); c.stroke();
+      const b = agP(cu, cv, 0), x = b[0] + rr * 0.25;   // scaletta
+      c.strokeStyle = '#6b7077'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(x, b[1] + 1); c.lineTo(x, p[1] + 1); c.moveTo(x + 1.1, b[1] + 1); c.lineTo(x + 1.1, p[1] + 1);
+      for (let y = b[1]; y > p[1] + 2; y -= 1.4) { c.moveTo(x, y); c.lineTo(x + 1.1, y); } c.stroke();
+      const blink = (Math.sin(animT * 3) > 0) ? '#ff3b30' : '#9a2a24'; animSeen = true;
+      for (const s of [-1, 1]) { const q = agP(cu, cv, H - 2); c.fillStyle = blink; c.beginPath(); c.arc(q[0] + s * rr * 0.6, q[1] + 0.5, 0.7, 0, Math.PI * 2); c.fill(); }
+    }
+    agSmoke(...agP(cu, cv, H + 1), 0.35, false);
+  } };
+}
+
+// ============ Centrale a carbone 2x2 (salvataggi di prima: b.small) ============
+// dietro la torre di raffreddamento a iperboloide che fa il vapore e la ciminiera a strisce bianche e rosse con le luci;
+// in mezzo l'edificio delle caldaie di lamiera con il condotto dei fumi e la sala delle turbine di mattoni con il
+// fulmine; a destra il parco del carbone (cumulo con la ruspa sopra) e il nastro coperto che sale alla caldaia;
+// davanti il trasformatore, il parcheggio e il lampione
+function drawCoalPlant2(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  groundRect(c, ax, ay, base, [0.04, 0.04, 1.96, 1.96], r, '#8f8d86');
+  groundRect(c, ax, ay, base, [1.08, 0.94, 1.96, 1.96], r, '#4e4a44');   // piazzale del carbone
+  groundRect(c, ax, ay, base, [0.28, 1.42, 0.72, 2.0], r, '#6f7278');
+  groundRect(c, ax, ay, base, [0.06, 1.48, 0.26, 1.96], r, '#6f7278');
+  if (DETAIL) {
+    groundLine(c, ax, ay, base, r, [[0.5, 1.5], [0.5, 1.96]], '#e8e8e8', 0.4);
+    for (const v of [1.58, 1.76]) groundLine(c, ax, ay, base, r, [[0.06, v], [0.26, v]], '#e8e8e8', 0.4);
+    groundLine(c, ax, ay, base, r, [[1.08, 0.94], [1.08, 1.96]], '#e8c23a', 0.8);
+  }
+  const TB = [1.08, 0.06, 1.94, 0.9], CH = [0.1, 0.1, 0.26, 0.26], BO = [0.1, 0.34, 0.78, 1.02], TU = [0.1, 1.02, 1.0, 1.42];
+  const METAL = hflat('#b9c0c6', '#959ca3', '#7d848b');
+  drawParts2(c, ax, ay, base, r, [
+    enCoolingTower(TB, 44, 0.1),
+    enStack(0.18, 0.18, 0.08, 68),
     // caldaie: blocco alto di lamiera con le finestre a nastro, il condotto dei fumi verso la ciminiera, i ventilatori sul tetto
     { group: [
       { box: BO, h: 32, col: METAL, doors: [
@@ -216,6 +223,101 @@ function drawCoalPlant(c, ax, ay, base, r) {
     { box: [0.8, 1.9, 0.86, 1.93], h: 4, col: AGC.dark, after(bx, top) { if (DETAIL) enDanger(agP(0.83, 1.93, 4.5), 0.8); } },
     agVehicle('car', 0.16, 1.67, true, '#3f6fd9'),
     agLamp(0.76, 1.5), agLamp(1.94, 1.94),
+  ]);
+}
+
+// ============ Centrale a carbone 3x3 (dal 08/12: la 2x2 era tutta schiacciata) ============
+// dietro a destra la torre di raffreddamento grande col vapore, dietro a sinistra la ciminiera alta; in mezzo le caldaie
+// di lamiera e due trasformatori; davanti a sinistra la sala delle turbine col fulmine e il parcheggio; a destra il parco
+// del carbone: torre di carico col nastro che sale alla caldaia, cumulo nero e la ruspa A TERRA accanto al cumulo
+function drawCoalPlant(c, ax, ay, base, r, small) {
+  if (small) { drawCoalPlant2(c, ax, ay, base, r); return; }
+  withRotSize(3, () => drawCoalPlant3(c, ax, ay, base, r));
+}
+function drawCoalPlant3(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#8f8d86');
+  groundRect(c, ax, ay, base, [1.78, 1.36, 2.96, 2.96], r, '#4e4a44');   // piazzale del carbone
+  groundRect(c, ax, ay, base, [1.3, 2.3, 1.72, 3.0], r, '#6f7278');      // strada d'entrata
+  groundRect(c, ax, ay, base, [0.08, 2.42, 1.26, 2.96], r, '#6f7278');   // parcheggio
+  if (DETAIL) {
+    groundLine(c, ax, ay, base, r, [[1.51, 2.36], [1.51, 2.96]], '#e8e8e8', 0.4);
+    for (const u of [0.36, 0.64, 0.92]) groundLine(c, ax, ay, base, r, [[u, 2.48], [u, 2.92]], '#e8e8e8', 0.4);
+    groundLine(c, ax, ay, base, r, [[1.78, 1.36], [1.78, 2.96]], '#e8c23a', 0.9);
+    groundLine(c, ax, ay, base, r, [[1.78, 1.36], [2.96, 1.36]], '#e8c23a', 0.9);
+    for (let i = 0; i < 40; i++) { const u = 1.84 + ((i * 0.618) % 1) * 1.06, v = 2.78 + ((i * 0.377) % 1) * 0.15, q = rotUV(u, v, r), pp = iso(ax, ay, q[0], q[1], base); c.fillStyle = 'rgba(30,28,30,0.7)'; c.fillRect(pp[0], pp[1], 0.8, 0.5); }   // briciole di carbone
+  }
+  const TB = [1.7, 0.06, 2.94, 1.3], BO = [0.12, 0.52, 1.15, 1.62], TU = [0.12, 1.62, 1.25, 2.3];
+  const METAL = hflat('#b9c0c6', '#959ca3', '#7d848b');
+  const fan = (u, v) => ({ box: [u - 0.11, v - 0.11, u + 0.11, v + 0.11], h: 5, z: 40, cyl: true, col: { l: '#c8cdd2', r: '#9aa1a9', t: '#5b6068', hollow: '#2b2f35' } });
+  drawParts2(c, ax, ay, base, r, [
+    enCoolingTower(TB, 58, 0.1),
+    enStack(0.26, 0.26, 0.11, 86),
+    // caldaie: blocco alto di lamiera con le finestre a nastro, il condotto dei fumi, i ventilatori e la scala sul tetto
+    { group: [
+      { box: BO, h: 40, col: METAL, doors: [
+        ...agWins('+u', [0.62, 0.84, 1.06, 1.28], 26, 35, 0.14), ...agWins('-u', [0.62, 0.84, 1.06, 1.28], 26, 35, 0.14),
+        ...agWins('+u', [0.62, 0.84, 1.06, 1.28], 14, 20, 0.14), ...agWins('-u', [0.62, 0.84, 1.06, 1.28], 14, 20, 0.14),
+        { face: '+v', a: 0.2, b: 1.07, z0: 27, z1: 35, color: '#9fd3e8' }, { face: '-v', a: 0.5, b: 1.07, z0: 26, z1: 35, color: '#9fd3e8' },
+        { face: '-v', a: 0.5, b: 1.07, z0: 14, z1: 20, color: '#9fd3e8' },
+        { face: '+u', a: 0.56, b: 1.58, z0: 9, z1: 11, color: '#3f6fd9' }, { face: '-u', a: 0.56, b: 1.58, z0: 9, z1: 11, color: '#3f6fd9' },
+        { face: '+v', a: 0.12, b: 1.15, z0: 23, z1: 24.5, color: '#3f6fd9' }, { face: '-v', a: 0.12, b: 1.15, z0: 23, z1: 24.5, color: '#3f6fd9' },
+        { face: '-v', a: 0.16, b: 0.36, z0: 0, z1: 10, color: '#5b6068' }, { face: '+u', a: 0.7, b: 0.95, z0: 0, z1: 9, color: '#5b6068' }, { face: '-u', a: 0.7, b: 0.95, z0: 0, z1: 9, color: '#5b6068' }], after(bx, top) {
+        agRibs(BO, 0, 39.5, 0.05, '#6b737a', 0.4); agFlatRoof(BO, top, '#8a9198');
+        agRollerLines('+u', BO, 0.7, 0.95, 0, 9); agRollerLines('-u', BO, 0.7, 0.95, 0, 9);
+      } },
+      { box: [0.2, 0.37, 0.32, 0.52], h: 6, z: 30, col: hflat('#7d848b', '#5f666d', '#9aa1a9') },   // condotto dei fumi
+      fan(0.38, 0.78), fan(0.72, 0.78), fan(0.38, 1.12), fan(0.72, 1.12),
+      { box: [0.96, 0.66, 1.1, 0.86], h: 4, z: 40, col: AGC.steel },
+      { box: [0.94, 1.2, 1.1, 1.48], h: 6, z: 40, col: METAL, doors: [{ face: '+u', a: 1.26, b: 1.38, z0: 0, z1: 5, color: '#5b6068' }, { face: '-u', a: 1.26, b: 1.38, z0: 0, z1: 5, color: '#5b6068' }] },   // uscita della scala
+    ] },
+    // sala delle turbine: mattoni, portone, finestre a nastro, insegna col fulmine
+    { box: TU, h: 22, col: { l: '#b4553f', r: '#8e4232', t: '#6f747b' }, doors: [
+      { face: '+v', a: 0.5, b: 0.86, z0: 0, z1: 12, color: '#7d848b' }, ...agWins('+v', [0.18, 0.32, 0.96, 1.1], 3, 9, 0.09),
+      { face: '+v', a: 0.16, b: 0.46, z0: 13, z1: 17, color: '#9fd3e8' }, { face: '+v', a: 0.9, b: 1.21, z0: 13, z1: 17, color: '#9fd3e8' },
+      { face: '+v', a: 0.54, b: 0.82, z0: 13.5, z1: 20, color: '#2b3f55' },
+      ...agWins('+u', [1.7, 1.86, 2.02, 2.18], 5, 18, 0.09), ...agWins('-u', [1.7, 1.86, 2.02, 2.18], 5, 18, 0.09), ...agWins('-v', [1.18], 5, 18, 0.05)], after(bx, top) {
+      agFlatRoof(TU, top, '#7d848b'); agSkylight(0.24, 1.82, 1.12, 1.98, top); agSkylight(0.24, 2.06, 1.12, 2.16, top);
+      agRollerLines('+v', TU, 0.5, 0.86, 0, 12);
+      if (DETAIL && sbSeen('+v')) enBolt((du, dz) => agP(0.68 + du * 0.022, 2.3, 16.8 + dz * 0.9), 1);
+      if (DETAIL) for (const f of ['+u', '-u']) if (sbSeen(f)) enBolt((du, dz) => agP(f === '+u' ? 1.25 : 0.12, 1.94 + du * 0.02, 19.5 + dz * 0.6), 1, '#f2c230');
+    } },
+    // due trasformatori tra le caldaie e la torre
+    enTransformer([1.26, 0.18, 1.56, 0.46], 9), enTransformer([1.26, 0.64, 1.56, 0.92], 9),
+    { box: [1.6, 0.98, 1.66, 1.02], h: 4, col: AGC.dark, after() { if (DETAIL) enDanger(agP(1.63, 1.02, 4.5), 0.8); } },
+    // torre di carico del carbone: lamiera sui pali, tramoggia sotto
+    { box: [1.82, 1.4, 2.08, 1.64], h: 16, draw() {
+      const B = [1.84, 1.42, 2.06, 1.62];
+      for (const [u, v] of [[1.85, 1.43], [2.05, 1.43], [1.85, 1.61], [2.05, 1.61]]) enLn(agP(u, v, 0), agP(u, v, 9), '#6b7077', 1.0);
+      if (DETAIL) { enLn(agP(1.85, 1.61, 0), agP(2.05, 1.61, 9), '#7a8088', 0.4); enLn(agP(2.05, 1.43, 0), agP(2.05, 1.61, 9), '#7a8088', 0.4); }
+      sbFill(c, [agP(1.9, 1.48, 9), agP(2.0, 1.48, 9), agP(2.0, 1.56, 9), agP(1.9, 1.56, 9)], '#3a3f47');
+      oilPrism(B[0], B[1], B[2], B[3], 9, 16, '#c8cdd2', '#9aa1a9');
+      if (DETAIL) agRibs(B, 9, 16, 0.04, '#8a9098', 0.5);
+    } },
+    // nastro coperto che sale dalla torre di carico alla caldaia, sui cavalletti
+    { box: [1.15, 1.46, 1.84, 1.58], h: 38, draw() {
+      const V0 = 1.47, V1 = 1.57, A = [1.84, 14], Bq = [1.15, 36], z = u => A[1] + (Bq[1] - A[1]) * (u - A[0]) / (Bq[0] - A[0]);
+      for (const u of [1.62, 1.38]) for (const v of (sbSeen('+v') ? [V0 + 0.01, V1 - 0.01] : [V1 - 0.01, V0 + 0.01])) enLn(agP(u, v, 0), agP(u, v, z(u) - 0.5), '#6b7077', 0.9);
+      for (const u of [1.62, 1.38]) enLn(agP(u, V0, z(u) * 0.5), agP(u, V1, z(u) * 0.5), '#6b7077', 0.6);
+      const T = 4, fv = sbSeen('+v') ? V1 : V0, H = '#c8cdd2';
+      if (sbSeen('+u')) sbFill(c, [agP(A[0], V0, A[1]), agP(A[0], V1, A[1]), agP(A[0], V1, A[1] + T), agP(A[0], V0, A[1] + T)], shadeC(H, -0.25));
+      sbFill(c, [agP(A[0], fv, A[1]), agP(Bq[0], fv, Bq[1]), agP(Bq[0], fv, Bq[1] + T), agP(A[0], fv, A[1] + T)], sbSeen('+v') ? H : shadeC(H, -0.12));
+      sbFill(c, [agP(A[0], V0, A[1] + T), agP(Bq[0], V0, Bq[1] + T), agP(Bq[0], V1, Bq[1] + T), agP(A[0], V1, A[1] + T)], shadeC(H, 0.15));
+      if (DETAIL) {
+        for (let k = 1; k < 9; k++) { const u = A[0] + (Bq[0] - A[0]) * k / 9; enLn(agP(u, fv, z(u) + 0.3), agP(u, fv, z(u) + T - 0.3), '#8a9098', 0.4); }
+        enLn(agP(A[0], fv, A[1] + T * 0.5), agP(Bq[0], fv, Bq[1] + T * 0.5), '#9fd3e8', 0.6);
+      }
+    } },
+    // cumulo di carbone (nastro corto dalla torre di carico che ci versa sopra)
+    { box: [1.86, 1.68, 2.92, 2.72], h: 17, draw() {
+      enHeap(2.39, 2.2, 0.5, 0.5, 16, '#34333a', [[1, 0], [0.78, 0.35], [0.5, 0.72], [0.2, 1]], 0, 18, 0.08);
+      if (DETAIL) for (let i = 0; i < 40; i++) { const f = (i * 0.37) % 1, u = 2.39 + Math.cos(i * 2.4) * 0.42 * f, v = 2.2 + Math.sin(i * 2.4) * 0.42 * f, p = agP(u, v, 16 * (1 - f) * 0.9); c.fillStyle = 'rgba(200,205,215,0.55)'; c.fillRect(p[0], p[1], 0.6, 0.5); }
+    } },
+    // ruspa gialla a terra davanti al cumulo, con la lama verso il carbone
+    { box: [2.42, 2.76, 2.88, 2.98], h: 10, draw() { wsDozerDraw(2.62, 2.87, false, 0, 1.0); } },
+    // auto nel parcheggio e lampioni
+    agVehicle('car', 0.22, 2.68, true, '#3f6fd9'), agVehicle('car', 0.5, 2.68, true, '#d94141'), agVehicle('car', 1.06, 2.68, true, '#f2f2ee'),
+    agLamp(1.26, 2.96), agLamp(1.76, 2.36), agLamp(0.06, 2.96),
   ]);
 }
 

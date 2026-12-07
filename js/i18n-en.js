@@ -732,7 +732,7 @@ TOOL_TEXT.en = {
   furnitureFactory: { label: 'Furniture factory (2x2)', desc: 'Builds furniture with planks and panels from the sawmill.' },
   furnitureStore: { label: 'Furniture market (2x2)', desc: 'Sells furniture (and timber) to nearby residents: you collect taxes on every sale. Furniture is bought less often but costs more.' },
   charcoalKiln: { label: 'Charcoal kiln', desc: 'Makes charcoal by slowly burning wood under the earth: firewood from the forestry company.' },
-  coalPlant: { label: 'Coal power plant (2x2)', desc: 'Burns coal from the charcoal kiln and produces lots of energy for the power grid.' },
+  coalPlant: { label: 'Coal power plant (3x3)', desc: 'Burns coal from the charcoal kiln and produces lots of energy for the power grid.' },
   waterWell: { label: 'Water well', desc: `Takes water from the water table (blue areas): up to ${WATER.well} units. Goes next to a road (pipes under every road). 1 worker.` },
   waterPlant: { label: 'Seawater desalination plant (2x2)', desc: `Removes salt from seawater: ${WATER.plant} units. Back on the sea, road in front. 3 workers.` },
   sewage: { label: 'Waste water outlet (2x2)', desc: `On the seashore (back on the water): a pipe discharges waste water into the sea (up to ${WATER.sewage} units). It connects to the pipes under the roads, also with a pipe. No workers. The water around it turns brown.` },

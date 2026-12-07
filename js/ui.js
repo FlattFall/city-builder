@@ -42,7 +42,7 @@ const TOOL_INFO = {
   furnitureFactory: { label: 'Fabbrica di mobili (2x2)', cost: BUILDINGS.furnitureFactory.cost, desc: 'Costruisce mobili con le assi e i pannelli della segheria.' },
   furnitureStore: { label: "Mercato dell'arredamento (2x2)", cost: BUILDINGS.furnitureStore.cost, desc: 'Vende mobili (e legname) agli abitanti vicini: per ogni vendita incassi le tasse. I mobili si comprano più di rado ma costano di più.' },
   charcoalKiln: { label: 'Carbonaia', cost: BUILDINGS.charcoalKiln.cost, desc: "Fa il carbone bruciando piano la legna sotto la terra: legna da ardere dall'azienda forestale." },
-  coalPlant: { label: 'Centrale a carbone (2x2)', cost: BUILDINGS.coalPlant.cost, desc: 'Brucia il carbone della carbonaia e produce tanta energia per la rete elettrica.' },
+  coalPlant: { label: 'Centrale a carbone (3x3)', cost: BUILDINGS.coalPlant.cost, desc: 'Brucia il carbone della carbonaia e produce tanta energia per la rete elettrica.' },
   pylon: { label: 'Traliccio', cost: BUILDINGS.pylon.cost, desc: 'Alta tensione: si collega ai tralicci entro ' + ELEC.pylonRange + ' tile e alle sottostazioni entro ' + ELEC.linkRange + '. Anche sull\'acqua. Trascinando li metti in fila. Sul bordo della mappa compra e vende la corrente fuori.' },
   pole: { label: 'Palo della luce', cost: BUILDINGS.pole.cost, desc: 'Bassa tensione di legno: porta la corrente delle strade fino a ' + ELEC.poleRange + ' tile (fra un palo e l\'altro) e a chi è entro ' + ELEC.poleReach + ' tile. Trascinando li metti in fila.' },
   substation: { label: 'Sottostazione elettrica', cost: BUILDINGS.substation.cost, desc: "Trasforma l'alta tensione in bassa (per case e attività) e al contrario. Si collega a un traliccio entro " + ELEC.linkRange + ' tile e alla bassa tensione: una strada accanto (cavi sotto le strade) o un palo della luce. Niente lavoratori.' },
@@ -424,7 +424,7 @@ function buildIcons() {
   ICONS.charcoalKiln = tileIcon((c, P) => { diamond(c, P, GROUND.charcoalKiln); drawCharcoalKiln(c, 0, 0, 0, 0); });
   ICONS.oilWell = tileIcon((c, P) => { diamond(c, P, GROUND.oilWell); drawOilWell(c, 0, 0, 0, 0); });
   ICONS.gasStation = tileIcon((c, P) => { diamond(c, P, GROUND.gasStation); drawGasStation(c, 0, 0, 0, 0); });
-  ICONS.coalPlant = bigIcon(c => drawCoalPlant(c, 0, 0, 0, 0), GROUND.coalPlant);
+  ICONS.coalPlant = bigIcon(c => drawCoalPlant(c, 0, 0, 0, 0), GROUND.coalPlant, 3);
   ICONS.pylon = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawPylon(c, 0, 0, 0, true); }, 0.85);
   ICONS.pole = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawPole(c, 0, 0, 0, true); }, 0.7);
   ICONS.waterWell = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawWaterWell(c, 0, 0, 0, 0); }, 1.1);
