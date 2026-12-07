@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.11';
+const GAME_VERSION = '0.9.12';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -128,8 +128,8 @@ const BUILDINGS = {
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
   // rifiuti (richiesta dell'utente del 04/12): discarica 4x4, inceneritore 2x2 (fa corrente), riciclaggio 3x3 (waste.js)
   landfill:    { name: 'Discarica', w: 4, h: 4, cost: 3000, height: 30, group: 'city' },
-  incinerator: { name: 'Inceneritore', w: 2, h: 2, cost: 14000, height: 64, group: 'city' },
-  recycling:   { name: 'Centro di riciclaggio', w: 3, h: 3, cost: 9000, height: 24, group: 'city' },
+  incinerator: { name: 'Inceneritore', w: 2, h: 2, cost: 14000, height: 70, group: 'city' },
+  recycling:   { name: 'Centro di riciclaggio', w: 3, h: 3, cost: 9000, height: 26, group: 'city' },
 };
 // Acqua: consumo per abitante e per attività; quanto dà una fonte con tutto il personale; quanto
 // porta via uno scarico. Senza acqua le case si riempiono solo a metà e le attività lavorano più piano.

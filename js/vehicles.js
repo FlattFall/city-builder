@@ -734,6 +734,15 @@ function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fa
     fill([LP(t0, -wt, z1), LP(t1, -wt, z1), LP(t1, wt, z1), LP(t0, wt, z1)], top);
   };
   K.box = (a0, a1, w, z0, z1, side, top) => K.part(a0, a1, a0, a1, w, w, z0, z1, side, top);
+  // prisma non simmetrico (da w0 a w1 di lato): testata verso lo schermo, fianco vicino, sopra
+  K.prism = (a0, a1, w0, w1, z0, z1, col, top) => {
+    const ae = front ? a1 : a0, wf = nearSide > 0 ? w1 : w0, lc = n => K.lit(n) ? col : shade(col, -0.2);
+    fill([LP(ae, w0, z0), LP(ae, w1, z0), LP(ae, w1, z1), LP(ae, w0, z1)], lc(K.endN));
+    fill([LP(a0, wf, z0), LP(a1, wf, z0), LP(a1, wf, z1), LP(a0, wf, z1)], lc(K.sideN));
+    fill([LP(a0, w0, z1), LP(a1, w0, z1), LP(a1, w1, z1), LP(a0, w1, z1)], top || shade(col, 0.12));
+  };
+  // veicolo dentro un edificio: posizione e direzione girate con il riquadro (a lungo +u del riquadro se !alongV)
+
   K.shadow = (L, W) => { if (!DETAIL) return; const sp = []; for (let k = 0; k < 20; k++) { const t = k / 20 * Math.PI * 2; sp.push(LP(Math.cos(t) * (L + 0.03), Math.sin(t) * (W + 0.03), 0)); } fill(sp, 'rgba(0,0,0,0.22)', false); };
   // ruote: gomma, cerchione con 5 raggi, mozzo (le lontane solo la gomma)
   K.wheels = (axles, w, WR, WA, near) => {
@@ -805,6 +814,12 @@ function drawLightBar(K, ac, z, hw, cols, phase) {
   const gr = c.createRadialGradient(g[0], g[1], 0, g[0], g[1], 4);
   gr.addColorStop(0, `rgba(${rgb},0.5)`); gr.addColorStop(0.35, `rgba(${rgb},0.16)`); gr.addColorStop(1, `rgba(${rgb},0)`);
   c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = gr; c.beginPath(); c.arc(g[0], g[1], 4, 0, Math.PI * 2); c.fill(); c.restore();
+}
+
+// kit di un veicolo dentro un edificio (agSet già fatto): centro (u, v) del riquadro, muso verso +u (o +v con alongV)
+function vehKitAt(u, v, alongV, sc = 1, z = 0) {
+  const p = rotUV(u, v, SB_R), n = rotVec(alongV ? 0 : 1, alongV ? 1 : 0, SB_R);
+  return vehKit(R_C, SB_X + p[0], SB_Y + p[1], SB_B + z / STEP, DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1]), sc);
 }
 
 // Auto: berlina, utilitaria, SUV, pick-up (+ polizia = berlina, carro funebre). Misure in frazioni di L e W.
