@@ -1032,29 +1032,70 @@ const hFireEscape = (face, a, b, floors) => ({ face, a, b, z0: 3, z1: floors * 9
   aline(c, P(0.09, fz(4.5 + 9 - 2)), P(0.09, fz(Z0 + 1)), iron, 0.8, 0.45);
   for (let z = Z0 + 1.5; z < 4.5 + 9 - 2; z += 1.4) aline(c, P(0.03, fz(z)), P(0.09, fz(z)), iron, 0.8, 0.35);
 } });
-// Giardino pensile sulle terrazze (09/12, l'utente: i cubi verdi "bruttini"): fioriere basse di legno lungo il bordo
-// con i cespugli tondi e i fiori, pavimento di legno, due lettini e un ombrellone. Pezzo `draw` alla quota z.
-const hRoofGarden = (u0, v0, u1, v1, z) => ({ box: [u0, v0, u1, v1], h: 9, z, draw() {
-  if (!DETAIL) return; const c = R_C;
-  sbFill(c, [agP(u0 + 0.06, v0 + 0.06, z), agP(u1 - 0.06, v0 + 0.06, z), agP(u1 - 0.06, v1 - 0.06, z), agP(u0 + 0.06, v1 - 0.06, z)], '#b98a5a');   // pavimento di legno
-  for (let u = u0 + 0.1; u < u1 - 0.06; u += 0.08) aline(c, agP(u, v0 + 0.06, z), agP(u, v1 - 0.06, z), '#8a6440', 0.5, 0.4);
-  const bush = (u, v, k) => { const p = agP(u, v, z + 2); c.fillStyle = 'rgba(20,50,20,0.3)'; c.beginPath(); c.ellipse(p[0] + 0.6, p[1] + 1, 2.6, 1.1, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = ['#3a7f30', '#2f6f2a', '#4a8f38'][k % 3]; c.beginPath(); c.ellipse(p[0], p[1] - 1.2, 2.4, 2, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#6cbd52'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 1.9, 1.2, 0.9, 0, 0, Math.PI * 2); c.fill();
-    if (k % 2) { c.fillStyle = ['#f06a8a', '#f4d34a', '#ffffff'][k % 3]; c.fillRect(p[0] + 0.5, p[1] - 1.6, 0.9, 0.9); c.fillRect(p[0] - 1.3, p[1] - 0.8, 0.9, 0.9); } };
-  const planter = (a0, b0, a1, b1) => { sbFill(c, [agP(a0, b0, z), agP(a1, b0, z), agP(a1, b1, z), agP(a0, b1, z)], '#6e4a2c');
-    sbFill(c, [agP(a0, b1, z), agP(a1, b1, z), agP(a1, b1, z + 2), agP(a0, b1, z + 2)], '#8a5a32'); sbFill(c, [agP(a0, b0, z + 2), agP(a1, b0, z + 2), agP(a1, b1, z + 2), agP(a0, b1, z + 2)], '#4a3a26'); };
-  planter(u0 + 0.06, v0 + 0.06, u1 - 0.06, v0 + 0.14);                          // fioriera lungo il muro dietro
-  let k = 0; for (let u = u0 + 0.14; u < u1 - 0.1; u += 0.17) bush(u, v0 + 0.1, k++);
-  const m = (u0 + u1) / 2, lv = v0 + (v1 - v0) * 0.55;
-  for (const du of [-0.14, 0.04]) {                                               // lettini
-    const a = m + du, p = [agP(a, lv, z + 1.2), agP(a + 0.1, lv, z + 1.2), agP(a + 0.1, lv + 0.2, z + 1.2), agP(a, lv + 0.2, z + 1.2)];
-    sbFill(c, p, '#f4f2ec'); sbFill(c, [agP(a, lv, z + 1.2), agP(a + 0.1, lv, z + 1.2), agP(a + 0.1, lv + 0.05, z + 3.2), agP(a, lv + 0.05, z + 3.2)], '#e2ded5');
+// Canestro da basket in fondo al campetto (09/12, l'utente: "mancano i canestri"): palo grigio fuori dal campo,
+// braccio, tabellone bianco col riquadro rosso girato verso il campo (dir +1 = il campo sta verso +u), ferro arancione
+// con la retina bianca. Un pezzo `draw` solo, disegnato nell'ordine giusto secondo da che parte si guarda.
+const hHoop = (u, v, dir) => ({ box: [Math.min(u, u + dir * 0.14) - 0.03, v - 0.1, Math.max(u, u + dir * 0.14) + 0.03, v + 0.1], h: 15, draw() {
+  const c = R_C, P = agP, bu = u + dir * 0.08, ru = u + dir * 0.135;
+  const pole = () => { oilPrism(u - 0.015, v - 0.015, u + 0.015, v + 0.015, 0, 12, '#5a6068'); oilPrism(Math.min(u, bu), v - 0.012, Math.max(u, bu), v + 0.012, 11, 12, '#5a6068'); };
+  const board = () => { oilPrism(bu - 0.008, v - 0.09, bu + 0.008, v + 0.09, 9.5, 14.5, '#f4f6f8');
+    if (!DETAIL) return; const q = [P(bu + dir * 0.009, v - 0.035, 10.3), P(bu + dir * 0.009, v + 0.035, 10.3), P(bu + dir * 0.009, v + 0.035, 12.3), P(bu + dir * 0.009, v - 0.035, 12.3)];
+    for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], '#e04a3a', 1, 0.6); };
+  const rim = () => { const m = P(ru, v, 10.4), e = P(ru + 0.05, v, 10.4), f = P(ru, v + 0.05, 10.4);
+    const rx = Math.hypot(e[0] - m[0], e[1] - m[1]) + Math.hypot(f[0] - m[0], f[1] - m[1]);
+    if (DETAIL) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, x = m[0] + Math.cos(a) * rx * 0.7, y = m[1] + Math.sin(a) * rx * 0.25; aline(c, [x, y], [m[0] + Math.cos(a) * rx * 0.4, m[1] + 3.2], '#ffffff', 0.8, 0.4); }
+    c.strokeStyle = '#f07a2a'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(m[0], m[1], rx * 0.7, rx * 0.28, 0, 0, Math.PI * 2); c.stroke(); };
+  const near = P(u + dir, v, 0)[1] > P(u, v, 0)[1];   // il campo sta verso chi guarda: prima il palo, poi tabellone e ferro
+  if (near) { pole(); board(); rim(); } else { rim(); board(); pole(); }
+} });
+// Giardino pensile sulle terrazze (09/12, l'utente: i cubi verdi "bruttini", poi "non si capisce cosa c'è sui
+// terrazzi"): pavimento di doghe chiare, fioriera lunga contro il muro con alberelli e cespugli fioriti, e cose
+// grandi e riconoscibili: kind 0 = tavolo da pranzo con 4 sedie e ombrellone a spicchi + due lettini con il
+// cuscino blu; kind 1 = vasca idromassaggio con l'acqua azzurra + lettini + vasi. Prismi `oilPrism` (solo le facce
+// che si vedono) ordinati dal più lontano al più vicino guardando dove cadono sullo schermo.
+const hRoofGarden = (u0, v0, u1, v1, z, kind = 0) => ({ box: [u0, v0, u1, v1], h: 14, z, draw() {
+  if (!DETAIL) return; const c = R_C, P = agP;
+  sbFill(c, [P(u0 + 0.04, v0 + 0.03, z), P(u1 - 0.04, v0 + 0.03, z), P(u1 - 0.04, v1 - 0.03, z), P(u0 + 0.04, v1 - 0.03, z)], '#d8b98a');   // doghe
+  for (let u = u0 + 0.1; u < u1 - 0.05; u += 0.07) aline(c, P(u, v0 + 0.03, z), P(u, v1 - 0.03, z), '#a8865a', 0.6, 0.4);
+  const items = [], add = (u, v, fn) => items.push({ y: P(u, v, z)[1], fn });
+  const tree = (u, v) => add(u, v, () => {                                          // alberello nella fioriera
+    const b = P(u, v, z + 3), t = P(u, v, z + 9); aline(c, b, t, '#6b4424', 1, 1);
+    c.fillStyle = 'rgba(20,50,20,0.25)'; c.beginPath(); c.ellipse(t[0] + 1, t[1] + 1, 4.2, 3.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3a7f30'; c.beginPath(); c.ellipse(t[0], t[1] - 1.5, 4, 3.6, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#5aa844'; c.beginPath(); c.ellipse(t[0] - 1, t[1] - 2.6, 2.4, 2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#7cc65c'; c.fillRect(t[0] - 2, t[1] - 3.8, 1.2, 1); });
+  const bush = (u, v, k) => add(u, v, () => { const p = P(u, v, z + 3);
+    c.fillStyle = '#2f7a34'; c.beginPath(); c.ellipse(p[0], p[1] - 1.4, 2.8, 2.2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4f9a40'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 2.2, 1.6, 1.2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = ['#f06a8a', '#f4d34a', '#ffffff', '#c86ae0'][k % 4]; for (const [dx, dy] of [[0.8, -2], [-1.4, -1.2], [1.6, -0.6]]) c.fillRect(p[0] + dx, p[1] + dy, 1, 1); });
+  add((u0 + u1) / 2, v0 + 0.07, () => oilPrism(u0 + 0.05, v0 + 0.03, u1 - 0.05, v0 + 0.12, z, z + 3, '#8a5a32', '#5a4026'));   // fioriera lunga
+  let k = 0; for (let u = u0 + 0.12; u < u1 - 0.08; u += 0.16, k++) (k % 3 === 1 ? tree : bush)(u, v0 + 0.075, k);
+  const lounger = (u, v) => add(u + 0.05, v + 0.1, () => {                        // lettino lungo v, schienale verso il muro
+    oilPrism(u, v, u + 0.1, v + 0.22, z, z + 1.6, '#f4f2ec');
+    oilPrism(u + 0.01, v + 0.05, u + 0.09, v + 0.21, z + 1.6, z + 2.2, '#3f78b8');
+    sbFill(c, [P(u + 0.01, v + 0.01, z + 1.6), P(u + 0.09, v + 0.01, z + 1.6), P(u + 0.09, v + 0.05, z + 3.4), P(u + 0.01, v + 0.05, z + 3.4)], '#5a8ec8'); });   // schienale basso e inclinato
+  const umbrella = (u, v, h) => add(u, v + 0.001, () => {                         // ombrellone a spicchi bianchi e rossi
+    const pole = P(u, v, z), top = P(u, v, z + h); aline(c, pole, top, '#e8ecef', 1, 0.8);
+    for (let i = 0; i < 8; i++) { const a0 = i / 8 * Math.PI * 2, a1 = (i + 1) / 8 * Math.PI * 2;
+      sbFill(c, [[top[0], top[1] - 2.2], [top[0] + Math.cos(a0) * 7.5, top[1] + Math.sin(a0) * 3.3], [top[0] + Math.cos(a1) * 7.5, top[1] + Math.sin(a1) * 3.3]], i % 2 ? '#f4f2ec' : '#e04a3a'); }
+    c.fillStyle = '#e8ecef'; c.fillRect(top[0] - 0.6, top[1] - 3, 1.2, 1); });
+  const m = (u0 + u1) / 2, vm = (v0 + v1) / 2 + 0.04;
+  if (kind === 0) {
+    const tu = u0 + (u1 - u0) * 0.32;
+    add(tu, vm, () => { oilPrism(tu - 0.01, vm - 0.01, tu + 0.01, vm + 0.01, z, z + 2.6, '#3a3a40'); oilPrism(tu - 0.09, vm - 0.07, tu + 0.09, vm + 0.07, z + 2.6, z + 3.2, '#7a5230', '#9a6a40'); });
+    for (const [du, dv] of [[-0.14, 0], [0.14, 0], [0, -0.12], [0, 0.12]]) add(tu + du, vm + dv, () => oilPrism(tu + du - 0.03, vm + dv - 0.03, tu + du + 0.03, vm + dv + 0.03, z, z + 2, '#f4f2ec'));
+    umbrella(tu, vm, 9);
+    lounger(u1 - 0.36, v0 + 0.16); lounger(u1 - 0.2, v0 + 0.16);
+  } else {
+    const ju = u0 + (u1 - u0) * 0.35, jw = 0.16;
+    add(ju, vm, () => { oilPrism(ju - jw, vm - jw * 0.9, ju + jw, vm + jw * 0.9, z, z + 3, '#f4f2ec', '#f4f2ec');
+      const w = [P(ju - jw + 0.03, vm - jw * 0.9 + 0.03, z + 3), P(ju + jw - 0.03, vm - jw * 0.9 + 0.03, z + 3), P(ju + jw - 0.03, vm + jw * 0.9 - 0.03, z + 3), P(ju - jw + 0.03, vm + jw * 0.9 - 0.03, z + 3)];
+      sbFill(c, w, '#4fb8e0'); aline(c, w[0], w[2], '#bfeaf8', 0.6, 0.6);
+      for (let i = 0; i < 4; i++) { const b = P(ju - 0.08 + i * 0.05, vm + Math.sin(i * 2) * 0.05, z + 3); c.fillStyle = '#ffffff'; c.fillRect(b[0], b[1] - 0.4, 0.9, 0.9); } });
+    lounger(u1 - 0.36, v0 + 0.16); lounger(u1 - 0.2, v0 + 0.16);
+    umbrella(u1 - 0.26, v1 - 0.12, 8);
   }
-  const pole = agP(m + 0.28, lv + 0.1, z), top = agP(m + 0.28, lv + 0.1, z + 8);   // ombrellone
-  aline(c, pole, top, '#e8ecef', 1, 0.6);
-  c.fillStyle = '#e8604a'; c.beginPath(); c.ellipse(top[0], top[1], 5, 2.2, 0, Math.PI, Math.PI * 2); c.fill();
-  c.fillStyle = '#f4f2ec'; c.beginPath(); c.moveTo(top[0], top[1] - 2.2); c.lineTo(top[0] - 1.6, top[1]); c.lineTo(top[0] + 1.6, top[1]); c.fill();
+  items.sort((a, b) => a.y - b.y); for (const it of items) it.fn();
 } });
 // pannelli solari sul tetto piano (dopo agSet): file di pannelli lungo u, inclinati verso +v, con le celle e il riflesso
 function hSolar(u0, v0, u1, v1, z) {
@@ -1255,7 +1296,7 @@ const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di ma
   drawParts2(c, ax, ay, base, r, [
     block(0.12, 0.98, { l: '#a9533a', r: '#87412c', t: '#6e3a2c' }, 5), block(1.07, 1.93, { l: '#8f6a55', r: '#735443', t: '#5c4538' }, 6), block(2.02, 2.88, { l: '#b8664a', r: '#965238', t: '#7a4232' }, 5),
     { box: [1.3, 0.5, 1.55, 0.75], h: 8, z: 57, col: hflat('#6e5a44', '#5a4836', '#7e6a54') },
-    { box: [1.02, 2.25, 1.05, 2.3], h: 11, col: hflat('#9aa0a8', '#7d838b') }, { box: [2.7, 2.25, 2.73, 2.3], h: 11, col: hflat('#9aa0a8', '#7d838b') },
+    hHoop(0.94, 2.3, +1), hHoop(2.81, 2.3, -1),   // canestri del campetto (09/12: prima due pali grigi)
     partTree(c, ax, ay, base, 0.4, 2.3, ax),
     pbBikes(0.15, 0.7, 1.62), hBins(2.55, 1.62, true), agVehicle('car', 0.35, 2.75, false), agVehicle('car', 0.35, 2.35 + 0.05, false),
   ]);
@@ -1270,7 +1311,7 @@ const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gra
     { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), hDoor('+v', 1.38, 1.62, 8, '#5a3a22'), hGlassRail('+v', 0.18, 2.82, 20), hGlassRail('+u', 1.6, 2.2, 20), hGlassRail('-u', 1.6, 2.2, 20)]) },
     { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: [...doorsOf(2, 1.6), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 1.0, 1.6, 18), hGlassRail('-u', 1.0, 1.6, 18)] },
     { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: [...doorsOf(2, 1.0), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 0.18, 1.0, 18), hGlassRail('-u', 0.18, 1.0, 18), hGlassRail('-v', 0.18, 2.82, 18)], after() { hSolar(0.35, 0.28, 2.65, 0.92, 56.5); } },
-    hRoofGarden(0.25, 1.62, 1.45, 2.16, 20), hRoofGarden(1.55, 1.62, 2.75, 2.16, 20), hRoofGarden(0.6, 1.02, 2.4, 1.56, 38),
+    hRoofGarden(0.22, 1.62, 1.48, 2.17, 20, 0), hRoofGarden(1.52, 1.62, 2.78, 2.17, 20, 1), hRoofGarden(0.4, 1.02, 2.6, 1.57, 38, 0),
     partTree(c, ax, ay, base, 0.5, 2.6, ax + 3), partTree(c, ax, ay, base, 2.5, 2.6, ay + 5),
     { box: [1.3, 2.2, 1.7, 2.36], h: 1, z: 8.5, col: hflat('#f1efe9', '#d4d0c6', '#ffffff') }, agPlanter(1.15, 2.35), agPlanter(1.85, 2.35),
   ]);

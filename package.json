@@ -1,6 +1,6 @@
 {
   "name": "supplyville",
-  "version": "0.9.26",
+  "version": "0.9.27",
   "description": "Supplyville - city builder isometrico retro",
   "main": "main.js",
   "scripts": {
