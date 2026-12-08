@@ -122,7 +122,7 @@ function nodeSpeed(x, y, L) {
   if (L) { const b = game.bridges.get(t.bridge.id); return b && b.path ? PATHS[b.path].speed : BRIDGE.speed; }
   return (PATHS[t.path] && PATHS[t.path].speed) || 1;
 }
-function findRoute(starts, goals) {
+function findRoute(starts, goals, avoid) {   // avoid: chiavi dei nodi da non attraversare (bus che non deve fare inversione)
   if (!starts.length || !goals.length) return null;
   const goalSet = new Set(goals.map(([x, y]) => nodeKey(x, y, 0)));
   const prev = new Map(), dist = new Map();
@@ -155,7 +155,9 @@ function findRoute(starts, goals) {
       return path.reverse();
     }
     for (const [nx, ny, nl] of driveNeighbors(...nodeOf(k))) {
-      const nk = nodeKey(nx, ny, nl), nd = d + (nl ? 1 : 1 + TRAFFIC.cost * trafficAt(nk)) / nodeSpeed(nx, ny, nl);   // le strade intasate costano di più (traffic.js)
+      const nk = nodeKey(nx, ny, nl);
+      if (avoid && avoid.has(nk)) continue;
+      const nd = d + (nl ? 1 : 1 + TRAFFIC.cost * trafficAt(nk)) / nodeSpeed(nx, ny, nl);   // le strade intasate costano di più (traffic.js)
       if (!dist.has(nk) || nd < dist.get(nk) - 1e-9) { dist.set(nk, nd); prev.set(nk, k); push(nd, nk); }
     }
   }
@@ -477,7 +479,7 @@ function simUpdate0(dt) {
   trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)
   for (const v of vehicles) {
     if (v.crash > 0) { v.crash -= dt; v.waited = 0; v.blockBy = null; continue; }   // incidente: fermo, gli altri aspettano dietro
-    if (v.hold > 0) {   // veicolo di servizio fermo sul posto (pompieri che spengono, ambulanza e carro funebre che caricano: services.js)
+    if (v.hold > 0 && v.kind !== 'bus') {   // veicolo di servizio fermo sul posto (il bus alla fermata lo gestisce busHold: lì scende la gente ed esce dal golfo) (pompieri che spengono, ambulanza e carro funebre che caricano: services.js)
       v.hold -= dt; v.waited = 0; v.blockBy = null;
       if (v.hold <= 0 && v.onHold) { const f = v.onHold; v.onHold = null; f(v); }
       continue;

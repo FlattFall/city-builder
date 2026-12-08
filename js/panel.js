@@ -623,10 +623,19 @@ function waterBusSection(box, b) {
     box.appendChild(liveText('div', 'prow', () => TR('Acque sporche portate via: {a} / {b}', { a: Math.round(b.flow || 0), b: WATER.sewage })));
 
   }
-  if (b.kind === 'busStop' && b.depot) box.appendChild(el('div', 'pnote', TR('🚌 Servita dal deposito: chi abita entro {n} tile va a lavorare con il bus.', { n: BUS.walk })));
+  if (b.kind === 'busStop') {
+    if (b.depot) box.appendChild(el('div', 'pnote', TR('🚌 Servita dal deposito: chi abita entro {n} tile va a lavorare con il bus.', { n: BUS.walk })));
+    const ls = [];
+    for (const d of game.buildings.values()) if (d.kind === 'busDepot' && d.lines) for (const l of d.lines) if (l.stops.includes(b.id)) ls.push(busLineName(l));
+    box.appendChild(el('div', 'pnote', ls.length ? TR('Linee che ci passano: {l}', { l: ls.join(', ') }) : TR('Nessuna linea ci passa: aggiungila dalle linee del deposito.')));
+  }
   if (b.kind === 'busDepot') {
     box.appendChild(liveText('div', 'prow', () => TR('Fermate servite: {n}', { n: [...game.buildings.values()].filter(s => s.kind === 'busStop' && s.depot === b.id).length })));
-    box.appendChild(liveText('div', 'prow', () => TR('Bus in giro: {a} / {b}', { a: vehicles.filter(v => v.kind === 'bus' && v.from === b.id).length, b: BUS.perDepot })));
+    box.appendChild(liveText('div', 'prow', () => TR('Bus in giro: {a}', { a: vehicles.filter(v => v.kind === 'bus' && v.from === b.id).length })));
+    for (const l of (b.lines || [])) box.appendChild(el('div', 'pnote', '● ' + busLineName(l) + ' — ' + TR('{s} fermate · bus in giro {b}/{m}', { s: l.stops.length, b: vehicles.filter(v => v.kind === 'bus' && v.from === b.id && v.line === l.id).length, m: l.buses || 1 })));
+    const btn = el('button', 'pupgrade', TR('🚌 Linee dei bus'));
+    btn.onclick = () => openBusLines(b);
+    box.appendChild(btn);
   }
   if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));

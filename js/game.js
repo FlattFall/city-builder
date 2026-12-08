@@ -758,7 +758,9 @@ function useTool(tool, x, y) {
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
     if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);
     if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);
-    if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
+    if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
+    if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)
+    if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
   } else if (tool === 'raise' || tool === 'lower' || tool === 'level') {
     const target = tool === 'raise' ? t.elev + 1 : tool === 'lower' ? t.elev - 1 : game.levelTarget;
     noteTerrainUndo(x, y, toolCost(tool, x, y));

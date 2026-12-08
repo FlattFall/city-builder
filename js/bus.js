@@ -9,22 +9,41 @@ function buildBusNet() {
   const depots = all.filter(b => b.kind === 'busDepot' && (b.workers || 0) > 0 && accessTiles(b).length);
   const stops = all.filter(b => b.kind === 'busStop');
   const served = new Map();   // fermata -> deposito
-  for (const s of stops) {
-    s.depot = null;
-    for (const d of depots) if (findRoute(accessTiles(d), accessTiles(s))) { s.depot = d.id; served.set(s.id, d.id); break; }
+  const keysOf = new Map();   // fermata -> linee che ci passano ("deposito:linea", o solo "deposito" senza linee)
+  for (const s of stops) { s.depot = null; s.lineKeys = null; }
+  for (const d of depots) {
+    const lines = busActiveLines(d);
+    const reach = s => findRoute(accessTiles(d), accessTiles(s));
+    if (lines.length) {
+      for (const l of lines) for (const id of l.stops) {
+        const s = game.buildings.get(id);
+        if (!s || s.kind !== 'busStop' || !reach(s)) continue;
+        s.depot = s.depot || d.id; served.set(s.id, d.id);
+        if (!keysOf.has(s.id)) keysOf.set(s.id, new Set());
+        keysOf.get(s.id).add(d.id + ':' + l.id);
+      }
+    } else for (const s of stops) {   // deposito senza linee: il bus passa da tutte le fermate che raggiunge (come prima)
+      if (s.depot || !reach(s)) continue;
+      s.depot = d.id; served.set(s.id, d.id);
+      if (!keysOf.has(s.id)) keysOf.set(s.id, new Set());
+      keysOf.get(s.id).add(String(d.id));
+    }
   }
-  const near = new Map();     // edificio -> insieme dei depositi delle fermate vicine
+  const near = new Map();     // edificio -> linee delle fermate vicine
   for (const s of stops) {
-    if (!s.depot) continue;
+    const K = keysOf.get(s.id);
+    if (!K) continue;
     for (const b of all) {
       if (b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) continue;
       if (distToBuilding(b, s.ax, s.ay) > BUS.walk) continue;
       if (!near.has(b.id)) near.set(b.id, new Set());
-      near.get(b.id).add(s.depot);
+      for (const k of K) near.get(b.id).add(k);
     }
   }
   game.bus = { served, near, timer: 5 };
 }
+// linee di un deposito che hanno almeno una fermata (buslines.js)
+function busActiveLines(d) { return (d.lines || []).filter(l => l.stops && l.stops.length); }
 function busLinked(h, b) {
   if (typeof trainLinked === 'function' && trainLinked(h, b)) return true;   // anche col treno o col tram (trains.js)
   const N = game.bus && game.bus.near;
@@ -37,36 +56,79 @@ function busLinked(h, b) {
 function busBoost(b) { return game.bus && game.bus.near.has(b.id) && !isHome(b) ? 1 + BUS.boost : 1; }
 function busTick(dt) {
   if (!game.bus || (game.bus.timer -= dt) <= 0) buildBusNet();
-  // ogni tanto un bus parte da ogni deposito e fa il giro delle sue fermate
+  if (typeof busLinesOpen === 'function' && busLinesOpen() && (game.busWinT = (game.busWinT || 0) - dt) <= 0) { game.busWinT = 2; renderBusLines(); }   // bus in giro aggiornati
   for (const d of game.buildings.values()) {
     if (d.kind !== 'busDepot' || !(d.workers > 0)) continue;
-    d.busTimer = (d.busTimer ?? 3) - dt;
-    if (d.busTimer > 0) continue;
-    d.busTimer = BUS.every;
-    if (vehicles.filter(v => v.kind === 'bus' && v.from === d.id).length >= BUS.perDepot) continue;
-    const route = busRoute(d);
-    if (route) spawnVehicle({ kind: 'bus', from: d.id, tiles: route, pts: routePoints(route, false), speed: BUS.speed, stops: route.stops, nextStop: 0, arrive() {}, cancel() {} });
+    const lines = busActiveLines(d);
+    const go = (key, timerOwner, max, route, extra) => {
+      timerOwner.busTimer = (timerOwner.busTimer ?? 3) - dt;
+      if (timerOwner.busTimer > 0) return;
+      timerOwner.busTimer = BUS.every;
+      if (vehicles.filter(v => v.kind === 'bus' && v.from === d.id && v.line === key).length >= max) return;
+      const r = route();
+      if (r) spawnVehicle(Object.assign({ kind: 'bus', from: d.id, line: key, tiles: r, pts: routePoints(r, false), speed: BUS.speed, stops: r.stops, nextStop: 0, arrive() {}, cancel() {} }, extra));
+    };
+    if (!lines.length) { go(null, d, BUS.perDepot, () => busRoute(d)); continue; }   // senza linee: un giro per tutte le fermate
+    for (const l of lines) go(l.id, l, Math.max(1, l.buses || 1), () => busTrip(d, l.stops.map(id => game.buildings.get(id)).filter(s => s && s.kind === 'busStop')), { lineColor: l.color });
   }
 }
-// giro: deposito -> la fermata più vicina -> la più vicina a quella... -> deposito
+// giro senza linee: deposito -> la fermata più vicina -> la più vicina a quella... -> deposito
 function busRoute(d) {
   let todo = [...game.buildings.values()].filter(s => s.kind === 'busStop' && s.depot === d.id);
   if (!todo.length) return null;
   const start = accessTiles(d);
   if (!start.length) return null;
-  let tiles = [], cur = [start[0]];
-  const stops = [];   // dove si ferma: [x, y, id della fermata] nell'ordine del giro
-  const add = leg => { if (!leg) return false; tiles = tiles.length ? tiles.concat(leg.slice(1)) : leg; cur = [leg[leg.length - 1]]; return true; };
+  const order = [];
+  let [cx, cy] = start[0];
   while (todo.length) {
-    const [cx, cy] = cur[0];
     todo.sort((a, b) => Math.hypot(a.ax - cx, a.ay - cy) - Math.hypot(b.ax - cx, b.ay - cy));
-    const s = todo.shift();
-    if (add(findRoute(cur, accessTiles(s)))) stops.push([cur[0][0], cur[0][1], s.id]);
-    if (tiles.length > 600) break;   // giro troppo lungo: basta così
+    const s = todo.shift(); order.push(s); cx = s.ax; cy = s.ay;
   }
-  add(findRoute(cur, start));
-  if (tiles.length < 2) return null;
-  tiles.stops = stops;
+  return busTrip(d, order);
+}
+// Il bus si ferma solo dalla parte giusta della strada (richiesta dell'utente del 09/12): si guida a destra, quindi
+// arriva sul tile davanti alla fermata andando nel verso che la lascia alla sua destra (h). Se viene dall'altra
+// parte fa il giro: la strada fino al tile prima (B) non passa dal tile della fermata (S); dopo la fermata prosegue
+// dritto (A) e la strada dopo non torna indietro su S (niente inversioni a U). Se non si può, si ferma come prima.
+function busStopApproach(s) {
+  if (typeof busStopFront !== 'function') return null;
+  const S = busStopFront(s);
+  if (!inMap(S[0], S[1]) || !game.map[S[1]][S[0]].path || netOf(game.map[S[1]][S[0]].path) !== 'road') return null;
+  const side = busBaySide(S[0], S[1]);
+  if (side < 0) return null;
+  const h = (side + 3) % 4, D = DIRS[h];
+  const link = (a, b) => inMap(a[0], a[1]) && driveNeighbors(a[0], a[1], 0).some(([x, y, l]) => x === b[0] && y === b[1] && !l);
+  const B = [S[0] - D.dx, S[1] - D.dy], A = [S[0] + D.dx, S[1] + D.dy];
+  return { S, h, B: link(B, S) ? B : null, A: link(S, A) ? A : null };
+}
+function busTrip(d, stops) {
+  const start = accessTiles(d);
+  if (!start.length || !stops.length) return null;
+  let tiles = [[start[0][0], start[0][1], 0]], cur = [tiles[0]], prevS = null;
+  const out = [];   // dove si ferma: [x, y, id della fermata] nell'ordine del giro
+  const join = leg => { tiles = tiles.concat(leg.slice(1)); cur = [tiles[tiles.length - 1]]; };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  for (const s of stops) {
+    const ap = busStopApproach(s);
+    let leg = null, good = false;
+    if (ap && ap.B) {
+      const kS = nodeKey(ap.S[0], ap.S[1], 0), av = new Set([kS]);
+      if (prevS) av.add(prevS);
+      const toB = same(cur[0], ap.B) ? [cur[0]] : (findRoute(cur, [ap.B], av) || findRoute(cur, [ap.B], new Set([kS])));
+      if (toB) { leg = toB.concat([[ap.S[0], ap.S[1], 0]]); good = true; }
+    }
+    if (!leg) leg = findRoute(cur, accessTiles(s));
+    if (!leg) continue;
+    join(leg);
+    out.push([cur[0][0], cur[0][1], s.id]);
+    prevS = null;
+    if (good && ap.A) { tiles.push([ap.A[0], ap.A[1], 0]); cur = [tiles[tiles.length - 1]]; prevS = nodeKey(ap.S[0], ap.S[1], 0); }
+    if (tiles.length > 900) break;   // giro troppo lungo: basta così
+  }
+  const back = findRoute(cur, start, prevS ? new Set([prevS]) : null) || findRoute(cur, start);
+  if (back) join(back);
+  if (tiles.length < 2 || !out.length) return null;
+  tiles.stops = out;
   return tiles;
 }
 

@@ -232,6 +232,7 @@ function initMenu() {
       if (progressIsOpen()) { closeProgress(); return; }
       if (statsIsOpen()) { closeStats(); return; }
       if (typeof depotIsOpen === 'function' && depotIsOpen()) { closeDepot(); return; }
+      if (typeof busLinesOpen === 'function' && busLinesOpen()) { closeBusLines(); return; }
       if (!document.getElementById('submenu').hidden) { closeSubmenu(); return; }
       if (game.fieldMode) { exitFieldMode(); return; }
       if (panelIsOpen()) { closePanel(); return; }

@@ -131,7 +131,8 @@ addEventListener('mouseup', e => {
   if (handDown && Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) < 5 && !menuIsOpen()) {
     const t = pickTile(e.clientX, e.clientY);
     const b = t && game.map[t.y][t.x].building;
-    if (b) openBuildingPanel(b); else if (panelIsOpen()) closePanel();
+    if (b) { if (!(typeof busLineClick === 'function' && busLineClick(b))) openBuildingPanel(b); }   // con le linee dei bus aperte: aggiunge/toglie la fermata
+    else if (panelIsOpen()) closePanel();
   }
   handDown = false;
   if (game.roadDrag && !game.roadEnd && roadDownTile) {   // strada: trascinata = si chiede la conferma; un clic = si aspetta il punto di arrivo

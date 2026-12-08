@@ -527,9 +527,11 @@ function onSpritesLoaded(name) {
   if (name !== 'house' || !ICONS.house) return;
   ICONS.house = tileIcon((c, P) => { poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   const img = document.querySelector('#group-homes img');
-  if (img) img.src = ICONS.house;
+  if (img && !(typeof GROUP_ICONS !== 'undefined' && GROUP_ICONS.homes)) img.src = ICONS.house;
 }
 
+// icona del pulsante di un gruppo: quella liscia di groupicons.js (fissa), altrimenti quella dello strumento
+function groupIconOf(g) { return (typeof GROUP_ICONS !== 'undefined' && GROUP_ICONS[g.parent || g.id]) || ICONS[groupChoice[g.id] || g.tools[0]]; }
 function buildToolbar() {
   buildIcons();
   const bar = document.getElementById('toolbar');
@@ -545,7 +547,7 @@ function buildToolbar() {
     b.title = P ? sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
     b.innerHTML = '<span class="num">' + key + '</span><img alt=""><span class="lbl' + (label.length > 10 ? ' long' : '') + '">' + label + '</span>' +
       (many ? '<span class="more">▲</span>' : '');
-    b.querySelector('img').src = ICONS[g.tools[0]];
+    b.querySelector('img').src = groupIconOf(g);
     b.addEventListener('click', () => {
       b.blur();
       const gg = P ? TOOL_GROUPS.find(s => s.id === P.section) : g;   // per le industrie: l'ultima sezione aperta
@@ -652,7 +654,7 @@ function setTool(id, groupId) {
     const b = document.getElementById(groupBtnId(gr));
     if (!b) continue;
     b.classList.toggle('active', !!g && (gr.id === g.id || (!!gr.parent && gr.parent === g.parent)));
-    b.querySelector('img').src = ICONS[groupChoice[gr.id]];
+    b.querySelector('img').src = groupIconOf(gr);
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
   const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
