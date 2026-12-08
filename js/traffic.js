@@ -554,6 +554,7 @@ let JUNC_DEFER = null;
 // tre tile sul marciapiede, con il braccio sopra la strada; messi da parte come i cartelli (in ordine con le auto)
 function drawStreetLamps(c, x, y, P) {
   const t = game.map[y][x];
+  if (t.path === 'motorway' && !t.bridge) return drawMotorwayLamp(c, x, y, P, t);
   if (!['road', 'oneway', 'avenue'].includes(t.path) || t.bridge || t.rb) return;
   const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d));
   const av = t.path === 'avenue', dv = av ? pairDividers(x, y, t) : null;
@@ -570,13 +571,37 @@ function drawStreetLamps(c, x, y, P) {
   const base = P(u, v), tip = P(M[0] + inw[0] * 0.34, M[1] + inw[1] * 0.34);
   const draw = () => {
     const b = [base[0], base[1] - SW_UP], H = 14, top = [b[0], b[1] - H], hd = [tip[0], tip[1] - H - SW_UP + 0.5];
-    c.fillStyle = '#4a4f57'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
-    c.strokeStyle = '#555b63'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
+    c.fillStyle = '#1f2b24'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
+    c.strokeStyle = '#24382c'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
     c.quadraticCurveTo(top[0], top[1] - 1.5, (top[0] + hd[0]) / 2, (top[1] + hd[1]) / 2 - 1.2); c.lineTo(hd[0], hd[1]); c.stroke();
-    c.fillStyle = '#3a3f47'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
+    c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
+    c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
     c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
+}
+// lampione a due bracci sul muretto dell'autostrada a carreggiate, uno ogni 4 tile nei tratti dritti
+// (lo disegna solo una delle due file: quella con lo spartitraffico sul lato 0 o 3)
+function drawMotorwayLamp(c, x, y, P, t) {
+  const dv = pairDividers(x, y, t), e = dv[0] ? 0 : dv[3] ? 3 : -1;
+  if (e < 0 || junctionAt(x, y)) return;
+  const along = (e === 0) ? x : y;
+  if (along % 4 !== 0) return;
+  const d = t.dir ?? 1;
+  if (!roadLinked(x, y, d) || !roadLinked(x, y, (d + 2) % 4)) return;
+  const M = MID_UV[e], n = [DIRS[e].dx, DIRS[e].dy];
+  const base = P(...M), t1 = P(M[0] + n[0] * 0.3, M[1] + n[1] * 0.3), t2 = P(M[0] - n[0] * 0.3, M[1] - n[1] * 0.3);
+  const draw = () => {
+    const H = 17, b = [base[0], base[1] - 2.5], top = [b[0], b[1] - H];
+    c.strokeStyle = '#24382c'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...b); c.lineTo(...top); c.stroke();
+    for (const tp of [t1, t2]) {
+      const hd = [tp[0], tp[1] - H - 2];
+      c.lineWidth = 0.7; c.beginPath(); c.moveTo(...top); c.quadraticCurveTo((top[0] + hd[0]) / 2, top[1] - 1.5, hd[0], hd[1]); c.stroke();
+      c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.7, 0.7, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.2, 0.4, 0, 0, Math.PI * 2); c.fill();
+    }
+  };
+  if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + M[0] + y + M[1], draw }); else draw();
 }
 function drawJunctionProps(c, x, y, P) {
   drawStreetLamps(c, x, y, P);

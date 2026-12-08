@@ -34,6 +34,7 @@ const [out = '/home/claude/shots/strade.png', zi = '4', W = '1400', H = '900'] =
     line('avenue', x0 + 2, y0 + 20, x0 + 16, y0 + 20); // viale
     line('road', x0 + 8, y0 + 16, x0 + 8, y0 + 19);
     line('motorway', x0 + 2, y0 + 24, x0 + 18, y0 + 24); // autostrada
+    line('motorway', x0 + 18, y0 + 24, x0 + 18, y0 + 14); // curva dell'autostrada
     for (const [x, y] of [[x0 + 5, y0 + 4], [x0 + 6, y0 + 4], [x0 + 10, y0 + 4], [x0 + 11, y0 + 4], [x0 + 12, y0 + 7], [x0 + 10, y0 + 8], [x0 + 15, y0 + 8], [x0 + 16, y0 + 10], [x0 + 5, y0 + 8], [x0 + 3, y0 + 14], [x0 + 9, y0 + 13]])
       useTool('house', x, y);
     vehicles.length = 0; peds.length = 0;
