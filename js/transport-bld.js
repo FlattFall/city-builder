@@ -1,0 +1,327 @@
+// Trasporti disegnati con molti più dettagli (richiesta dell'utente del 08/12, "ora fai i trasporti"): fermata del bus,
+// fermata del tram, stazione e deposito dei treni. Prende il posto delle funzioni di bus.js e trains.js (si carica dopo).
+// Il lato aperto (+v) delle fermate guarda la strada / la via del tram; il binario della stazione passa fuori dal lato +v.
+
+function trRect(face, B, t0, t1, z0, z1, col) {
+  sbFill(R_C, [agFacePt(face, B, t0, z0), agFacePt(face, B, t1, z0), agFacePt(face, B, t1, z1), agFacePt(face, B, t0, z1)], col);
+}
+// scritta finta: righe di lettere sul piano di una faccia
+function trText(face, B, t0, t1, z, h, n, col) {
+  const w = (t1 - t0) / n;
+  for (let k = 0; k < n; k++) trRect(face, B, t0 + k * w + w * 0.18, t0 + (k + 1) * w - w * 0.18, z - h / 2, z + h / 2, col);
+}
+const TR_GLASS = { l: 'rgba(170,215,235,0.55)', r: 'rgba(140,190,215,0.55)', t: '#c4e6f5', plain: true };
+const TR_STEEL = { l: '#6a7078', r: '#555a62', t: '#8a9098', plain: true };
+const TR_PAVE = { l: '#b8b2a6', r: '#9a9488', t: '#cfc9bd', plain: true };
+// manifesto pubblicitario dipinto su una faccia (cielo, prodotto, scritta)
+function trPoster(k) {
+  return (cc, P, q) => {
+    sbFill(cc, q, '#f4f6f8');
+    const cols = [['#5ab0e8', '#ffd84a', '#e0453a'], ['#f2a6c8', '#ffffff', '#7a4ad9'], ['#7ad98a', '#f2c230', '#2f55b0']][k % 3];
+    sbFill(cc, [P(0.08, 0.08), P(0.92, 0.08), P(0.92, 0.92), P(0.08, 0.92)], cols[0]);
+    sbFill(cc, [P(0.08, 0.08), P(0.92, 0.08), P(0.92, 0.3), P(0.08, 0.3)], cols[2]);
+    const m = P(0.5, 0.6); cc.fillStyle = cols[1]; cc.beginPath(); cc.arc(m[0], m[1], 1.3, 0, Math.PI * 2); cc.fill();
+    aline(cc, P(0.2, 0.19), P(0.8, 0.19), '#ffffff', 1, 0.5);
+  };
+}
+
+// ============ Fermata del bus 1x1 ============
+// marciapiede con le lastre e la fascia gialla per i ciechi; pensilina d'acciaio con il vetro dietro, il pannello di
+// lato col manifesto illuminato, la panchina a doghe e il tetto blu col bus disegnato sul bordo; palina con il disco
+// blu e la tabella degli orari; schermo con i minuti d'attesa; cestino
+function drawBusStop(c, x, y, base, r) { withRotSize(1, () => drawBusStop1(c, x, y, base, r)); }
+function drawBusStop1(c, x, y, base, r) {
+  agSet(c, x, y, base, r);
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#cfcbc0');
+  if (DETAIL) {
+    for (let k = 1; k < 5; k++) { groundLine(c, x, y, base, r, [[0.04, k * 0.19], [0.96, k * 0.19]], '#b9b5aa', 0.4); groundLine(c, x, y, base, r, [[k * 0.19, 0.04], [k * 0.19, 0.96]], '#b9b5aa', 0.4); }
+    groundRect(c, x, y, base, [0.06, 0.84, 0.94, 0.9], r, '#f2c230');
+    for (let k = 0; k < 14; k++) groundLine(c, x, y, base, r, [[0.08 + k * 0.062, 0.85], [0.08 + k * 0.062, 0.89]], '#d9a81e', 0.5);
+    groundLine(c, x, y, base, r, [[0.04, 0.96], [0.96, 0.96]], '#f4f2ec', 0.8);
+  }
+  const RB = [0.08, 0.1, 0.78, 0.44];
+  drawParts2(c, x, y, base, r, [
+    // pensilina: pali, vetro dietro, pannello col manifesto, tetto
+    { group: [
+      ...[[0.12, 0.14], [0.72, 0.14], [0.12, 0.4], [0.72, 0.4]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 11, col: TR_STEEL })),
+      { box: [0.15, 0.15, 0.72, 0.17], h: 9.5, z: 0.8, col: TR_GLASS, after() {
+        if (!DETAIL) return;
+        enLn(agP(0.15, 0.17, 0.8), agP(0.72, 0.17, 0.8), '#8a9098', 0.5); enLn(agP(0.15, 0.17, 10.3), agP(0.72, 0.17, 10.3), '#8a9098', 0.5);
+        aline(R_C, agP(0.25, 0.17, 3), agP(0.4, 0.17, 8), '#ffffff', 0.6, 0.6); aline(R_C, agP(0.5, 0.17, 2.5), agP(0.6, 0.17, 6), '#ffffff', 0.5, 0.5);
+      } },
+      { box: [0.12, 0.17, 0.15, 0.4], h: 9.5, z: 0.8, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
+        { face: '+u', a: 0.19, b: 0.38, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y) }, { face: '-u', a: 0.19, b: 0.38, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y + 1) }] },
+      { box: RB, h: 1.3, z: 11, col: { l: '#2f55b0', r: '#24448e', t: '#dfe4ea', plain: true }, after() {
+        if (!DETAIL) return;
+        const c = R_C, A = agP(0.12, 0.13, 12.3), B = agP(0.75, 0.13, 12.3), C = agP(0.75, 0.41, 12.3), D = agP(0.12, 0.41, 12.3);
+        sbFill(c, [A, B, C, D], '#c8cfd8'); enLn(A, C, '#b4bac2', 0.4); enLn(B, D, '#b4bac2', 0.4);   // lastra trasparente del tetto
+        if (sbSeen('+v')) { trRect('+v', RB, 0.38, 0.5, 11.2, 12.1, '#ffffff'); trRect('+v', RB, 0.4, 0.48, 11.45, 11.9, '#2f55b0'); }
+      } },
+    ] },
+    bench(0.43, 0.25, true),
+    // schermo dei minuti appeso al palo davanti
+    { box: [0.66, 0.38, 0.72, 0.42], h: 2.5, z: 8, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
+      if (!DETAIL || !sbSeen('+v')) return; const B = [0.66, 0.38, 0.72, 0.42]; trText('+v', B, 0.665, 0.715, 9.2, 0.8, 3, '#ffb020');
+    } },
+    // palina: palo, tabella degli orari gialla, disco blu col bus girato verso lo schermo
+    { box: [0.85, 0.7, 0.88, 0.73], h: 16, draw() {
+      const c = R_C, a = agP(0.865, 0.715, 0), b = agP(0.865, 0.715, 14);
+      enLn(a, b, '#6a7078', 0.9); enLn([a[0] + 0.3, a[1]], [b[0] + 0.3, b[1]], '#9aa0a8', 0.3);
+      c.fillStyle = '#ffd34d'; c.fillRect(b[0] - 1.5, b[1] + 3, 3, 4); c.fillStyle = '#2a2d33'; for (let k = 0; k < 3; k++) c.fillRect(b[0] - 1.1, b[1] + 3.7 + k * 1.1, 2.2, 0.4);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b[0], b[1] - 1, 2.6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2f55b0'; c.beginPath(); c.arc(b[0], b[1] - 1, 2.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.3, b[1] - 2.2, 2.6, 1.8); c.fillStyle = '#2f55b0'; c.fillRect(b[0] - 1, b[1] - 1.9, 2, 0.6);
+      c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.1, b[1] - 0.4, 0.6, 0.5); c.fillRect(b[0] + 0.5, b[1] - 0.4, 0.6, 0.5);
+    } },
+    parkBin(0.86, 0.24),
+  ]);
+}
+
+// ============ Fermata del tram 1x1 ============
+// banchina rialzata col bordo bianco e la fascia tattile; pensilina moderna (vetro, tetto rosso e bianco), tabellone
+// con i minuti, panchina, distributore dei biglietti, palina con la T rossa, cestino
+function drawTramStop(c, x, y, base, r) { withRotSize(1, () => drawTramStop1(c, x, y, base, r)); }
+function drawTramStop1(c, x, y, base, r) {
+  agSet(c, x, y, base, r);
+  const Z = 2, RB = [0.12, 0.42, 0.88, 0.78];
+  drawParts2(c, x, y, base, r, [
+    { box: [0.05, 0.45, 0.95, 0.95], h: Z, col: TR_PAVE, after() {
+      if (!DETAIL) return;
+      const c = R_C;
+      for (let k = 1; k < 6; k++) enLn(agP(0.05 + k * 0.15, 0.45, Z), agP(0.05 + k * 0.15, 0.95, Z), '#b4aea2', 0.4);
+      sbFill(c, [agP(0.05, 0.86, Z), agP(0.95, 0.86, Z), agP(0.95, 0.91, Z), agP(0.05, 0.91, Z)], '#f2c230');
+      for (let k = 0; k < 14; k++) enLn(agP(0.07 + k * 0.064, 0.865, Z), agP(0.07 + k * 0.064, 0.905, Z), '#d9a81e', 0.5);
+      enLn(agP(0.05, 0.95, Z), agP(0.95, 0.95, Z), '#ffffff', 0.9);
+    } },
+    { group: [
+      ...[[0.18, 0.48], [0.8, 0.48], [0.18, 0.72], [0.8, 0.72]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 10, z: Z, col: TR_STEEL })),
+      { box: [0.21, 0.48, 0.8, 0.5], h: 8.5, z: Z + 0.6, col: TR_GLASS, after() { if (DETAIL) aline(R_C, agP(0.3, 0.5, Z + 3), agP(0.45, 0.5, Z + 8), '#ffffff', 0.6, 0.6); } },
+      { box: [0.18, 0.5, 0.21, 0.72], h: 8.5, z: Z + 0.6, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
+        { face: '+u', a: 0.52, b: 0.7, z0: 0.8, z1: 8, color: '#fff', paint: trPoster(x * 3 + y) }, { face: '-u', a: 0.52, b: 0.7, z0: 0.8, z1: 8, color: '#fff', paint: trPoster(x + 2 * y) }] },
+      { box: RB, h: 1.4, z: Z + 10, col: { l: '#c8102e', r: '#9c0c24', t: '#f2f4f6', plain: true }, after() {
+        if (!DETAIL) return;
+        sbFill(R_C, [agP(0.15, 0.45, Z + 11.4), agP(0.85, 0.45, Z + 11.4), agP(0.85, 0.75, Z + 11.4), agP(0.15, 0.75, Z + 11.4)], '#dfe3e8');
+        if (sbSeen('+v')) for (let k = 0; k < 6; k++) trRect('+v', RB, 0.2 + k * 0.11, 0.25 + k * 0.11, Z + 10.3, Z + 11.1, '#ffffff');
+      } },
+    ] },
+    bench(0.48, 0.57, true),
+    // tabellone dei minuti appeso sotto il tetto
+    { box: [0.4, 0.74, 0.62, 0.77], h: 2.2, z: Z + 7.5, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
+      if (!DETAIL || !sbSeen('+v')) return; const B = [0.4, 0.74, 0.62, 0.77];
+      trText('+v', B, 0.42, 0.52, Z + 9, 0.7, 3, '#ffb020'); trText('+v', B, 0.55, 0.6, Z + 9, 0.7, 1, '#7aff8a'); trText('+v', B, 0.42, 0.55, Z + 8.1, 0.6, 4, '#ffb020');
+    } },
+    // distributore dei biglietti
+    { box: [0.08, 0.55, 0.15, 0.63], h: 6.5, z: Z, col: { l: '#c8102e', r: '#9c0c24', t: '#6a7078', plain: true }, doors: [
+      ...['+v', '-v'].map(f => ({ face: f, a: 0.09, b: 0.14, z0: 3.5, z1: 5.5, color: '#2a3a4a' })), ...['+u', '-u'].map(f => ({ face: f, a: 0.57, b: 0.61, z0: 3.5, z1: 5.5, color: '#2a3a4a' }))] },
+    parkBin(0.88, 0.58),
+    { box: [0.86, 0.82, 0.9, 0.86], h: 13, z: Z, draw() {
+      const c = R_C, a = agP(0.88, 0.84, Z), b = agP(0.88, 0.84, Z + 13);
+      enLn(a, b, '#4a4f56', 0.9);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b[0], b[1] - 1.5, 2.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c8102e'; c.beginPath(); c.arc(b[0], b[1] - 1.5, 2.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.2, b[1] - 2.7, 2.4, 0.6); c.fillRect(b[0] - 0.3, b[1] - 2.7, 0.6, 2.6);
+      c.fillStyle = '#2a2d33'; c.fillRect(b[0] - 1.2, b[1] + 2, 2.4, 3); c.fillStyle = '#f4f6f8'; for (let k = 0; k < 2; k++) c.fillRect(b[0] - 0.9, b[1] + 2.6 + k * 1.1, 1.8, 0.4);
+    } },
+  ]);
+}
+
+// ============ Stazione 4x2 ============
+// edificio di mattoni chiari con gli spigoli di pietra: corpo centrale più alto con l'orologio, la porta grande ad arco,
+// la pensilina di vetro e l'insegna blu; a sinistra la biglietteria, a destra il bar con la tenda e i tavolini;
+// marciapiede rialzato con la riga gialla, le lastre, i lampioni, il tabellone delle partenze, i cartelli col nome,
+// le panchine, il distributore delle bibite, il carrello dei bagagli, i cestini e le biciclette
+function drawTrainStation42(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  groundPoly(c, ax, ay, base, r, [[0, 0], [4, 0], [4, 1.05], [0, 1.05]], '#b9b2a2');
+  const wall = { l: '#ecdcb8', r: '#cfbc96', t: '#8a5a3a' }, Z = 2.4;
+  const roof = rh => ({ rh, back: '#6a3a26', roof: '#9a5a3a', gable: wall.l });
+  const W = (f, list, z0, z1, w = 0.16) => SVW(f, list, z0, z1, w, '#ffffff');
+  const quoin = (f, a, b, h) => [a, b - 0.05].flatMap(t => { const out = []; for (let z = 0; z < h - 1; z += 3) out.push({ face: f, a: t, b: t + 0.05, z0: z, z1: z + 1.8, color: '#f6efe0' }); return out; });
+  const CB = [1.3, 0.12, 2.7, 0.95], LB = [0.2, 0.18, 1.3, 0.92], RB2 = [2.7, 0.18, 3.8, 0.92];
+  const lamp = u => ({ box: [u - 0.02, 1.6, u + 0.02, 1.64], h: 12, z: Z, draw() {
+    const c = R_C, a = agP(u, 1.62, Z), b = agP(u, 1.62, Z + 11);
+    enLn(a, b, '#2f4a3a', 0.9); c.fillStyle = '#2f4a3a'; c.fillRect(a[0] - 0.9, a[1] - 1.2, 1.8, 1.2);
+    c.fillStyle = '#fff1b0'; c.beginPath(); c.arc(b[0] - 1.6, b[1] + 0.6, 1, 0, Math.PI * 2); c.arc(b[0] + 1.6, b[1] + 0.6, 1, 0, Math.PI * 2); c.fill();
+    enLn([b[0] - 2, b[1] - 0.4], [b[0] + 2, b[1] - 0.4], '#2f4a3a', 0.6);
+  } });
+  drawParts2(c, ax, ay, base, r, [
+    // marciapiede rialzato: lastre, bordo bianco, riga gialla e fascia tattile
+    { box: [0.03, 1.0, 3.97, 1.98], h: Z, col: TR_PAVE, after() {
+      if (!DETAIL) return;
+      for (let k = 1; k < 16; k++) enLn(agP(k / 4, 1.0, Z), agP(k / 4, 1.98, Z), '#bdb7ab', 0.35);
+      for (const v of [1.25, 1.5]) enLn(agP(0.03, v, Z), agP(3.97, v, Z), '#bdb7ab', 0.35);
+      sbFill(R_C, [agP(0.03, 1.8, Z), agP(3.97, 1.8, Z), agP(3.97, 1.86, Z), agP(0.03, 1.86, Z)], '#f2c230');
+      enLn(agP(0.03, 1.97, Z), agP(3.97, 1.97, Z), '#ffffff', 0.9);
+    } },
+    // corpo centrale con l'orologio, la porta ad arco, l'insegna e la pensilina
+    { group: [
+      { box: CB, h: 22, col: wall, roof: roof(7), doors: [
+        hDoor('+v', 1.84, 2.16, 10, '#5a3d2b', { lamp: false }), ...W('+v', [1.42, 2.42], 3, 9), ...W('+v', [1.47, 1.84, 2.21], 14, 19),
+        hDoor('-v', 1.86, 2.14, 9, '#5a3d2b'), ...W('-v', [1.42, 2.42], 3, 9), ...W('-v', [1.47, 1.84, 2.21], 14, 19),
+        ...W('+u', [0.3, 0.6], 4, 9), ...W('-u', [0.3, 0.6], 4, 9), ...W('+u', [0.3, 0.6], 14, 19), ...W('-u', [0.3, 0.6], 14, 19),
+        ...['+v', '-v'].map(f => ({ face: f, a: 1.3, b: 2.7, z0: 11.5, z1: 12.5, color: '#f6efe0' })), ...['+u', '-u'].map(f => ({ face: f, a: 0.12, b: 0.95, z0: 11.5, z1: 12.5, color: '#f6efe0' })),
+        ...quoin('+v', 1.3, 2.7, 22), ...quoin('-v', 1.3, 2.7, 22), ...quoin('+u', 0.12, 0.95, 22), ...quoin('-u', 0.12, 0.95, 22),
+      ], after() {
+        if (!DETAIL) return;
+        pbClock(2.0, 0.95, 25.5, 0.14, 2.4);
+        if (sbSeen('+v')) {   // arco sopra la porta e insegna blu
+          R_C.strokeStyle = '#f6efe0'; R_C.lineWidth = 0.9; R_C.beginPath();
+          for (let k = 0; k <= 10; k++) { const t = k / 10 * Math.PI, p = agP(2 - Math.cos(t) * 0.17, 0.951, 10 + Math.sin(t) * 1.8); k ? R_C.lineTo(p[0], p[1]) : R_C.moveTo(p[0], p[1]); } R_C.stroke();
+        }
+      } },
+    ] },
+    // insegna e pensilina di vetro sopra la porta (fuori dal corpo, sul marciapiede: un gruppo a parte, così il corpo resta intero)
+    { group: [
+      { box: [1.6, 0.95, 2.4, 0.99], h: 2.2, z: 12.6, col: { l: '#2f4f7a', r: '#24405f', t: '#3a5f8f', plain: true }, after() {
+        if (DETAIL && sbSeen('+v')) trText('+v', [1.6, 0.95, 2.4, 0.99], 1.66, 2.34, 13.7, 1.1, 8, '#ffffff');
+      } },
+      { box: [1.75, 0.99, 2.25, 1.3], h: 0.7, z: 10.8, col: TR_GLASS, after() { if (DETAIL) enLn(agP(1.75, 1.3, 11.5), agP(2.25, 1.3, 11.5), '#5a5f67', 0.6); } },
+      { box: [1.78, 1.26, 1.8, 1.28], h: 8.4, z: Z, col: TR_STEEL }, { box: [2.2, 1.26, 2.22, 1.28], h: 8.4, z: Z, col: TR_STEEL },
+    ] },
+    // ala sinistra: biglietteria
+    { box: LB, h: 14, col: wall, roof: roof(5), chimney: { box: [0.45, 0.4, 0.55, 0.5], over: 3, col: { l: '#a8503a', r: '#86402e', t: '#5a5e66' } }, doors: [
+      hDoor('+v', 0.95, 1.12, 9, '#2f4f7a'), ...W('+v', [0.3, 0.6], 4, 10), { face: '+v', a: 0.25, b: 0.85, z0: 11, z1: 12.6, color: '#2f4f7a' },
+      ...W('-v', [0.35, 0.65, 0.95], 4, 10), ...W('-u', [0.3, 0.6], 4, 10), ...W('+u', [0.3, 0.6], 4, 10),
+      ...quoin('+v', 0.2, 1.3, 14), ...quoin('-v', 0.2, 1.3, 14),
+    ], after() { if (DETAIL && sbSeen('+v')) trText('+v', LB, 0.3, 0.8, 11.8, 0.9, 7, '#ffffff'); } },
+    // ala destra: bar con la tenda a righe
+    { box: RB2, h: 14, col: wall, roof: roof(5), doors: [
+      hDoor('+v', 2.85, 3.0, 9, '#8a3a2a'), { face: '+v', a: 3.08, b: 3.65, z0: 2, z1: 9, color: '#9fd3e8' },
+      ...W('-v', [2.85, 3.15, 3.45], 4, 10), ...W('+u', [0.3, 0.6], 4, 10), ...W('-u', [0.3, 0.6], 4, 10),
+      ...quoin('+v', 2.7, 3.8, 14), ...quoin('-v', 2.7, 3.8, 14),
+    ], after() {
+      if (!DETAIL || !sbSeen('+v')) return;
+      for (let k = 0; k < 8; k++) sbFill(R_C, [agP(3.05 + k * 0.08, 0.92, 10.5), agP(3.13 + k * 0.08, 0.92, 10.5), agP(3.13 + k * 0.08, 1.1, 8.6), agP(3.05 + k * 0.08, 1.1, 8.6)], k % 2 ? '#ffffff' : '#c8302a');
+      trText('+v', RB2, 3.1, 3.6, 11.8, 0.9, 3, '#8a3a2a');
+    } },
+    // cose sul marciapiede
+    ...[0.5, 1.5, 2.5, 3.5].map(lamp),
+    bench(0.95, 1.35, true), bench(2.65, 1.35, true),
+    { group: [   // tabellone delle partenze su due pali
+      { box: [1.08, 1.55, 1.1, 1.57], h: 7, z: Z, col: TR_STEEL }, { box: [1.4, 1.55, 1.42, 1.57], h: 7, z: Z, col: TR_STEEL },
+      { box: [1.04, 1.53, 1.46, 1.59], h: 3.6, z: Z + 7, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
+        if (!DETAIL) return; const f = sbSeen('+v') ? '+v' : '-v', B = [1.04, 1.53, 1.46, 1.59];
+        for (let k = 0; k < 3; k++) { trText(f, B, 1.07, 1.25, Z + 10 - k * 1.05, 0.55, 4, '#ffb020'); trText(f, B, 1.3, 1.43, Z + 10 - k * 1.05, 0.55, 2, k ? '#ffb020' : '#7aff8a'); }
+      } },
+    ] },
+    ...[0.2, 3.8].map(u => ({ group: [   // cartelli blu col nome della stazione
+      { box: [u - 0.15, 1.9, u - 0.13, 1.92], h: 7, z: Z, col: TR_STEEL }, { box: [u + 0.13, 1.9, u + 0.15, 1.92], h: 7, z: Z, col: TR_STEEL },
+      { box: [u - 0.17, 1.89, u + 0.17, 1.93], h: 2.4, z: Z + 6, col: { l: '#2f55b0', r: '#24448e', t: '#3f6fd9', plain: true }, after() {
+        if (!DETAIL) return; const f = sbSeen('+v') ? '+v' : '-v'; trRect(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.16, u + 0.16, Z + 6.2, Z + 8.2, '#2f55b0'); trText(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.13, u + 0.13, Z + 7.2, 1, 6, '#ffffff');
+      } },
+    ] })),
+    { box: [3.25, 1.05, 3.4, 1.15], h: 7, z: Z, col: { l: '#d8443a', r: '#a3352d', t: '#f06a5e', plain: true }, doors: [   // distributore delle bibite
+      ...['+v', '-v'].map(f => ({ face: f, a: 3.27, b: 3.38, z0: 2.5, z1: 6, color: '#9fd3e8' }))] },
+    ...[[3.12, 1.3], [3.55, 1.3]].map(([u, v]) => ({ group: [   // tavolini del bar con l'ombrellone
+      { box: [u - 0.06, v - 0.06, u + 0.06, v + 0.06], h: 2.8, z: Z, cyl: true, col: { l: '#f4f6f8', r: '#d5dbe2', t: '#ffffff' } },
+      { box: [u - 0.01, v - 0.01, u + 0.01, v + 0.01], h: 6, z: Z + 2.8, draw() {
+        const c = R_C, t = agP(u, v, Z + 9), k = [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * Math.PI * 2; return agP(u + Math.cos(a) * 0.12, v + Math.sin(a) * 0.12, Z + 7.5); });
+        enLn(agP(u, v, Z + 2.8), t, '#8a9098', 0.4);
+        k.forEach((p, i) => sbFill(c, [p, k[(i + 1) % 6], t], i % 2 ? '#ffffff' : '#c8302a'));
+      } },
+    ] })),
+    { box: [0.45, 1.25, 0.7, 1.4], h: 4.5, z: Z, draw() {   // carrello dei bagagli con le valigie
+      const c = R_C;
+      sbFill(c, [agP(0.45, 1.25, Z + 1.2), agP(0.7, 1.25, Z + 1.2), agP(0.7, 1.4, Z + 1.2), agP(0.45, 1.4, Z + 1.2)], '#6a7078');
+      for (const [u, col, h] of [[0.5, '#8a3a2a', 2.2], [0.58, '#2f55b0', 3], [0.66, '#3f8a4a', 1.8]]) {
+        const a = agP(u - 0.035, 1.3, Z + 1.2), b = agP(u + 0.035, 1.3, Z + 1.2); c.fillStyle = col; c.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - h, Math.abs(b[0] - a[0]) + 1.5, h + 1);
+      }
+      for (const u of [0.48, 0.67]) { const p = agP(u, 1.4, Z + 0.5); c.fillStyle = '#2a2a30'; c.beginPath(); c.arc(p[0], p[1], 0.6, 0, Math.PI * 2); c.fill(); }
+    } },
+    parkBin(1.62, 1.12), parkBin(3.0, 1.12),
+    pbBikes(0.15, 0.6, 0.06),
+  ]);
+}
+
+// ============ Deposito dei treni 3x3 ============
+// rimessa di mattoni con le lesene, le finestre ad arco, il lanternino sul colmo e i camini che fumano; un portone
+// aperto con la locomotiva e uno chiuso di legno con le croci; serbatoio dell'acqua con la scaletta e il braccio;
+// cisterna del gasolio, fusti, cataste di traversine, segnale rosso e verde all'uscita, leva dello scambio,
+// ufficio con le finestre vere e il condizionatore
+function drawTrainDepot3(c, ax, ay, base, r, cars) {
+  agSet(c, ax, ay, base, r);
+  groundPoly(c, ax, ay, base, r, [[0.05, 0.05], [2.95, 0.05], [2.95, 2.95], [0.05, 2.95]], '#9a9488');
+  if (DETAIL) for (let k = 0; k < 80; k++) { const q = agP(0.1 + 2.8 * hash(k, 3, 61), 0.1 + 2.8 * hash(k, 7, 63), 0); c.fillStyle = k % 3 ? '#8a8478' : '#b0aa9e'; c.fillRect(q[0] - 0.5, q[1] - 0.3, 1, 0.6); }
+  const track = (pts) => { for (const w of [-0.12, 0.12]) groundLine(c, ax, ay, base, r, pts.map(([u, v]) => [u + w, v]), '#c3c8ce', 1); };
+  for (const u of [0.9, 1.5]) groundRect(c, ax, ay, base, [u - 0.22, 1.2, u + 0.22, 2.95], r, '#86807a');
+  for (let v = 1.5; v < 3; v += 0.2) for (const u of [0.9, 1.5]) groundLine(c, ax, ay, base, r, [[u - 0.2, v], [u + 0.2, v]], '#6b4a2e', 1.8);
+  track([[0.9, 1.2], [0.9, 2.2], [1.5, 2.8], [1.5, 3]]); track([[1.5, 1.2], [1.5, 3]]);
+  const brick = { l: '#a8503a', r: '#86402e', t: '#5a5e66' }, stone = '#efe4c4';
+  const SB = [0.45, 0.1, 1.95, 1.2];
+  const pil = (f, list, h) => list.map(a => ({ face: f, a, b: a + 0.05, z0: 0, z1: h, color: '#96452f' }));
+  const arcWin = (f, list) => list.flatMap(a => [{ face: f, a, b: a + 0.14, z0: 5, z1: 11, color: '#9fd3e8', paint(cc, P, q) {
+    sbFill(cc, q, '#9fd3e8'); aline(cc, P(0.5, 0), P(0.5, 1), stone, 1, 0.5); for (const z of [0.33, 0.66]) aline(cc, P(0, z), P(1, z), stone, 1, 0.4);
+    aline(cc, P(0.1, 0.2), P(0.35, 0.7), '#ffffff', 0.6, 0.5);
+  } }, { face: f, a: a - 0.015, b: a + 0.155, z0: 11, z1: 12.2, color: stone }]);
+  drawParts2(c, ax, ay, base, r, [
+    // rimessa + lanternino sul colmo + camini (un gruppo: le cose sul tetto vengono dopo il corpo)
+    { group: [
+      { box: SB, h: 18, col: brick, roof: { rh: 6, back: '#4a4f56', roof: '#5f646b', gable: brick.l }, doors: [
+        { face: '+v', a: 0.66, b: 1.14, z1: 13, color: '#1e1e22' },
+        { face: '+v', a: 1.26, b: 1.74, z1: 13, color: '#6b4424', paint(cc, P, q) {   // portone di legno a due ante con le croci
+          sbFill(cc, q, '#7a4f2a'); for (let k = 1; k < 8; k++) aline(cc, P(k / 8, 0), P(k / 8, 1), '#5a3a1e', 1, 0.35);
+          aline(cc, P(0.5, 0), P(0.5, 1), '#3a2614', 1, 0.7);
+          for (const [a, b] of [[0, 0.5], [0.5, 1]]) { aline(cc, P(a, 0.05), P(b, 0.5), '#5a3a1e', 1, 0.6); aline(cc, P(a, 0.5), P(b, 0.95), '#5a3a1e', 1, 0.6); aline(cc, P(a, 0.5), P(b, 0.5), '#5a3a1e', 1, 0.6); }
+          const h = P(0.47, 0.45); cc.fillStyle = '#2a2a30'; cc.fillRect(h[0] - 0.3, h[1] - 0.6, 0.6, 1.2);
+        } },
+        ...pil('+v', [0.45, 1.175, 1.9], 18), ...pil('-v', [0.45, 0.95, 1.425, 1.9], 18),
+        ...arcWin('+u', [0.3, 0.6, 0.9]), ...arcWin('-u', [0.3, 0.6, 0.9]), ...arcWin('-v', [0.6, 1.1, 1.6]),
+        ...['+v', '-v'].map(f => ({ face: f, a: 0.45, b: 1.95, z0: 15, z1: 15.8, color: stone })),
+      ], after() {
+        if (!DETAIL || !sbSeen('+v')) return;
+        for (const a of [0.9, 1.5]) { R_C.strokeStyle = stone; R_C.lineWidth = 0.9; R_C.beginPath(); for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI, p = agP(a - Math.cos(t) * 0.25, 1.201, 13 + Math.sin(t) * 1.8); k ? R_C.lineTo(p[0], p[1]) : R_C.moveTo(p[0], p[1]); } R_C.stroke(); }
+        trRect('+v', SB, 0.65, 1.75, 16.2, 17.6, stone); trText('+v', SB, 0.75, 1.65, 16.9, 0.9, 8, '#5a3a2a');
+      } },
+      { box: [0.7, 0.58, 1.7, 0.72], h: 2.6, z: 23.5, col: { l: '#8a9098', r: '#6a7078', t: '#5f646b', plain: true }, roof: { rh: 1.6, back: '#3a3f46', roof: '#4a4f56', gable: '#6a7078' }, doors: [
+        ...['+v', '-v'].map(f => ({ face: f, a: 0.72, b: 1.68, z0: 0.4, z1: 2.2, color: '#2a2d33' }))] },
+      { box: [0.6, 0.25, 0.7, 0.35], h: 5, z: 22, col: { l: '#8a3a2a', r: '#6a2a1e', t: '#3a3a40', plain: true }, after(bx, top) { const p = agP(0.65, 0.3, 27); agSmoke(p[0], p[1], 0.8, true); } },
+      { box: [1.7, 0.25, 1.8, 0.35], h: 5, z: 22, col: { l: '#8a3a2a', r: '#6a2a1e', t: '#3a3a40', plain: true } },
+    ] },
+    // locomotiva appena uscita dal portone aperto
+    { box: [0.78, 1.22, 1.02, 2.12], h: 12, draw() {
+      const p = rotUV(0.9, 1.68, r), dv = rotVec(0, 1, r);
+      drawRailcar(c, ax + p[0], ay + p[1], base, DIRS.findIndex(D => D.dx === dv[0] && D.dy === dv[1]), (cars && cars[0]) || 'diesel');
+    } },
+    // serbatoio dell'acqua: gambe con le crociere, botte con le fasce, tetto a cono, braccio e scaletta
+    { group: [
+      ...[[2.25, 0.35], [2.65, 0.35], [2.25, 0.75], [2.65, 0.75]].map(([u, v]) => ({ box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 12, col: { l: '#6b4a2e', r: '#553a22', t: '#7a5a3a', plain: true } })),
+      { box: [2.22, 0.32, 2.68, 0.78], h: 12, draw() {
+        if (!DETAIL) return;
+        for (const [a, b] of [[[2.25, 0.35], [2.65, 0.35]], [[2.25, 0.75], [2.65, 0.75]], [[2.25, 0.35], [2.25, 0.75]], [[2.65, 0.35], [2.65, 0.75]]]) {
+          enLn(agP(a[0], a[1], 1), agP(b[0], b[1], 11), '#553a22', 0.5); enLn(agP(a[0], a[1], 11), agP(b[0], b[1], 1), '#553a22', 0.5);
+        }
+      } },
+      { box: [2.15, 0.25, 2.75, 0.85], h: 9, z: 12, cyl: true, col: { l: '#8a6a44', r: '#6a4e30', t: '#4a3a2a', band: [0.2, 0.55, 0.9], bandColor: '#3a3a40' }, after() {
+        if (!DETAIL) return;
+        const c = R_C, A = agP(2.45, 0.55, 26), ring = [];
+        for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; ring.push(agP(2.45 + Math.cos(a) * 0.32, 0.55 + Math.sin(a) * 0.32, 21)); }
+        ring.forEach((p, k) => sbFill(c, [p, ring[(k + 1) % 16], A], k < 8 ? '#5a4632' : '#6e5840'));
+        const s0 = agP(2.45, 0.86, 15), s1 = agP(2.45, 1.15, 13.5); enLn(s0, s1, '#3a3a40', 1.1); enLn(s1, agP(2.45, 1.15, 11), '#3a3a40', 0.6);   // braccio
+        enLn(agP(2.76, 0.6, 0), agP(2.76, 0.6, 21), '#9aa0a8', 0.4); enLn(agP(2.76, 0.68, 0), agP(2.76, 0.68, 21), '#9aa0a8', 0.4);
+        for (let z = 1; z < 21; z += 1.5) enLn(agP(2.76, 0.6, z), agP(2.76, 0.68, z), '#9aa0a8', 0.3);
+      } },
+    ] },
+    // ufficio del capo deposito
+    { box: [2.2, 1.3, 2.85, 1.85], h: 11, col: { l: '#ecdcb8', r: '#cfbc96', t: '#7d8590', plain: true }, roof: { rh: 3.5, back: '#6a3a26', roof: '#9a5a3a', gable: '#ecdcb8' }, doors: [
+      hDoor('+v', 2.3, 2.46, 7.5, '#5a3d2b'), ...SVW('+v', [2.6], 3.5, 8, 0.15), ...SVW('-u', [1.5], 3.5, 8, 0.15), ...SVW('+u', [1.5], 3.5, 8, 0.15), ...SVW('-v', [2.45], 3.5, 8, 0.15),
+      hAC('-v', 2.7, 4)] },
+    // cisterna del gasolio e fusti
+    { box: [2.5, 1.95, 2.85, 2.2], h: 6, cyl: true, col: { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', band: [0.5], bandColor: '#e0453a' } },
+    ...[[2.35, 2.35, '#2f55b0'], [2.47, 2.35, '#d8443a'], [2.41, 2.46, '#3f8a4a']].map(([u, v, col]) => ({ box: [u - 0.05, v - 0.05, u + 0.05, v + 0.05], h: 3.2, cyl: true, col: { l: col, r: shadeC(col, -0.2), t: shadeC(col, 0.1) } })),
+    // cataste di traversine
+    ...[0, 1, 2].map(k => ({ box: [2.3, 2.6, 2.85, 2.72], h: 1.1, z: k * 1.1, col: { l: '#6b4a2e', r: '#553a22', t: '#7a5a3a', plain: true } })),
+    // segnale all'uscita: palo, testa nera con la luce rossa e quella verde
+    { box: [1.88, 2.66, 1.92, 2.7], h: 14, draw() {
+      const c = R_C, a = agP(1.9, 2.68, 0), b = agP(1.9, 2.68, 12);
+      enLn(a, b, '#3a3a40', 0.8); c.fillStyle = '#2a2a30'; c.fillRect(b[0] - 1.3, b[1] - 4.6, 2.6, 4.8);
+      animSeen = true; const g = Math.sin(animT * 0.5) > 0;
+      c.fillStyle = g ? '#5a1a1a' : '#ff3b30'; c.beginPath(); c.arc(b[0], b[1] - 3.4, 0.8, 0, Math.PI * 2); c.fill();
+      c.fillStyle = g ? '#5dff6a' : '#1a4a1a'; c.beginPath(); c.arc(b[0], b[1] - 1.3, 0.8, 0, Math.PI * 2); c.fill();
+    } },
+    { box: [1.12, 2.5, 1.18, 2.56], h: 3, draw() {   // leva dello scambio
+      const c = R_C, a = agP(1.15, 2.53, 0); c.fillStyle = '#3a3a40'; c.fillRect(a[0] - 1, a[1] - 1, 2, 1); enLn([a[0], a[1] - 1], [a[0] + 1.5, a[1] - 4], '#3a3a40', 0.6);
+      c.fillStyle = '#ffffff'; c.fillRect(a[0] + 1.1, a[1] - 4.6, 0.9, 0.9);
+    } },
+    partTree(c, ax, ay, base, 0.25, 2.6, 4), partTree(c, ax, ay, base, 0.22, 0.4, 8),
+  ]);
+}

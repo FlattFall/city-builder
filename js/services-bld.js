@@ -370,7 +370,7 @@ function drawHospital4(c, ax, ay, base, r) {
     fountainPart(c, ax, ay, base, 2.3, 3.2, 0.16, 1),
     bench(2.0, 3.42, true), bench(2.6, 3.42, true),
     // retro: serbatoi dell'ossigeno con la recinzione, generatore
-    ...[0.6, 1.0].map(v => ({ box: [0.1, v - 0.11, 0.3, v + 0.11], h: 18, cyl: true, col: { l: '#f2f4f6', r: '#c9ced4', t: '#e6e9ec', band: '#3a8fd0' } })),
+    ...[0.6, 1.0].map(v => ({ box: [0.1, v - 0.11, 0.3, v + 0.11], h: 18, cyl: true, col: { l: '#f2f4f6', r: '#c9ced4', t: '#e6e9ec', band: [0.25, 0.75], bandColor: '#3a8fd0' } })),
     { box: [0.1, 1.3, 0.3, 1.7], h: 7, col: hflat('#3f8a4a', '#2f6f3a', '#4f9a5a'), doors: [...['+u', '-u'].map(f => ({ face: f, a: 1.36, b: 1.64, z0: 1.5, z1: 5.5, color: '#2a5f34' }))] },
     svLamp(0.62, 2.5), svLamp(2.48, 2.5), svLamp(1.16, 3.9), svLamp(2.86, 3.9),
     partTree(c, ax, ay, base, 0.2, 2.3, 3), partTree(c, ax, ay, base, 3.8, 0.22, 8), partTree(c, ax, ay, base, 2.72, 2.8, 11),
