@@ -85,22 +85,22 @@ function treeSnowy(x, y) {
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(x + dx, y + dy) && game.map[y + dy][x + dx].type === T.SNOW) return true;
   return false;
 }
-const BROAD_GREENS = [['#245f28', '#357f33', '#4c9a40', '#78bd5c'], ['#2c6224', '#45862e', '#62a23c', '#93c766'], ['#1f5530', '#2f7440', '#45904e', '#6fb26e']];
+const BROAD_GREENS = [['#357a34', '#46963d', '#5cae4c', '#8acd68'], ['#3c7a2e', '#55993a', '#72b446', '#a2d474'], ['#2e6c3a', '#3f8a4c', '#56a65c', '#82c47c']];   // 08/12 più chiari
 function drawTree(c, sx, sy, x, y) {
   const ox = Math.round((hash(x, y, 5) - 0.5) * 10);
   const oy = Math.round((hash(x, y, 9) - 0.5) * 4);
   const bx = Math.round(sx) + ox, by = Math.round(sy) + 8 + oy;
   if (!FINE) {
     c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - 3, 2, 4);
-    c.fillStyle = '#1f5a24'; c.fillRect(bx - 4, by - 9, 8, 6);
-    c.fillStyle = '#2f7a30'; c.fillRect(bx - 3, by - 12, 6, 4);
-    c.fillStyle = '#4a9a3c'; c.fillRect(bx - 1, by - 14, 3, 3);
+    c.fillStyle = '#2f7432'; c.fillRect(bx - 4, by - 9, 8, 6);
+    c.fillStyle = '#3f8f3c'; c.fillRect(bx - 3, by - 12, 6, 4);
+    c.fillStyle = '#5cae4c'; c.fillRect(bx - 1, by - 14, 3, 3);
     return;
   }
   const s = 0.85 + hash(x, y, 17) * 0.35;
   const H = k => hash(x, y, k);
   const fillEll = (cx, cy, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
-  fillEll(bx + 1.8, by + 0.2, 5.4 * s, 2.1 * s, 'rgba(10,30,10,0.24)');              // ombra
+  fillEll(bx + 1.8, by + 0.2, 5.4 * s, 2.1 * s, 'rgba(10,30,10,0.18)');              // ombra
   const pine = H(13) < 0.55;
   const th = (pine ? 4 : 5) * s;
   poly(c, [[bx - 1.8, by + 0.4], [bx - 0.9, by - 1], [bx, by + 0.2]], '#4a2f18');     // radici
@@ -110,25 +110,25 @@ function drawTree(c, sx, sy, x, y) {
   c.fillStyle = '#3e2714'; c.fillRect(bx + 0.5, by - th, 0.5, th + 0.4);
   if (pine) {
     const snow = treeSnowy(x, y);
-    const L = ['#2a6e33', '#33803a', '#3f9044', '#4c9e4e'], D = ['#1a4d24', '#1f5a28', '#256a2e', '#2d7433'];
+    const L = ['#3a8a3e', '#459a46', '#52aa50', '#60b85c'], D = ['#2a6a32', '#317838', '#38863e', '#409346'];   // 08/12 più chiari (l'utente: troppo scuri)
     for (let i = 0; i < 4; i++) {
       const w = (6.4 - i * 1.35) * s, yb = by - (2.6 + i * 3.1) * s, yt = yb - (i === 3 ? 6.5 : 5.4) * s;
       const j = (H(30 + i) - 0.5) * 0.8;
       // bordo in basso frastagliato: punte di rami
       const left = [[bx, yt], [bx - w, yb + j], [bx - w * 0.78, yb - 0.9 * s], [bx - w * 0.6, yb + 0.5], [bx - w * 0.38, yb - 0.7 * s], [bx - w * 0.18, yb + 0.7], [bx, yb + 0.2]];
       const right = left.map(([px, py]) => [2 * bx - px, py]);
-      if (i > 0) poly(c, [[bx - w * 0.9, yb + 0.6], [bx + w * 0.9, yb + 0.6], [bx + w * 0.6, yb + 1.9], [bx - w * 0.6, yb + 1.9]], 'rgba(10,35,15,0.35)');   // ombra sul palco sotto
+      if (i > 0) poly(c, [[bx - w * 0.9, yb + 0.6], [bx + w * 0.9, yb + 0.6], [bx + w * 0.6, yb + 1.9], [bx - w * 0.6, yb + 1.9]], 'rgba(10,35,15,0.2)');   // ombra sul palco sotto
       poly(c, left, L[i]);
       poly(c, right, D[i]);
       aline(c, [bx - w * 0.15, yt + 2.2 * s], [bx - w * 0.62, yb - 0.6 * s], '#7ac06a', 0.45, 0.6);   // aghi al sole
       aline(c, [bx - w * 0.1, yt + 3.2 * s], [bx - w * 0.35, yb - 0.2], '#9ad07e', 0.35, 0.5);
       aline(c, [bx + w * 0.2, yt + 2.6 * s], [bx + w * 0.55, yb - 0.4], '#14401c', 0.4, 0.5);
       if (snow) {                                                                      // neve sui rami
-        poly(c, [[bx, yt + 0.2], [bx - w * 0.62, yt + (yb - yt) * 0.62], [bx - w * 0.3, yt + (yb - yt) * 0.5], [bx, yt + (yb - yt) * 0.58]], '#f4f8fc');
-        poly(c, [[bx, yt + 0.2], [bx + w * 0.55, yt + (yb - yt) * 0.6], [bx + w * 0.25, yt + (yb - yt) * 0.52], [bx, yt + (yb - yt) * 0.58]], '#cdd8e6');
+        poly(c, [[bx, yt + 0.2], [bx - w * 0.62, yt + (yb - yt) * 0.62], [bx - w * 0.3, yt + (yb - yt) * 0.5], [bx, yt + (yb - yt) * 0.58]], '#f6f6f1');
+        poly(c, [[bx, yt + 0.2], [bx + w * 0.55, yt + (yb - yt) * 0.6], [bx + w * 0.25, yt + (yb - yt) * 0.52], [bx, yt + (yb - yt) * 0.58]], '#dcdcd6');
       }
     }
-    aline(c, [bx, by - 16.5 * s], [bx, by - 18 * s], snow ? '#f4f8fc' : '#4c9e4e', 1, 0.8);   // punta
+    aline(c, [bx, by - 16.5 * s], [bx, by - 18 * s], snow ? '#f6f6f1' : '#5cae58', 1, 0.8);   // punta
   } else {
     const G = BROAD_GREENS[Math.floor(H(29) * 3)];
     const cy = by - 9.2 * s;
@@ -143,10 +143,10 @@ function drawTree(c, sx, sy, x, y) {
     for (const [dx, dy, rx, ry, k] of clumps) {
       const jx = (H(40 + dx * 3 + dy) - 0.5) * 0.6;
       fillEll(bx + dx * s + jx, cy + dy * s, rx * s, ry * s, G[k]);
-      if (k === 0) fillEll(bx + dx * s + jx + 0.4, cy + dy * s + ry * s * 0.45, rx * s * 0.8, ry * s * 0.45, 'rgba(8,30,10,0.28)');
+      if (k === 0) fillEll(bx + dx * s + jx + 0.4, cy + dy * s + ry * s * 0.45, rx * s * 0.8, ry * s * 0.45, 'rgba(8,30,10,0.16)');
     }
-    fillEll(bx + 1.6 * s, cy + 0.4 * s, 1.4 * s, 1 * s, 'rgba(8,30,10,0.32)');           // buchi scuri tra i ciuffi
-    fillEll(bx - 0.8 * s, cy + 1.6 * s, 1.1 * s, 0.7 * s, 'rgba(8,30,10,0.3)');
+    fillEll(bx + 1.6 * s, cy + 0.4 * s, 1.4 * s, 1 * s, 'rgba(8,30,10,0.18)');           // buchi scuri tra i ciuffi
+    fillEll(bx - 0.8 * s, cy + 1.6 * s, 1.1 * s, 0.7 * s, 'rgba(8,30,10,0.16)');
     fillEll(bx - 2.4 * s, cy - 3.6 * s, 1.3 * s, 0.9 * s, G[3]);                       // luce in alto a sinistra
     fillEll(bx - 0.4 * s, cy - 4.4 * s, 1.1 * s, 0.7 * s, G[3]);
     for (let i = 0; i < 6; i++) {                                                     // foglie che brillano
@@ -242,35 +242,34 @@ function terrainDetail(c, x, y, t, P, col) {
     if (H(85) > 0.65) for (let i = 0; i < 4; i++)                             // lichene
       dot(0.2 + H(86) * 0.5 + (H(90 + i) - 0.5) * 0.12, 0.2 + H(87) * 0.5 + (H(95 + i) - 0.5) * 0.12, i % 2 ? '#a9ae5c' : '#8c9648', 1, 0.6);
   } else if (t.type === T.SNOW) {
-    // 08/12 neve: cumuli portati dal vento (ombra azzurra sotto la cresta, luce sopra), cristalli che brillano,
-    // qualche sasso che spunta con la neve sopra, ciuffi secchi e ogni tanto le orme di un animale
-    if (H(98) > 0.5) { const p = P(0.3 + H(99) * 0.4, 0.3 + H(97) * 0.4); c.fillStyle = 'rgba(150,175,210,0.16)'; c.beginPath(); c.ellipse(p[0], p[1], 7, 3, 0, 0, Math.PI * 2); c.fill(); }
-    for (let i = 0; i < 2; i++) {
-      if (H(100 + i) < 0.5) continue;
-      const u0 = 0.12 + H(102 + i) * 0.45, v0 = 0.18 + H(104 + i) * 0.6, L = 0.3 + H(106 + i) * 0.25;
-      const pts = [];
-      for (let j = 0; j <= 6; j++) { const f = j / 6; pts.push(P(u0 + f * L, v0 + Math.sin(f * Math.PI) * -0.035 + f * 0.04)); }
-      c.strokeStyle = 'rgba(120,150,195,0.22)'; c.lineWidth = 0.9; c.beginPath();
-      pts.forEach((p, j) => j ? c.lineTo(p[0], p[1] + 0.7) : c.moveTo(p[0], p[1] + 0.7)); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.6; c.beginPath();
-      pts.forEach((p, j) => j ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();
+    // 08/12 seconda versione (l'utente: "sembra ghiaccio"): neve fresca e morbida, bianco caldo, niente macchie
+    // azzurre né cristalli; cumuli tondi con la luce sopra e un'ombra grigio-lilla tenue sotto, sassi e ciuffi
+    // che spuntano con il cappuccio di neve, ogni tanto le orme
+    const soft = (cx, cy, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+    if (H(100) > 0.45) {                                                     // un cumulo largo e basso: si vede appena
+      const p = P(0.3 + H(102) * 0.4, 0.3 + H(104) * 0.4), r = 6 + H(106) * 3;
+      soft(p[0] + 0.8, p[1] + r * 0.22, r, r * 0.3, 'rgba(150,145,165,0.08)');
+      soft(p[0] - r * 0.15, p[1] - r * 0.06, r * 0.75, r * 0.24, 'rgba(255,255,255,0.45)');
+    }
+    if (H(98) > 0.55) {                                                      // conca morbida
+      const p = P(0.3 + H(99) * 0.4, 0.3 + H(97) * 0.4);
+      soft(p[0], p[1], 5, 1.8, 'rgba(160,155,175,0.07)');
     }
     if (H(110) > 0.55) {                                                     // sasso che spunta
       const p = P(0.2 + H(111) * 0.6, 0.2 + H(112) * 0.6), w = 1 + H(113) * 0.8;
-      c.fillStyle = 'rgba(110,140,180,0.35)'; c.beginPath(); c.ellipse(p[0] + 0.6, p[1] + 0.5, w * 1.3, w * 0.6, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#6c717c'; c.beginPath(); c.ellipse(p[0], p[1], w, w * 0.6, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#f4f8fc'; c.beginPath(); c.ellipse(p[0] - 0.2, p[1] - w * 0.3, w * 0.8, w * 0.32, 0, 0, Math.PI * 2); c.fill();
+      soft(p[0] + 0.7, p[1] + 0.6, w * 1.4, w * 0.55, 'rgba(120,115,130,0.22)');
+      soft(p[0], p[1], w, w * 0.6, '#6f6b66');
+      soft(p[0] - 0.2, p[1] - w * 0.32, w * 0.85, w * 0.36, '#fbfbf8');
     }
     if (H(115) > 0.7) for (let i = 0; i < 3; i++) {                             // ciuffi d'erba secca
       const p = P(0.15 + H(116) * 0.6 + i * 0.05, 0.2 + H(117) * 0.6);
-      aline(c, p, [p[0] + (i - 1) * 0.7, p[1] - 1.6], '#9c8a5c', 0.9, 0.5);
+      aline(c, p, [p[0] + (i - 1) * 0.7, p[1] - 1.6], '#a8925e', 0.9, 0.5);
     }
     if (H(120) > 0.86) for (let i = 0; i < 5; i++) {                             // orme
       const f = i / 4, side = i % 2 ? 0.03 : -0.03;
-      dot(0.15 + f * 0.7 + side, 0.3 + H(121) * 0.4 + f * 0.1 - side, 'rgba(110,140,185,0.55)', 0.8, 0.5);
+      dot(0.15 + f * 0.7 + side, 0.3 + H(121) * 0.4 + f * 0.1 - side, 'rgba(140,135,155,0.45)', 0.8, 0.5);
     }
-    for (let i = 0; i < 5; i++) dot(0.08 + H(80 + i) * 0.84, 0.08 + H(85 + i) * 0.84, i < 2 ? '#c8d8ea' : '#ffffff', i < 2 ? 0.8 : 0.5, 0.5);
-    if (H(125) > 0.6) { const p = P(0.2 + H(126) * 0.6, 0.2 + H(127) * 0.6); aline(c, [p[0] - 1, p[1]], [p[0] + 1, p[1]], '#ffffff', 0.9, 0.4); aline(c, [p[0], p[1] - 1], [p[0], p[1] + 1], '#ffffff', 0.9, 0.4); }
+    for (let i = 0; i < 3; i++) dot(0.08 + H(80 + i) * 0.84, 0.08 + H(85 + i) * 0.84, '#ffffff', 0.6, 0.5);
   }
 }
 
@@ -320,7 +319,7 @@ function waterDetail(c, x, y, P) {
 // Colore della parete di terra sotto un tile (le scarpate d'erba mostrano la terra sotto)
 const WALL_COLORS = {
   [T.GRASS]: ['#8a6a44', '#6f5536'], [T.FOREST]: ['#7d6040', '#654c32'],
-  [T.SNOW]: ['#8e94a0', '#727885'],   // 08/12: sotto la neve si vede la roccia, con la neve sopra (drawWall)
+  [T.SNOW]: ['#7c766c', '#655f57'],   // 08/12 (seconda versione: roccia calda come le altre, non azzurra): sotto la neve si vede la roccia, con la neve sopra (drawWall)
 };
 function wallColor(t, side, col) {
   const w = WALL_COLORS[t.type];
@@ -590,14 +589,24 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
       // Prima ognuno faceva la sua metà e a ogni giunta restava una tacca (segnalazione dell'utente)
       const ax = B[0] - A[0], ay = B[1] - A[1], earlyEnd = (Math.sign(ax) + Math.sign(ay)) > 0 ? 0 : 1;   // capo verso -x/-y
       const ext = f => [A[0] + ax * f, A[1] + ay * f];
-      const EA = ext(earlyEnd === 0 && cont(0) ? -0.2 : 0), EB = ext(earlyEnd === 1 && cont(1) ? 1.2 : 1);
+      // dove il muretto non continua dritto (curva o fine) si allunga di w: nelle curve i due pezzi si
+      // sovrappongono nell'angolo e non resta la tacca (segnalazione dell'utente del 08/12)
+      const c0 = cont(0), c1 = cont(1);
+      const EA = ext(c0 ? (earlyEnd === 0 ? -0.2 : 0) : -w), EB = ext(c1 ? (earlyEnd === 1 ? 1.2 : 1) : 1 + w);
       const Ao = uvAt(EA, inw, -w), Bo = uvAt(EB, inw, -w), foot = [Ao, Bo, uvAt(EB, inw, w), uvAt(EA, inw, w)];
       const sh = h => foot.map(q => { const p = P(...q); return [p[0], p[1] - h]; });
       const fillP = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fill(); };
       const g = sh(0), tp = sh(2.5);
-      const front = (g[0][1] + g[1][1]) > (g[2][1] + g[3][1]) ? [0, 1] : [3, 2];   // fianco che si vede
-      aline(c, g[front[0]], g[front[1]], '#2a2a32', 0.35, 0.8);
-      fillP([g[front[0]], g[front[1]], tp[front[1]], tp[front[0]]], '#8c8e96');
+      // fianchi che si vedono (quelli in basso sullo schermo), anche le testate dove il muretto gira o finisce:
+      // nelle curve l'angolo fuori resta pieno
+      const cyM = (g[0][1] + g[1][1] + g[2][1] + g[3][1]) / 4;
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if ((g[i][1] + g[j][1]) / 2 <= cyM + 0.01) continue;
+        const along = i === 0 || i === 2;
+        aline(c, g[i], g[j], '#2a2a32', 0.35, 0.8);
+        fillP([g[i], g[j], tp[j], tp[i]], along ? '#8c8e96' : '#7c7e87');
+      }
       fillP(tp, '#c4c6cd');
     } else {
       poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
@@ -616,7 +625,7 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
     }
     if (motor) {   // riga chiara in cima al muretto: accorciata dove il muretto finisce o gira (nelle curve sporgeva, segnalazione dell'utente)
       const early = (Math.sign(B[0] - A[0]) + Math.sign(B[1] - A[1])) > 0 ? 0 : 1, ex = wall3d ? 0.2 : 0;
-      const k0 = cont(0) ? (early === 0 ? -ex : 0) : 0.12, k1 = cont(1) ? (early === 1 ? 1 + ex : 1) : 0.88;
+      const k0 = cont(0) ? (early === 0 ? -ex : 0) : (wall3d ? -w : 0.12), k1 = cont(1) ? (early === 1 ? 1 + ex : 1) : (wall3d ? 1 + w : 0.88);
       const lerp = f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
       const a = P(...lerp(k0)), b = P(...lerp(k1));
       line(c, [a[0], a[1] - (detail ? 2.5 : 1.5)], [b[0], b[1] - (detail ? 2.5 : 1.5)], '#e2e2e8');
@@ -1348,15 +1357,15 @@ function drawWall(c, x, y, h, d, color, lip) {
       const f = 0.2 + hash(x * 3 + d, y, 170 + k) * 0.6, z1 = depth * (0.5 + hash(x, y + d, 175 + k) * 0.5);
       aline(c, W(f, 0.3), W(f + (hash(x, y, 180 + k) - 0.5) * 0.1, z1), '#000000', 0.22, 0.7);
     }
-    const zz = Math.min(0.3, depth * 0.6);
-    c.fillStyle = d === 1 ? '#cdd8e6' : '#e6edf5'; c.beginPath(); c.moveTo(...W(0, 0)); c.lineTo(...W(1, 0));
-    for (let j = 8; j >= 0; j--) { const f = j / 8; c.lineTo(...W(f, zz * (0.55 + 0.45 * hash(x * 9 + j, y + d, 185)))); }
+    // strato di neve sopra la roccia: bordo morbido a cuscini che sporge un po' (niente ghiaccioli, sembravano ghiaccio)
+    const zz = Math.min(0.32, depth * 0.6);
+    const edge = []; for (let j = 0; j <= 10; j++) { const f = j / 10; edge.push(W(f, zz * (0.6 + 0.4 * Math.abs(Math.sin(f * Math.PI * 3 + hash(x, y + d, 185) * 6))))); }
+    c.fillStyle = d === 1 ? '#dedfde' : '#ebebe6'; c.beginPath(); c.moveTo(...W(0, 0)); c.lineTo(...W(1, 0));
+    for (let j = 10; j >= 0; j--) c.lineTo(...edge[j]);
     c.closePath(); c.fill();
-    if (FINE) for (let k = 0; k < 4; k++) {                                        // ghiaccioli
-      if (hash(x, y * 5 + d, 190 + k) < 0.5) continue;
-      const f = 0.1 + hash(x * 5 + d, y, 195 + k) * 0.8, p = W(f, zz * 0.6), l = 1.5 + hash(x, y, 200 + k) * 2.5;
-      poly(c, [[p[0] - 0.5, p[1]], [p[0] + 0.5, p[1]], [p[0], p[1] + l]], '#dbe8f4');
-    }
+    c.strokeStyle = 'rgba(120,115,125,0.25)'; c.lineWidth = 0.7; c.beginPath();
+    edge.forEach((p, j) => j ? c.lineTo(p[0], p[1] + 0.4) : c.moveTo(p[0], p[1] + 0.4)); c.stroke();
+    aline(c, W(0, 0.02), W(1, 0.02), '#ffffff', 0.7, 0.8);
   }
   if (FINE && earth) for (let k = 1; h[ka] - k > ba + 0.1 && h[kb] - k > bb + 0.1; k++)     // strati
     aline(c, iso(x, y, ua, va, h[ka] - k), iso(x, y, ub, vb, h[kb] - k), '#000000', 0.16);
@@ -1406,7 +1415,7 @@ function tint(type, elev, i) {
   const k = (type * 64 + elev) * 3 + i;
   let c = tintCache.get(k);
   if (!c) {
-    c = type === T.WATER ? COLORS[type][i] : shade(COLORS[type][i], Math.max(-0.35, Math.min(0.3, (elev - 3) * 0.05)));
+    c = type === T.WATER ? COLORS[type][i] : shade(COLORS[type][i], Math.max(-0.35, Math.min(type === T.SNOW ? 0.12 : 0.3, (elev - 3) * 0.05)));   // la neve in alto non diventa bianco puro
     tintCache.set(k, c);
   }
   return c;

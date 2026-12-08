@@ -91,6 +91,33 @@ function driveNeighbors(x, y, L) {
   return out;
 }
 
+// Le strade si toccano ma non c'è un percorso perché l'autostrada non si attraversa (o per i sensi unici)?
+// Ricerca senza sensi di marcia né spartitraffico (08/12, segnalazione dell'utente: porto e magazzino merci con
+// l'autostrada in mezzo, il furgone non partiva e non si capiva perché)
+function blockedByMotorway(starts, goals) {
+  if (!starts.length || !goals.length) return false;
+  const goal = new Set(goals.map(([x, y]) => y * game.size + x)), seen = new Set(), q = [];
+  for (const [x, y] of starts) { const k = y * game.size + x; if (!seen.has(k)) { seen.add(k); q.push([x, y]); } }
+  let motor = false;
+  for (let h = 0; h < q.length && h < 60000; h++) {
+    const [x, y] = q[h];
+    if (goal.has(y * game.size + x)) return motor;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (!inMap(nx, ny) || !roadAt(nx, ny)) continue;
+      const pa = PATHS[game.map[y][x].path], pb = PATHS[game.map[ny][nx].path];
+      if (!roadLinked(x, y, d) && !(pa && pb && (pa.pair || pb.pair) && game.map[y][x].elev === game.map[ny][nx].elev)) continue;   // accanto all'autostrada conta come vicina
+      const k = ny * game.size + nx; if (seen.has(k)) continue;
+      seen.add(k); q.push([nx, ny]);
+      const p = PATHS[game.map[ny][nx].path]; if (p && (p.motor || p.pair || p.oneway)) motor = true;
+    }
+  }
+  return false;
+}
+function noRouteText(b) {
+  return TR("Nessuna strada verso {b}: l'autostrada non si attraversa di lato. Trascina una strada da una parte all'altra sopra l'autostrada: il cavalcavia si fa da solo.", { b: buildingLabel(b) });
+}
+
 // Strade attaccate a un edificio (da qui si parte e qui si arriva).
 // Fattoria e magazzino si raggiungono solo dalla loro entrata.
 function accessTiles(b) {

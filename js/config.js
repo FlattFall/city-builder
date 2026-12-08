@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.37';
+const GAME_VERSION = '0.9.38';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -22,9 +22,9 @@ const COLORS = {
   [T.WATER]:  ['#2f6fb3', '#265b96', '#1f4a7c'],
   [T.SAND]:   ['#e8d28a', '#c9b06b', '#a8904f'],
   [T.GRASS]:  ['#5aa845', '#478a38', '#386f2d'],
-  [T.FOREST]: ['#3f8f3a', '#327530', '#265c26'],
+  [T.FOREST]: ['#4a9a3f', '#3b7f34', '#2e662b'],   // 08/12 un po' più chiaro (il bosco sembrava scuro)
   [T.ROCK]:   ['#8a8478', '#6f695f', '#58534b'],
-  [T.SNOW]:   ['#f2f5f8', '#c9d2dc', '#a5b0bd'],
+  [T.SNOW]:   ['#eeeee8', '#d6d8d8', '#b9bcbf'],   // 08/12 bianco caldo, come neve fresca (l'azzurro sembrava ghiaccio)
 };
 // [superficie, parete sinistra, parete destra]
 

@@ -32,11 +32,11 @@ function buildGroupIcons() {
   const tree = (c, u, v, seed) => { const p = iso(0, 0, u, v, 0); drawTree(c, p[0], p[1] - 8, seed, seed * 3 + 1); };
   try {
     // Mano: isoletta col prato, una casetta e un albero, e la mano che la prende
+    // Mano: solo la mano (l'utente: con la casetta si confondeva con la Città), grande, col contorno scuro come le cose del gioco
     mk('hand', c => {
-      island(c, 2, G);
-      drawHouse(c, 0, 0, 0, 1, 0);
-      tree(c, 0.5, 1.5, 4);
-      c.save(); c.translate(-2, -10); c.scale(0.36, 0.36);   // la mano, col contorno scuro come le cose del gioco
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.save(); c.translate(10, 4); c.scale(0.9, 0.9);
+      c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(70, 92, 30, 5, 0, 0, Math.PI * 2); c.fill();   // ombra
       c.fillStyle = '#f1c27d'; c.strokeStyle = '#6b3f22'; c.lineWidth = 4; c.lineJoin = 'round';
       c.beginPath();
       c.moveTo(44, 88); c.lineTo(42, 60);
@@ -47,11 +47,12 @@ function buildGroupIcons() {
       c.lineTo(85, 28); c.quadraticCurveTo(85, 23, 90, 23); c.quadraticCurveTo(95, 23, 95, 28); c.lineTo(95, 62);
       c.quadraticCurveTo(95, 80, 84, 88); c.closePath();
       c.stroke(); c.fill();
-      c.fillStyle = '#d9a35f'; c.fillRect(46, 80, 40, 7);
+      c.fillStyle = '#d9a35f'; c.fillRect(46, 80, 40, 7);   // ombra del palmo
+      c.fillStyle = 'rgba(255,255,255,0.3)'; for (const [x, y] of [[52, 24], [65, 17], [78, 21], [90, 31]]) { c.beginPath(); c.ellipse(x - 2, y, 1.6, 4, 0, 0, Math.PI * 2); c.fill(); }
       c.strokeStyle = 'rgba(107,63,34,0.6)'; c.lineWidth = 2.5;
       for (const x of [58, 71, 84]) { c.beginPath(); c.moveTo(x, 44); c.lineTo(x, 54); c.stroke(); }
       c.restore();
-    }, 0.95, 1);
+    });
     // Strade: una strada dritta con l'auto, il prato dietro con l'albero e il lampione
     mk('paths', c => {
       island(c, 2, G);

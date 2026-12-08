@@ -149,7 +149,7 @@ function vanHome(b) { b.van = Math.max(0, (b.van || 0) - 1); }
 function sendGoods(from, to, g, q, extra) {
   if (bySea(from, to)) return sendByShip(from, to, g, q);   // dal mare o da porto a porto: in nave (vehicles.js)
   const route = findRoute(accessTiles(from), accessTiles(to));
-  if (!route) { from.status = TR('Nessuna strada verso {b}', { b: buildingLabel(to) }); from.retry = 3; return false; }
+  if (!route) { from.status = blockedByMotorway(accessTiles(from), accessTiles(to)) ? noRouteText(to) : TR('Nessuna strada verso {b}', { b: buildingLabel(to) }); from.retry = 3; return false; }
   // un furgone alla volta dalla stessa entrata: il prossimo parte quando il primo si è allontanato
   // (prima dal magazzino ne uscivano due insieme, uno sopra l'altro)
   const st = route[0];

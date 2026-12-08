@@ -88,7 +88,7 @@ const destGroupOpen = new Map();   // gruppi delle destinazioni aperti/chiusi (e
 function destChoices(b) {
   const from = accessTiles(b);
   return [...game.buildings.values()].filter(w => w !== b && destKindsOf(b).includes(w.kind))
-    .map(w => bySea(b, w) ? { w, ok: !!waterRoute(shipStarts(b), dockTiles(w)), sea: true } : { w, ok: !!findRoute(from, accessTiles(w)) });
+    .map(w => { if (bySea(b, w)) return { w, ok: !!waterRoute(shipStarts(b), dockTiles(w)), sea: true }; const ok = !!findRoute(from, accessTiles(w)); return { w, ok, motor: !ok && blockedByMotorway(from, accessTiles(w)) }; });
 }
 
 // ---------- Pannello semplice (richiesta dell'utente: prima era troppo pieno di informazioni) ----------
@@ -236,7 +236,7 @@ function shipSection(box, b) {
   const choices = destChoices(b);
   const setDests = ids => { b.dests = ids; cleanSplit(b); b.retry = 0; b.status = ''; game.dirty = true; renderPanel(); };
   const distOf = w => Math.round(Math.hypot(w.ax - b.ax, w.ay - b.ay));
-  const whereText = ({ w, ok, sea }) => ok ? TR('{n} tile', { n: distOf(w) }) : sea ? TR("nessuna via d'acqua") : TR('nessuna strada');
+  const whereText = ({ w, ok, sea, motor }) => ok ? TR('{n} tile', { n: distOf(w) }) : sea ? TR("nessuna via d'acqua") : motor ? TR("l'autostrada non si attraversa") : TR('nessuna strada');
   const chosen = b.dests.map(id => choices.find(ch => ch.w.id === id)).filter(Boolean);
   const goods = goodsOut(b), one = goods.length === 1 && b.split && b.split[goods[0]];
   if (!chosen.length) box.appendChild(el('div', 'pnote', TR('Nessuna destinazione: la merce resta qui.')));
@@ -249,6 +249,7 @@ function shipSection(box, b) {
     x.addEventListener('click', () => setDests(b.dests.filter(id => id !== ch.w.id)));
     row.appendChild(x);
     box.appendChild(row);
+    if (ch.motor) box.appendChild(el('div', 'pnote', TR("Per arrivarci bisogna passare dall'altra parte dell'autostrada: trascina una strada sopra l'autostrada (il cavalcavia si fa da solo) oppure passa sotto con un tunnel.")));
   }
   const others = choices.filter(ch => !b.dests.includes(ch.w.id));
   if (others.length) {
