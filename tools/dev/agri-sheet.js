@@ -22,6 +22,9 @@ const K = +(process.argv[4] || 3.2);
       textileMill: (c, r) => drawTextileMill(c, 0, 0, 0, r), clothingFactory: (c, r) => drawClothingFactory(c, 0, 0, 0, r), clothingStore: (c, r) => drawClothingStore(c, 0, 0, 0, r),
       oilWell: (c, r) => drawOilWell(c, 0, 0, 0, r), gasStation: (c, r) => drawGasStation(c, 0, 0, 0, r), refinery: (c, r) => drawRefinery(c, 0, 0, 0, r), oilPlatform: (c, r) => drawOilPlatform(c, 0, 0, 0, r), port: (c, r) => drawPort(c, 0, 0, 0, r),
       landfill: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.6, false), landfillLow: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.15, false), landfillClosed: (c, r) => drawLandfill(c, 0, 0, 0, r, 1, true),
+      townHall: (c, r) => drawTownHall(c, 0, 0, 0, r), police: (c, r) => drawPolice(c, 0, 0, 0, r), fireSmall: (c, r) => drawFireSmall(c, 0, 0, 0, r), fireStation: (c, r) => drawFireStationBig(c, 0, 0, 0, r),
+      clinic: (c, r) => drawClinic(c, 0, 0, 0, r), hospital: (c, r) => drawHospital(c, 0, 0, 0, r), cemetery: (c, r) => drawCemetery(c, 0, 0, 0, r), school: (c, r) => drawSchool(c, 0, 0, 0, r),
+      highSchool: (c, r) => drawHighSchool(c, 0, 0, 0, r), university: (c, r) => drawUniversity(c, 0, 0, 0, r),
       incinerator: (c, r) => drawIncinerator(c, 0, 0, 0, r), recycling: (c, r) => drawRecycling(c, 0, 0, 0, r),
       coalPlant: (c, r) => drawCoalPlant(c, 0, 0, 0, r), coalPlant2: (c, r) => drawCoalPlant(c, 0, 0, 0, r, true), solarPlant: (c, r) => drawSolarPlant(c, 0, 0, 0, r), windPlant: (c, r) => drawWindPlant(c, 0, 0, 0, r),
       waterWell: (c, r) => drawWaterWell(c, 0, 0, 0, r), waterPlant: (c, r) => drawWaterPlant(c, 0, 0, 0, r), sewage: (c, r) => { drawSewage(c, 0, 0, 0, r, 1); if (sewageBackFront(r)) drawSewagePipe(c, { ax: 0, ay: 0, rot: r, flow: 1 }, 0); },
@@ -32,9 +35,9 @@ const K = +(process.argv[4] || 3.2);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell'].includes(key) ? 1 : key.startsWith('landfill') ? 4 : key === 'recycling' || key === 'coalPlant' ? 3 : 2;
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospital', 'university'].includes(key) ? 3 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
-      const tall = ['coalPlant', 'windPlant'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
+      const tall = ['coalPlant', 'windPlant', 'townHall'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }

@@ -240,8 +240,19 @@ function drawClinic1(c, x, y, base, r) {
     ] },
     { box: [0.08, 0.72, 0.3, 0.92], h: 1.8, col: { l: '#4f9a3e', r: '#3f7f32', t: '#e86a9a', plain: true } },   // aiuola fiorita
     bench(0.78, 0.84, true),
+    // sul tetto: condizionatore e pannelli solari; lampione (08/12, più dettagli)
+    { group: [
+      { box: [0.16, 0.14, 0.36, 0.3], h: 3, z: 21, col: { l: '#d6d9dc', r: '#b4b9be', t: '#e4e6e8', plain: true } },
+      { box: [0.66, 0.14, 0.86, 0.3], h: 1.2, z: 21, col: { l: '#2f4a7a', r: '#24395e', t: '#3f63a3', plain: true } },
+    ] },
+    agLampAt(c, x, y, base, r, 0.9, 0.94),
   ]);
 }
+function agLampAt(c, x, y, base, r, u, v) { return { box: [u - 0.02, v - 0.02, u + 0.02, v + 0.02], h: 12, draw() {
+  const P = h => iso(x, y, ...rotUV(u, v, r), base + h / STEP); const a = P(0), b = P(12);
+  c.strokeStyle = '#3a3f47'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke();
+  c.fillStyle = '#ffe9a0'; c.fillRect(b[0] - 1, b[1] - 0.6, 2, 1.2);
+} }; }
 
 // Ospedale 3x3: palazzo bianco di quattro piani con la fascia verde acqua e l'eliporto sul tetto,
 // ala bassa con il pronto soccorso e l'ambulanza, pensilina dell'entrata, parcheggio e alberi
