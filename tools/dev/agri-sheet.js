@@ -30,14 +30,18 @@ const K = +(process.argv[4] || 3.2);
       waterWell: (c, r) => drawWaterWell(c, 0, 0, 0, r), waterPlant: (c, r) => drawWaterPlant(c, 0, 0, 0, r), sewage: (c, r) => { drawSewage(c, 0, 0, 0, r, 1); if (sewageBackFront(r)) drawSewagePipe(c, { ax: 0, ay: 0, rot: r, flow: 1 }, 0); },
       charcoalKiln: (c, r) => drawCharcoalKiln(c, 0, 0, 0, r), substation: (c, r) => drawSubstation(c, 0, 0, 0, r),
     };
+    D.house0 = (c, r) => drawHouse(c, 0, 0, 0, 0, r, 1); D.house0b = (c, r) => drawHouse(c, 0, 0, 0, 1, r, 1); D.house0c = (c, r) => drawHouse(c, 0, 0, 0, 2, r, 1);
+    for (let i = 1; i <= 4; i++) D['town' + i] = (c, r) => TOWN_LOOKS[i](c, 0, 0, 0, r);
+    for (let i = 0; i < 4; i++) D['mid' + (i + 1)] = (c, r) => drawMidHouse(c, 0, 0, 0, r, i);
+    for (let i = 0; i < 2; i++) { D['pop' + (i + 1)] = (c, r) => drawCondo3(c, 0, 0, 0, r, 'condoPop', i); D['lux' + (i + 1)] = (c, r) => drawCondo3(c, 0, 0, 0, r, 'condoLux', i); }
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     const cw = Math.round(95 * k), ch = Math.round(80 * k);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospital', 'university'].includes(key) ? 3 : 2;
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = /^(house|town)/.test(key) ? 1 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospital', 'university'].includes(key) ? 3 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
-      const tall = ['coalPlant', 'windPlant', 'townHall'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
+      const tall = ['coalPlant', 'windPlant', 'townHall', 'lux1'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }

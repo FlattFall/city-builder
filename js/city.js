@@ -964,7 +964,8 @@ function drawCondo(c, ax, ay, base, r, variant) {
 // ---------- Aspetti delle case (approvati dall'utente il 30/11, proposta 2) ----------
 // case del centro 1x1 (aspetti 1-4, lo 0 è la casetta di sempre), case medie 2x2, condomini 3x3 popolari e di lusso
 const HG = '#9fd3e8';
-const HW = (face, list, z0, z1, w = 0.1) => winRow(face, list, z0, z1, w, HG);
+const HW = (face, list, z0, z1, w = 0.1, win = {}) => winRow(face, list, z0, z1, w, HG).map(d => Object.assign(d, { win }));   // finestre delle case: telaio, croce, davanzale (drawHouseWindow)
+const HWS = (face, list, z0, z1, w, shutter, extra) => HW(face, list, z0, z1, w, Object.assign({ shutter }, extra));   // con le persiane
 const hflat = (l, r, t) => ({ l, r, t: t || l, plain: true });
 // finestre sul retro e sui fianchi (la facciata davanti '+v' ha le sue: prima si aggiungevano anche lì e sembravano doppie)
 const hFaces = (list, z0, z1, w, fv, fu) => [...HW('-v', fv || list, z0, z1, w), ...HW('+u', fu || list, z0, z1, w), ...HW('-u', fu || list, z0, z1, w)];
@@ -973,37 +974,84 @@ const hLawn = (c, x, y, base, r, S, col) => groundPoly(c, x, y, base, r, [[0.02,
 const clearDoors = list => { const ds = list.filter(d => d.door); return list.filter(w => w.door || !ds.some(d => d.face === w.face && Math.min(d.b, w.b) - Math.max(d.a, w.a) > 0.005 && Math.min(d.z1, w.z1 ?? 99) - Math.max(d.z0 || 0, w.z0 || 0) > 0.5)); };
 const hWalk = (c, x, y, base, r) => { groundPoly(c, x, y, base, r, [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]], '#cfc8ba'); };
 
+// Dettagli delle case (08/12, richiesta dell'utente "ora per le case"): porte vere (drawHouseDoor), condizionatori,
+// parabole, pluviali, edera e ringhiere dipinti sulle facce (campo `paint` di drawDoor), oggetti del giardino
+const hDoor = (face, a, b, z1, color, extra) => Object.assign({ face, a, b, z1, color, door: true }, extra);
+const hAC = (face, a, z) => ({ face, a, b: a + 0.09, z0: z, z1: z + 3.4, color: '#dcdfe2', paint(c, P, q) {
+  sbFill(c, q, '#dcdfe2'); for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#7d838b', 0.8, 0.5);
+  const m = P(0.36, 0.5); c.strokeStyle = '#6e747c'; c.lineWidth = 0.5; c.beginPath(); c.arc(m[0], m[1], 1.1, 0, Math.PI * 2); c.stroke();
+  for (let z = 0.25; z < 0.9; z += 0.2) aline(c, P(0.65, z), P(0.92, z), '#8a9098', 0.8, 0.4);
+} });
+const hDish = (face, a, z) => ({ face, a, b: a + 0.06, z0: z, z1: z + 3, color: 'rgba(0,0,0,0)', paint(c, P) {
+  const m = P(0.5, 0.55); aline(c, P(0.5, 0.1), m, '#5a5f67', 1, 0.5);
+  c.fillStyle = '#e6e8ea'; c.beginPath(); c.ellipse(m[0], m[1] - 0.6, 1.4, 1.8, -0.4, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#9aa0a8'; c.lineWidth = 0.4; c.stroke(); c.fillStyle = '#5a5f67'; c.fillRect(m[0] + 0.8, m[1] - 0.8, 0.7, 0.7);
+} });
+const hPipe = (face, a, z1) => ({ face, a, b: a + 0.022, z0: 0, z1, color: '#8a9098' });
+const hIvy = (face, a, b, z1) => ({ face, a, b, z0: 0, z1, over: true, color: 'rgba(0,0,0,0)', paint(c, P) {
+  for (let i = 0; i < 70; i++) {   // foglie piccole, più fitte in basso e verso il centro
+    const fa = 0.5 + (Math.abs(Math.sin(i * 12.9898 + a * 7)) % 1 - 0.5) * (1.1 - (Math.abs(Math.sin(i * 78.233 + b)) % 1) * 0.6), fz = Math.pow(Math.abs(Math.sin(i * 78.233 + b)) % 1, 1.6);
+    const p = P(Math.max(0, Math.min(1, fa)), fz); c.fillStyle = ['#3f7f36', '#4f9a40', '#2f6a2c', '#62ad4c', '#356f30'][i % 5]; c.fillRect(p[0] - 0.5, p[1] - 0.4, 1, 0.8);
+  }
+} });
+const hRail = (face, a, b, z0, h = 2.4, col = '#2b2b30') => ({ face, a, b, z0, z1: z0 + h, over: true, color: 'rgba(0,0,0,0)', paint(c, P) {
+  aline(c, P(0, 1), P(1, 1), col, 1, 0.7); aline(c, P(0, 0.05), P(1, 0.05), col, 1, 0.5);
+  const n = Math.max(3, Math.round(Math.hypot(P(1, 0)[0] - P(0, 0)[0], P(1, 0)[1] - P(0, 0)[1]) / 1.4));
+  for (let k = 0; k <= n; k++) aline(c, P(k / n, 0.05), P(k / n, 1), col, 0.8, 0.35);
+} });
+const hGlassRail = (face, a, b, z0, h = 2.6) => ({ face, a, b, z0, z1: z0 + h, over: true, color: 'rgba(200,230,245,0.35)', paint(c, P, q) {
+  sbFill(c, q, 'rgba(200,230,245,0.35)'); aline(c, P(0, 1), P(1, 1), '#e8ecef', 1, 0.7);
+} });
+// bidoni della spazzatura (verde, blu, giallo) e una bici appoggiata
+const hBins = (u, v, alongU) => ({ group: [0, 1, 2].map(k => { const o = (k - 1) * 0.07, cu = alongU ? u + o : u, cv = alongU ? v : v + o;
+  return { box: [cu - 0.03, cv - 0.03, cu + 0.03, cv + 0.03], h: 3.6, col: hflat(['#3f7f4a', '#3f6fa0', '#d9b030'][k], shadeC(['#3f7f4a', '#3f6fa0', '#d9b030'][k], -0.2), shadeC(['#3f7f4a', '#3f6fa0', '#d9b030'][k], 0.15)) }; }) });
+const hBBQ = (u, v) => ({ box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 4, draw() {
+  const p = agP(u, v, 0), t = agP(u, v, 3.2), c = R_C;
+  for (const dx of [-1, 1]) aline(c, [p[0] + dx, p[1]], [t[0] + dx * 0.6, t[1]], '#2b2b30', 1, 0.5);
+  c.fillStyle = '#2b2b30'; c.beginPath(); c.ellipse(t[0], t[1], 1.8, 0.9, 0, 0, Math.PI); c.fill(); c.fillStyle = '#4a4f57'; c.beginPath(); c.ellipse(t[0], t[1] - 0.2, 1.8, 0.8, 0, Math.PI, Math.PI * 2); c.fill();
+} });
+// pannelli solari sul tetto piano (dopo agSet): righe di celle blu con il riflesso
+function hSolar(u0, v0, u1, v1, z) {
+  if (!DETAIL) return;
+  for (let u = u0; u < u1 - 0.05; u += 0.2) {
+    sbFill(R_C, [agP(u, v0, z), agP(u + 0.17, v0, z), agP(u + 0.17, v1, z + 2), agP(u, v1, z + 2)], '#2f4a7a');
+    aline(R_C, agP(u + 0.085, v0, z), agP(u + 0.085, v1, z + 2), '#8fb0d8', 0.5, 0.4);
+    for (let v = v0 + 0.1; v < v1; v += 0.1) aline(R_C, agP(u, v, z + 2 * (v - v0) / (v1 - v0)), agP(u + 0.17, v, z + 2 * (v - v0) / (v1 - v0)), '#8fb0d8', 0.4, 0.35);
+  }
+}
+
 // ---------- case del centro (1x1): la casa riempie il lotto, marciapiede davanti ----------
 function townHouse1(c, x, y, base, r) { withRotSize(1, () => {   // casa a schiera colorata con le persiane
   hWalk(c, x, y, base, r);
   const wall = { l: '#e9b35a', r: '#c9953f', t: '#b8503a' }, sh = '#3f7f4a';
   const shut = (face, a, z0, z1) => [{ face, a: a - 0.04, b: a, z0, z1, color: sh }, { face, a: a + 0.12, b: a + 0.16, z0, z1, color: sh }];
   drawParts2(c, x, y, base, r, [
-    { box: [0.06, 0.08, 0.94, 0.82], h: 21, col: wall, roof: { rh: 8, back: '#8f372d', roof: '#c4533f', gable: '#e9b35a' }, doors: [
-      { face: '+v', a: 0.44, b: 0.56, z1: 8, color: '#5a3a22' }, ...HW('+v', [0.16, 0.72], 2.5, 7.5, 0.12), ...HW('+v', [0.16, 0.44, 0.72], 12, 17, 0.12),
+    { box: [0.06, 0.08, 0.94, 0.82], h: 21, col: wall, roof: { rh: 8, back: '#8f372d', roof: '#c4533f', gable: '#e9b35a' }, chimney: { box: [0.68, 0.2, 0.78, 0.3], over: 3, col: hflat('#b5634a', '#8f4a36', '#5a3a30') }, doors: [
+      hDoor('+v', 0.44, 0.56, 8, '#5a3a22'), ...HW('+v', [0.16, 0.72], 2.5, 7.5, 0.12, { box: true }), ...HW('+v', [0.16, 0.44, 0.72], 12, 17, 0.12), hPipe('+v', 0.9, 20), hAC('+u', 0.55, 3), hDish('-v', 0.38, 14),
       ...shut('+v', 0.16, 12, 17), ...shut('+v', 0.72, 12, 17), ...hFaces([0.25, 0.55], 12, 17, 0.12, [0.2, 0.5, 0.75]),
       { face: '+v', a: 0.1, b: 0.9, z0: 9.5, z1: 10.2, color: '#f2e6cc' }] },
     { box: [0.12, 0.82, 0.3, 0.9], h: 2.5, col: hflat('#8a5a32', '#6e4728', '#4fa046') },   // vaso con i fiori
   ]);
 }); }
 function townHouse2(c, x, y, base, r) { withRotSize(1, () => {   // casa con la bottega al piano terra e la tenda a righe
-  hWalk(c, x, y, base, r);
+  hWalk(c, x, y, base, r); agSet(c, x, y, base, r);
   const wall = { l: '#d9dfe6', r: '#b7c0ca', t: '#8d939b' };
   drawParts2(c, x, y, base, r, [
     { box: [0.06, 0.08, 0.94, 0.8], h: 27, col: wall, doors: [
-      { face: '+v', a: 0.1, b: 0.66, z0: 1, z1: 7.5, color: '#bfe3f2' }, { face: '+v', a: 0.72, b: 0.86, z1: 8, color: '#3a4a5a' },
-      ...HW('+v', [0.14, 0.42, 0.7], 11, 16, 0.14), ...HW('+v', [0.14, 0.42, 0.7], 19.5, 24.5, 0.14), ...hFaces([0.2, 0.5], 11, 16, 0.12), ...hFaces([0.2, 0.5], 19.5, 24.5, 0.12),
+      { face: '+v', a: 0.1, b: 0.66, z0: 1, z1: 7.5, color: '#9fd3e8' }, hDoor('+v', 0.72, 0.86, 8, '#3a4a5a', { lamp: false }), hAC('+u', 0.2, 4), hAC('-u', 0.4, 13), hPipe('+v', 0.91, 25),
+      ...HW('+v', [0.14, 0.42, 0.7], 11, 16, 0.14, { box: true }), ...HW('+v', [0.14, 0.42, 0.7], 19.5, 24.5, 0.14), ...hFaces([0.2, 0.5], 11, 16, 0.12), ...hFaces([0.2, 0.5], 19.5, 24.5, 0.12),
       { face: '+v', a: 0.06, b: 0.94, z0: 25.5, z1: 27, color: '#f4f4f0' }] },
     { group: [ { box: [0.08, 0.8, 0.7, 0.92], h: 0.8, z: 8, col: hflat('#d94a3a', '#b03a2c', '#f2f2ee') },   // tenda
       { box: [0.08, 0.9, 0.7, 0.92], h: 1.8, z: 6.2, col: hflat('#d94a3a', '#b03a2c') } ] },
-    { box: [0.3, 0.3, 0.5, 0.5], h: 4, z: 27, col: hflat('#c9ced4', '#a9afb6', '#dadfe4') },
+    { group: [ { box: [0.3, 0.3, 0.5, 0.5], h: 4, z: 27, col: hflat('#c9ced4', '#a9afb6', '#dadfe4') },
+      { box: [0.66, 0.24, 0.68, 0.26], h: 8, z: 27, col: hflat('#5a5f67', '#4a4f57'), after() { if (!DETAIL) return; const p = agP(0.67, 0.25, 34.5); aline(R_C, [p[0] - 2.5, p[1] - 1.2], [p[0] + 2.5, p[1] + 1.2], '#5a5f67', 1, 0.5); aline(R_C, [p[0] - 1.8, p[1] + 0.2], [p[0] + 1.8, p[1] + 2], '#5a5f67', 1, 0.5); } } ] },   // antenna della TV
   ]);
 }); }
 function townHouse3(c, x, y, base, r) { withRotSize(1, () => {   // casa stretta di mattoni a tre piani con i balconi di ferro
   hWalk(c, x, y, base, r);
   const brick = { l: '#b5583e', r: '#924530', t: '#7e3a2a' }, iron = '#2b2b30';
-  const doors = [{ face: '+v', a: 0.42, b: 0.58, z1: 8, color: '#2f3a5a' }, ...HW('+v', [0.16, 0.72], 2.5, 7.5, 0.12)];
-  for (const z of [11, 19.5]) { doors.push(...HW('+v', [0.18, 0.44, 0.7], z, z + 5.5, 0.12), ...hFaces([0.22, 0.5], z, z + 5, 0.12)); doors.push({ face: '+v', a: 0.12, b: 0.88, z0: z - 1.5, z1: z - 0.6, color: iron }); }
+  const doors = [hDoor('+v', 0.42, 0.58, 8, '#2f3a5a'), ...HW('+v', [0.16, 0.72], 2.5, 7.5, 0.12), hPipe('+v', 0.1, 26), hAC('-u', 0.3, 4), hIvy('+u', 0.08, 0.45, 13)];
+  for (const z of [11, 19.5]) { doors.push(...HW('+v', [0.18, 0.44, 0.7], z, z + 5.5, 0.12, { box: z < 15 }), ...hFaces([0.22, 0.5], z, z + 5, 0.12)); doors.push({ face: '+v', a: 0.12, b: 0.88, z0: z - 1.5, z1: z - 0.6, color: iron }, hRail('+v', 0.12, 0.88, z - 0.6, 2.6, iron)); }
   drawParts2(c, x, y, base, r, [
     { box: [0.08, 0.06, 0.92, 0.82], h: 27, col: brick, roof: { rh: 8, back: '#2f3540', roof: '#454d5a', gable: '#b5583e', cross: true }, doors,
       chimney: { box: [0.7, 0.16, 0.8, 0.26], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') } },
@@ -1014,7 +1062,7 @@ function townHouse4(c, x, y, base, r) { withRotSize(1, () => {   // casa elegant
   const wall = { l: '#f1e8d6', r: '#d6caB1', t: '#3d4652' }, slate = { l: '#4a5562', r: '#3a4450', t: '#5a6674' };
   drawParts2(c, x, y, base, r, [
     { box: [0.06, 0.08, 0.94, 0.8], h: 18, col: wall, doors: [
-      { face: '+v', a: 0.42, b: 0.58, z1: 9, color: '#2f4a3a' }, ...HW('+v', [0.14, 0.72], 2.5, 8, 0.13), ...HW('+v', [0.14, 0.43, 0.72], 10.5, 16, 0.13), ...hFaces([0.2, 0.5], 10.5, 16, 0.12),
+      hDoor('+v', 0.42, 0.58, 9, '#2f4a3a'), ...HWS('+v', [0.14, 0.72], 2.5, 8, 0.13, '#2f4a3a', { sw: 0.28 }), ...HW('+v', [0.14, 0.43, 0.72], 10.5, 16, 0.13, { box: true }), hPipe('+v', 0.9, 17), hAC('+u', 0.5, 3), ...hFaces([0.2, 0.5], 10.5, 16, 0.12),
       { face: '+v', a: 0.06, b: 0.94, z0: 9, z1: 9.8, color: '#ffffff' }] },
     { box: [0.12, 0.14, 0.88, 0.74], h: 8, z: 18, col: slate, doors: [ ...HW('+v', [0.22, 0.6], 2, 6, 0.14), ...HW('+u', [0.3], 2, 6, 0.14), ...HW('-u', [0.3], 2, 6, 0.14), ...HW('-v', [0.3, 0.6], 2, 6, 0.14) ] },
     { box: [0.2, 0.3, 0.28, 0.38], h: 6, z: 26, col: hflat('#c9b9a0', '#a8987f', '#8a7a62') }, { box: [0.7, 0.3, 0.78, 0.38], h: 6, z: 26, col: hflat('#c9b9a0', '#a8987f', '#8a7a62') },
@@ -1024,34 +1072,37 @@ function townHouse4(c, x, y, base, r) { withRotSize(1, () => {   // casa elegant
 // ---------- case medie 2x2: villa con il giardino ----------
 const hFence = (u0, v0, u1, v1) => ({ box: [u0, v0, u1, v1], h: 2.4, col: hflat('#fbfbf8', '#e2e2dc', '#ffffff') });
 function midHouse1(c, x, y, base, r) {   // villetta americana
-  hLawn(c, x, y, base, r, 2);
+  hLawn(c, x, y, base, r, 2); agSet(c, x, y, base, r);
   groundRect(c, x, y, base, [1.4, 1.1, 1.85, 2.0], r, '#cfcac0');
   groundPath(c, x, y, base, r, [[0.75, 2.0], [0.75, 1.42]], 0.16, '#d9d2c2');
   flowerBed(c, x, y, base, r, 0.3, 1.5, 0.1, x); flowerBed(c, x, y, base, r, 1.15, 1.5, 0.1, y);
   const s = AMERICAN_STYLES[0], wall = { l: s.l, r: s.r, t: s.roof }, roof = { rh: 10, back: s.back, roof: s.roof, gable: s.l }, white = hflat('#fbfbf8', '#e2e2dc', '#ffffff');
   drawParts2(c, x, y, base, r, [
-    { box: [0.2, 0.3, 1.3, 1.12], h: 21, col: wall, roof, chimney: { box: [1.0, 0.42, 1.08, 0.5], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') }, doors: [ { face: '+v', a: 0.68, b: 0.82, z1: 9, color: s.door },
-      ...HW('+v', [0.3, 1.0], 2.5, 8, 0.16), ...HW('+v', [0.3, 0.68, 1.0], 12.5, 18, 0.16), ...hFaces([0.45, 0.8], 2.5, 8, 0.16, [0.4, 0.8, 1.1]), ...hFaces([0.45, 0.8], 12.5, 18, 0.16, [0.4, 0.8, 1.1])] },
+    { box: [0.2, 0.3, 1.3, 1.12], h: 21, col: wall, roof, chimney: { box: [1.0, 0.42, 1.08, 0.5], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') }, doors: [ hDoor('+v', 0.68, 0.82, 9, s.door),
+      ...HWS('+v', [0.3, 1.0], 2.5, 8, 0.16, '#55667e', { sw: 0.22 }), ...HWS('+v', [0.3, 0.68, 1.0], 12.5, 18, 0.16, '#55667e', { sw: 0.22 }), hPipe('+v', 0.22, 20), hAC('+u', 0.66, 3), ...hFaces([0.45, 0.8], 2.5, 8, 0.16, [0.4, 0.8, 1.1]), ...hFaces([0.45, 0.8], 12.5, 18, 0.16, [0.4, 0.8, 1.1])] },
     { group: [ { box: [0.2, 1.12, 1.3, 1.38], h: 1.2, col: white }, { box: [0.24, 1.33, 0.28, 1.37], h: 8.5, z: 1.2, col: white }, { box: [1.22, 1.33, 1.26, 1.37], h: 8.5, z: 1.2, col: white },
       { box: [0.2, 1.12, 1.3, 1.4], h: 1.4, z: 9.7, col: hflat(s.roof, s.back) } ] },
     { box: [1.38, 0.42, 1.9, 1.1], h: 12, col: wall, roof: { rh: 6, back: s.back, roof: s.roof, gable: s.l }, doors: [ { face: '+v', a: 1.44, b: 1.84, z1: 9, color: '#f2f2ee' }, ...HW('+u', [0.6], 3, 8), ...HW('-v', [1.6], 3, 8)] },
     hFence(0.05, 1.92, 0.65, 1.95), hFence(0.85, 1.92, 1.35, 1.95), hFence(0.05, 0.05, 0.08, 1.92), hFence(0.05, 0.05, 1.95, 0.08),
     { box: [1.25, 1.82, 1.3, 1.87], h: 4.5, col: hflat('#3a5a8a', '#2c466c', '#4a6aa0') },
+    hBins(1.92 - 0.06, 1.0, false), hBBQ(0.15, 0.55), agVehicle('car', 1.62, 1.55, true, '#c94a3a'),
     partTree(c, x, y, base, 0.3, 1.75, x + 2), partTree(c, x, y, base, 1.75, 0.25, y + 3),
   ]);
 }
 function midHouse2(c, x, y, base, r) {   // villa moderna con la piscina
-  hLawn(c, x, y, base, r, 2);
+  hLawn(c, x, y, base, r, 2); agSet(c, x, y, base, r);
   groundRect(c, x, y, base, [0.15, 1.15, 1.35, 1.9], r, '#e8e4da');
   groundRect(c, x, y, base, [0.22, 1.22, 1.28, 1.82], r, '#4fb4e6');
   if (DETAIL) groundLine(c, x, y, base, r, [[0.28, 1.3], [1.22, 1.3]], '#bfe9ff', 0.6);
   groundRect(c, x, y, base, [1.5, 1.1, 1.9, 2.0], r, '#bdb8ad');
   const white = { l: '#fbfbf8', r: '#e0e0da', t: '#d8d8d2' }, dark = { l: '#4a4f57', r: '#3a3e45', t: '#5a6068' };
   drawParts2(c, x, y, base, r, [
-    { box: [0.15, 0.2, 1.85, 1.1], h: 11, col: white, doors: [ { face: '+v', a: 0.25, b: 1.3, z0: 1, z1: 10, color: HG }, { face: '+v', a: 1.55, b: 1.8, z1: 9, color: '#5a5a5a' },
+    { box: [0.15, 0.2, 1.85, 1.1], h: 11, col: white, doors: [ { face: '+v', a: 0.25, b: 1.3, z0: 1, z1: 10, color: HG }, hDoor('+v', 1.55, 1.8, 9, '#5a5a5a'), hAC('-u', 0.5, 2),
       ...hFaces([0.3, 0.6], 2, 9, 0.2, [0.3, 0.9, 1.4])] },
-    { box: [0.6, 0.2, 1.85, 0.95], h: 10, z: 11, col: dark, doors: [ { face: '+v', a: 0.7, b: 1.75, z0: 1.5, z1: 8.5, color: HG }, ...hFaces([0.3, 0.6], 2, 8.5, 0.2, [0.8, 1.3])] },
+    { box: [0.6, 0.2, 1.85, 0.95], h: 10, z: 11, col: dark, after() { hSolar(0.75, 0.3, 1.75, 0.8, 21.5); }, doors: [ { face: '+v', a: 0.7, b: 1.75, z0: 1.5, z1: 8.5, color: HG }, ...hFaces([0.3, 0.6], 2, 8.5, 0.2, [0.8, 1.3])] },
     { box: [0.4, 1.0, 0.6, 1.1], h: 0.8, z: 11, col: hflat('#4a4f57', '#3a3e45') },
+    { box: [0.15, 1.1, 1.35, 1.14], h: 3, z: 11, col: hflat('rgba(0,0,0,0)', 'rgba(0,0,0,0)'), draw() { if (!DETAIL) return; for (const [a, b] of [[0.15, 1.35]]) { const p = [agP(a, 1.12, 11), agP(b, 1.12, 11), agP(b, 1.12, 14), agP(a, 1.12, 14)]; sbFill(R_C, p, 'rgba(200,230,245,0.35)'); aline(R_C, p[3], p[2], '#e8ecef', 1, 0.7); } } },   // parapetto di vetro della terrazza
+    agVehicle('car', 1.7, 1.55, true, '#2b2b30'),
     { box: [0.3, 1.5, 0.42, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') }, { box: [0.55, 1.5, 0.67, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') },
     partTree(c, x, y, base, 1.7, 1.35, x * 2), partTree(c, x, y, base, 0.2, 0.15, y * 2),
     hedge(1.42, 1.92, 1.95, 1.97, 3), hedge(0.03, 1.95, 1.42, 1.98, 3),
@@ -1064,8 +1115,8 @@ function midHouse3(c, x, y, base, r) {   // villa mediterranea con il pergolato,
   groundPath(c, x, y, base, r, [[0.7, 2.0], [0.7, 1.6]], 0.14, '#e8dcc0');
   const cream = { l: '#f3e3c3', r: '#d9c6a0', t: '#c45a3a' }, terra = { rh: 8, back: '#9a3f2a', roof: '#c45a3a', gable: '#f3e3c3' }, beam = hflat('#8a5a32', '#6e4728', '#9a6a40');
   drawParts2(c, x, y, base, r, [
-    { box: [0.15, 0.2, 1.3, 1.05], h: 20, col: cream, roof: terra, doors: [ { face: '+v', a: 0.62, b: 0.8, z1: 9, color: '#3f6b4a' },
-      ...HW('+v', [0.25, 1.0], 2.5, 8, 0.16), ...HW('+v', [0.25, 0.62, 1.0], 12, 17.5, 0.16), ...hFaces([0.35, 0.7], 2.5, 8, 0.15, [0.3, 0.7, 1.0]), ...hFaces([0.35, 0.7], 12, 17.5, 0.15, [0.3, 0.7, 1.0])] },
+    { box: [0.15, 0.2, 1.3, 1.05], h: 20, col: cream, roof: terra, doors: [ hDoor('+v', 0.62, 0.8, 9, '#3f6b4a'),
+      ...HWS('+v', [0.25, 1.0], 2.5, 8, 0.16, '#3f8a5a', { sw: 0.3 }), ...HWS('+v', [0.25, 0.62, 1.0], 12, 17.5, 0.16, '#3f8a5a', { sw: 0.3, box: true }), ...hFaces([0.35, 0.7], 2.5, 8, 0.15, [0.3, 0.7, 1.0]), ...hFaces([0.35, 0.7], 12, 17.5, 0.15, [0.3, 0.7, 1.0]), hIvy('+u', 0.25, 0.75, 14)] },
     { box: [1.35, 0.3, 1.85, 0.9], h: 11, col: cream, roof: { rh: 5, back: '#9a3f2a', roof: '#c45a3a', gable: '#f3e3c3' }, doors: [ ...HW('+v', [1.5], 3, 8, 0.2), ...HW('+u', [0.5], 3, 8, 0.15) ] },
     { group: [ { box: [0.18, 1.52, 0.22, 1.56], h: 9, col: beam }, { box: [1.23, 1.52, 1.27, 1.56], h: 9, col: beam }, { box: [0.7, 1.52, 0.74, 1.56], h: 9, col: beam },
       { box: [0.15, 1.05, 1.3, 1.58], h: 0.8, z: 9, col: hflat('#6fa04a', '#557d38', '#7fb85a') } ] },
@@ -1080,8 +1131,8 @@ function midHouse4(c, x, y, base, r) {   // cottage inglese di pietra con lo sta
   flowerStrip(c, x, y, base, r, 0.15, 1.2, 0.55, 1.32, x); flowerStrip(c, x, y, base, r, 0.15, 1.45, 0.55, 1.57, y);
   const stone = { l: '#d8d0bf', r: '#b9b09c', t: '#a59c88' }, roof = { rh: 11, back: '#3e4a3a', roof: '#566a4c', gable: '#d8d0bf' };
   drawParts2(c, x, y, base, r, [
-    { box: [0.15, 0.2, 1.25, 1.05], h: 18, col: stone, roof, chimney: { box: [1.05, 0.3, 1.14, 0.39], over: 3, col: hflat('#a89c88', '#8a7f6c', '#6a6050') }, doors: [ { face: '+v', a: 0.62, b: 0.78, z1: 9, color: '#7a2f2f' },
-      ...HW('+v', [0.25, 0.95], 2.5, 8, 0.15), ...HW('+v', [0.25, 0.95], 11, 16, 0.15), ...hFaces([0.4, 0.75], 2.5, 8, 0.15, [0.3, 0.9]), ...hFaces([0.4, 0.75], 11, 16, 0.15, [0.3, 0.9])] },
+    { box: [0.15, 0.2, 1.25, 1.05], h: 18, col: stone, roof, chimney: { box: [1.05, 0.3, 1.14, 0.39], over: 3, col: hflat('#a89c88', '#8a7f6c', '#6a6050') }, doors: [ hDoor('+v', 0.62, 0.78, 9, '#7a2f2f'),
+      ...HW('+v', [0.25, 0.95], 2.5, 8, 0.15, { box: true, frame: '#f2efe6' }), ...HW('+v', [0.25, 0.95], 11, 16, 0.15), hIvy('+v', 0.16, 0.24, 15), hIvy('-u', 0.3, 0.9, 12), ...hFaces([0.4, 0.75], 2.5, 8, 0.15, [0.3, 0.9]), ...hFaces([0.4, 0.75], 11, 16, 0.15, [0.3, 0.9])] },
     { box: [1.35, 0.3, 1.85, 0.85], h: 10, col: stone, roof: { rh: 6, back: '#3e4a3a', roof: '#566a4c', gable: '#d8d0bf' }, doors: [ ...HW('+v', [1.5], 3, 7, 0.18) ] },
     hedge(0.03, 1.94, 0.6, 1.98, 4), hedge(0.82, 1.94, 1.97, 1.98, 4), hedge(0.03, 0.05, 0.07, 1.94, 4),
     partTree(c, x, y, base, 0.2, 1.8, x + 3), bench(1.55, 1.85, true),
@@ -1091,6 +1142,7 @@ function midHouse4(c, x, y, base, r) {   // cottage inglese di pietra con lo sta
 // ---------- condomini 3x3 (1 e 3 popolari, 2 e 4 di lusso) ----------
 function condo3(fn) { return (c, x, y, base, r) => withRotSize(3, () => fn(c, x, y, base, r)); }
 const condoPop1 = condo3((c, ax, ay, base, r) => {   // palazzo popolare: lungo, panni stesi, parcheggio e giochi
+  agSet(c, ax, ay, base, r);
   groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#7fb85a');
   groundRect(c, ax, ay, base, [0.15, 1.65, 1.9, 2.9], r, '#c9c4b8');
   if (DETAIL) for (let u = 0.3; u < 1.9; u += 0.32) groundLine(c, ax, ay, base, r, [[u, 2.5], [u, 2.88]], '#ffffff', 0.6);
@@ -1099,34 +1151,41 @@ const condoPop1 = condo3((c, ax, ay, base, r) => {   // palazzo popolare: lungo,
   const cols = [0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4];
   const laundry = ['#e94e4e', '#4e8ee9', '#f2d14a', '#ffffff'];
   for (let f = 0; f < 6; f++) { const z = 5.5 + f * 9; doors.push(...HW('+v', cols, z, z + 4.5, 0.12), ...HW('-v', cols, z, z + 4.5, 0.12), ...HW('+u', [0.45, 0.9], z, z + 4.5, 0.12), ...HW('-u', [0.45, 0.9], z, z + 4.5, 0.12));
-    if (f) doors.push({ face: '+v', a: 0.25, b: 2.6, z0: z - 2.2, z1: z - 1, color: '#ddd3bd' }, { face: '+v', a: 0.4 + (f % 3) * 0.6, b: 0.6 + (f % 3) * 0.6, z0: z - 1, z1: z + 0.6, color: laundry[f % 4] }); }
-  doors.push({ face: '+v', a: 0.15, b: 2.85, z0: 0, z1: 3, color: '#9a6a50' }, { face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22', door: true });
+    if (f) doors.push({ face: '+v', a: 0.25, b: 2.6, z0: z - 2.2, z1: z - 1, color: '#ddd3bd' }, { face: '+v', a: 0.4 + (f % 3) * 0.6, b: 0.6 + (f % 3) * 0.6, z0: z - 1, z1: z + 0.6, color: laundry[f % 4] }, hRail('+v', 0.25, 2.6, z - 1, 2.4, '#7d7462'));
+    if (f % 2) doors.push(hAC('-v', [0.47, 1.07, 1.67][(f - 1) / 2], z + 0.5), hAC('+u', 0.62, z + 0.5)); else if (f) doors.push(hDish('-u', 0.7, z + 1)); }
+  doors.push({ face: '+v', a: 0.15, b: 2.85, z0: 0, z1: 3, color: '#9a6a50' }, hDoor('+v', 1.38, 1.62, 8, '#5a3a22'));
   drawParts2(c, ax, ay, base, r, [
     { box: [0.15, 0.25, 2.85, 1.45], h: 58, col: s, doors: clearDoors(doors) },
     { box: [0.4, 0.5, 0.7, 0.8], h: 6, z: 58, col: hflat('#d6caa8', '#b8ab8a', '#c9bd9c') }, { box: [2.2, 0.5, 2.5, 0.8], h: 6, z: 58, col: hflat('#d6caa8', '#b8ab8a', '#c9bd9c') },
     { box: [1.3, 0.6, 1.5, 0.8], h: 9, z: 58, col: hflat('#9a9aa2', '#7a7a82', '#b0b0b8') },   // antenne/ cassone
     sandbox(2.15, 1.95, 2.5, 2.3), swingSet(c, ax, ay, base, 2.15, 2.7, 2.55),
     partTree(c, ax, ay, base, 2.75, 1.65, ax), partTree(c, ax, ay, base, 0.2, 1.55, ay),
+    { box: [1.3, 1.45, 1.7, 1.62], h: 1, z: 8.5, col: hflat('#9a6a50', '#7d5540', '#b07a5e') },   // pensilina del portone
+    hBins(1.0, 1.56, true), ...[0.46, 0.78, 1.1, 1.42, 1.74].map(u => agVehicle('car', u, 2.69, true)),
   ]);
 });
 const condoLux1 = condo3((c, ax, ay, base, r) => {   // torre di vetro di lusso con la piazza e la fontana
+  agSet(c, ax, ay, base, r);
   groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#e2ded5');
   groundRect(c, ax, ay, base, [0.1, 2.1, 0.9, 2.9], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.1, 2.1, 2.9, 2.9], r, '#6fbd57');
   groundRect(c, ax, ay, base, [0.1, 0.1, 0.6, 2.0], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.4, 0.1, 2.9, 2.0], r, '#6fbd57');
   const glass = { l: '#7fb3d0', r: '#5f93b0', t: '#c8d4dc' }, frame = hflat('#e8ecef', '#c8ccd0', '#f4f6f8'), H = 120, doors = [];
   // fasce dei piani: davanti e dietro lungo u, sui fianchi lungo v (prima erano lunghe come la facciata e sporgevano dai fianchi)
   for (let z = 7; z < H - 2; z += 8) for (const f of ['+v', '-v', '+u', '-u']) doors.push({ face: f, a: f.endsWith('v') ? 0.85 : 0.5, b: f.endsWith('v') ? 2.15 : 1.75, z0: z, z1: z + 0.8, color: '#eef2f5' });
-  doors.push({ face: '+v', a: 1.3, b: 1.7, z1: 7, color: '#3a4a5a' });
+  doors.push({ face: '+v', a: 1.05, b: 1.95, z0: 0, z1: 6.5, color: '#9fd3e8' }, hDoor('+v', 1.38, 1.62, 6.5, '#3a4a5a', { lamp: false }));   // atrio di vetro con il portone
   drawParts2(c, ax, ay, base, r, [
     { box: [0.85, 0.5, 2.15, 1.75], h: H, col: glass, doors },
-    { box: [1.15, 0.8, 1.85, 1.4], h: 10, z: H, col: frame },
+    { group: [ { box: [1.15, 0.8, 1.85, 1.4], h: 10, z: H, col: frame },
+      { box: [1.48, 1.08, 1.52, 1.12], h: 14, z: H + 10, col: hflat('#9aa0a8', '#7d838b'), after(bx, top) { if (!DETAIL) return; const p = agP(1.5, 1.1, H + 24); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1, 0, Math.PI * 2); R_C.fill(); } },   // antenna con la luce rossa
+      { box: [0.95, 0.6, 1.1, 0.75], h: 3, z: H, col: hflat('#c8ccd0', '#a8acb0', '#dcdfe2') }, { box: [1.9, 1.5, 2.05, 1.65], h: 3, z: H, col: hflat('#c8ccd0', '#a8acb0', '#dcdfe2') } ] },
     { box: [1.1, 1.75, 1.9, 1.95], h: 1, z: 8, col: frame },
     fountainPart(c, ax, ay, base, 1.5, 2.45, 0.28, 2),
     partTree(c, ax, ay, base, 0.4, 2.5, ax), partTree(c, ax, ay, base, 2.6, 2.5, ay), partTree(c, ax, ay, base, 0.35, 0.7, ax + 1), partTree(c, ax, ay, base, 2.65, 0.7, ay + 1),
-    bench(1.0, 2.5, false), bench(2.0, 2.5, false),
+    bench(1.0, 2.5, false), bench(2.0, 2.5, false), agPlanter(1.0, 1.9), agPlanter(2.0, 1.9),
   ]);
 });
 const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di mattoni con le scale antincendio e il campetto
+  agSet(c, ax, ay, base, r);
   groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#c9c2b4');
   groundRect(c, ax, ay, base, [0.9, 1.75, 2.85, 2.85], r, '#b35a3a');   // campetto da basket
   groundLine(c, ax, ay, base, r, [[1.0, 1.85], [2.75, 1.85], [2.75, 2.75], [1.0, 2.75]], '#ffffff', 0.6, true);
@@ -1135,27 +1194,30 @@ const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di ma
   const block = (u0, u1, col, floors) => { const H = floors * 9 + 3, d = [];
     for (let f = 0; f < floors; f++) { const z = 4.5 + f * 9; d.push(...HW('+v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('-v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('+u', [0.4, 0.75, 1.1], z, z + 5, 0.12), ...HW('-u', [0.4, 0.75, 1.1], z, z + 5, 0.12));
       if (f) d.push({ face: '+v', a: u0 + 0.08, b: u0 + 0.5, z0: z - 1.6, z1: z - 0.8, color: iron }, { face: '+v', a: u0 + 0.28 + (f % 2) * 0.24, b: u0 + 0.32 + (f % 2) * 0.24, z0: z - 1, z1: z + 6, color: iron }); }   // scala tra due finestre, non sopra
-    d.push({ face: '+v', a: u0 + 0.62, b: u0 + 0.76, z1: 7, color: '#3a2a20', door: true });
+    d.push(hDoor('+v', u0 + 0.62, u0 + 0.76, 7, '#3a2a20'), hAC('-v', u0 + 0.255, 13.5), hAC('+u', 0.55, 22.5), hDish('-u', 0.9, 32), hPipe('+v', u1 - 0.04, H - 1));
     return { box: [u0, 0.2, u1, 1.5], h: H, col, doors: clearDoors(d) }; };
   drawParts2(c, ax, ay, base, r, [
     block(0.12, 0.98, { l: '#a9533a', r: '#87412c', t: '#6e3a2c' }, 5), block(1.07, 1.93, { l: '#8f6a55', r: '#735443', t: '#5c4538' }, 6), block(2.02, 2.88, { l: '#b8664a', r: '#965238', t: '#7a4232' }, 5),
     { box: [1.3, 0.5, 1.55, 0.75], h: 8, z: 57, col: hflat('#6e5a44', '#5a4836', '#7e6a54') },
     { box: [1.02, 2.25, 1.05, 2.3], h: 11, col: hflat('#9aa0a8', '#7d838b') }, { box: [2.7, 2.25, 2.73, 2.3], h: 11, col: hflat('#9aa0a8', '#7d838b') },
     partTree(c, ax, ay, base, 0.4, 2.3, ax),
+    pbBikes(0.15, 0.7, 1.62), hBins(2.55, 1.62, true), agVehicle('car', 0.35, 2.75, false), agVehicle('car', 0.35, 2.35 + 0.05, false),
   ]);
 });
 const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gradoni con i tetti verdi (il disegno di prima, più grande)
+  agSet(c, ax, ay, base, r);
   groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#6fbd57');
   groundRect(c, ax, ay, base, [1.32, 2.2, 1.68, 3.0], r, '#e4ded0');
   const wall = { l: '#f1efe9', r: '#d4d0c6', t: '#7fb85a' };
   const doorsOf = (n, vEnd) => { const d = []; for (let f = 0; f < n; f++) { const z = f * 9 + 2; d.push(...HW('+v', [0.3, 0.75, 1.2, 1.65, 2.1, 2.55], z, z + 5, 0.22), ...HW('-v', [0.4, 1.1, 1.8, 2.5], z, z + 5, 0.22), ...HW('+u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2), ...HW('-u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2)); } return d; };
   drawParts2(c, ax, ay, base, r, [
-    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), { face: '+v', a: 1.38, b: 1.62, z1: 8, color: '#5a3a22', door: true }]) },
-    { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: doorsOf(2, 1.6) },
-    { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: doorsOf(2, 1.0) },
+    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), hDoor('+v', 1.38, 1.62, 8, '#5a3a22'), hGlassRail('+v', 0.18, 2.82, 20), hGlassRail('+u', 1.6, 2.2, 20), hGlassRail('-u', 1.6, 2.2, 20)]) },
+    { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: [...doorsOf(2, 1.6), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 1.0, 1.6, 18), hGlassRail('-u', 1.0, 1.6, 18)] },
+    { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: [...doorsOf(2, 1.0), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 0.18, 1.0, 18), hGlassRail('-u', 0.18, 1.0, 18), hGlassRail('-v', 0.18, 2.82, 18)], after() { hSolar(0.4, 0.3, 2.6, 0.85, 56.5); } },
     { box: [0.45, 1.85, 0.75, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') }, { box: [2.25, 1.85, 2.55, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') },
     { box: [1.35, 1.25, 1.65, 1.5], h: 7, z: 38, col: hflat('#4f9a44', '#3f8a3a') },
     partTree(c, ax, ay, base, 0.5, 2.6, ax + 3), partTree(c, ax, ay, base, 2.5, 2.6, ay + 5),
+    { box: [1.3, 2.2, 1.7, 2.36], h: 1, z: 8.5, col: hflat('#f1efe9', '#d4d0c6', '#ffffff') }, agPlanter(1.15, 2.35), agPlanter(1.85, 2.35),
   ]);
 });
 

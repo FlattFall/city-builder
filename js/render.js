@@ -22,9 +22,9 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
-  { l: '#efe0c2', r: '#cdbb9a', roof: '#c4533f', back: '#8f372d', shutter: '#4f9f57' },
-  { l: '#f4f4f0', r: '#d2d4d6', roof: '#4f74b0', back: '#385782', shutter: '#5f718c' },
-  { l: '#d6e3c4', r: '#b2c2a0', roof: '#9a6540', back: '#6b432a', shutter: '#bd8640' },
+  { l: '#efe0c2', r: '#cdbb9a', roof: '#c4533f', back: '#8f372d', shutter: '#4f9f57', door: '#6b4424', mail: '#c94a3a' },
+  { l: '#f4f4f0', r: '#d2d4d6', roof: '#4f74b0', back: '#385782', shutter: '#5f718c', door: '#8b2f2f', mail: '#3a5a8a' },
+  { l: '#d6e3c4', r: '#b2c2a0', roof: '#9a6540', back: '#6b432a', shutter: '#bd8640', door: '#2f5f4a', mail: '#c99a2e' },
 ];
 
 function poly(c, pts, color) {
@@ -823,15 +823,12 @@ function drawHouse(c, x, y, base, variant, rot, level) {
     poly(c, q, color);
     return q;
   };
-  const windowOn = (face, a, z0) => {
-    const q = onFace(face, a - 0.065, a + 0.065, z0, z0 + 5, '#9fd3e8');
-    if (!DETAIL) return;
-    aline(c, [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], [(q[3][0] + q[2][0]) / 2, (q[3][1] + q[2][1]) / 2], '#ffffff', 0.9);
-    aline(c, [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], '#ffffff', 0.9);
-    for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#ffffff', 0.9);       // cornice
-    onFace(face, a - 0.105, a - 0.07, z0, z0 + 5, s.shutter);                         // persiane
-    onFace(face, a + 0.07, a + 0.105, z0, z0 + 5, s.shutter);
-    onFace(face, a - 0.08, a + 0.08, z0 - 0.8, z0, '#f2f0ea');                        // davanzale
+  const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+  const windowOn = (face, a, z0, flowers) => {
+    if (!DETAIL) { onFace(face, a - 0.065, a + 0.065, z0, z0 + 5, '#9fd3e8'); return; }
+    const pt = (aa, z) => face === '+v' ? P(aa, B, z) : P(B, aa, z);
+    const q = [pt(a - 0.065, z0), pt(a + 0.065, z0), pt(a + 0.065, z0 + 5), pt(a - 0.065, z0 + 5)];
+    drawHouseWindow(c, q, { a, z0, face, win: { shutter: s.shutter, sw: 0.3, box: flowers } }, lerp);
   };
   // vialetto davanti alla porta e due cespugli
   const toEdge = { '+v': [0.43, B, 0.57, 1], '+u': [B, 0.43, 1, 0.57], '-v': [0.43, 0, 0.57, A], '-u': [0, 0.43, A, 0.57] }[doorFace];
@@ -847,19 +844,28 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   for (const face of ['+v', '+u']) {
     const floors = tall ? [4, 12] : [4];
     if (face === doorFace) {
-      const q = onFace(face, 0.43, 0.57, 0, 9, '#6b4424');
-      if (DETAIL) {
-        for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#f2f0ea', 0.9);
-        const kn = face === '+v' ? P(0.54, B, 4.5) : P(B, 0.54, 4.5);
-        c.fillStyle = '#f2d14a'; c.fillRect(kn[0], kn[1], 0.6, 0.6);           // maniglia
-      }
-      windowOn(face, 0.27, 4); windowOn(face, 0.73, 4);
+      const q = onFace(face, 0.43, 0.57, 0, 9, s.door || '#6b4424');
+      if (DETAIL) drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 9 }, lerp);
+      const fl = hash(x, y, 31) > 0.4;                                            // fioriere sotto le finestre
+      windowOn(face, 0.27, 4, fl); windowOn(face, 0.73, 4, fl);
       if (tall) { windowOn(face, 0.3, 12); windowOn(face, 0.7, 12); }
     } else for (const z of floors) { windowOn(face, 0.33, z); windowOn(face, 0.67, z); }
   }
-  // cespugli agli angoli davanti
-  box(c, x, y, base, 0.04, 0.86, 0.14, 0.96, 3, bush);
-  box(c, x, y, base, 0.86, 0.04, 0.96, 0.14, 3, bush);
+  // cespugli tondi agli angoli davanti, con i fiori
+  for (const [u, v] of [[0.09, 0.91], [0.91, 0.09]]) {
+    const p = P(u, v, 0);
+    if (!DETAIL) { box(c, x, y, base, u - 0.05, v - 0.05, u + 0.05, v + 0.05, 3, bush); continue; }
+    c.fillStyle = 'rgba(20,50,20,0.3)'; c.beginPath(); c.ellipse(p[0] + 0.8, p[1] + 0.3, 3.4, 1.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3a7f30'; c.beginPath(); c.ellipse(p[0], p[1] - 1.8, 3, 2.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4f9f40'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 2.5, 2.1, 1.7, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6cbd52'; c.fillRect(p[0] - 1.6, p[1] - 3.6, 1, 0.8);
+    c.fillStyle = hash(x, y, 33) > 0.5 ? '#f06a8a' : '#f4d34a'; c.fillRect(p[0] + 0.6, p[1] - 2.6, 0.9, 0.9); c.fillRect(p[0] - 1.4, p[1] - 1.4, 0.9, 0.9);
+  }
+  if (DETAIL) {                                                                  // cassetta delle lettere sul vialetto
+    const mb = { '+v': [0.62, 0.95], '+u': [0.95, 0.62], '-v': [0.62, 0.05], '-u': [0.05, 0.62] }[doorFace], p = P(mb[0], mb[1], 0);
+    aline(c, p, [p[0], p[1] - 3.2], '#4a4f57', 1, 0.7);
+    c.fillStyle = s.mail || '#c94a3a'; c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 1.6); c.fillStyle = shadeC(s.mail || '#c94a3a', 0.3); c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 0.5);
+  }
 }
 
 // Palazzina (3 piani) e condominio (6 piani): case cresciute di livello. Finestre su tutti e due i lati che si
@@ -998,10 +1004,17 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   const A = rotUV(pa[0], pa[1], r), B = rotUV(pb[0], pb[1], r);
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
+  if (DETAIL && (d.win || d.paint)) {   // finestre e dettagli delle case: senza il bordo di poly (sulle finestre piccole le allargava)
+    const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+    if (d.win) drawHouseWindow(c, q, d, lerp); else d.paint(c, (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz), q);
+    return;
+  }
+  if (d.paint) return;
   poly(c, q, d.color);
   if (d.cross) { line(c, q[0], q[2], '#f2f5f8'); line(c, q[1], q[3], '#f2f5f8'); }
   if (!DETAIL) return;
   const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+  if (d.door === true && d.color !== '#9fd3e8' && d.z1 - (d.z0 || 0) >= 6) { drawHouseDoor(c, q, d, lerp); return; }
   if (d.color === '#9fd3e8') {                       // vetrate: divisori, riflesso in alto
     const n = Math.max(1, Math.round(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / 5));
     for (let k = 1; k < n; k++) aline(c, lerp(q[0], q[1], k / n), lerp(q[3], q[2], k / n), '#e8f4fa', 0.8);
@@ -1009,6 +1022,56 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   }
   aline(c, q[0], q[1], '#000000', 0.35); aline(c, q[1], q[2], '#000000', 0.35);
   aline(c, q[2], q[3], '#000000', 0.35); aline(c, q[3], q[0], '#000000', 0.35);
+}
+// Finestre e porte delle case (08/12, richiesta dell'utente "ora per le case"): q = i 4 angoli sullo schermo
+// (basso sinistra, basso destra, alto destra, alto sinistra). Finestra: vetro più scuro in basso, riflesso in
+// diagonale, a volte le tende, telaio chiaro con la croce, davanzale che sporge con l'ombra sotto.
+function drawHouseWindow(c, q, d, lerp) {
+  const fr = d.win.frame || '#f6f4ee', P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+  const pane = (a0, a1, z0, z1, col) => sbFill(c, [P(a0, z0), P(a1, z0), P(a1, z1), P(a0, z1)], col);
+  const k = Math.abs(Math.sin(d.a * 91.7 + (d.z0 || 0) * 7.3 + d.face.charCodeAt(1)));
+  pane(0, 1, 0, 1, d.win.glass || '#5f9cc2');                                   // vetro: più chiaro in alto, più scuro in basso
+  pane(0, 1, 0.55, 1, 'rgba(190,228,246,0.3)'); pane(0, 1, 0, 0.3, 'rgba(20,50,80,0.25)');
+  if (k > 0.8) {                                                               // tende
+    const tc = ['rgba(244,233,208,0.85)', 'rgba(242,214,208,0.85)', 'rgba(240,230,184,0.85)'][Math.floor(k * 37) % 3];
+    pane(0.05, 0.2, 0.08, 0.92, tc); pane(0.8, 0.95, 0.08, 0.92, tc);
+  } else if (k < 0.1) pane(0.06, 0.94, 0.62, 0.94, 'rgba(250,240,215,0.7)');   // tenda a pacchetto tirata su
+  sbFill(c, [P(0.08, 0.92), P(0.4, 0.92), P(0.08, 0.5)], 'rgba(255,255,255,0.3)');   // riflesso
+  const w = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), hgt = Math.abs(q[3][1] - q[0][1]);
+  if (w > 2.5) aline(c, P(0.5, 0), P(0.5, 1), fr, 0.85, 0.4);                               // croce del telaio
+  if (hgt > 3.5) aline(c, P(0, 0.62), P(1, 0.62), fr, 0.85, 0.4);
+  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], fr, 1, w > 6 ? 0.65 : 0.5);   // telaio
+  if (d.win.shutter) {                                                          // persiane con le stecche
+    const sw = d.win.sw || 0.45;
+    for (const [s0, s1] of [[-sw, 0], [1, 1 + sw]]) {
+      pane(s0, s1, -0.02, 1.02, d.win.shutter);
+      for (let z = 0.15; z < 1; z += 0.2) aline(c, P(s0, z), P(s1, z), '#000000', 0.2, 0.5);
+    }
+  }
+  const s0 = lerp(P(-0.12, 0), P(1.12, 0), 0), s1 = P(1.12, 0);               // davanzale
+  aline(c, [s0[0], s0[1] + 0.5], [s1[0], s1[1] + 0.5], '#000000', 0.25, 0.8);
+  aline(c, s0, s1, d.win.sill || '#f2f0ea', 1, 1);
+  if (d.win.box) {                                                              // fioriera sotto la finestra
+    pane(0, 1, -0.32, -0.06, '#8a5a32');
+    for (let i = 0; i < 5; i++) { const p = P(0.1 + i * 0.2, -0.04); c.fillStyle = ['#e85a7a', '#f4d34a', '#ffffff', '#e8604a', '#4f9a3c'][(i + Math.floor(k * 10)) % 5]; c.fillRect(p[0] - 0.6, p[1] - 0.9, 1.2, 1.2); }
+  }
+}
+// Porta: telaio chiaro, due pannelli, vetrino in alto, maniglia dorata, gradino e lampada accanto
+function drawHouseDoor(c, q, d, lerp) {
+  const P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+  const pane = (a0, a1, z0, z1, col) => sbFill(c, [P(a0, z0), P(a1, z0), P(a1, z1), P(a0, z1)], col);
+  pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
+  aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
+  pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
+  const kn = P(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
+  const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
+  sbFill(c, [g0, g1, [g1[0], g1[1] + 1.4], [g0[0], g0[1] + 1.4]], '#b9b4aa');
+  aline(c, g0, g1, '#e2ded5', 1, 0.7);
+  if (d.lamp !== false) {                                                       // lampada
+    const l = P(1.35, 0.78); c.fillStyle = '#2b2b30'; c.fillRect(l[0] - 0.9, l[1] - 1.6, 1.8, 2.6);
+    c.fillStyle = '#ffe9a0'; c.fillRect(l[0] - 0.5, l[1] - 1.1, 1, 1.5);
+  }
 }
 // Ordine dei pezzi (dal più lontano al più vicino): A va prima di B se gli sta tutto dietro,
 // cioè dalla parte delle u o delle v più piccole. Prima si usava solo la somma dell'angolo più
