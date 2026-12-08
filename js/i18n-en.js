@@ -153,6 +153,7 @@ DICT.en = {
   'Ladri arrestati in città: {n}': 'Thieves arrested in the city: {n}',
   'Ladro arrestato vicino a {name}': 'Thief arrested near {name}',
   'Furto a {name}: rubati {m}. Una stazione di polizia vicina li fermerebbe.': 'Theft at {name}: {m} stolen. A nearby police station would stop them.',
+  'Binario davanti alla stazione: {n} tile non si possono costruire': 'Track in front of the station: {n} tiles could not be built',
   'Ne puoi costruire uno solo per città': 'You can only build one per city',
   'Un ladro ha colpito qui: la polizia sta arrivando.': 'A thief struck here: the police are on the way.',
   'Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.': 'A thief struck here. Build a police station nearby (within {n} tiles): thefts go down and thieves get arrested.',

@@ -631,6 +631,23 @@ function stopTilesOf(b, net, wire) {
   if (b.kind === 'tramStop' && net === 'tram') for (const D of DIRS) if (ok(b.ax + D.dx, b.ay + D.dy)) out.push([b.ax + D.dx, b.ay + D.dy]);
   return out;
 }
+// i 4 tile davanti alla banchina della stazione (dove passa il binario), anche se ancora vuoti
+function stationTrackTiles(b) {
+  const out = [];
+  withRotRect(4, 2, () => { for (const u of [0.5, 1.5, 2.5, 3.5]) { const q = rotUV(u, 2.5, b.rot || 0), x = b.ax + Math.floor(q[0]), y = b.ay + Math.floor(q[1]); if (inMap(x, y)) out.push([x, y]); } });
+  return out;
+}
+// stazione appena costruita: il binario lungo la banchina si mette da solo (richiesta dell'utente del 09/12)
+function onStationPlaced(b) {
+  let made = 0, bad = 0;
+  for (const [x, y] of stationTrackTiles(b)) {
+    const t = game.map[y][x];
+    if (t.path && netOf(t.path) === 'rail') continue;
+    if (!checkTool('rail', x, y) && useTool('rail', x, y).ok) made++; else bad++;
+  }
+  if (bad && typeof toast === 'function') toast(TR('Binario davanti alla stazione: {n} tile non si possono costruire', { n: bad }));
+  return made;
+}
 // uscita del deposito: il tile davanti al portone (deve esserci il binario o la via del tram)
 function depotExit(d) { return entranceOf(d); }
 function depotNet(d) { const e = depotExit(d), p = e && inMap(e.rx, e.ry) && game.map[e.ry][e.rx].path; return p ? PATHS[p].net : null; }

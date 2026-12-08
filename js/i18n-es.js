@@ -153,6 +153,7 @@ DICT.es = {
   'Ladri arrestati in città: {n}': 'Ladrones detenidos en la ciudad: {n}',
   'Ladro arrestato vicino a {name}': 'Ladrón detenido cerca de {name}',
   'Furto a {name}: rubati {m}. Una stazione di polizia vicina li fermerebbe.': 'Robo en {name}: robados {m}. Una comisaría cercana los detendría.',
+  'Binario davanti alla stazione: {n} tile non si possono costruire': 'Vía delante de la estación: {n} casillas no se pueden construir',
   'Ne puoi costruire uno solo per città': 'Solo puedes construir uno por ciudad',
   'Un ladro ha colpito qui: la polizia sta arrivando.': 'Un ladrón ha robado aquí: la policía está llegando.',
   'Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.': 'Un ladrón ha robado aquí. Construye una comisaría cerca (a menos de {n} casillas): bajan los robos y los ladrones son detenidos.',

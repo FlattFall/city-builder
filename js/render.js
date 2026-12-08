@@ -1700,7 +1700,7 @@ function withPreview(p, draw) {
   const t = game.map[p.y][p.x];
   const saved = footprint(BUILDINGS[tool] ? tool : 'house', p.x, p.y).map(q => [q, game.map[q.y][q.x].building]);
   const savedField = t.field, savedPipe = t.pipe;
-  const old = { path: t.path, main: t.main, dir: t.dir };
+  const old = { path: t.path, main: t.main, dir: t.dir }, railPrev = [];
   if (PATHS[tool]) {
     if (old.path) t.path = tool; else setPath(p.x, p.y, tool);
     if (PATHS[tool].oneway) t.dir = game.pathDir;
@@ -1712,8 +1712,14 @@ function withPreview(p, draw) {
     const hl = houseToolLevel(tool);
     const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, look: nextLook(tool), variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
     for (const [q] of saved) game.map[q.y][q.x].building = b;
+    // la stazione mostra anche il binario che verrà messo da solo
+    if (tool === 'trainStation' && typeof stationTrackTiles === 'function') for (const [x, y] of stationTrackTiles(b)) {
+      const q = game.map[y][x]; if (q.path || q.building || checkTool('rail', x, y)) continue;
+      q.path = 'rail'; game.pathKeys.add(y * game.size + x); railPrev.push([x, y]);   // senza setPath: niente ricalcolo delle reti a ogni fotogramma
+    }
   }
   try { draw(); } finally {
+    for (const [x, y] of railPrev) { const q = game.map[y][x]; q.path = null; delete q.dir; game.pathKeys.delete(y * game.size + x); }
     if (PATHS[tool]) {
       if (old.path) Object.assign(t, old); else setPath(p.x, p.y, null);
       if (old.dir === undefined) delete t.dir;

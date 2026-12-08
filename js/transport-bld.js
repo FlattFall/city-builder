@@ -78,49 +78,68 @@ function drawBusStop1(c, x, y, base, r) {
 }
 
 // ============ Fermata del tram 1x1 ============
-// banchina rialzata col bordo bianco e la fascia tattile; pensilina moderna (vetro, tetto rosso e bianco), tabellone
-// con i minuti, panchina, distributore dei biglietti, palina con la T rossa, cestino
+// (09/12, l'utente: "la fermata del tram è fatta male": prima tutta la fermata stava su un blocco alto e la pensilina
+// restava dietro una lastra vuota) lastre a terra come la fermata del bus; lungo il lato del tram (+v) un cordolo di
+// salita basso col bordo bianco e la fascia tattile; pensilina moderna più indietro: vetro, fianco col manifesto,
+// tetto rosso con il bordo bianco e la T, tabellone dei minuti sotto il tetto, panchina; distributore dei biglietti,
+// palina con la T rossa, cestino, rastrelliera delle bici
 function drawTramStop(c, x, y, base, r) { withRotSize(1, () => drawTramStop1(c, x, y, base, r)); }
 function drawTramStop1(c, x, y, base, r) {
   agSet(c, x, y, base, r);
-  const Z = 2, RB = [0.12, 0.42, 0.88, 0.78];
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#d6d1c5');
+  if (DETAIL) {
+    for (let k = 1; k < 5; k++) { groundLine(c, x, y, base, r, [[0.04, k * 0.19], [0.96, k * 0.19]], '#bfbaae', 0.4); groundLine(c, x, y, base, r, [[k * 0.19, 0.04], [k * 0.19, 0.96]], '#bfbaae', 0.4); }
+    groundLine(c, x, y, base, r, [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]], '#a9a496', 0.6, true);
+  }
+  const K = 1.3, RB = [0.14, 0.14, 0.9, 0.52];
   drawParts2(c, x, y, base, r, [
-    { box: [0.05, 0.45, 0.95, 0.95], h: Z, col: TR_PAVE, after() {
+    // cordolo di salita lungo il tram: basso, col bordo bianco e la fascia tattile gialla
+    { box: [0.04, 0.68, 0.96, 0.96], h: K, col: { l: '#bdb7ab', r: '#a39d91', t: '#d6d1c5', plain: true }, after() {
       if (!DETAIL) return;
-      const c = R_C;
-      for (let k = 1; k < 6; k++) enLn(agP(0.05 + k * 0.15, 0.45, Z), agP(0.05 + k * 0.15, 0.95, Z), '#b4aea2', 0.4);
-      sbFill(c, [agP(0.05, 0.86, Z), agP(0.95, 0.86, Z), agP(0.95, 0.91, Z), agP(0.05, 0.91, Z)], '#f2c230');
-      for (let k = 0; k < 14; k++) enLn(agP(0.07 + k * 0.064, 0.865, Z), agP(0.07 + k * 0.064, 0.905, Z), '#d9a81e', 0.5);
-      enLn(agP(0.05, 0.95, Z), agP(0.95, 0.95, Z), '#ffffff', 0.9);
+      for (let k = 1; k < 6; k++) enLn(agP(0.04 + k * 0.153, 0.68, K), agP(0.04 + k * 0.153, 0.96, K), '#bfbaae', 0.35);
+      sbFill(R_C, [agP(0.06, 0.82, K), agP(0.94, 0.82, K), agP(0.94, 0.88, K), agP(0.06, 0.88, K)], '#f2c230');
+      for (let k = 0; k < 14; k++) enLn(agP(0.08 + k * 0.062, 0.83, K), agP(0.08 + k * 0.062, 0.87, K), '#d9a81e', 0.5);
+      enLn(agP(0.04, 0.955, K), agP(0.96, 0.955, K), '#ffffff', 1);
     } },
+    // pensilina: pali, vetro dietro, fianco col manifesto, tetto rosso
     { group: [
-      ...[[0.18, 0.48], [0.8, 0.48], [0.18, 0.72], [0.8, 0.72]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 10, z: Z, col: TR_STEEL })),
-      { box: [0.21, 0.48, 0.8, 0.5], h: 8.5, z: Z + 0.6, col: TR_GLASS, after() { if (DETAIL) aline(R_C, agP(0.3, 0.5, Z + 3), agP(0.45, 0.5, Z + 8), '#ffffff', 0.6, 0.6); } },
-      { box: [0.18, 0.5, 0.21, 0.72], h: 8.5, z: Z + 0.6, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
-        { face: '+u', a: 0.52, b: 0.7, z0: 0.8, z1: 8, color: '#fff', paint: trPoster(x * 3 + y) }, { face: '-u', a: 0.52, b: 0.7, z0: 0.8, z1: 8, color: '#fff', paint: trPoster(x + 2 * y) }] },
-      { box: RB, h: 1.4, z: Z + 10, col: { l: '#c8102e', r: '#9c0c24', t: '#f2f4f6', plain: true }, after() {
+      ...[[0.18, 0.17], [0.84, 0.17], [0.18, 0.47], [0.84, 0.47]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 11, col: TR_STEEL })),
+      { box: [0.21, 0.18, 0.84, 0.2], h: 9.5, z: 0.8, col: TR_GLASS, after() {
         if (!DETAIL) return;
-        sbFill(R_C, [agP(0.15, 0.45, Z + 11.4), agP(0.85, 0.45, Z + 11.4), agP(0.85, 0.75, Z + 11.4), agP(0.15, 0.75, Z + 11.4)], '#dfe3e8');
-        if (sbSeen('+v')) for (let k = 0; k < 6; k++) trRect('+v', RB, 0.2 + k * 0.11, 0.25 + k * 0.11, Z + 10.3, Z + 11.1, '#ffffff');
+        enLn(agP(0.21, 0.2, 0.8), agP(0.84, 0.2, 0.8), '#8a9098', 0.5); enLn(agP(0.21, 0.2, 10.3), agP(0.84, 0.2, 10.3), '#8a9098', 0.5);
+        aline(R_C, agP(0.3, 0.2, 3), agP(0.45, 0.2, 8), '#ffffff', 0.6, 0.6); aline(R_C, agP(0.6, 0.2, 2.5), agP(0.7, 0.2, 6), '#ffffff', 0.5, 0.5);
+      } },
+      { box: [0.18, 0.2, 0.21, 0.47], h: 9.5, z: 0.8, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
+        { face: '+u', a: 0.23, b: 0.44, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x * 3 + y) }, { face: '-u', a: 0.23, b: 0.44, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + 2 * y) }] },
+      { box: RB, h: 1.5, z: 11, col: { l: '#c8102e', r: '#9c0c24', t: '#f2f4f6', plain: true }, after() {
+        if (!DETAIL) return;
+        sbFill(R_C, [agP(0.18, 0.18, 12.5), agP(0.86, 0.18, 12.5), agP(0.86, 0.48, 12.5), agP(0.18, 0.48, 12.5)], '#dfe3e8');
+        if (sbSeen('+v')) {   // bordo bianco e la T sul davanti del tetto
+          trRect('+v', RB, 0.14, 0.9, 11.15, 11.45, '#ffffff');
+          const m = agFacePt('+v', RB, 0.52, 11.75); R_C.fillStyle = '#ffffff'; R_C.fillRect(m[0] - 1.1, m[1] - 0.5, 2.2, 0.4); R_C.fillRect(m[0] - 0.2, m[1] - 0.5, 0.4, 1.2);
+        }
+      } },
+      // tabellone dei minuti appeso sotto il tetto, verso il tram
+      { box: [0.55, 0.47, 0.8, 0.5], h: 2.2, z: 8.6, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
+        if (!DETAIL || !sbSeen('+v')) return; const B = [0.55, 0.47, 0.8, 0.5];
+        trText('+v', B, 0.57, 0.68, 10.1, 0.7, 3, '#ffb020'); trText('+v', B, 0.71, 0.77, 10.1, 0.7, 1, '#7aff8a'); trText('+v', B, 0.57, 0.71, 9.2, 0.6, 4, '#ffb020');
       } },
     ] },
-    bench(0.48, 0.57, true),
-    // tabellone dei minuti appeso sotto il tetto
-    { box: [0.4, 0.74, 0.62, 0.77], h: 2.2, z: Z + 7.5, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
-      if (!DETAIL || !sbSeen('+v')) return; const B = [0.4, 0.74, 0.62, 0.77];
-      trText('+v', B, 0.42, 0.52, Z + 9, 0.7, 3, '#ffb020'); trText('+v', B, 0.55, 0.6, Z + 9, 0.7, 1, '#7aff8a'); trText('+v', B, 0.42, 0.55, Z + 8.1, 0.6, 4, '#ffb020');
-    } },
-    // distributore dei biglietti
-    { box: [0.08, 0.55, 0.15, 0.63], h: 6.5, z: Z, col: { l: '#c8102e', r: '#9c0c24', t: '#6a7078', plain: true }, doors: [
-      ...['+v', '-v'].map(f => ({ face: f, a: 0.09, b: 0.14, z0: 3.5, z1: 5.5, color: '#2a3a4a' })), ...['+u', '-u'].map(f => ({ face: f, a: 0.57, b: 0.61, z0: 3.5, z1: 5.5, color: '#2a3a4a' }))] },
-    parkBin(0.88, 0.58),
-    { box: [0.86, 0.82, 0.9, 0.86], h: 13, z: Z, draw() {
-      const c = R_C, a = agP(0.88, 0.84, Z), b = agP(0.88, 0.84, Z + 13);
+    bench(0.52, 0.3, true),
+    // distributore dei biglietti, accanto alla pensilina
+    { box: [0.05, 0.3, 0.12, 0.38], h: 6.5, col: { l: '#c8102e', r: '#9c0c24', t: '#6a7078', plain: true }, doors: [
+      ...['+v', '-v'].map(f => ({ face: f, a: 0.06, b: 0.11, z0: 3.5, z1: 5.5, color: '#2a3a4a' })), ...['+u', '-u'].map(f => ({ face: f, a: 0.32, b: 0.36, z0: 3.5, z1: 5.5, color: '#2a3a4a' }))] },
+    parkBin(0.92, 0.3),
+    // rastrelliera con una bici
+    pbBikes(0.56, 0.86, 0.1),
+    // palina con la T rossa sul cordolo, all'inizio della fermata
+    { box: [0.08, 0.74, 0.11, 0.77], h: 12, z: K, draw() {
+      const c = R_C, a = agP(0.095, 0.755, K), b = agP(0.095, 0.755, K + 11);
       enLn(a, b, '#4a4f56', 0.9);
-      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b[0], b[1] - 1.5, 2.5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#c8102e'; c.beginPath(); c.arc(b[0], b[1] - 1.5, 2.1, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.2, b[1] - 2.7, 2.4, 0.6); c.fillRect(b[0] - 0.3, b[1] - 2.7, 0.6, 2.6);
-      c.fillStyle = '#2a2d33'; c.fillRect(b[0] - 1.2, b[1] + 2, 2.4, 3); c.fillStyle = '#f4f6f8'; for (let k = 0; k < 2; k++) c.fillRect(b[0] - 0.9, b[1] + 2.6 + k * 1.1, 1.8, 0.4);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b[0], b[1] - 1.2, 2.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c8102e'; c.beginPath(); c.arc(b[0], b[1] - 1.2, 1.75, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1, b[1] - 2.2, 2, 0.5); c.fillRect(b[0] - 0.25, b[1] - 2.2, 0.5, 2.1);
+      c.fillStyle = '#2a2d33'; c.fillRect(b[0] - 1.1, b[1] + 1.6, 2.2, 2.6); c.fillStyle = '#f4f6f8'; for (let k = 0; k < 2; k++) c.fillRect(b[0] - 0.8, b[1] + 2.1 + k * 1, 1.6, 0.35);
     } },
   ]);
 }
@@ -132,7 +151,19 @@ function drawTramStop1(c, x, y, base, r) {
 // le panchine, il distributore delle bibite, il carrello dei bagagli, i cestini e le biciclette
 function drawTrainStation42(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
-  groundPoly(c, ax, ay, base, r, [[0, 0], [4, 0], [4, 1.05], [0, 1.05]], '#b9b2a2');
+  // piazzale (09/12, l'utente: "il suolo è fatto male"): lastre di pietra su tutta l'impronta, cordolo scuro sul bordo,
+  // fascia di porfido lungo l'edificio, aiuole con i fiori alle due testate e paletti
+  groundPoly(c, ax, ay, base, r, [[0, 0], [4, 0], [4, 2], [0, 2]], '#d3cdbf');
+  if (DETAIL) {
+    for (let k = 1; k < 16; k++) groundLine(c, ax, ay, base, r, [[k / 4, 0.03], [k / 4, 1.0]], '#c0baac', 0.4);
+    for (const v of [0.25, 0.5, 0.75]) groundLine(c, ax, ay, base, r, [[0.03, v], [3.97, v]], '#c0baac', 0.4);
+    groundPoly(c, ax, ay, base, r, [[0.14, 0.08], [3.86, 0.08], [3.86, 0.98], [0.14, 0.98]], '#a89a88');   // porfido sotto l'edificio
+    groundLine(c, ax, ay, base, r, [[0.02, 0.02], [3.98, 0.02], [3.98, 1.98], [0.02, 1.98]], '#8f887a', 1, true);   // cordolo
+    for (const [u0, u1] of [[0.04, 0.17], [3.83, 3.96]]) {
+      groundPoly(c, ax, ay, base, r, [[u0, 0.08], [u1, 0.08], [u1, 0.92], [u0, 0.92]], '#5f8f3e', '#8f887a');
+      flowerStrip(c, ax, ay, base, r, u0 + 0.02, 0.14, u1 - 0.02, 0.86, ax * 7 + u0 * 13);
+    }
+  }
   const wall = { l: '#ecdcb8', r: '#cfbc96', t: '#8a5a3a' }, Z = 2.4;
   const roof = rh => ({ rh, back: '#6a3a26', roof: '#9a5a3a', gable: wall.l });
   const W = (f, list, z0, z1, w = 0.16) => SVW(f, list, z0, z1, w, '#ffffff');
