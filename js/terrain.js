@@ -3,9 +3,9 @@
 // { type, elev, path (null/'road'/'dirt'/'rail'), field, building, rb (rotonda) }
 // gen = versione del generatore (salvata nelle partite: le partite di prima si ricreano con quello di prima,
 // perché nei salvataggi ci sono solo le differenze dal terreno generato)
-const TERRAIN_GEN = 3;
+const TERRAIN_GEN = 4;
 function generateTerrain(seed, N, gen = TERRAIN_GEN) {
-  return gen >= 3 ? generateTerrain2(seed, N, true) : gen === 2 ? generateTerrain2(seed, N, false) : generateTerrain1(seed, N);
+  return gen >= 2 ? generateTerrain2(seed, N, gen) : generateTerrain1(seed, N);
 }
 
 // Prima versione (salvataggi fino alla 0.9.38)
@@ -54,8 +54,14 @@ const TERRAIN2 = { sea: 0.32, plainStep: 0.2, plainTop: 0.3, hillStep: 0.06, roc
 // La versione 2 resta così com'è per le partite salvate con lei.
 const MAP_KINDS = ['island', 'coast', 'inland'];
 function mapKindOf(seed) { const h = hash(seed, 7, 991); return h < 0.34 ? 'island' : h < 0.67 ? 'coast' : 'inland'; }
-function generateTerrain2(seed, N, kinds) {
-  const C = TERRAIN2;
+// Generatore 4 (08/12 sera, l'utente: "fiumi più grandi, adesso troppo piano: si possono fare montagne anche
+// grandi però devono alzarsi poco a poco"): pianure a quota 1-2 e montagne vere (fino a `TERRAIN4.maxH` livelli)
+// da un rumore largo; poi le pendenze si limitano (`slopeLimit`): un livello ogni `run` tile al massimo, anche verso
+// l'acqua e i fiumi; roccia e neve secondo la quota; fiumi larghi 2-6 tile.
+const TERRAIN4 = { maxH: [9, 12, 14, 14], run: [2, 3, 3, 3], rock: 0.5, snow: 0.8 };
+function generateTerrain2(seed, N, gen) {
+  const C = TERRAIN2, kinds = gen >= 3, g4 = gen >= 4;
+  const si = N <= 128 ? 0 : N <= 256 ? 1 : N <= 512 ? 2 : 3, MAXH = TERRAIN4.maxH[si];
   const scale = 0.045 * (64 / N) + 0.02;
   const V = new Float32Array(N * N), E = new Int16Array(N * N);
   const kind = kinds ? mapKindOf(seed) : 'island', side = Math.floor(hash(seed, 3, 517) * 4);   // costa: lato del mare
@@ -77,10 +83,16 @@ function generateTerrain2(seed, N, kinds) {
     const v = shape < C.sea ? shape : Math.max(C.sea + 0.001, kind === 'island' ? smooth * 0.75 + shape * 0.25 : smooth * 0.85 + (shape + f - (0.17 + d2 * 0.04)) * 0.15);
     V[y * N + x] = shape < C.sea ? -1 : v;
     if (shape < C.sea) { E[y * N + x] = 0; continue; }
+    if (g4) {   // pianura 1-2 + montagne da un rumore largo
+      const plain = Math.min(1.4, Math.max(0, (smooth - C.sea) / 0.22));
+      const m = fbmSmooth(x * scale * 0.7, y * scale * 0.7, seed + 919), M = Math.min(1, Math.max(0, (m - 0.5) / 0.22));
+      E[y * N + x] = Math.floor(1 + plain + Math.pow(M, 1.4) * MAXH);
+      continue;
+    }
     const t = v - C.sea;
     E[y * N + x] = 1 + (t < C.plainTop ? Math.floor(t / C.plainStep) : Math.floor(C.plainTop / C.plainStep) + Math.floor((t - C.plainTop) / C.hillStep));
   }
-  const river = kinds ? carveRivers(seed, N, E, kind, side) : null;   // fiumi (generatore 3)
+  const river = kinds ? carveRivers(seed, N, E, kind, side, g4) : null;   // fiumi (generatore 3)
   // via i gradini piccoli
   const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? -1 : E[y * N + x];
   // generatore 3: niente pozze di 1-4 tile in mezzo al prato (sembravano buchi); diventano prato alla quota intorno
@@ -89,10 +101,10 @@ function generateTerrain2(seed, N, kinds) {
     for (let i0 = 0; i0 < N * N; i0++) {
       if (E[i0] !== 0 || seen[i0]) continue;
       const comp = [i0]; seen[i0] = 1;
-      for (let h = 0; h < comp.length && comp.length < 6; h++) {
+      for (let h = 0; h < comp.length && (g4 || comp.length < 6); h++) {   // generatore 3: si fermava a 6 e i tile già visti restavano fuori (pezzi di lago diventavano terra); dal 4 la ricerca è completa
         const i = comp[h], x = i % N, y = (i - x) / N;
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) { comp.length = 99; break; }
+          const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) { if (g4) continue; comp.length = 99; break; }
           const j = ny * N + nx; if (E[j] === 0 && !seen[j]) { seen[j] = 1; comp.push(j); }
         }
       }
@@ -135,6 +147,32 @@ function generateTerrain2(seed, N, kinds) {
       else if (ns.every(n => n > e)) { E[y * N + x] = Math.min(...ns); changed = 1; }
     }
   }
+  if (g4) {   // isolette di 1-5 tile in mezzo all'acqua (lungo i fiumi e sul bordo venivano "uno sì e uno no"): diventano acqua
+    const seen = new Uint8Array(N * N);
+    for (let i0 = 0; i0 < N * N; i0++) {
+      if (E[i0] === 0 || seen[i0]) continue;
+      const comp = [i0]; seen[i0] = 1;
+      for (let h = 0; h < comp.length; h++) {
+        const i = comp[h], x = i % N, y = (i - x) / N;
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+          const j = ny * N + nx; if (E[j] !== 0 && !seen[j]) { seen[j] = 1; comp.push(j); }
+        }
+      }
+      if (comp.length < 6) for (const i of comp) { E[i] = 0; V[i] = -1; }
+    }
+  }
+  if (g4) {   // pendenze dolci: un livello ogni `run` tile al massimo (minimo nella finestra, separabile), poi via i tile soli
+    slopeLimit(E, N, TERRAIN4.run[si]);
+    for (let p = 0, changed = 1; p < 10 && changed; p++) {
+      changed = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const e = E[y * N + x]; if (e === 0) continue;
+        const ns = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].filter(n => n > 0);
+        if (ns.length === 4 && ns.every(n => n < e)) { E[y * N + x] = Math.max(...ns); changed = 1; }
+      }
+    }
+  }
   // distanza dall'acqua (fino a 3)
   const D = new Uint8Array(N * N).fill(9), q = [];
   for (let i = 0; i < N * N; i++) if (E[i] === 0) { D[i] = 0; if (!river || !river[i]) q.push(i); }   // lungo i fiumi niente spiagge
@@ -154,7 +192,15 @@ function generateTerrain2(seed, N, kinds) {
       if (elev === 0) type = T.WATER;
       else {
         const b = fbmSmooth(x * 0.06, y * 0.06, seed + 4242), wide = b > C.beach[1] ? 2 : b > C.beach[0] ? 1 : 0;   // spiaggia larga, stretta o niente
-        if (D[i] <= wide && elev <= 2 && v < C.rock) type = T.SAND;
+        if (g4) {   // roccia e neve secondo la quota (il bordo un po' mosso)
+          const j = (fbm(x * 0.09, y * 0.09, seed + 313) - 0.5) * 3;
+          const rockL = 1 + MAXH * TERRAIN4.rock + j, snowL = 1 + MAXH * TERRAIN4.snow + j;
+          if (D[i] <= wide && elev <= 2) type = T.SAND;
+          else if (elev < rockL) type = fbm(x * 0.12, y * 0.12, seed + 777) > 0.55 ? T.FOREST : T.GRASS;
+          else if (elev < snowL) type = T.ROCK;
+          else type = T.SNOW;
+        }
+        else if (D[i] <= wide && elev <= 2 && v < C.rock) type = T.SAND;
         else if (v < C.rock) type = fbm(x * 0.12, y * 0.12, seed + 777) > 0.55 ? T.FOREST : T.GRASS;
         else if (v < C.snow) type = T.ROCK;
         else type = T.SNOW;
@@ -177,7 +223,7 @@ function generateTerrain2(seed, N, kinds) {
 // e la roccia, un po' di rumore per le anse), largo 1-2 tile, con la valle intorno abbassata a gradini (così le rive
 // non sono pareti). Isola: a volte uno, dalle colline al mare; costa: 1-2 dall'interno al mare; entroterra: 1-2 da
 // un bordo a quello di fronte. Restituisce i tile del fiume (per non metterci le spiagge).
-function carveRivers(seed, N, E, kind, side) {
+function carveRivers(seed, N, E, kind, side, big) {
   const R = new Uint8Array(N * N);
   const n = kind === 'island' ? (hash(seed, 11, 77) < 0.5 ? 1 : 0) : 1 + (hash(seed, 12, 78) < 0.5 ? 1 : 0);
   const edgePt = (sd, f) => { const k = Math.max(2, Math.min(N - 3, Math.floor(f * N))); return [[k, 0], [N - 1, k], [k, N - 1], [0, k]][sd]; };
@@ -206,8 +252,10 @@ function carveRivers(seed, N, E, kind, side) {
       }
       pts = out;
     }
+    if (big) for (let i = 1; i < pts.length - 1; i++) pts[i] = [Math.max(4, Math.min(N - 5, pts[i][0])), Math.max(4, Math.min(N - 5, pts[i][1]))];   // generatore 4: le anse non vanno lungo il bordo
     for (let k = 0; k < 2; k++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; o.push([x0 * 0.75 + x1 * 0.25, y0 * 0.75 + y1 * 0.25], [x0 * 0.25 + x1 * 0.75, y0 * 0.25 + y1 * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
-    const wide = N >= 512 && H(8) < 0.4 ? 3 : H(8) < 0.7 ? 2 : 1;
+    const wide = big ? (N <= 128 ? 2 : N <= 256 ? 3 : 4) + (H(8) < 0.5 ? 1 : 0) + (N >= 512 && H(9) < 0.5 ? 1 : 0)   // generatore 4: fiumi larghi
+      : N >= 512 && H(8) < 0.4 ? 3 : H(8) < 0.7 ? 2 : 1;
     const mark = (x, y) => {
       for (let oy = 0; oy < wide; oy++) for (let ox = 0; ox < wide; ox++) {
         const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
@@ -238,4 +286,30 @@ function carveRivers(seed, N, E, kind, side) {
   for (let i = 0; i < N * N; i++) if (E[i] > 0 && D[i] < 255) E[i] = Math.min(E[i], 1 + Math.floor((D[i] - 1) / 2));
   if (typeof window !== 'undefined') window.__rivers = { N, R };   // per le foto di prova
   return R;
+}
+
+// Pendenze (generatore 4): nessun tile più alto di (minimo entro r passi intorno) + 1, ripetuto finché cambia
+// qualcosa: così per scendere di k livelli servono almeno k * r tile. I passi alternano il quadrato 3x3 e la croce
+// dei 4 vicini, così le montagne vengono tonde (ottagoni) e non quadrate. L'acqua (quota 0) resta com'è.
+function slopeLimit(E, N, r) {
+  const A = new Int16Array(N * N), B = new Int16Array(N * N);
+  for (let it = 0; it < 40; it++) {
+    A.set(E);
+    for (let k = 0; k < r; k++) {
+      const plus = k % 2 === 1;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let m = A[y * N + x];
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          if (plus && ox && oy) continue;
+          const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+          const e = A[yy * N + xx]; if (e < m) m = e;
+        }
+        B[y * N + x] = m;
+      }
+      A.set(B);
+    }
+    let changed = 0;
+    for (let i = 0; i < N * N; i++) if (E[i] > 0 && E[i] > A[i] + 1) { E[i] = A[i] + 1; changed = 1; }
+    if (!changed) break;
+  }
 }
