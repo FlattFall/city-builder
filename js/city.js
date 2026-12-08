@@ -1010,13 +1010,63 @@ const hBBQ = (u, v) => ({ box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 4, d
   for (const dx of [-1, 1]) aline(c, [p[0] + dx, p[1]], [t[0] + dx * 0.6, t[1]], '#2b2b30', 1, 0.5);
   c.fillStyle = '#2b2b30'; c.beginPath(); c.ellipse(t[0], t[1], 1.8, 0.9, 0, 0, Math.PI); c.fill(); c.fillStyle = '#4a4f57'; c.beginPath(); c.ellipse(t[0], t[1] - 0.2, 1.8, 0.8, 0, Math.PI, Math.PI * 2); c.fill();
 } });
-// pannelli solari sul tetto piano (dopo agSet): righe di celle blu con il riflesso
+// Scala antincendio sulla facciata (09/12, l'utente: "ha delle linee nere"): a ogni piano un ballatoio di grigliato
+// grigio scuro con il bordo chiaro e la ringhiera a sbarre, e tra un ballatoio e l'altro una rampa in diagonale con i
+// gradini e il corrimano, una volta verso destra e una verso sinistra. Piani ogni 9 px da 4.5 (come le palazzine).
+const hFireEscape = (face, a, b, floors) => ({ face, a, b, z0: 3, z1: floors * 9 + 1, over: true, color: 'rgba(0,0,0,0)', paint(c, P) {
+  const Z0 = 3, Z1 = floors * 9 + 1, fz = z => (z - Z0) / (Z1 - Z0), iron = '#3a3f46', hi = '#7a818a';
+  for (let f = 1; f < floors; f++) {
+    const z = 4.5 + f * 9 - 1.2;                                                  // ballatoio sotto le finestre del piano
+    sbFill(c, [P(0, fz(z - 0.8)), P(1, fz(z - 0.8)), P(1, fz(z)), P(0, fz(z))], iron);
+    aline(c, P(0, fz(z)), P(1, fz(z)), hi, 1, 0.5);
+    aline(c, P(0, fz(z + 3)), P(1, fz(z + 3)), iron, 1, 0.55);                   // corrimano
+    for (let k = 0; k <= 8; k++) aline(c, P(k / 8, fz(z)), P(k / 8, fz(z + 3)), iron, 0.75, 0.3);
+    if (f < floors - 1) {                                                         // rampa fino al ballatoio di sopra
+      const zA = z, zB = z + 9, L = f % 2 ? 0.12 : 0.88, R = f % 2 ? 0.88 : 0.12;
+      aline(c, P(L, fz(zA)), P(R, fz(zB - 0.8)), iron, 1, 0.9);
+      aline(c, P(L, fz(zA + 3)), P(R, fz(zB + 2.2)), iron, 0.9, 0.4);
+      for (let k = 1; k < 7; k++) { const t = k / 7, u = L + (R - L) * t, zz = zA + (zB - 0.8 - zA) * t; aline(c, P(u - 0.03, fz(zz)), P(u + 0.03, fz(zz)), hi, 0.9, 0.45); }
+    }
+  }
+  aline(c, P(0.03, fz(4.5 + 9 - 2)), P(0.03, fz(Z0 + 1)), iron, 0.8, 0.45);       // scaletta corta fino in basso
+  aline(c, P(0.09, fz(4.5 + 9 - 2)), P(0.09, fz(Z0 + 1)), iron, 0.8, 0.45);
+  for (let z = Z0 + 1.5; z < 4.5 + 9 - 2; z += 1.4) aline(c, P(0.03, fz(z)), P(0.09, fz(z)), iron, 0.8, 0.35);
+} });
+// Giardino pensile sulle terrazze (09/12, l'utente: i cubi verdi "bruttini"): fioriere basse di legno lungo il bordo
+// con i cespugli tondi e i fiori, pavimento di legno, due lettini e un ombrellone. Pezzo `draw` alla quota z.
+const hRoofGarden = (u0, v0, u1, v1, z) => ({ box: [u0, v0, u1, v1], h: 9, z, draw() {
+  if (!DETAIL) return; const c = R_C;
+  sbFill(c, [agP(u0 + 0.06, v0 + 0.06, z), agP(u1 - 0.06, v0 + 0.06, z), agP(u1 - 0.06, v1 - 0.06, z), agP(u0 + 0.06, v1 - 0.06, z)], '#b98a5a');   // pavimento di legno
+  for (let u = u0 + 0.1; u < u1 - 0.06; u += 0.08) aline(c, agP(u, v0 + 0.06, z), agP(u, v1 - 0.06, z), '#8a6440', 0.5, 0.4);
+  const bush = (u, v, k) => { const p = agP(u, v, z + 2); c.fillStyle = 'rgba(20,50,20,0.3)'; c.beginPath(); c.ellipse(p[0] + 0.6, p[1] + 1, 2.6, 1.1, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = ['#3a7f30', '#2f6f2a', '#4a8f38'][k % 3]; c.beginPath(); c.ellipse(p[0], p[1] - 1.2, 2.4, 2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6cbd52'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 1.9, 1.2, 0.9, 0, 0, Math.PI * 2); c.fill();
+    if (k % 2) { c.fillStyle = ['#f06a8a', '#f4d34a', '#ffffff'][k % 3]; c.fillRect(p[0] + 0.5, p[1] - 1.6, 0.9, 0.9); c.fillRect(p[0] - 1.3, p[1] - 0.8, 0.9, 0.9); } };
+  const planter = (a0, b0, a1, b1) => { sbFill(c, [agP(a0, b0, z), agP(a1, b0, z), agP(a1, b1, z), agP(a0, b1, z)], '#6e4a2c');
+    sbFill(c, [agP(a0, b1, z), agP(a1, b1, z), agP(a1, b1, z + 2), agP(a0, b1, z + 2)], '#8a5a32'); sbFill(c, [agP(a0, b0, z + 2), agP(a1, b0, z + 2), agP(a1, b1, z + 2), agP(a0, b1, z + 2)], '#4a3a26'); };
+  planter(u0 + 0.06, v0 + 0.06, u1 - 0.06, v0 + 0.14);                          // fioriera lungo il muro dietro
+  let k = 0; for (let u = u0 + 0.14; u < u1 - 0.1; u += 0.17) bush(u, v0 + 0.1, k++);
+  const m = (u0 + u1) / 2, lv = v0 + (v1 - v0) * 0.55;
+  for (const du of [-0.14, 0.04]) {                                               // lettini
+    const a = m + du, p = [agP(a, lv, z + 1.2), agP(a + 0.1, lv, z + 1.2), agP(a + 0.1, lv + 0.2, z + 1.2), agP(a, lv + 0.2, z + 1.2)];
+    sbFill(c, p, '#f4f2ec'); sbFill(c, [agP(a, lv, z + 1.2), agP(a + 0.1, lv, z + 1.2), agP(a + 0.1, lv + 0.05, z + 3.2), agP(a, lv + 0.05, z + 3.2)], '#e2ded5');
+  }
+  const pole = agP(m + 0.28, lv + 0.1, z), top = agP(m + 0.28, lv + 0.1, z + 8);   // ombrellone
+  aline(c, pole, top, '#e8ecef', 1, 0.6);
+  c.fillStyle = '#e8604a'; c.beginPath(); c.ellipse(top[0], top[1], 5, 2.2, 0, Math.PI, Math.PI * 2); c.fill();
+  c.fillStyle = '#f4f2ec'; c.beginPath(); c.moveTo(top[0], top[1] - 2.2); c.lineTo(top[0] - 1.6, top[1]); c.lineTo(top[0] + 1.6, top[1]); c.fill();
+} });
+// pannelli solari sul tetto piano (dopo agSet): file di pannelli lungo u, inclinati verso +v, con le celle e il riflesso
 function hSolar(u0, v0, u1, v1, z) {
   if (!DETAIL) return;
-  for (let u = u0; u < u1 - 0.05; u += 0.2) {
-    sbFill(R_C, [agP(u, v0, z), agP(u + 0.17, v0, z), agP(u + 0.17, v1, z + 2), agP(u, v1, z + 2)], '#2f4a7a');
-    aline(R_C, agP(u + 0.085, v0, z), agP(u + 0.085, v1, z + 2), '#8fb0d8', 0.5, 0.4);
-    for (let v = v0 + 0.1; v < v1; v += 0.1) aline(R_C, agP(u, v, z + 2 * (v - v0) / (v1 - v0)), agP(u + 0.17, v, z + 2 * (v - v0) / (v1 - v0)), '#8fb0d8', 0.4, 0.35);
+  for (let v = v0; v < v1 - 0.1; v += 0.2) {
+    // il lato basso del pannello sta verso la facciata che si vede: così si vedono sempre le celle, mai il retro
+    const fr = sbSeen('+v'), a = fr ? v + 0.13 : v, b = fr ? v : v + 0.13;
+    sbFill(R_C, [agP(u0, b, z), agP(u1, b, z), agP(u1, b, z + 1.6), agP(u0, b, z + 1.6)], '#5a5f67');   // sostegno dietro
+    sbFill(R_C, [agP(u0, a, z + 0.4), agP(u1, a, z + 0.4), agP(u1, b, z + 1.8), agP(u0, b, z + 1.8)], '#2f4a7a');
+    for (let u = u0 + 0.12; u < u1 - 0.02; u += 0.12) aline(R_C, agP(u, a, z + 0.4), agP(u, b, z + 1.8), '#9ab6dc', 0.7, 0.4);
+    aline(R_C, agP(u0, (a + b) / 2, z + 1.1), agP(u1, (a + b) / 2, z + 1.1), '#9ab6dc', 0.5, 0.35);
+    aline(R_C, agP(u0, a, z + 0.4), agP(u1, a, z + 0.4), '#c8d8ee', 0.9, 0.5);
   }
 }
 
@@ -1174,10 +1224,15 @@ const condoLux1 = condo3((c, ax, ay, base, r) => {   // torre di vetro di lusso 
   for (let z = 7; z < H - 2; z += 8) for (const f of ['+v', '-v', '+u', '-u']) doors.push({ face: f, a: f.endsWith('v') ? 0.85 : 0.5, b: f.endsWith('v') ? 2.15 : 1.75, z0: z, z1: z + 0.8, color: '#eef2f5' });
   doors.push({ face: '+v', a: 1.05, b: 1.95, z0: 0, z1: 6.5, color: '#9fd3e8' }, hDoor('+v', 1.38, 1.62, 6.5, '#3a4a5a', { lamp: false }));   // atrio di vetro con il portone
   drawParts2(c, ax, ay, base, r, [
-    { box: [0.85, 0.5, 2.15, 1.75], h: H, col: glass, doors },
-    { group: [ { box: [1.15, 0.8, 1.85, 1.4], h: 10, z: H, col: frame },
-      { box: [1.48, 1.08, 1.52, 1.12], h: 14, z: H + 10, col: hflat('#9aa0a8', '#7d838b'), after(bx, top) { if (!DETAIL) return; const p = agP(1.5, 1.1, H + 24); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1, 0, Math.PI * 2); R_C.fill(); } },   // antenna con la luce rossa
-      { box: [0.95, 0.6, 1.1, 0.75], h: 3, z: H, col: hflat('#c8ccd0', '#a8acb0', '#dcdfe2') }, { box: [1.9, 1.5, 2.05, 1.65], h: 3, z: H, col: hflat('#c8ccd0', '#a8acb0', '#dcdfe2') } ] },
+    // corpo e tetto in un gruppo solo (09/12, l'utente: "sul tetto una cassa bianca nascosta": prima il tetto veniva
+    // disegnato prima della torre e la torre lo copriva): parapetto, locale macchine con la porta, condizionatori, antenna
+    { group: [ { box: [0.85, 0.5, 2.15, 1.75], h: H, col: glass, doors },
+      ...[[0.85, 0.5, 2.15, 0.55], [0.85, 0.55, 0.9, 1.7], [2.1, 0.55, 2.15, 1.7], [0.85, 1.7, 2.15, 1.75]].map(box => ({ box, h: 2.5, z: H, col: frame })),
+      { box: [1.2, 0.75, 1.8, 1.3], h: 9, z: H, col: frame, doors: [{ face: '+v', a: 1.42, b: 1.58, z1: 6, color: '#7d838b' }, { face: '+u', a: 0.85, b: 1.2, z0: 5, z1: 7.5, color: '#9aa0a8' }] },
+      { box: [1.0, 1.4, 1.25, 1.6], h: 3.5, z: H, col: hflat('#d9dcdf', '#b9bcc0', '#e8eaec'), after() { if (!DETAIL) return; const m = agP(1.125, 1.5, H + 3.5); R_C.strokeStyle = '#6e747c'; R_C.lineWidth = 0.5; R_C.beginPath(); R_C.ellipse(m[0], m[1], 3, 1.5, 0, 0, Math.PI * 2); R_C.stroke(); } },
+      { box: [1.75, 1.4, 2.0, 1.6], h: 3.5, z: H, col: hflat('#d9dcdf', '#b9bcc0', '#e8eaec'), after() { if (!DETAIL) return; const m = agP(1.875, 1.5, H + 3.5); R_C.strokeStyle = '#6e747c'; R_C.lineWidth = 0.5; R_C.beginPath(); R_C.ellipse(m[0], m[1], 3, 1.5, 0, 0, Math.PI * 2); R_C.stroke(); } },
+      { box: [1.48, 1.0, 1.52, 1.04], h: 16, z: H + 9, col: hflat('#9aa0a8', '#7d838b'), after() { if (!DETAIL) return; const p = agP(1.5, 1.02, H + 25); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1, 0, Math.PI * 2); R_C.fill(); } },   // antenna con la luce rossa
+    ] },
     { box: [1.1, 1.75, 1.9, 1.95], h: 1, z: 8, col: frame },
     fountainPart(c, ax, ay, base, 1.5, 2.45, 0.28, 2),
     partTree(c, ax, ay, base, 0.4, 2.5, ax), partTree(c, ax, ay, base, 2.6, 2.5, ay), partTree(c, ax, ay, base, 0.35, 0.7, ax + 1), partTree(c, ax, ay, base, 2.65, 0.7, ay + 1),
@@ -1193,7 +1248,8 @@ const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di ma
   const iron = '#2b2b30';
   const block = (u0, u1, col, floors) => { const H = floors * 9 + 3, d = [];
     for (let f = 0; f < floors; f++) { const z = 4.5 + f * 9; d.push(...HW('+v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('-v', [u0 + 0.12, u0 + 0.36, u0 + 0.6], z, z + 5, 0.12), ...HW('+u', [0.4, 0.75, 1.1], z, z + 5, 0.12), ...HW('-u', [0.4, 0.75, 1.1], z, z + 5, 0.12));
-      if (f) d.push({ face: '+v', a: u0 + 0.08, b: u0 + 0.5, z0: z - 1.6, z1: z - 0.8, color: iron }, { face: '+v', a: u0 + 0.28 + (f % 2) * 0.24, b: u0 + 0.32 + (f % 2) * 0.24, z0: z - 1, z1: z + 6, color: iron }); }   // scala tra due finestre, non sopra
+    }
+    d.push(hFireEscape('+v', u0 + 0.06, u0 + 0.54, floors));   // scala antincendio vera (09/12: prima erano strisce nere)
     d.push(hDoor('+v', u0 + 0.62, u0 + 0.76, 7, '#3a2a20'), hAC('-v', u0 + 0.255, 13.5), hAC('+u', 0.55, 22.5), hDish('-u', 0.9, 32), hPipe('+v', u1 - 0.04, H - 1));
     return { box: [u0, 0.2, u1, 1.5], h: H, col, doors: clearDoors(d) }; };
   drawParts2(c, ax, ay, base, r, [
@@ -1213,9 +1269,8 @@ const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gra
   drawParts2(c, ax, ay, base, r, [
     { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), hDoor('+v', 1.38, 1.62, 8, '#5a3a22'), hGlassRail('+v', 0.18, 2.82, 20), hGlassRail('+u', 1.6, 2.2, 20), hGlassRail('-u', 1.6, 2.2, 20)]) },
     { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: [...doorsOf(2, 1.6), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 1.0, 1.6, 18), hGlassRail('-u', 1.0, 1.6, 18)] },
-    { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: [...doorsOf(2, 1.0), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 0.18, 1.0, 18), hGlassRail('-u', 0.18, 1.0, 18), hGlassRail('-v', 0.18, 2.82, 18)], after() { hSolar(0.4, 0.3, 2.6, 0.85, 56.5); } },
-    { box: [0.45, 1.85, 0.75, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') }, { box: [2.25, 1.85, 2.55, 2.1], h: 7, z: 20, col: hflat('#4f9a44', '#3f8a3a') },
-    { box: [1.35, 1.25, 1.65, 1.5], h: 7, z: 38, col: hflat('#4f9a44', '#3f8a3a') },
+    { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: [...doorsOf(2, 1.0), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 0.18, 1.0, 18), hGlassRail('-u', 0.18, 1.0, 18), hGlassRail('-v', 0.18, 2.82, 18)], after() { hSolar(0.35, 0.28, 2.65, 0.92, 56.5); } },
+    hRoofGarden(0.25, 1.62, 1.45, 2.16, 20), hRoofGarden(1.55, 1.62, 2.75, 2.16, 20), hRoofGarden(0.6, 1.02, 2.4, 1.56, 38),
     partTree(c, ax, ay, base, 0.5, 2.6, ax + 3), partTree(c, ax, ay, base, 2.5, 2.6, ay + 5),
     { box: [1.3, 2.2, 1.7, 2.36], h: 1, z: 8.5, col: hflat('#f1efe9', '#d4d0c6', '#ffffff') }, agPlanter(1.15, 2.35), agPlanter(1.85, 2.35),
   ]);

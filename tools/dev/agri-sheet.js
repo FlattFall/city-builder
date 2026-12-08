@@ -34,6 +34,7 @@ const K = +(process.argv[4] || 3.2);
     for (let i = 1; i <= 4; i++) D['town' + i] = (c, r) => TOWN_LOOKS[i](c, 0, 0, 0, r);
     for (let i = 0; i < 4; i++) D['mid' + (i + 1)] = (c, r) => drawMidHouse(c, 0, 0, 0, r, i);
     for (let i = 0; i < 2; i++) { D['pop' + (i + 1)] = (c, r) => drawCondo3(c, 0, 0, 0, r, 'condoPop', i); D['lux' + (i + 1)] = (c, r) => drawCondo3(c, 0, 0, 0, r, 'condoLux', i); }
+    D.luxTop = (c, r) => { c.translate(0, 150); drawCondo3(c, 0, 0, 0, r, 'condoLux', 0); };   // cima della torre di vetro
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     const cw = Math.round(95 * k), ch = Math.round(80 * k);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
