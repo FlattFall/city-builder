@@ -508,6 +508,7 @@ function buildIcons() {
     c.fillStyle = '#8a8f96'; c.fillRect(6, 19, 6, 19);           // lama
     c.fillStyle = '#6b7077'; c.fillRect(11, 24, 7, 3);
   });
+  if (typeof buildGroupIcons === 'function') buildGroupIcons();   // icone dei pulsanti della barra (groupicons.js)
 }
 
 // ---------- Barra strumenti ----------
