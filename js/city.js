@@ -1053,7 +1053,7 @@ const hHoop = (u, v, dir) => ({ box: [Math.min(u, u + dir * 0.14) - 0.03, v - 0.
 // grandi e riconoscibili: kind 0 = tavolo da pranzo con 4 sedie e ombrellone a spicchi + due lettini con il
 // cuscino blu; kind 1 = vasca idromassaggio con l'acqua azzurra + lettini + vasi. Prismi `oilPrism` (solo le facce
 // che si vedono) ordinati dal più lontano al più vicino guardando dove cadono sullo schermo.
-const hRoofGarden = (u0, v0, u1, v1, z, kind = 0) => ({ box: [u0, v0, u1, v1], h: 14, z, draw() {
+const hRoofGarden = (u0, v0, u1, v1, z, kind = 0, rails = [], box = [u0, v0, u1, v1]) => ({ box, h: 14, z, draw() {
   if (!DETAIL) return; const c = R_C, P = agP;
   sbFill(c, [P(u0 + 0.04, v0 + 0.03, z), P(u1 - 0.04, v0 + 0.03, z), P(u1 - 0.04, v1 - 0.03, z), P(u0 + 0.04, v1 - 0.03, z)], '#d8b98a');   // doghe
   for (let u = u0 + 0.1; u < u1 - 0.05; u += 0.07) aline(c, P(u, v0 + 0.03, z), P(u, v1 - 0.03, z), '#a8865a', 0.6, 0.4);
@@ -1068,7 +1068,14 @@ const hRoofGarden = (u0, v0, u1, v1, z, kind = 0) => ({ box: [u0, v0, u1, v1], h
     c.fillStyle = '#2f7a34'; c.beginPath(); c.ellipse(p[0], p[1] - 1.4, 2.8, 2.2, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#4f9a40'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 2.2, 1.6, 1.2, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = ['#f06a8a', '#f4d34a', '#ffffff', '#c86ae0'][k % 4]; for (const [dx, dy] of [[0.8, -2], [-1.4, -1.2], [1.6, -0.6]]) c.fillRect(p[0] + dx, p[1] + dy, 1, 1); });
-  add((u0 + u1) / 2, v0 + 0.07, () => oilPrism(u0 + 0.05, v0 + 0.03, u1 - 0.05, v0 + 0.12, z, z + 3, '#8a5a32', '#5a4026'));   // fioriera lunga
+  // fioriera lunga contro il muro: sempre per prima (sta dietro a tutto; ordinata col suo centro finiva sopra l'ombrellone)
+  oilPrism(u0 + 0.05, v0 + 0.03, u1 - 0.05, v0 + 0.12, z, z + 3, '#8a5a32', '#5a4026');
+  // parapetto di vetro sui bordi della terrazza, a pezzetti ordinati con il resto (prima era dipinto sul muro sotto e
+  // le cose della terrazza ci passavano sopra)
+  for (const [ua, va, ub, vb] of rails) { const n = Math.max(1, Math.round(Math.hypot(ub - ua, vb - va) / 0.1));
+    for (let i = 0; i < n; i++) { const a = [ua + (ub - ua) * i / n, va + (vb - va) * i / n], b = [ua + (ub - ua) * (i + 1) / n, va + (vb - va) * (i + 1) / n];
+      add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, () => { const q = [P(a[0], a[1], z), P(b[0], b[1], z), P(b[0], b[1], z + 2.6), P(a[0], a[1], z + 2.6)];
+        sbFill(c, q, 'rgba(190,225,245,0.38)'); aline(c, q[3], q[2], '#eef2f5', 1, 0.8); if (i === 0 || i === n - 1) aline(c, i ? q[1] : q[0], i ? q[2] : q[3], '#dfe5ea', 1, 0.6); }); } }
   let k = 0; for (let u = u0 + 0.12; u < u1 - 0.08; u += 0.16, k++) (k % 3 === 1 ? tree : bush)(u, v0 + 0.075, k);
   const lounger = (u, v) => add(u + 0.05, v + 0.1, () => {                        // lettino lungo v, schienale verso il muro
     oilPrism(u, v, u + 0.1, v + 0.22, z, z + 1.6, '#f4f2ec');
@@ -1308,10 +1315,12 @@ const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gra
   const wall = { l: '#f1efe9', r: '#d4d0c6', t: '#7fb85a' };
   const doorsOf = (n, vEnd) => { const d = []; for (let f = 0; f < n; f++) { const z = f * 9 + 2; d.push(...HW('+v', [0.3, 0.75, 1.2, 1.65, 2.1, 2.55], z, z + 5, 0.22), ...HW('-v', [0.4, 1.1, 1.8, 2.5], z, z + 5, 0.22), ...HW('+u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2), ...HW('-u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2)); } return d; };
   drawParts2(c, ax, ay, base, r, [
-    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), hDoor('+v', 1.38, 1.62, 8, '#5a3a22'), hGlassRail('+v', 0.18, 2.82, 20), hGlassRail('+u', 1.6, 2.2, 20), hGlassRail('-u', 1.6, 2.2, 20)]) },
-    { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: [...doorsOf(2, 1.6), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 1.0, 1.6, 18), hGlassRail('-u', 1.0, 1.6, 18)] },
+    { box: [0.18, 0.18, 2.82, 2.2], h: 20, col: wall, doors: clearDoors([...doorsOf(2, 2.2), hDoor('+v', 1.38, 1.62, 8, '#5a3a22')]) },
+    { box: [0.18, 0.18, 2.82, 1.6], h: 18, z: 20, col: wall, doors: doorsOf(2, 1.6) },
     { box: [0.18, 0.18, 2.82, 1.0], h: 18, z: 38, col: wall, doors: [...doorsOf(2, 1.0), hGlassRail('+v', 0.18, 2.82, 18), hGlassRail('+u', 0.18, 1.0, 18), hGlassRail('-u', 0.18, 1.0, 18), hGlassRail('-v', 0.18, 2.82, 18)], after() { hSolar(0.35, 0.28, 2.65, 0.92, 56.5); } },
-    hRoofGarden(0.22, 1.62, 1.48, 2.17, 20, 0), hRoofGarden(1.52, 1.62, 2.78, 2.17, 20, 1), hRoofGarden(0.4, 1.02, 2.6, 1.57, 38, 0),
+    hRoofGarden(0.22, 1.62, 1.48, 2.17, 20, 0, [[0.18, 2.2, 1.5, 2.2], [0.18, 1.6, 0.18, 2.2]], [0.18, 1.6, 1.5, 2.2]),
+    hRoofGarden(1.52, 1.62, 2.78, 2.17, 20, 1, [[1.5, 2.2, 2.82, 2.2], [2.82, 1.6, 2.82, 2.2]], [1.5, 1.6, 2.82, 2.2]),
+    hRoofGarden(0.4, 1.02, 2.6, 1.57, 38, 0, [[0.18, 1.6, 2.82, 1.6], [0.18, 1.0, 0.18, 1.6], [2.82, 1.0, 2.82, 1.6]], [0.18, 1.0, 2.82, 1.6]),
     partTree(c, ax, ay, base, 0.5, 2.6, ax + 3), partTree(c, ax, ay, base, 2.5, 2.6, ay + 5),
     { box: [1.3, 2.2, 1.7, 2.36], h: 1, z: 8.5, col: hflat('#f1efe9', '#d4d0c6', '#ffffff') }, agPlanter(1.15, 2.35), agPlanter(1.85, 2.35),
   ]);
