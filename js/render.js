@@ -224,7 +224,7 @@ function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non
   // curva: due bracci collegati uno accanto all'altro, gli altri due liberi
   const curve = [0, 1, 2, 3].find(d => links[d] && links[(d + 1) % 4] && !links[(d + 2) % 4] && !links[(d + 3) % 4]);
   const cornerOf = (d, e) => ({ C: EDGE_UV[d][1], a: INWARD[d], b: INWARD[e] });   // angolo tra il lato d e il lato e = d+1
-  if (curve !== undefined && !(noCorner && noCorner.some(Boolean))) {
+  if (false && curve !== undefined) {   // marciapiede curvo fuori della curva: provato, all'utente piace di più l'angolo dritto di prima
     const { C, a, b } = cornerOf(curve, (curve + 1) % 4), r = 1 - SW;
     const at = (s, t) => [C[0] + a[0] * s + b[0] * t, C[1] + a[1] * s + b[1] * t];
     const arc = []; for (let k = 0; k <= 12; k++) { const th = k / 12 * Math.PI / 2; arc.push(at(r * Math.cos(th), r * Math.sin(th))); }
