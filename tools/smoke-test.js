@@ -1990,13 +1990,17 @@ function check(cond, msg) {
     r.busJobs = far.workers > 0 && busBoost(far) > 1;
     for (let i = 0; i < 60; i++) simUpdate(0.1);
     r.busOut = vehicles.some(v => v.kind === 'bus');
+    // il bus entra nel golfo della fermata e poi riparte
+    let inBay = false, out = false;
+    for (let i = 0; i < 3000 && !out; i++) { simUpdate(0.1); if (vehicles.some(v => v.bay)) inBay = true; else if (inBay) out = true; }
+    r.busBay = inBay && out;
     return r;
   });
   check(nw.up1 && nw.upMax, 'miglioramenti: fino a 3, costano e fanno lavorare più in fretta: ' + JSON.stringify(nw));
   check(nw.mixed, 'furgone con merci diverse per la stessa destinazione: ' + JSON.stringify(nw));
   check(nw.accident && nw.stopped, 'incidente stradale: costa soldi e i veicoli restano fermi: ' + JSON.stringify(nw));
   check(nw.dry && nw.well && nw.noSewer && nw.sewageLand && nw.sewage && nw.notLinked && nw.wet && nw.stain && nw.pipeUnder && nw.undDemolish && nw.undOnly, 'acqua: pozzo + scarico sull\'acqua, case con l\'acqua, macchia marrone: ' + JSON.stringify(nw));
-  check(nw.busJobs && nw.busOut, 'bus: lavoratori da case lontane con le fermate, bus in giro: ' + JSON.stringify(nw));
+  check(nw.busJobs && nw.busOut && nw.busBay, 'bus: lavoratori da case lontane con le fermate, bus in giro, si ferma nel golfo: ' + JSON.stringify(nw));
 
   // 66. città: municipio unico con le tasse, felicità delle case, ladri e polizia
   const ct = await page.evaluate(() => {

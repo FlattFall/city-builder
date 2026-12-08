@@ -383,8 +383,8 @@ function asphaltWear(c, P, links, x, y, lanes) {
 // per ultime le righe, così negli angoli dove due marciapiedi si toccano (fondo chiuso, fuori della curva) non
 // restano tacche; nelle curve il marciapiede di fuori segue la curva (arco intorno all'angolo di dentro).
 const SW_UP = 1.1;
-function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale)
-  if (!detail) { for (let d = 0; d < 4; d++) if (!links[d]) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
+function sidewalks(c, P, links, detail, noCorner, bay = -1) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale); bay: lato con il golfo del bus
+  if (!detail) { for (let d = 0; d < 4; d++) if (!links[d] && d !== bay) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
   const up = p => [p[0], p[1] - SW_UP], Pu = (u, v) => up(P(u, v));
   const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill(); };
   const stroke = (pts, col, w = 0.6) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.stroke(); };
@@ -403,6 +403,14 @@ function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non
   } else for (let d = 0; d < 4; d++) {
     if (links[d]) continue;
     const [A, B] = EDGE_UV[d], inw = INWARD[d];
+    if (d === bay) {   // golfo della fermata del bus: il marciapiede rientra, restano due cunei che si stringono verso la fermata
+      const xe = BUS_BAY.xe;
+      for (const [Q, R] of [[A, B], [B, A]]) {
+        const Q2 = uvAt(Q, inw, SW), Qe = lerp(Q, R, xe);
+        shapes.push({ pts: [Q, Q2, Qe], slabs: [], joints: [], inner: [Q2, Qe], outer: [] });
+      }
+      continue;
+    }
     // dove il lato accanto è libero anche lui il bordo di dentro parte dopo l'angolo (niente righe che si incrociano)
     const prevFree = !links[(d + 3) % 4], nextFree = !links[(d + 1) % 4];
     const A2 = uvAt(A, inw, SW), B2 = uvAt(B, inw, SW);
@@ -447,7 +455,7 @@ function armLine(c, P, d, s0, s1, o, color) {
 // Strada asfaltata
 function drawRoad(c, P, links, x, y, detail) {
   if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
-  sidewalks(c, P, links, detail);
+  sidewalks(c, P, links, detail, null, busBaySide(x, y));
   const n = links.filter(Boolean).length;
   if (!detail) { if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) line(c, P(0.5, 0.5), P(...MID_UV[d]), LANE_COLOR); return; }
   const curve = [0, 1, 2, 3].find(d => n === 2 && links[d] && links[(d + 1) % 4]);
@@ -469,7 +477,7 @@ function drawRoad(c, P, links, x, y, detail) {
 // Strada a senso unico: come la strada, con le frecce bianche nella direzione di marcia
 function drawOneway(c, P, links, dir, x, y, detail) {
   if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
-  sidewalks(c, P, links, detail);
+  sidewalks(c, P, links, detail, null, busBaySide(x, y));
   if (detail && links.filter(Boolean).length >= 3) { for (let d = 0; d < 4; d++) if (links[d]) zebra(c, P, d); return; }
   const { dx, dy } = DIRS[dir ?? 1];
   const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);   // s lungo la freccia, o di lato
@@ -561,7 +569,7 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
       if (side[e]) continue;
       guardRail(c, P, e, detail && !icon, x, y);
     }
-  } else sidewalks(c, P, side, detail, inJ ? null : div);   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
+  } else sidewalks(c, P, side, detail, inJ ? null : div, icon ? -1 : busBaySide(x, y));   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
   if (!inJ) for (let e = 0; e < 4; e++) if (div[e]) {   // spartitraffico sul bordo verso l'altra fila
     const [A, B] = EDGE_UV[e], inw = INWARD[e], w = motor ? 0.05 : 0.08;
     const A2 = uvAt(A, inw, w), B2 = uvAt(B, inw, w);
@@ -1152,7 +1160,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];

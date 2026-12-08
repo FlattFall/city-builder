@@ -77,6 +77,7 @@ function busRoute(d) {
 function busHold(v, dt) {
   if (v.hold > 0) {
     v.hold -= dt;
+    if (v.hold <= 0) v.bay = null;   // esce dal golfo
     // scendono uno alla volta
     while (v.off && v.off.length && v.off[0].t >= v.hold) { const o = v.off.shift(); busAlight(v, o.stop); }
     if (v.hold <= 0 && peds.some(p => p.board === v)) v.hold = 0.3;   // aspetta chi sta ancora salendo
@@ -92,12 +93,14 @@ function busHold(v, dt) {
   v.nextStop++;
   const s = game.buildings.get(st[2]);
   if (!s || s.kind !== 'busStop') return false;
+  const bayOk = typeof busStopFront === 'function' && busStopFront(s)[0] === st[0] && busStopFront(s)[1] === st[1];
+  const bp = bayOk ? busBayPoint(s) : [p.mx, p.my];   // dove sta il bus fermo (nel golfo della fermata)
   // chi aspettava sale: cammina fino al bus e sparisce dentro
   let on = 0;
   for (const w of peds) if (w.waiting === s.id) {
     const q = w.pts[0];
     w.waiting = null; w.board = v; w.seg = 0; w.s = 0; w.speed = PEDS.speed * 1.2;
-    w.pts = [q, [p.mx + (q[0] - p.mx) * 0.25, p.my + (q[1] - p.my) * 0.25, p.h, 1, 0]];
+    w.pts = [q, [bp[0] + (q[0] - bp[0]) * 0.2, bp[1] + (q[1] - bp[1]) * 0.2, p.h, 1, 0]];
     on++;
   }
   // chi scende: quanti dipende da quanti posti di lavoro e negozi ci sono vicino alla fermata
@@ -106,7 +109,9 @@ function busHold(v, dt) {
   const n = near.work ? 2 + Math.floor(Math.random() * (BUS.maxOff - 1)) : near.home ? 1 + Math.floor(Math.random() * 2) : 0;
   v.hold = Math.max(on || n ? BUS.stopTime : 0.8, 0.9 + n * 0.45);
   v.off = [];
-  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - i * 0.45, stop: s });
+  v.hold += bayOk ? 2 * BUS_BAY.slide : 0;   // il tempo per entrare e uscire dal golfo
+  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - BUS_BAY.slide - i * 0.45, stop: s });
+  if (bayOk) { v.bay = s.id; v.bayTot = v.hold; s._bayBus = v; }
   return true;
 }
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata
@@ -128,7 +133,7 @@ function busAlight(v, s) {
   if (!doors.length) return;
   const walk = planWalk({ b: s, doors }, busWorkWeight, 1);
   if (!walk) return;
-  const pts = pedPoints(walk), p = vehiclePos(v);
+  const pts = pedPoints(walk), p0 = vehiclePos(v), bp = v.bay === s.id ? busBayPoint(s) : [p0.mx, p0.my], p = { mx: bp[0], my: bp[1], h: p0.h };
   // parte dal bus (non da dentro la pensilina): dalla portiera sale sul marciapiede dal lato della fermata
   const side = [s.ax + 0.5 - p.mx, s.ay + 0.5 - p.my], L = Math.hypot(side[0], side[1]) || 1;
   pts.splice(0, 2, [p.mx + side[0] / L * 0.12, p.my + side[1] / L * 0.12, p.h, 1, 0], [p.mx + side[0] / L * 0.34, p.my + side[1] / L * 0.34, p.h, 1, 0]);

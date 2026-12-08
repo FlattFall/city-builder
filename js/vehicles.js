@@ -421,6 +421,7 @@ function blockedAhead(v) {
   const p = vehiclePos(v), ship = v.kind === 'ship';
   for (const o of nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js)
     if (o === v || (o.kind === 'ship') !== ship) continue;   // navi e auto non si incontrano
+    if (o.bay && o.hold > BUS_BAY.slide && (o.bayTot - o.hold) > BUS_BAY.slide) continue;   // bus fermo dentro il golfo: si passa
     const q = vehiclePos(o);
     if (ship) {   // una nave aspetta solo quella davanti che va nella stessa direzione
       const oa = o.pts[o.seg], ob = o.pts[Math.min(o.seg + 1, o.pts.length - 1)];
@@ -646,6 +647,7 @@ function vehiclesByTile() {
   for (const v of all) {
     const p = vehiclePos(v);
     v.pos = p;
+    if (v.bay && zoomLevel() >= 1) continue;   // bus fermo nel golfo: lo disegna la fermata (transport-bld.js)
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)

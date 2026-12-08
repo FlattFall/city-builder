@@ -25,47 +25,95 @@ function trPoster(k) {
   };
 }
 
-// ============ Fermata del bus 1x1 ============
-// marciapiede con le lastre e la fascia gialla per i ciechi; pensilina d'acciaio con il vetro dietro, il pannello di
-// lato col manifesto illuminato, la panchina a doghe e il tetto blu col bus disegnato sul bordo; palina con il disco
-// blu e la tabella degli orari; schermo con i minuti d'attesa; cestino
+// ============ Fermata del bus 1x1 con il golfo ============
+// (09/12, l'utente ha scelto la prova B di tools/dev/busstop-road-proposal.js) Il marciapiede della strada davanti
+// rientra: sul tile della strada restano due cunei (sidewalks con `bay`), sul tile della fermata il golfo d'asfalto
+// con i cordoli inclinati e la scritta BUS, dietro il marciapiede lastricato con la pensilina. Il bus fermo esce
+// dalla corsia ed entra nel golfo: mentre aspetta lo disegna la fermata (busBayState), il veicolo vero è nascosto.
+const BUS_BAY = { depth: 0.36, taper: 0.25, busV: 0.86, laneV: 1.3, slide: 0.5 };
+BUS_BAY.xe = BUS_BAY.taper * SW / (SW + BUS_BAY.depth);   // dove il cordolo inclinato attraversa il bordo tra strada e fermata
+// tile di strada davanti alla fermata (lo stesso punto di busStopRotation)
+function busStopFront(b) { const f = rotUV(1, 2.6, b.rot || 0).map(k => k / 2); return [b.ax + Math.floor(f[0]), b.ay + Math.floor(f[1])]; }
+// lato del tile di strada (x, y) dove c'è il golfo di una fermata, -1 se non c'è
+function busBaySide(x, y) {
+  if (x == null || !game.map || !inMap(x, y)) return -1;
+  for (let d = 0; d < 4; d++) {
+    const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+    if (!inMap(nx, ny)) continue;
+    const b = game.map[ny][nx].building;
+    if (b && b.kind === 'busStop') { const f = busStopFront(b); if (f[0] === x && f[1] === y) return d; }
+  }
+  return -1;
+}
+// bus fermo nel golfo: { v, k } con k = 0 in corsia ... 1 dentro il golfo (entra ed esce in BUS_BAY.slide secondi)
+function busBayState(b) {
+  const v = b._bayBus;
+  if (!v || v.bay !== b.id || !(v.hold > 0) || !vehicles.includes(v)) return null;
+  const el = (v.bayTot || 0) - v.hold;
+  return { v, k: Math.max(0, Math.min(1, Math.min(el, v.hold) / BUS_BAY.slide)) };
+}
+function busBaySig(b) { const st = busBayState(b); return st ? 'bus' + Math.round(st.k * 10) + vehicleDir(st.v) : ''; }
+// punto del golfo (in coordinate della mappa), con k come sopra
+function busBayPoint(b, k = 1) {
+  let q; withRotSize(1, () => { q = rotUV(0.5, BUS_BAY.busV + (1 - k) * (BUS_BAY.laneV - BUS_BAY.busV), b.rot || 0); });
+  return [b.ax + q[0], b.ay + q[1]];
+}
 function drawBusStop(c, x, y, base, r) { withRotSize(1, () => drawBusStop1(c, x, y, base, r)); }
 function drawBusStop1(c, x, y, base, r) {
   agSet(c, x, y, base, r);
-  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#cfcbc0');
+  const U = SW_UP, xe = BUS_BAY.xe, t = BUS_BAY.taper, cv = 1 - BUS_BAY.depth;
+  const F = (pts, col) => sbFill(c, pts, col);
+  // asfalto del golfo (a terra)
+  F([agP(xe - 0.02, 1.03, 0), agP(t, cv, 0), agP(1 - t, cv, 0), agP(1 - xe + 0.02, 1.03, 0)], '#63636c');   // un filo oltre il bordo: niente riga d'erba
+  // fianchi dei cordoli, poi il marciapiede rialzato con le lastre
+  const curb = [[xe, 1], [t, cv], [1 - t, cv], [1 - xe, 1]];
+  for (let i = 0; i < 3; i++) { const [a0, b0] = curb[i], [a1, b1] = curb[i + 1]; F([agP(a0, b0, 0), agP(a1, b1, 0), agP(a1, b1, U), agP(a0, b0, U)], SIDE_CURB); }
+  F([agP(0, 0, U), agP(1, 0, U), agP(1, 1, U), agP(1 - xe, 1, U), agP(1 - t, cv, U), agP(t, cv, U), agP(xe, 1, U), agP(0, 1, U)], SIDEWALK);
   if (DETAIL) {
-    for (let k = 1; k < 5; k++) { groundLine(c, x, y, base, r, [[0.04, k * 0.19], [0.96, k * 0.19]], '#b9b5aa', 0.4); groundLine(c, x, y, base, r, [[k * 0.19, 0.04], [k * 0.19, 0.96]], '#b9b5aa', 0.4); }
-    groundRect(c, x, y, base, [0.06, 0.84, 0.94, 0.9], r, '#f2c230');
-    for (let k = 0; k < 14; k++) groundLine(c, x, y, base, r, [[0.08 + k * 0.062, 0.85], [0.08 + k * 0.062, 0.89]], '#d9a81e', 0.5);
-    groundLine(c, x, y, base, r, [[0.04, 0.96], [0.96, 0.96]], '#f4f2ec', 0.8);
+    for (let k = 1; k < 5; k++) { enLn(agP(k / 5, 0, U), agP(k / 5, k / 5 < t || k / 5 > 1 - t ? 0.9 : cv, U), SIDE_JOINT, 0.4); enLn(agP(0, k * 0.15, U), agP(1, k * 0.15, U), SIDE_JOINT, 0.4); }
+    for (let i = 0; i < 3; i++) enLn(agP(...curb[i], U), agP(...curb[i + 1], U), '#d8d4ca', 0.7);
+    F([agP(t + 0.02, cv - 0.06, U), agP(1 - t - 0.02, cv - 0.06, U), agP(1 - t - 0.02, cv - 0.03, U), agP(t + 0.02, cv - 0.03, U)], '#f2c230');   // fascia tattile
+    for (let k = 0; k < 9; k++) enLn(agP(t + 0.04 + k * 0.05, cv - 0.055, U), agP(t + 0.04 + k * 0.05, cv - 0.035, U), '#d9a81e', 0.5);
+    // linea bianca tratteggiata dove il golfo si apre sulla strada
+    for (let k = 0; k < 7; k++) { const u0 = xe + 0.02 + k * 0.125; enLn(agP(u0, 0.985, 0), agP(Math.min(u0 + 0.06, 1 - xe), 0.985, 0), '#ffffff', 0.7); }
+    // scritta BUS sull'asfalto, girata in modo che si legga da chi guarda
+    const ua = agP(1, 0.8, 0)[0] - agP(0, 0.8, 0)[0], vy = agP(0.5, 1, 0)[1] - agP(0.5, 0, 0)[1];
+    const h = 0.12, w = 0.07, g = 0.025, th = 0.022, L = 3 * w + 2 * g, u0 = 0.5 - L / 2, v0 = 0.74;
+    const fx = q => ua >= 0 ? u0 + q : u0 + L - q, fy = q => vy >= 0 ? v0 + q : v0 + h - q;   // in alto sullo schermo la cima delle lettere
+    const R = (x0, y0, x1, y1) => F([agP(fx(x0), fy(y0), 0), agP(fx(x1), fy(y0), 0), agP(fx(x1), fy(y1), 0), agP(fx(x0), fy(y1), 0)], '#f2c230');
+    R(0, 0, th, h); R(0, 0, w * 0.85, th); R(0, h / 2 - th / 2, w * 0.85, h / 2 + th / 2); R(0, h - th, w * 0.85, h); R(w * 0.85 - th, 0, w * 0.85, h);
+    let o = w + g; R(o, 0, o + th, h); R(o + w - th, 0, o + w, h); R(o, h - th, o + w, h);
+    o += w + g; R(o, 0, o + w, th); R(o, 0, o + th, h / 2); R(o, h / 2 - th / 2, o + w, h / 2 + th / 2); R(o + w - th, h / 2, o + w, h); R(o, h - th, o + w, h);
   }
-  const RB = [0.08, 0.1, 0.78, 0.44];
+  const RB = [0.13, 0.09, 0.86, 0.56];
+  const me = game.map[y] && game.map[y][x] && game.map[y][x].building, st = me && me.kind === 'busStop' ? busBayState(me) : null;
   drawParts2(c, x, y, base, r, [
-    // pensilina: pali, vetro dietro, pannello col manifesto, tetto
+    // pensilina: pali, vetro dietro, pannello col manifesto, tetto blu
     { group: [
-      ...[[0.12, 0.14], [0.72, 0.14], [0.12, 0.4], [0.72, 0.4]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 11, col: TR_STEEL })),
-      { box: [0.15, 0.15, 0.72, 0.17], h: 9.5, z: 0.8, col: TR_GLASS, after() {
+      ...[[0.17, 0.13], [0.8, 0.13], [0.17, 0.5], [0.8, 0.5]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 11, z: U, col: TR_STEEL })),
+      { box: [0.2, 0.14, 0.8, 0.16], h: 9.5, z: U + 0.8, col: TR_GLASS, after() {
         if (!DETAIL) return;
-        enLn(agP(0.15, 0.17, 0.8), agP(0.72, 0.17, 0.8), '#8a9098', 0.5); enLn(agP(0.15, 0.17, 10.3), agP(0.72, 0.17, 10.3), '#8a9098', 0.5);
-        aline(R_C, agP(0.25, 0.17, 3), agP(0.4, 0.17, 8), '#ffffff', 0.6, 0.6); aline(R_C, agP(0.5, 0.17, 2.5), agP(0.6, 0.17, 6), '#ffffff', 0.5, 0.5);
+        enLn(agP(0.2, 0.16, U + 0.8), agP(0.8, 0.16, U + 0.8), '#8a9098', 0.5); enLn(agP(0.2, 0.16, U + 10.3), agP(0.8, 0.16, U + 10.3), '#8a9098', 0.5);
+        aline(R_C, agP(0.3, 0.16, U + 3), agP(0.45, 0.16, U + 8), '#ffffff', 0.6, 0.6); aline(R_C, agP(0.55, 0.16, U + 2.5), agP(0.65, 0.16, U + 6), '#ffffff', 0.5, 0.5);
       } },
-      { box: [0.12, 0.17, 0.15, 0.4], h: 9.5, z: 0.8, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
-        { face: '+u', a: 0.19, b: 0.38, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y) }, { face: '-u', a: 0.19, b: 0.38, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y + 1) }] },
-      { box: RB, h: 1.3, z: 11, col: { l: '#2f55b0', r: '#24448e', t: '#dfe4ea', plain: true }, after() {
+      { box: [0.17, 0.16, 0.2, 0.5], h: 9.5, z: U + 0.8, col: { l: '#e8ecef', r: '#c9cdd2', t: '#f4f6f8', plain: true }, doors: [
+        { face: '+u', a: 0.2, b: 0.46, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y) }, { face: '-u', a: 0.2, b: 0.46, z0: 0.8, z1: 9, color: '#fff', paint: trPoster(x + y + 1) }] },
+      { box: RB, h: 1.3, z: U + 11, col: { l: '#2f55b0', r: '#24448e', t: '#dfe4ea', plain: true }, after() {
         if (!DETAIL) return;
-        const c = R_C, A = agP(0.12, 0.13, 12.3), B = agP(0.75, 0.13, 12.3), C = agP(0.75, 0.41, 12.3), D = agP(0.12, 0.41, 12.3);
-        sbFill(c, [A, B, C, D], '#c8cfd8'); enLn(A, C, '#b4bac2', 0.4); enLn(B, D, '#b4bac2', 0.4);   // lastra trasparente del tetto
-        if (sbSeen('+v')) { trRect('+v', RB, 0.38, 0.5, 11.2, 12.1, '#ffffff'); trRect('+v', RB, 0.4, 0.48, 11.45, 11.9, '#2f55b0'); }
+        const c = R_C, A = agP(0.17, 0.12, U + 12.3), B = agP(0.82, 0.12, U + 12.3), C = agP(0.82, 0.53, U + 12.3), D = agP(0.17, 0.53, U + 12.3);
+        sbFill(c, [A, B, C, D], '#c8cfd8'); enLn(A, C, '#b4bac2', 0.4); enLn(B, D, '#b4bac2', 0.4);
+        if (sbSeen('+v')) { trRect('+v', RB, 0.42, 0.56, U + 11.2, U + 12.1, '#ffffff'); trRect('+v', RB, 0.44, 0.54, U + 11.45, U + 11.9, '#2f55b0'); }
+      } },
+      // tabellone dei minuti appeso sotto il tetto, verso il golfo
+      { box: [0.6, 0.5, 0.78, 0.53], h: 2.2, z: U + 8.4, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
+        if (!DETAIL || !sbSeen('+v')) return; const B = [0.6, 0.5, 0.78, 0.53];
+        trText('+v', B, 0.62, 0.7, U + 9.9, 0.7, 3, '#ffb020'); trText('+v', B, 0.72, 0.76, U + 9.9, 0.7, 1, '#7aff8a');
       } },
     ] },
-    bench(0.43, 0.25, true),
-    // schermo dei minuti appeso al palo davanti
-    { box: [0.66, 0.38, 0.72, 0.42], h: 2.5, z: 8, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
-      if (!DETAIL || !sbSeen('+v')) return; const B = [0.66, 0.38, 0.72, 0.42]; trText('+v', B, 0.665, 0.715, 9.2, 0.8, 3, '#ffb020');
-    } },
-    // palina: palo, tabella degli orari gialla, disco blu col bus girato verso lo schermo
-    { box: [0.85, 0.7, 0.88, 0.73], h: 16, draw() {
-      const c = R_C, a = agP(0.865, 0.715, 0), b = agP(0.865, 0.715, 14);
+    bench(0.48, 0.25, true),
+    // palina: palo, tabella degli orari gialla, disco blu col bus
+    { box: [0.88, 0.56, 0.91, 0.59], h: 16, z: U, draw() {
+      const c = R_C, a = agP(0.895, 0.575, U), b = agP(0.895, 0.575, U + 14);
       enLn(a, b, '#6a7078', 0.9); enLn([a[0] + 0.3, a[1]], [b[0] + 0.3, b[1]], '#9aa0a8', 0.3);
       c.fillStyle = '#ffd34d'; c.fillRect(b[0] - 1.5, b[1] + 3, 3, 4); c.fillStyle = '#2a2d33'; for (let k = 0; k < 3; k++) c.fillRect(b[0] - 1.1, b[1] + 3.7 + k * 1.1, 2.2, 0.4);
       c.fillStyle = '#ffffff'; c.beginPath(); c.arc(b[0], b[1] - 1, 2.6, 0, Math.PI * 2); c.fill();
@@ -73,7 +121,12 @@ function drawBusStop1(c, x, y, base, r) {
       c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.3, b[1] - 2.2, 2.6, 1.8); c.fillStyle = '#2f55b0'; c.fillRect(b[0] - 1, b[1] - 1.9, 2, 0.6);
       c.fillStyle = '#ffffff'; c.fillRect(b[0] - 1.1, b[1] - 0.4, 0.6, 0.5); c.fillRect(b[0] + 0.5, b[1] - 0.4, 0.6, 0.5);
     } },
-    parkBin(0.86, 0.24),
+    parkBin(0.07, 0.3),
+    // il bus fermo nel golfo (il veicolo vero intanto non si disegna)
+    ...(st ? [{ box: [0.1, 0.74, 0.9, 0.99], h: 13, draw() {
+      const [mx, my] = busBayPoint(me, st.k), D = DIRS[vehicleDir(st.v)];
+      drawVehicle(R_C, { kind: 'bus', calm: true, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + D.dx, my + D.dy]], seg: 0 });
+    } }] : []),
   ]);
 }
 
