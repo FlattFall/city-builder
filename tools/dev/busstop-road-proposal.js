@@ -39,6 +39,9 @@ const [OUT = '/home/claude/shots/fermata-strada.png', ZI = '4'] = process.argv.s
       cam.y = view.h / 2 - ((cx + cy) * TH / 2 - H * STEP - 6) * z;
       game.hover = null; game.tool = 'hand'; game.selected = null;
       // ---- disegno della proposta sopra ogni fotogramma, con la stessa camera ----
+      // nella B il marciapiede della proposta passerebbe sopra i lampioni del gioco: li spengo
+      if (!window.__lamps) window.__lamps = drawStreetLamps;
+      drawStreetLamps = variant === 'B' ? () => {} : window.__lamps;
       if (!window.__wrapped) { const orig = drawFrame; drawFrame = function () { orig.apply(this, arguments); if (window.__ov) window.__ov(); }; window.__wrapped = true; }
       window.__ov = () => {
       const z = zoomLevel();
@@ -110,16 +113,25 @@ const [OUT = '/home/claude/shots/fermata-strada.png', ZI = '4'] = process.argv.s
         // B: golfo — il marciapiede rientra nel tile dietro: il bus si ferma fuori dalla corsia;
         // dietro il golfo una banchina rialzata con la pensilina grande
         const B0 = 0.9, B1 = 3.1, IN = 0.24, PL = 2.4;
-        fill([P(0.5, -SW, 0.01), P(B0, IN, 0.01), P(B1, IN, 0.01), P(3.5, -SW, 0.01)], '#5f6268');     // asfalto del golfo
-        fill([P(0.5, -SW, 0), P(B0, IN, 0), P(B0, IN, SWU), P(0.5, -SW, SWU)], '#9a9488');            // cordolo che rientra
+        // marciapiede lastricato tutto intorno al golfo (si unisce a quello della strada e arriva dietro la banchina)
+        const A0 = 0.2, A1 = 3.8, SB = 1.0;
+        quad(A0, -SW, A1, SB, SWU, pave);
+        for (let k = 1; k < 13; k++) ln(P(A0 + k * 0.277, 0, SWU), P(A0 + k * 0.277, SB, SWU), '#b9b5aa', 0.4);
+        for (const v of [0.33, 0.66]) ln(P(A0, v, SWU), P(A1, v, SWU), '#b9b5aa', 0.4);
+        fill([P(A1, -SW, 0), P(A1, SB, 0), P(A1, SB, SWU), P(A1, -SW, SWU)], paveSide.s);
+        // asfalto del golfo e cordoli che rientrano (fianco del marciapiede verso il bus)
+        fill([P(0.5, -SW, 0.01), P(B0, IN, 0.01), P(B1, IN, 0.01), P(3.5, -SW, 0.01)], '#5f6268');
+        fill([P(0.5, -SW, 0), P(B0, IN, 0), P(B0, IN, SWU), P(0.5, -SW, SWU)], '#a9a397');
+        fill([P(B1, IN, 0), P(3.5, -SW, 0), P(3.5, -SW, SWU), P(B1, IN, SWU)], '#968f83');
+        ln(P(0.5, -SW, SWU), P(B0, IN, SWU), '#f4f2ec', 0.7); ln(P(B1, IN, SWU), P(3.5, -SW, SWU), '#f4f2ec', 0.7);
         const dash = (a0, s0, a1, s1) => { for (let k = 0; k < 10; k += 2) ln(P(a0 + (a1 - a0) * k / 10, s0 + (s1 - s0) * k / 10, 0.05), P(a0 + (a1 - a0) * (k + 1) / 10, s0 + (s1 - s0) * (k + 1) / 10, 0.05), '#ffffff', 0.7); };
         dash(0.5, -SW, B0, -SW); dash(B0, -SW, B1, -SW); dash(B1, -SW, 3.5, -SW);
         letters(2.62, -0.1, 0.18, '#f2c230');
         // banchina rialzata dietro il golfo
-        quad(B0, IN, B1, 0.95, PL, pave);
-        for (let k = 1; k < 8; k++) ln(P(B0 + k * 0.275, IN, PL), P(B0 + k * 0.275, 0.95, PL), '#b9b5aa', 0.4);
+        quad(B0, IN, B1, 0.95, PL, '#d6d1c5');
+        for (let k = 1; k < 8; k++) ln(P(B0 + k * 0.275, IN, PL), P(B0 + k * 0.275, 0.95, PL), '#bfbaae', 0.4);
         fill([P(B0, IN, 0), P(B1, IN, 0), P(B1, IN, PL), P(B0, IN, PL)], '#9a9488');     // cordolo verso il bus
-        fill([P(B1, IN, 0), P(B1, 0.95, 0), P(B1, 0.95, PL), P(B1, IN, PL)], '#8a8478');
+        fill([P(B1, IN, SWU), P(B1, 0.95, SWU), P(B1, 0.95, PL), P(B1, IN, PL)], '#8a8478');
         ln(P(B0, IN, PL), P(B1, IN, PL), '#f4f2ec', 0.9);
         quad(B0, IN + 0.05, B1, IN + 0.1, PL + 0.02, '#f2c230');                     // fascia tattile
         const Z = PL;
