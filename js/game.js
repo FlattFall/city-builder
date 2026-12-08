@@ -839,11 +839,13 @@ function undoTerrain() {
     Object.assign(t, o);
   }
   game.money += st.cost;
+  game.terrVer = (game.terrVer || 0) + 1;
   recount();
   return true;
 }
 function setElevation(x, y, e) {
   const t = game.map[y][x];
+  game.terrVer = (game.terrVer || 0) + 1;   // per la profondità dell'acqua (waterDepth in render.js)
   e = Math.max(0, Math.min(MAX_ELEV, e));
   if (e === 0) {
     if (t.field) { t.field = false; t.farm = null; game.fields--; }

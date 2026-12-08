@@ -109,31 +109,122 @@ function drawTree(c, sx, sy, x, y) {
   }
 }
 
-// Piccoli dettagli sul terreno (solo da vicino): ciuffi d'erba e fiori, increspature della sabbia,
-// crepe e sassi sulla roccia, brillii sulla neve, onde sull'acqua
+// Piccoli dettagli sul terreno (solo da vicino). 08/12 più curati (richiesta dell'utente: "il suolo, sabbia,
+// terra, pietra e acqua"): erba con più fili e qualche macchia; sabbia con la grana, le increspature curve del
+// vento, conchiglie e sassolini, la riva bagnata più scura verso l'acqua e qualche ciuffo d'erba verso il prato;
+// roccia con lastre più chiare, crepe che si dividono, sassi con la luce sopra e l'ombra sotto e qualche lichene
 function terrainDetail(c, x, y, t, P, col) {
   const H = k => hash(x, y, k);
   const dot = (u, v, color, w, h) => { const p = P(u, v); c.fillStyle = color; c.fillRect(p[0], p[1], w || 0.5, h || 0.5); };
+  const fill = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fill(); };
+  const nType = d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy; return inMap(nx, ny) ? game.map[ny][nx].type : -1; };
   if (t.type === T.GRASS || t.type === T.FOREST) {
-    for (let i = 0; i < 4; i++) {
-      const u = 0.1 + H(20 + i) * 0.8, v = 0.1 + H(40 + i) * 0.8, p = P(u, v);
-      c.fillStyle = i % 2 ? shadeC(col[0], 0.18) : col[1];
+    if (H(58) > 0.6) {                                                        // macchia d'erba più scura o più chiara
+      const u = 0.25 + H(59) * 0.5, v = 0.25 + H(60) * 0.5, r = 0.1 + H(57) * 0.08, pts = [];
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; pts.push(P(u + Math.cos(a) * r * (0.8 + H(160 + k) * 0.4), v + Math.sin(a) * r * (0.8 + H(170 + k) * 0.4))); }
+      fill(pts, H(56) > 0.5 ? shadeC(col[0], -0.05) : shadeC(col[0], 0.05));
+    }
+    for (let i = 0; i < 7; i++) {                                             // fili d'erba
+      const u = 0.08 + H(20 + i) * 0.84, v = 0.08 + H(40 + i) * 0.84, p = P(u, v);
+      c.fillStyle = i % 3 === 0 ? shadeC(col[0], 0.18) : i % 3 === 1 ? col[1] : shadeC(col[0], -0.12);
       c.fillRect(p[0], p[1] - 1, 0.5, 1); c.fillRect(p[0] + 0.5, p[1] - 0.5, 0.5, 0.5);
     }
     if (H(61) > 0.78) dot(0.2 + H(62) * 0.6, 0.2 + H(63) * 0.6, ['#ffffff', '#f2e66a', '#e87aa8', '#a98ae8'][Math.floor(H(64) * 4)], 1, 1);
   } else if (t.type === T.SAND) {
-    for (let i = 0; i < 2; i++) {
-      const u = 0.15 + H(30 + i) * 0.6, v = 0.2 + H(50 + i) * 0.6;
-      aline(c, P(u, v), P(u + 0.22, v), shadeC(col[0], 0.15), 0.8);
+    for (let d = 0; d < 4; d++) {                                             // riva bagnata verso l'acqua
+      if (nType(d) !== T.WATER) continue;
+      const [A, B] = EDGE_UV[d], inw = INWARD[d];
+      fill([P(...A), P(...B), P(...uvAt(B, inw, 0.22)), P(...uvAt(A, inw, 0.22))], shadeC(col[0], -0.1));
+      fill([P(...A), P(...B), P(...uvAt(B, inw, 0.1)), P(...uvAt(A, inw, 0.1))], shadeC(col[0], -0.2));
+      aline(c, P(...uvAt(A, inw, 0.22)), P(...uvAt(B, inw, 0.22)), '#ffffff', 0.25, 0.6);
     }
-    if (H(66) > 0.7) dot(0.3 + H(67) * 0.4, 0.3 + H(68) * 0.4, '#f6f1e0', 1, 0.5);   // conchiglia
+    for (let i = 0; i < 12; i++)                                              // grana
+      dot(0.05 + H(200 + i) * 0.9, 0.05 + H(220 + i) * 0.9, i % 2 ? shadeC(col[0], -0.13) : shadeC(col[0], 0.12));
+    for (let i = 0; i < 2; i++) {                                             // increspature del vento, curve
+      const u = 0.12 + H(30 + i) * 0.5, v = 0.2 + H(50 + i) * 0.6, w = 0.22 + H(35 + i) * 0.12;
+      c.strokeStyle = shadeC(col[0], -0.16); c.globalAlpha = 0.7; c.lineWidth = 0.6; c.beginPath();
+      for (let k = 0; k <= 6; k++) { const f = k / 6, p = P(u + w * f, v - Math.sin(f * Math.PI) * 0.05); k ? c.lineTo(...p) : c.moveTo(...p); }
+      c.stroke();
+      c.strokeStyle = shadeC(col[0], 0.14); c.beginPath();
+      for (let k = 0; k <= 6; k++) { const f = k / 6, p = P(u + w * f, v + 0.03 - Math.sin(f * Math.PI) * 0.05); k ? c.lineTo(...p) : c.moveTo(...p); }
+      c.stroke(); c.globalAlpha = 1;
+    }
+    if (H(66) > 0.65) { const p = P(0.3 + H(67) * 0.4, 0.3 + H(68) * 0.4);    // conchiglia
+      c.fillStyle = '#f8f2e2'; c.beginPath(); c.ellipse(p[0], p[1], 1, 0.6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0b8a0'; c.fillRect(p[0] - 0.2, p[1] - 0.5, 0.4, 0.8); }
+    if (H(69) > 0.7) { const p = P(0.2 + H(70) * 0.6, 0.2 + H(71) * 0.6);     // sassolino
+      c.fillStyle = '#8f877a'; c.beginPath(); c.ellipse(p[0], p[1], 0.9, 0.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c4bcae'; c.fillRect(p[0] - 0.4, p[1] - 0.4, 0.5, 0.3); }
+    for (let d = 0; d < 4; d++) {                                             // ciuffi d'erba verso il prato
+      if (nType(d) !== T.GRASS && nType(d) !== T.FOREST) continue;
+      const [A, B] = EDGE_UV[d];
+      for (let k = 0; k < 2; k++) {
+        if (H(240 + d * 3 + k) < 0.35) continue;
+        const f = 0.15 + H(250 + d * 3 + k) * 0.7, p = P(...uvAt([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], INWARD[d], 0.06 + H(260 + k) * 0.08));
+        c.strokeStyle = '#7f9a3e'; c.lineWidth = 0.5; c.beginPath();
+        for (const dx of [-0.9, 0, 0.9]) { c.moveTo(p[0], p[1]); c.lineTo(p[0] + dx, p[1] - 2); }
+        c.stroke();
+      }
+    }
   } else if (t.type === T.ROCK) {
-    const u = 0.2 + H(31) * 0.5, v = 0.2 + H(32) * 0.5;
-    aline(c, P(u, v), P(u + 0.15, v + 0.1), col[2], 0.7); aline(c, P(u + 0.15, v + 0.1), P(u + 0.2, v + 0.25), col[2], 0.7);
-    for (let i = 0; i < 3; i++) dot(0.1 + H(70 + i) * 0.8, 0.1 + H(75 + i) * 0.8, i ? shadeC(col[0], 0.2) : col[1], 1, 0.5);
+    if (H(29) > 0.45) {                                                       // lastra più chiara (non su tutti i tile)
+      const u0 = 0.25 + H(31) * 0.4, v0 = 0.25 + H(32) * 0.4, r = 0.14 + H(33) * 0.1, slab = [];
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + H(34); slab.push([u0 + Math.cos(a) * r * (0.7 + H(180 + k) * 0.5), v0 + Math.sin(a) * r * (0.7 + H(190 + k) * 0.5)]); }
+      fill(slab.map(q => P(...q)), shadeC(col[0], 0.06));
+      for (let k = 1; k < 4; k++) aline(c, P(...slab[k]), P(...slab[k + 1]), '#2e2a26', 0.2, 0.6);   // spigolo in ombra
+      aline(c, P(...slab[4]), P(...slab[5]), '#ffffff', 0.2, 0.6);
+    }
+    if (H(28) > 0.5) {                                                        // crepa che si divide
+      let cu = 0.1 + H(35) * 0.3, cv = 0.55 + H(36) * 0.3;
+      for (let k = 0; k < 3; k++) {
+        const nu = cu + 0.08 + H(37 + k) * 0.08, nv = cv + (H(40 + k) - 0.6) * 0.14;
+        aline(c, P(cu, cv), P(nu, nv), col[2], 0.55, 0.5);
+        if (k === 1) aline(c, P(nu, nv), P(nu + 0.03, nv + 0.1), col[2], 0.45, 0.5);
+        cu = nu; cv = nv;
+      }
+    }
+    for (let i = 0; i < 4; i++) {                                             // sassi: ombra, sasso, luce
+      if (H(65 + i) < 0.45) continue;
+      const p = P(0.1 + H(70 + i) * 0.8, 0.1 + H(75 + i) * 0.8), w = 0.7 + H(80 + i) * 0.8;
+      c.fillStyle = shadeC(col[0], -0.3); c.beginPath(); c.ellipse(p[0] + 0.3, p[1] + 0.3, w, w * 0.55, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = shadeC(col[0], i % 2 ? 0.04 : -0.08); c.beginPath(); c.ellipse(p[0], p[1], w, w * 0.55, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = shadeC(col[0], 0.25); c.fillRect(p[0] - w * 0.5, p[1] - w * 0.4, w * 0.6, 0.35);
+    }
+    if (H(85) > 0.65) for (let i = 0; i < 4; i++)                             // lichene
+      dot(0.2 + H(86) * 0.5 + (H(90 + i) - 0.5) * 0.12, 0.2 + H(87) * 0.5 + (H(95 + i) - 0.5) * 0.12, i % 2 ? '#a9ae5c' : '#8c9648', 1, 0.6);
   } else if (t.type === T.SNOW) {
     for (let i = 0; i < 3; i++) dot(0.1 + H(80 + i) * 0.8, 0.1 + H(85 + i) * 0.8, i ? '#ffffff' : '#c8d8ea');
   }
+}
+
+// Profondità dell'acqua (08/12): 1 = accanto alla terra ... 5 = mare aperto. Calcolata una volta per tutta la
+// mappa e rifatta quando cambia il terreno (game.terrVer, alzato da setElevation e undoTerrain)
+let WDEPTH = null;
+function waterDepth(x, y) {
+  const N = game.size, ver = game.terrVer || 0;
+  if (!WDEPTH || WDEPTH.map !== game.map || WDEPTH.ver !== ver) {
+    const d = new Uint8Array(N * N).fill(5), q = [];
+    for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+      if (game.map[yy][xx].type !== T.WATER) { d[yy * N + xx] = 0; continue; }
+    }
+    for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+      const i = yy * N + xx; if (d[i] === 0) continue;
+      for (let k = 0; k < 4; k++) { const nx = xx + DIRS[k].dx, ny = yy + DIRS[k].dy; if (nx >= 0 && ny >= 0 && nx < N && ny < N && d[ny * N + nx] === 0) { d[i] = 1; q.push(i); break; } }
+    }
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], xx = i % N, yy = (i - xx) / N, nd = d[i] + 1;
+      if (nd >= 5) continue;
+      for (let k = 0; k < 4; k++) { const nx = xx + DIRS[k].dx, ny = yy + DIRS[k].dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (d[j] > nd) { d[j] = nd; q.push(j); } }
+    }
+    WDEPTH = { map: game.map, ver, d };
+  }
+  return WDEPTH.d[y * N + x];
+}
+// colore dell'acqua secondo la profondità: verde acqua chiaro sulla riva, blu scuro al largo
+const WATER_TONES = [null, ['#62c2d2', 0.6], ['#52a8d0', 0.42], ['#4290c6', 0.22], [null, 0], ['#1d5290', 0.4]];
+function waterTone(x, y, base) {
+  const t = WATER_TONES[waterDepth(x, y)];
+  return t && t[0] ? mixHex(base, t[0], t[1]) : base;
 }
 
 // Acqua animata: le increspature scorrono piano e brillano a turno, la schiuma sulle rive pulsa
@@ -1082,14 +1173,40 @@ function drawWall(c, x, y, h, d, color, lip) {
   const [ua, va] = CORNERS[ka], [ub, vb] = CORNERS[kb];
   poly(c, [iso(x, y, ua, va, h[ka]), iso(x, y, ub, vb, h[kb]), iso(x, y, ub, vb, bb), iso(x, y, ua, va, ba)], color);
   if (!DETAIL) return;
-  if (FINE) for (let k = 1; h[ka] - k > ba + 0.1 && h[kb] - k > bb + 0.1; k++)               // strati
+  // 08/12 pareti più curate secondo il terreno: terra (sotto l'erba) con lo strato scuro sotto il prato, le
+  // radici e i sassi con la luce; roccia a blocchi con le fratture; sabbia a strati chiari ondulati
+  const tt = inMap(x, y) ? game.map[y][x].type : T.GRASS;
+  const W = (f, z) => iso(x, y, ua + (ub - ua) * f, va + (vb - va) * f, (h[ka] + (h[kb] - h[ka]) * f) - z);   // f lungo la parete, z livelli sotto il bordo
+  const depth = Math.min(h[ka] - ba, h[kb] - bb);
+  const earth = tt === T.GRASS || tt === T.FOREST;
+  if (earth && depth > 0.2) {                                                      // humus scuro sotto il prato
+    const z = Math.min(0.28, depth * 0.5);
+    c.fillStyle = shadeC(color, -0.22); c.beginPath(); c.moveTo(...W(0, 0)); c.lineTo(...W(1, 0)); c.lineTo(...W(1, z)); c.lineTo(...W(0, z)); c.closePath(); c.fill();
+    if (FINE) for (let k = 0; k < 3; k++) {                                       // radici
+      const f = 0.15 + hash(x * 5 + d, y, 140 + k) * 0.7, p = W(f, 0.1), q = W(f + 0.04, 0.1 + 0.25 * hash(x, y * 5 + d, 145 + k));
+      aline(c, p, q, '#3d2a18', 0.7, 0.5);
+    }
+  }
+  if (tt === T.ROCK && depth > 0.3) {                                              // roccia: fratture e blocchi
+    for (let k = 0; k < 3; k++) {
+      const f = 0.15 + hash(x * 3 + d, y, 150 + k) * 0.7, z1 = depth * (0.4 + hash(x, y + d, 155 + k) * 0.6);
+      aline(c, W(f, 0), W(f + (hash(x, y, 160 + k) - 0.5) * 0.1, z1), '#000000', 0.25, 0.7);
+      aline(c, W(f + 0.02, 0.05), W(f + 0.02, z1 * 0.8), '#ffffff', 0.12, 0.6);
+    }
+  }
+  if (FINE && earth) for (let k = 1; h[ka] - k > ba + 0.1 && h[kb] - k > bb + 0.1; k++)     // strati
     aline(c, iso(x, y, ua, va, h[ka] - k), iso(x, y, ub, vb, h[kb] - k), '#000000', 0.16);
-  if (FINE) for (let k = 0; k < 3; k++) {                                          // sassi nella parete
-    const f = hash(x * 7 + d, y, 110 + k), z = hash(x, y * 3 + d, 120 + k);
-    const za = ba + (h[ka] - ba) * z, zb = bb + (h[kb] - bb) * z;
-    if (h[ka] - ba < 0.6) break;
-    const p = iso(x, y, ua + (ub - ua) * f, va + (vb - va) * f, za + (zb - za) * f);
-    c.fillStyle = shadeC(color, k % 2 ? 0.2 : -0.25); c.fillRect(p[0], p[1], 1, 0.5);
+  if (FINE && tt === T.SAND) for (let k = 1; k <= Math.floor(depth * 3); k++) {              // strati di sabbia ondulati
+    c.strokeStyle = k % 2 ? shadeC(color, 0.14) : shadeC(color, -0.1); c.lineWidth = 0.6; c.beginPath();
+    for (let j = 0; j <= 6; j++) { const f = j / 6, p = W(f, k / 3 + Math.sin(f * 6 + k + x) * 0.04); j ? c.lineTo(...p) : c.moveTo(...p); }
+    c.stroke();
+  }
+  if (FINE && earth && depth >= 0.6) for (let k = 0; k < 3; k++) {                        // qualche sasso nella terra
+    if (hash(x, y * 7 + d, 128 + k) < 0.4) continue;
+    const f = 0.08 + hash(x * 7 + d, y, 110 + k) * 0.84, z = 0.35 + hash(x, y * 3 + d, 120 + k) * (depth - 0.5);
+    const p = W(f, z), r = 0.45 + hash(x, y, 125 + k) * 0.45;
+    c.fillStyle = shadeC(color, -0.28); c.beginPath(); c.ellipse(p[0], p[1], r * 1.3, r, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = shadeC(color, 0.22); c.fillRect(p[0] - r * 0.7, p[1] - r * 0.8, r, 0.35);
   }
   if (lip) { aline(c, iso(x, y, ua, va, h[ka]), iso(x, y, ub, vb, h[kb]), lip, 1, 1.4); }   // bordo d'erba
   aline(c, iso(x, y, ua, va, ba), iso(x, y, ub, vb, bb), '#000000', 0.3);         // ombra alla base
@@ -1225,7 +1342,9 @@ function drawTile(c, x, y, detail, onlyTop) {
   else if (t.field) top = SOIL;
   else if (t.building && GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind]) top = GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind];
   else if (detail && t.type !== T.WATER) top = varyTone(top, hash(x, y, 7));   // un po' di variazione: il prato non sembra una scacchiera
-  else if (t.type === T.WATER && detail) {              // l'acqua cambia tono piano piano, a onde
+  if (t.type === T.WATER) top = waterTone(x, y, top);   // più chiara vicino alla riva, più scura al largo
+  if (t.type !== T.WATER || t.path || t.field || t.building) {}
+  else if (detail) {              // l'acqua cambia tono piano piano, a onde
     waterSeen = true;
     const w = Math.sin(animT * 0.8 + x * 0.55 + y * 0.85) + Math.sin(animT * 0.5 - x * 0.3 + y * 0.2) * 0.5;
     top = shadeC(top, Math.round(w * 2) * 0.012);
@@ -1237,6 +1356,18 @@ function drawTile(c, x, y, detail, onlyTop) {
     if (a) top = mixHex(top, '#7a582c', a);
   }
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], top);
+  if (detail && t.type === T.WATER && !t.path) {   // passaggio morbido verso l'acqua accanto più chiara o più scura (prima si vedevano i quadrati)
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (!inMap(nx, ny) || game.map[ny][nx].type !== T.WATER) continue;
+      if (waterDepth(nx, ny) === waterDepth(x, y)) continue;
+      const other = waterTone(nx, ny, col[0]), [A, B] = EDGE_UV[d], inw = INWARD[d];
+      for (const [w0, w1, f] of [[0, 0.12, 0.45], [0.12, 0.26, 0.25], [0.26, 0.4, 0.1]]) {
+        const pts = [P(...uvAt(A, inw, w0)), P(...uvAt(B, inw, w0)), P(...uvAt(B, inw, w1)), P(...uvAt(A, inw, w1))];
+        c.fillStyle = mixHex(top, other, f); c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fill();
+      }
+    }
+  }
   if (detail && t.type === T.WATER) {
     waterDetail(c, x, y, P);
     drawStain(c, x, y, P);
