@@ -719,33 +719,35 @@ function rowboat(c, ax, ay, base, r, cu, cv, ru, rv) {
 function drawGarden(c, x, y, base, r, variant = 0) { withRotSize(1, () => drawGarden1(c, x, y, base, r, variant % PARK_VARIANTS)); }
 function drawGarden1(c, x, y, base, r, V) {
   const sd = x * 7 + y * 13;
+  agSet(c, x, y, base, r);
   groundPoly(c, x, y, base, r, [[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97]], PARK_GRASS);
+  parkLawn(c, x, y, base, r, 1, 1, 0.03);
   let parts;
   if (V === 0) {        // albero in mezzo, quattro aiuole, panchina
     groundPath(c, x, y, base, r, [[0.5, 1.0], [0.5, 0.5]], 0.16, PARK_PATH);
     groundPoly(c, x, y, base, r, ellipsePts(0.5, 0.45, 0.2, 0.2, 18), PARK_PATH);
     flowerBed(c, x, y, base, r, 0.2, 0.2, 0.12, sd); flowerBed(c, x, y, base, r, 0.8, 0.2, 0.12, sd + 1);
     flowerBed(c, x, y, base, r, 0.18, 0.82, 0.1, sd + 2); flowerBed(c, x, y, base, r, 0.82, 0.82, 0.1, sd + 3);
-    parts = [partTree(c, x, y, base, 0.5, 0.45, sd), bench(0.8, 0.5, false)];
+    parts = [partTree(c, x, y, base, 0.5, 0.45, sd), bench(0.8, 0.5, false), parkLamp(0.62, 0.86), parkBin(0.84, 0.66)];
   } else if (V === 1) { // fontanella in mezzo, siepi, due panchine
     groundPoly(c, x, y, base, r, [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]], PARK_PATH);
     groundPath(c, x, y, base, r, [[0.5, 1.0], [0.5, 0.8]], 0.2, PARK_PATH);
     flowerBed(c, x, y, base, r, 0.12, 0.12, 0.09, sd); flowerBed(c, x, y, base, r, 0.88, 0.12, 0.09, sd + 1);
     parts = [fountainPart(c, x, y, base, 0.5, 0.5, 0.16, 1), bench(0.5, 0.25, true), bench(0.25, 0.5, false),
-      hedge(0.05, 0.84, 0.36, 0.95), hedge(0.64, 0.84, 0.95, 0.95)];
+      hedge(0.05, 0.84, 0.36, 0.95), hedge(0.64, 0.84, 0.95, 0.95), parkLamp(0.84, 0.3)];
   } else if (V === 2) { // due alberi dietro, grande aiuola tonda, panchina davanti
     groundPath(c, x, y, base, r, [[0.15, 1.0], [0.3, 0.85], [0.7, 0.85]], 0.14, PARK_PATH);
     flowerBed(c, x, y, base, r, 0.5, 0.55, 0.16, sd);
-    parts = [partTree(c, x, y, base, 0.22, 0.22, sd), partTree(c, x, y, base, 0.78, 0.24, sd + 5), bench(0.62, 0.85, true)];
+    parts = [partTree(c, x, y, base, 0.22, 0.22, sd), partTree(c, x, y, base, 0.78, 0.24, sd + 5), bench(0.62, 0.85, true), parkLamp(0.86, 0.72)];
   } else if (V === 3) { // roseto: file di fiori, un albero e la panchina
     flowerStrip(c, x, y, base, r, 0.08, 0.12, 0.55, 0.24, sd);
     flowerStrip(c, x, y, base, r, 0.08, 0.38, 0.55, 0.5, sd + 1);
     flowerStrip(c, x, y, base, r, 0.08, 0.64, 0.55, 0.76, sd + 2);
     groundPath(c, x, y, base, r, [[0.68, 1.0], [0.68, 0.05]], 0.12, PARK_PATH);
-    parts = [partTree(c, x, y, base, 0.8, 0.25, sd + 3), bench(0.84, 0.72, false)];
+    parts = [partTree(c, x, y, base, 0.8, 0.25, sd + 3), bench(0.84, 0.72, false), parkLamp(0.56, 0.9)];
   } else {              // giochi: sabbiera, altalena, albero, panchina
     groundPoly(c, x, y, base, r, [[0.08, 0.55], [0.62, 0.55], [0.62, 0.92], [0.08, 0.92]], '#c9a96a');
-    parts = [sandbox(0.1, 0.1, 0.42, 0.42), swingSet(c, x, y, base, 0.15, 0.55, 0.72), partTree(c, x, y, base, 0.76, 0.28, sd), bench(0.82, 0.78, false)];
+    parts = [sandbox(0.1, 0.1, 0.42, 0.42), swingSet(c, x, y, base, 0.15, 0.55, 0.72), partTree(c, x, y, base, 0.76, 0.28, sd), bench(0.82, 0.78, false), parkBin(0.9, 0.55)];
   }
   drawParts2(c, x, y, base, r, parts);
 }
@@ -753,7 +755,9 @@ function drawGarden1(c, x, y, base, r, V) {
 // ---- Parco 2x2: cinque versioni ----
 function drawPark(c, ax, ay, base, r, variant = 0) {
   const V = variant % PARK_VARIANTS, sd = ax * 13 + ay * 7;
+  agSet(c, ax, ay, base, r);
   groundPoly(c, ax, ay, base, r, [[0.04, 0.04], [1.96, 0.04], [1.96, 1.96], [0.04, 1.96]], PARK_GRASS);
+  parkLawn(c, ax, ay, base, r, 2, 2);
   let parts;
   if (V === 0) {        // stagno con le anatre, vialetti, aiuola
     groundPath(c, ax, ay, base, r, [[0.5, 2.0], [0.62, 1.4], [0.95, 1.18], [1.55, 1.32], [2.0, 1.42]], 0.18, PARK_PATH);
@@ -763,7 +767,7 @@ function drawPark(c, ax, ay, base, r, variant = 0) {
     ducks(c, ax, ay, base, r, 1.3, 0.62, 0.48, 0.38, 2);
     parts = [partTree(c, ax, ay, base, 0.22, 0.3, sd + 1), partTree(c, ax, ay, base, 0.2, 1.05, sd + 2),
       partTree(c, ax, ay, base, 0.25, 1.75, sd + 3), partTree(c, ax, ay, base, 1.75, 1.78, sd + 4),
-      bench(1.25, 1.48, true), bench(0.62, 0.75, false)];
+      bench(1.25, 1.48, true), bench(0.62, 0.75, false), parkLamp(0.78, 1.3), parkLamp(1.72, 1.5), parkBin(1.45, 1.5)];
   } else if (V === 1) { // giardino all'italiana: fontana a due vasche, viali a croce, aiuole, alberi agli angoli
     groundPath(c, ax, ay, base, r, [[1.0, 0.0], [1.0, 2.0]], 0.24, PARK_PATH);
     groundPath(c, ax, ay, base, r, [[0.0, 1.0], [2.0, 1.0]], 0.24, PARK_PATH);
@@ -772,14 +776,14 @@ function drawPark(c, ax, ay, base, r, variant = 0) {
     parts = [fountainPart(c, ax, ay, base, 1.0, 1.0, 0.26, 2),
       partTree(c, ax, ay, base, 0.2, 0.2, sd + 1), partTree(c, ax, ay, base, 1.8, 0.2, sd + 2),
       partTree(c, ax, ay, base, 0.2, 1.8, sd + 3), partTree(c, ax, ay, base, 1.8, 1.8, sd + 4),
-      bench(1.0, 0.56, true), bench(1.0, 1.44, true)];
+      bench(1.0, 0.56, true), bench(1.0, 1.44, true), parkLamp(0.8, 0.8), parkLamp(1.2, 1.2)];
   } else if (V === 2) { // boschetto con i tavoli da picnic
     groundPath(c, ax, ay, base, r, [[0.5, 2.0], [0.9, 1.5], [1.4, 1.32], [2.0, 1.25]], 0.16, PARK_PATH);
     parts = [picnic(1.0, 0.95), picnic(0.55, 1.45),
       partTree(c, ax, ay, base, 0.25, 0.3, sd + 1), partTree(c, ax, ay, base, 0.75, 0.24, sd + 2),
       partTree(c, ax, ay, base, 1.3, 0.3, sd + 3), partTree(c, ax, ay, base, 1.78, 0.5, sd + 4),
       partTree(c, ax, ay, base, 0.28, 0.95, sd + 5), partTree(c, ax, ay, base, 1.75, 1.72, sd + 6),
-      partTree(c, ax, ay, base, 1.25, 1.8, sd + 7)];
+      partTree(c, ax, ay, base, 1.25, 1.8, sd + 7), parkBin(1.15, 1.1), parkLamp(0.72, 1.78)];
   } else if (V === 3) { // laghetto con il pontile di legno e la barchetta
     groundPath(c, ax, ay, base, r, [[0.0, 1.55], [1.0, 1.6], [2.0, 1.52]], 0.18, PARK_PATH);
     pond(c, ax, ay, base, r, 0.82, 0.78, 0.62, 0.5, sd);
@@ -788,13 +792,13 @@ function drawPark(c, ax, ay, base, r, variant = 0) {
     flowerBed(c, ax, ay, base, r, 1.25, 1.8, 0.14, sd);
     parts = [{ box: [1.15, 0.72, 1.55, 0.86], h: 1, col: { l: '#a07040', r: '#7d5530', t: '#c08a55', plain: true } },   // pontile
       partTree(c, ax, ay, base, 1.75, 0.25, sd + 1), partTree(c, ax, ay, base, 0.3, 1.78, sd + 2), partTree(c, ax, ay, base, 1.78, 1.8, sd + 3),
-      bench(1.72, 1.0, false), bench(0.8, 1.38, true)];
+      bench(1.72, 1.0, false), bench(0.8, 1.38, true), parkLamp(1.2, 1.4), parkLamp(1.62, 0.68)];
   } else {              // parco giochi: sabbiera, altalena, scivolo, giostra
     groundPoly(c, ax, ay, base, r, [[0.12, 0.12], [1.88, 0.12], [1.88, 1.4], [0.12, 1.4]], '#c9a96a');   // terra battuta
     groundPath(c, ax, ay, base, r, [[0.6, 2.0], [0.6, 1.4]], 0.2, PARK_PATH);
     parts = [sandbox(0.22, 0.22, 0.72, 0.62), swingSet(c, ax, ay, base, 1.1, 1.75, 0.35), slide(c, ax, ay, base, r, 0.45, 0.95),
       carousel(c, ax, ay, base, 1.4, 1.0, 0.22),
-      partTree(c, ax, ay, base, 0.25, 1.75, sd + 1), partTree(c, ax, ay, base, 1.75, 1.75, sd + 2), bench(1.1, 1.72, true)];
+      partTree(c, ax, ay, base, 0.25, 1.75, sd + 1), partTree(c, ax, ay, base, 1.75, 1.75, sd + 2), bench(1.1, 1.72, true), parkLamp(0.82, 1.6), parkBin(1.38, 1.72)];
   }
   drawParts2(c, ax, ay, base, r, parts);
 }
@@ -803,7 +807,9 @@ function drawPark(c, ax, ay, base, r, variant = 0) {
 function drawBigPark(c, ax, ay, base, r, variant = 0) { withRotSize(3, () => drawBigPark3(c, ax, ay, base, r, variant % PARK_VARIANTS)); }
 function drawBigPark3(c, ax, ay, base, r, V) {
   const sd = ax * 11 + ay * 17;
+  agSet(c, ax, ay, base, r);
   groundPoly(c, ax, ay, base, r, [[0.04, 0.04], [2.96, 0.04], [2.96, 2.96], [0.04, 2.96]], PARK_GRASS);
+  parkLawn(c, ax, ay, base, r, 3, 3);
   const T = (u, v, k) => partTree(c, ax, ay, base, u, v, sd + k);
   let parts;
   if (V === 0) {        // lago con l'isolotto, gazebo, giochi
@@ -818,7 +824,8 @@ function drawBigPark3(c, ax, ay, base, r, V) {
     ducks(c, ax, ay, base, r, 1.35, 1.35, 0.5, 0.35, 3);
     parts = [gazebo(c, ax, ay, 2.0, 2.0, 0.6), sandbox(2.3, 0.66, 2.55, 0.94), swingSet(c, ax, ay, base, 2.6, 2.86, 0.8),
       T(1.0, 1.06, 9), T(0.25, 0.22, 1), T(0.22, 2.55, 2), T(0.58, 2.78, 3), T(2.75, 1.5, 4), T(2.75, 0.22, 5), T(1.9, 0.2, 6),
-      bench(1.72, 2.62, false), bench(2.42, 1.62, false), bench(0.55, 1.7, false), bench(1.25, 0.52, true)];
+      bench(1.72, 2.62, false), bench(2.42, 1.62, false), bench(0.55, 1.7, false), bench(1.25, 0.52, true),
+      parkLamp(1.72, 2.25), parkLamp(0.52, 2.05), parkLamp(2.25, 0.8), parkBin(1.72, 2.82)];
   } else if (V === 1) { // giardino all'italiana: grande fontana, siepi geometriche, statue, cipressi
     groundPath(c, ax, ay, base, r, [[1.5, 0.0], [1.5, 3.0]], 0.3, PARK_PATH);
     groundPath(c, ax, ay, base, r, [[0.0, 1.5], [3.0, 1.5]], 0.3, PARK_PATH);
@@ -829,7 +836,8 @@ function drawBigPark3(c, ax, ay, base, r, V) {
       hedge(0.35, 2.5, 1.0, 2.65), hedge(0.35, 2.0, 0.5, 2.5), hedge(2.0, 2.5, 2.65, 2.65), hedge(2.5, 2.0, 2.65, 2.5),
       statue(c, ax, ay, 1.5, 0.3), statue(c, ax, ay, 2.7, 1.5),
       T(0.15, 0.15, 1), T(2.85, 0.15, 2), T(0.15, 2.85, 3), T(2.85, 2.85, 4),
-      bench(1.5, 0.98, true), bench(1.5, 2.02, true), bench(0.98, 1.5, false), bench(2.02, 1.5, false)];
+      bench(1.5, 0.98, true), bench(1.5, 2.02, true), bench(0.98, 1.5, false), bench(2.02, 1.5, false),
+      ...[[1.2, 2.6], [1.8, 0.4], [0.4, 1.8], [2.6, 1.2]].map(([u, v]) => parkLamp(u, v))];
   } else if (V === 2) { // parco nel bosco: tanti alberi, sentiero, laghetto, picnic
     groundPath(c, ax, ay, base, r, [[1.5, 3.0], [1.3, 2.3], [0.8, 1.8], [0.9, 1.3], [1.6, 1.2], [2.2, 1.5], [3.0, 1.6]], 0.18, '#c9b48a');
     pond(c, ax, ay, base, r, 2.2, 0.75, 0.45, 0.36, sd);
@@ -837,7 +845,7 @@ function drawBigPark3(c, ax, ay, base, r, V) {
     parts = [picnic(1.3, 0.85), picnic(1.95, 2.15),
       T(0.3, 0.3, 1), T(0.85, 0.3, 2), T(1.5, 0.3, 3), T(0.3, 1.0, 4), T(0.35, 2.4, 5), T(0.35, 1.75, 6),
       T(2.7, 2.6, 7), T(2.25, 2.75, 8), T(2.75, 2.05, 9), T(0.95, 2.75, 10), T(2.75, 0.22, 11), T(1.3, 1.9, 12),
-      bench(1.6, 1.45, true), bench(2.6, 1.32, true)];
+      bench(1.6, 1.45, true), bench(2.6, 1.32, true), parkLamp(1.15, 2.05), parkLamp(2.05, 1.62), parkBin(1.9, 1.45)];
   } else if (V === 3) { // lago con il ponticello di legno e la rimessa delle barche
     groundPath(c, ax, ay, base, r, [[0.0, 2.42], [3.0, 2.45]], 0.2, PARK_PATH);
     groundPath(c, ax, ay, base, r, [[1.5, 2.45], [1.5, 1.95]], 0.18, PARK_PATH);
@@ -855,7 +863,7 @@ function drawBigPark3(c, ax, ay, base, r, V) {
         [{ face: '+u', a: 0.32, b: 0.55, z1: 5, color: '#4a3a2a' }, { face: '+v', a: 0.22, b: 0.36, z0: 3, z1: 5.5, color: '#9fd3e8' }, { face: '-v', a: 0.22, b: 0.36, z0: 3, z1: 5.5, color: '#9fd3e8' }]),
       { box: [0.55, 0.38, 0.85, 0.52], h: 1, col: wood },   // pontile della rimessa
       T(2.75, 0.25, 1), T(2.78, 2.75, 2), T(0.25, 2.75, 3), T(2.1, 2.78, 4), T(0.3, 1.9, 5),
-      bench(0.9, 2.66, true), bench(2.3, 2.2, true)];
+      bench(0.9, 2.66, true), bench(2.3, 2.2, true), parkLamp(1.3, 2.25), parkLamp(1.68, 1.95), parkBin(2.6, 2.25)];
   } else {              // parco sportivo: campo da calcio, tribuna, chiosco
     groundPoly(c, ax, ay, base, r, [[0.18, 0.18], [2.0, 0.18], [2.0, 1.6], [0.18, 1.6]], '#4f9a44');
     for (let k = 0; k < 6; k++) { const u0 = 0.18 + k * (1.82 / 6); if (k % 2) groundPoly(c, ax, ay, base, r, [[u0, 0.18], [u0 + 1.82 / 6, 0.18], [u0 + 1.82 / 6, 1.6], [u0, 1.6]], '#5aa84e'); }
@@ -876,7 +884,7 @@ function drawBigPark3(c, ax, ay, base, r, V) {
       hut(2.35, 0.3, 2.8, 0.7, 6, { l: '#f4d36b', r: '#d8b24a', t: '#c9a43e' }, ['#b8362d', '#e0453a'],
         [{ face: '-u', a: 0.38, b: 0.62, z0: 2, z1: 5, color: '#9fd3e8' }, { face: '+u', a: 0.38, b: 0.62, z0: 2, z1: 5, color: '#9fd3e8' }, { face: '+v', a: 2.45, b: 2.7, z1: 4.5, color: '#4a3a2a' }, { face: '-v', a: 2.45, b: 2.7, z0: 2, z1: 5, color: '#9fd3e8' }]),
       T(2.75, 1.5, 1), T(2.75, 2.75, 2), T(0.3, 2.6, 3), T(1.35, 2.7, 4), T(2.72, 0.95, 5),
-      bench(2.45, 2.2, false), bench(0.9, 2.25, true)];
+      bench(2.45, 2.2, false), bench(0.9, 2.25, true), parkLamp(2.1, 1.7), parkLamp(2.1, 2.7), parkBin(2.42, 0.86)];
   }
   drawParts2(c, ax, ay, base, r, parts);
 }

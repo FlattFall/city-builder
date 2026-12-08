@@ -44,6 +44,7 @@ function drawParts1(c, x, y, base, r, parts) {
 // group: pezzi che si sovrappongono (es. la gru: gambe, telaio, braccio) si ordinano tra loro come
 // gruppo unico rispetto agli altri pezzi; dentro, dal basso verso l'alto e poi dal fondo al davanti
 function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (riquadri da 0 a 1)
+  if (!one && typeof agSet === "function") agSet(c, ax, ay, base, r);   // i pezzi disegnati a mano (panchine, siepi...) usano agP
   const rb = bx => one ? rotBox(bx.map(v => v * 2), r).map(v => v / 2) : rotBox(bx, r);
   const flat = [];
   for (const p of parts) {

@@ -204,6 +204,7 @@ function drawBusDepot(c, ax, ay, base, r) {
 // bici, cestini, panchina e alberi
 function drawBusDepotBig(c, ax, ay, base, r) { withRotRect(3, 4, () => drawBusDepot34(c, ax, ay, base, r)); }
 function drawBusDepot34(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
   const hall = { l: '#c9d3dc', r: '#a7b2bd', t: '#8f99a4' };
   const office = { l: '#efe7d6', r: '#cfc5b0', t: '#9aa1a8' };
   const steel = { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true };

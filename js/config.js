@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.30';
+const GAME_VERSION = '0.9.31';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -118,7 +118,7 @@ const BUILDINGS = {
   garden:     { name: 'Giardino', w: 1, h: 1, cost: 400, height: 16, group: 'city', infra: true, green: true, anySide: true },
   park:       { name: 'Parco', w: 2, h: 2, cost: 2000, height: 16, group: 'city', infra: true, green: true, anySide: true },
   bigPark:    { name: 'Grande parco', w: 3, h: 3, cost: 6000, height: 20, group: 'city', infra: true, green: true, anySide: true },
-  pitch:      { name: 'Campetto da calcio', w: 3, h: 2, cost: 1500, height: 12, group: 'city', infra: true, green: true, anySide: true },   // campetto di quartiere 3x2 (pitch.js)
+  pitch:      { name: 'Campetto da calcio', w: 3, h: 2, cost: 1500, height: 30, group: 'city', infra: true, green: true, anySide: true },   // campetto di quartiere 3x2 (pitch.js)
   university: { name: 'Università', w: 3, h: 3, cost: 16000, height: 50, group: 'city' },   // 3x3 (richiesta dell'utente): rotUV con ROT_SIZE = 3
   // servizi (richiesta dell'utente del 02/12): vigili del fuoco, ospedale 3x3, cimitero 3x4 (services.js)
   fireStation: { name: 'Caserma dei vigili del fuoco', w: 3, h: 3, cost: 7000, height: 58, group: 'city' },   // 3x3 dal 04/12 (le 2x2 di prima: b.small)
