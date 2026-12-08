@@ -176,36 +176,78 @@ const INWARD = DIRS.map(D => [-D.dx, -D.dy]);       // dal bordo d verso il cent
 function uvAt(a, inw, w) { return [a[0] + inw[0] * w, a[1] + inw[1] * w]; }
 
 function asphaltGrain(c, P, x, y, light, dark) {
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 14; i++) {
     const u = 0.08 + hash(x, y, 60 + i) * 0.84, v = 0.08 + hash(x, y, 80 + i) * 0.84;
     const p = P(u, v);
     c.fillStyle = i % 3 ? dark : light;
     c.fillRect(p[0], p[1], 0.5, 0.5);
   }
 }
+// usura dell'asfalto (08/12, strade più curate): nei tratti dritti due fasce più scure dove passano le ruote
+// e la cunetta scura lungo il cordolo; ogni tanto una toppa di asfalto nuovo o una crepa sottile
+function asphaltWear(c, P, links, x, y, lanes) {
+  const n = links.filter(Boolean).length;
+  const H = k => hash(x || 0, y || 0, k);
+  if (n === 2 && links[0] === links[2]) {                 // dritto: fasce delle ruote
+    const alongU = links[1];
+    const at = (s, o) => alongU ? P(s, 0.5 + o) : P(0.5 + o, s);
+    for (const o of lanes) aline(c, at(0, o), at(1, o), '#2a2a32', 0.09, 2.2);
+  }
+  for (let d = 0; d < 4; d++) {                           // cunetta lungo i cordoli
+    if (links[d]) continue;
+    const [A, B] = EDGE_UV[d], inw = INWARD[d];
+    aline(c, P(...uvAt(A, inw, SW + 0.025)), P(...uvAt(B, inw, SW + 0.025)), '#2a2a32', 0.16, 1);
+  }
+  if (H(201) > 0.8) {                                      // toppa
+    const u = 0.25 + H(202) * 0.3, v = 0.25 + H(203) * 0.3, w = 0.12 + H(204) * 0.1, h = 0.1 + H(205) * 0.1;
+    const pts = [P(u, v), P(u + w, v), P(u + w, v + h), P(u, v + h)];
+    c.fillStyle = 'rgba(30,30,38,0.28)'; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill();
+  } else if (H(206) > 0.75) {                              // crepa
+    let u = 0.3 + H(207) * 0.4, v = 0.3 + H(208) * 0.4, p0 = P(u, v);
+    for (let k = 0; k < 4; k++) { u += (H(210 + k) - 0.5) * 0.12; v += 0.05 + H(215 + k) * 0.04; const p1 = P(u, v); aline(c, p0, p1, '#2a2a32', 0.4, 0.5); p0 = p1; }
+  }
+}
 
-// marciapiedi sui lati liberi e angoli tra due bracci collegati (da lontano solo il cordolo)
+// marciapiedi sui lati liberi e angoli tra due bracci collegati (da lontano solo il cordolo).
+// 08/12: marciapiede rialzato di un pixel (si vede il cordolo di pietra), lastre a scacchi, angoli tondi
+const SW_UP = 1.1;
 function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale)
   if (!detail) { for (let d = 0; d < 4; d++) if (!links[d]) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
+  const up = p => [p[0], p[1] - SW_UP], Pu = (u, v) => up(P(u, v));
+  const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill(); };
   for (let d = 0; d < 4; d++) {
     if (links[d]) continue;
     const [A, B] = EDGE_UV[d], inw = INWARD[d];
     const A2 = uvAt(A, inw, SW), B2 = uvAt(B, inw, SW);
-    poly(c, [P(...A), P(...B), P(...B2), P(...A2)], SIDEWALK);
-    line(c, P(...A2), P(...B2), SIDE_CURB);                         // cordolo verso la strada
-    line(c, P(...A), P(...B), SIDE_LIGHT);                          // bordo esterno
-    if (detail) for (const f of [0.25, 0.5, 0.75]) {               // giunti delle lastre
-      const q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
-      line(c, P(...q), P(...uvAt(q, inw, SW)), SIDE_JOINT);
+    fill([P(...A), P(...B), P(...B2), P(...A2)], SIDE_CURB);                   // fianco del cordolo
+    fill([Pu(...A), Pu(...B), Pu(...B2), Pu(...A2)], SIDEWALK);               // piano del marciapiede, rialzato
+    const lerp = (Q, R, f) => [Q[0] + (R[0] - Q[0]) * f, Q[1] + (R[1] - Q[1]) * f];
+    for (let k = 0; k < 4; k++) if ((k + (d & 1)) % 2) {                     // lastre a scacchi
+      const a = lerp(A, B, k / 4), b = lerp(A, B, (k + 1) / 4);
+      fill([Pu(...a), Pu(...b), Pu(...uvAt(b, inw, SW * 0.5)), Pu(...uvAt(a, inw, SW * 0.5))], '#c1bdb3');
     }
+    for (const f of [0.25, 0.5, 0.75]) { const q = lerp(A, B, f); line(c, Pu(...q), Pu(...uvAt(q, inw, SW)), SIDE_JOINT); }
+    line(c, Pu(...A2), Pu(...B2), '#d8d4ca');                                  // spigolo chiaro del cordolo
+    line(c, Pu(...A), Pu(...B), SIDE_LIGHT);
   }
-  for (let d = 0; d < 4; d++) {                                     // angoli agli incroci e nelle curve
+  for (let d = 0; d < 4; d++) {                                     // angoli tondi agli incroci e nelle curve
     const e = (d + 1) % 4;
     if (!links[d] || !links[e] || (noCorner && (noCorner[d] || noCorner[e]))) continue;
-    const C = EDGE_UV[d][1];
-    const a = uvAt(C, INWARD[d], SW), b = uvAt(a, INWARD[e], SW), cc = uvAt(C, INWARD[e], SW);
-    poly(c, [P(...C), P(...a), P(...b), P(...cc)], SIDEWALK);
-    line(c, P(...a), P(...b), SIDE_CURB); line(c, P(...b), P(...cc), SIDE_CURB);
+    const C = EDGE_UV[d][1], a = INWARD[d], b = INWARD[e], arc = [];
+    for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI / 2; arc.push([C[0] + a[0] * SW * Math.cos(t) + b[0] * SW * Math.sin(t), C[1] + a[1] * SW * Math.cos(t) + b[1] * SW * Math.sin(t)]); }
+    fill([P(...C), ...arc.map(q => P(...q))], SIDE_CURB);
+    fill([Pu(...C), ...arc.map(q => Pu(...q))], SIDEWALK);
+    c.strokeStyle = '#d8d4ca'; c.lineWidth = 0.6; c.beginPath(); arc.forEach((q, i) => i ? c.lineTo(...Pu(...q)) : c.moveTo(...Pu(...q))); c.stroke();
+  }
+}
+
+// strisce pedonali all'ingresso del braccio d di un incrocio (al posto della linea di stop)
+function zebra(c, P, d, hw = 0.33) {
+  const { dx, dy } = DIRS[d];
+  const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
+  for (let o = -hw + 0.03; o < hw - 0.02; o += 0.09) {
+    const pts = [at(0.31, o), at(0.45, o), at(0.45, o + 0.05), at(0.31, o + 0.05)];
+    c.fillStyle = '#e8e8e2'; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill();
   }
 }
 
@@ -217,7 +259,7 @@ function armLine(c, P, d, s0, s1, o, color) {
 
 // Strada asfaltata
 function drawRoad(c, P, links, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d');
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
   sidewalks(c, P, links, detail);
   const n = links.filter(Boolean).length;
   if (!detail) { if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) line(c, P(0.5, 0.5), P(...MID_UV[d]), LANE_COLOR); return; }
@@ -225,17 +267,14 @@ function drawRoad(c, P, links, x, y, detail) {
     armLine(c, P, d, 0.02, 0.16, 0, LANE_COLOR);
     armLine(c, P, d, 0.3, 0.44, 0, LANE_COLOR);
   }
-  if (n >= 3) for (let d = 0; d < 4; d++) if (links[d]) {          // strisce di stop all'ingresso dell'incrocio
-    const { dx, dy } = DIRS[d];
-    const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
-    line(c, at(0.36, 0.02), at(0.36, 0.33), '#e8e8e8');
-  }
+  if (n >= 3) for (let d = 0; d < 4; d++) if (links[d]) zebra(c, P, d);   // strisce pedonali all'ingresso dell'incrocio
 }
 
 // Strada a senso unico: come la strada, con le frecce bianche nella direzione di marcia
 function drawOneway(c, P, links, dir, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d');
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
   sidewalks(c, P, links, detail);
+  if (detail && links.filter(Boolean).length >= 3) { for (let d = 0; d < 4; d++) if (links[d]) zebra(c, P, d); return; }
   const { dx, dy } = DIRS[dir ?? 1];
   const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);   // s lungo la freccia, o di lato
   line(c, at(-0.3, 0), at(0.16, 0), HW_LINE);
@@ -244,7 +283,7 @@ function drawOneway(c, P, links, dir, x, y, detail) {
 
 // Autostrada: asfalto scuro, linee bianche (tratteggiate in mezzo, continue sui bordi), guardrail
 function drawHighway(c, P, links, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#5a5a64', '#34343c');
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#5a5a64', '#34343c'); asphaltWear(c, P, links, x, y, [-0.3, -0.1, 0.1, 0.3]); }
   for (let d = 0; d < 4; d++) {
     if (links[d]) {
       armLine(c, P, d, 0.06, 0.2, 0, HW_LINE);
@@ -305,6 +344,10 @@ function pairCurveFrom(x, y, t) {
 function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   const motor = t.path === 'motorway', d = t.dir ?? 1, L = (d + 3) % 4, R = (d + 1) % 4;
   if (detail) asphaltGrain(c, P, x || 0, y || 0, motor ? '#5a5a64' : '#666670', motor ? '#34343c' : '#54545d');
+  if (detail && !icon) {   // fasce delle ruote nelle due corsie
+    const at0 = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);
+    if (links[d] && links[(d + 2) % 4]) for (const o of [-0.3, -0.1, 0.1, 0.3]) aline(c, at0(-0.5, o), at0(0.5, o), '#2a2a32', 0.08, 2);
+  }
   const inJ = !icon && !!junctionAt(x, y);
   const div = icon ? [L === 0, L === 1, L === 2, L === 3] : pairDividers(x, y, t);   // lati con lo spartitraffico (anche negli angoli delle curve)
   const side = links.slice(); for (let e = 0; e < 4; e++) if (div[e]) side[e] = true;
@@ -324,6 +367,16 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
     poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
     c.lineJoin = 'miter';
     line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
+    if (!motor && detail && !icon) {   // aiuola del viale: cespugli tondi e fiori (08/12)
+      const lerp = f => uvAt([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], inw, 0.035);
+      for (const f of [0.2, 0.5, 0.8]) {
+        const q = P(...lerp(f));
+        if ((f === 0.5) !== (((x || 0) + (y || 0)) % 2 === 0)) {
+          c.fillStyle = '#2f7a34'; c.beginPath(); c.ellipse(q[0], q[1] - 1.2, 1.9, 1.5, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#4f9e45'; c.beginPath(); c.ellipse(q[0] - 0.4, q[1] - 1.7, 1.2, 0.9, 0, 0, Math.PI * 2); c.fill();
+        } else { c.fillStyle = ['#f2d23c', '#e86a9a', '#ffffff'][Math.floor(hash(x || 0, y || 0, 300 + f * 10) * 3)]; c.fillRect(q[0] - 0.5, q[1] - 0.6, 1, 1); }
+      }
+    }
     if (motor) {   // riga chiara in cima al muretto: accorciata dove il muretto finisce o gira (nelle curve sporgeva, segnalazione dell'utente)
       const cont = end => {   // il muretto continua nel tile accanto lungo lo stesso bordo?
         const q = EDGE_UV[e][end], ax = EDGE_UV[e][1][0] - EDGE_UV[e][0][0], ay = EDGE_UV[e][1][1] - EDGE_UV[e][0][1];
@@ -358,28 +411,45 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   }
 }
 
-// Strada di terra: bordi d'erba, due solchi delle ruote verso i vicini collegati, sassolini
+// Strada di terra (08/12 più curata): due solchi scuri delle ruote con il dosso d'erba in mezzo, bordi
+// d'erba irregolari con i ciuffi, sassolini, ogni tanto una pozzanghera
 function drawDirt(c, P, links, x, y, detail) {
-  if (detail) for (let i = 0; i < 8; i++) {
-    const p = P(0.1 + hash(x || 0, y || 0, 70 + i) * 0.8, 0.1 + hash(x || 0, y || 0, 50 + i) * 0.8);
-    c.fillStyle = i % 2 ? '#7d5f38' : '#c2a378'; c.fillRect(p[0], p[1], 0.5, 0.5);
+  const H = k => hash(x || 0, y || 0, k);
+  if (detail) for (let i = 0; i < 12; i++) {
+    const p = P(0.1 + H(70 + i) * 0.8, 0.1 + H(50 + i) * 0.8);
+    c.fillStyle = i % 3 === 0 ? '#c2a378' : i % 3 === 1 ? '#7d5f38' : '#d8c9a8'; c.fillRect(p[0], p[1], 0.6, 0.5);
   }
+  const arms = [0, 1, 2, 3].filter(d => links[d]);
   for (let d = 0; d < 4; d++) {
     if (!links[d]) {
       line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), DIRT_EDGE);
-      if (detail) for (const f of [0.2, 0.5, 0.8]) {                 // ciuffi d'erba sul bordo
-        const [A, B] = EDGE_UV[d], q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
-        const p = P(...uvAt(q, INWARD[d], 0.05));
-        c.fillStyle = '#5aa845'; c.fillRect(p[0] - 0.5, p[1] - 1, 1, 1);
+      if (detail) {
+        const [A, B] = EDGE_UV[d];
+        for (let k = 0; k < 5; k++) {                 // ciuffi d'erba sparsi sul bordo
+          if (H(90 + k + d * 7) < 0.45) continue;
+          const f = 0.1 + H(140 + k + d * 7) * 0.8, q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+          const p = P(...uvAt(q, INWARD[d], 0.02 + H(160 + k + d * 7) * 0.04));
+          c.fillStyle = '#4f9a3e'; c.fillRect(p[0] - 0.5, p[1] - 1, 1, 1);
+          c.fillStyle = '#6fc054'; c.fillRect(p[0], p[1] - 1.5, 0.5, 0.6);
+        }
       }
       continue;
     }
-    const [mu, mv] = MID_UV[d];
-    for (const o of [-0.17, 0.17]) {
-      const a = d % 2 === 0 ? [0.5 + o, 0.5] : [0.5, 0.5 + o];
-      const b = d % 2 === 0 ? [mu + o, mv] : [mu, mv + o];
-      line(c, P(...a), P(...b), DIRT_COLORS[2]);
+    const { dx, dy } = DIRS[d];
+    const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
+    for (const o of [-0.17, 0.17]) {                  // solchi delle ruote
+      if (detail) aline(c, at(0, o), at(0.5, o), '#6e5230', 0.55, 2);
+      else line(c, at(0, o), at(0.5, o), DIRT_COLORS[2]);
     }
+    if (detail && arms.length <= 2) for (const s of [0.15, 0.4]) {   // un po' d'erba sul dosso in mezzo
+      if (H(120 + s * 10 + d) < 0.5) continue;
+      const p = at(s, (H(125 + s * 10 + d) - 0.5) * 0.06); c.fillStyle = '#6a9a48'; c.fillRect(p[0] - 0.5, p[1] - 0.6, 1, 0.8);
+    }
+  }
+  if (detail && H(130) > 0.82) {                    // pozzanghera
+    const p = P(0.5 + (H(131) - 0.5) * 0.3, 0.5 + (H(132) - 0.5) * 0.3);
+    c.fillStyle = '#6f8fa8'; c.beginPath(); c.ellipse(p[0], p[1], 2.6, 1.2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(p[0] - 1.2, p[1] - 0.5, 1.4, 0.4);
   }
 }
 
@@ -1079,7 +1149,7 @@ function drawTileCached(c, x, y, detail) {
   e.f = CACHE_FRAME;
   TCACHE.set(key, e);
   c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
-  if (game.junc && netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
   return true;
 }
 function drawTile(c, x, y, detail, onlyTop) {
@@ -1152,7 +1222,7 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
     else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
     else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
-    if (detail && netOf(t.path) === 'road' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    if (detail && netOf(t.path) === 'road' && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     return;
   }
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }

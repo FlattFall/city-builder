@@ -550,7 +550,37 @@ function drawTrafficOverlay(c) {
 // loro profondità, così drawFrame li disegna in ordine con le auto dello stesso tile (segnalazione dell'utente:
 // le auto ferme passavano sopra al cartello anche quando ci stavano dietro)
 let JUNC_DEFER = null;
+// lampioni lungo le strade (08/12, strade più curate): nei tratti dritti di strada, senso unico e viale, uno ogni
+// tre tile sul marciapiede, con il braccio sopra la strada; messi da parte come i cartelli (in ordine con le auto)
+function drawStreetLamps(c, x, y, P) {
+  const t = game.map[y][x];
+  if (!['road', 'oneway', 'avenue'].includes(t.path) || t.bridge || t.rb) return;
+  const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d));
+  const av = t.path === 'avenue', dv = av ? pairDividers(x, y, t) : null;
+  if (av) { const dd = t.dir ?? 1; if (!links[dd] || !links[(dd + 2) % 4] || junctionAt(x, y)) return; }
+  else if (links.filter(Boolean).length !== 2 || links[0] !== links[2]) return;
+  const alongU = av ? (t.dir ?? 1) % 2 === 1 : links[1];
+  if ((alongU ? x : y) % 3 !== 0) return;
+  let sides = alongU ? [0, 2] : [1, 3];
+  sides = sides.filter(d => !links[d] && !(av && dv[d]));
+  if (!sides.length) return;
+  const d = sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0];
+  const inw = [-DIRS[d].dx, -DIRS[d].dy], M = MID_UV[d];
+  const u = M[0] + inw[0] * SW * 0.5, v = M[1] + inw[1] * SW * 0.5;
+  const base = P(u, v), tip = P(M[0] + inw[0] * 0.34, M[1] + inw[1] * 0.34);
+  const draw = () => {
+    const b = [base[0], base[1] - SW_UP], H = 14, top = [b[0], b[1] - H], hd = [tip[0], tip[1] - H - SW_UP + 0.5];
+    c.fillStyle = '#4a4f57'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
+    c.strokeStyle = '#555b63'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
+    c.quadraticCurveTo(top[0], top[1] - 1.5, (top[0] + hd[0]) / 2, (top[1] + hd[1]) / 2 - 1.2); c.lineTo(hd[0], hd[1]); c.stroke();
+    c.fillStyle = '#3a3f47'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
+    c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
+  };
+  if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
+}
 function drawJunctionProps(c, x, y, P) {
+  drawStreetLamps(c, x, y, P);
+  if (!game.junc) return;
   const J = junctionAt(x, y);
   if (!J || J.type === 'yield') return;
   for (const a of J.arms) {
