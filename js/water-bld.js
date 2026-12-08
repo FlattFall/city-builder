@@ -55,7 +55,7 @@ function wtDrop(p, k, col = '#ffffff') {
 // la scaletta; tubo che scende alla casetta della pompa (tetto a due falde, porta, quadro elettrico), boccaporto del pozzo
 // con la valvola a volantino, contatore. La casetta sta sempre davanti (rotazioni 0 e 1, come prima: r & 1)
 function drawWaterWell(c, x, y, base, r) {
-  r = r & 1;
+  // tutte e 4 le rotazioni (08/12, l'utente: prima solo due posizioni con r & 1)
   withRotSize(1, () => {
     agSet(c, x, y, base, r);
     groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#a8a59c');
@@ -89,7 +89,7 @@ function drawWaterWell(c, x, y, base, r) {
         if (DETAIL) {
           c.strokeStyle = '#e4e8ec'; c.lineWidth = 0.5; c.beginPath(); c.ellipse(g[0], g[1] - 1.8, rr * 1.12, ry * 1.12, 0, 0, Math.PI); c.stroke();   // ringhiera
           for (let k = 0; k <= 6; k++) { const a = Math.PI * k / 6, px = g[0] + Math.cos(a) * rr * 1.12, py = g[1] + Math.sin(a) * ry * 1.12; enLn([px, py], [px, py - 1.8], '#e4e8ec', 0.4); }
-          const s0 = leg(1, 1, 0), s1 = agP(cu + 0.2, cv + 0.2, Z);   // scaletta su una gamba davanti
+          const fl = legs[3], s0 = leg(fl[0], fl[1], 0), s1 = agP(cu + fl[0] * 0.2, cv + fl[1] * 0.2, Z);   // scaletta sulla gamba più avanti (in tutte le rotazioni)
           const xx = s0[0] + 1.2; c.strokeStyle = '#4a4f57'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(xx, s0[1]); c.lineTo(xx, s1[1]); c.moveTo(xx + 1, s0[1]); c.lineTo(xx + 1, s1[1]);
           for (let yy = s0[1] - 1; yy > s1[1]; yy -= 1.3) { c.moveTo(xx, yy); c.lineTo(xx + 1, yy); } c.stroke();
           enLn([tp[0] - rr * 0.6, tp[1] - 1], [apex[0] - 0.5, apex[1] + 1], 'rgba(255,255,255,0.5)', 0.5);
