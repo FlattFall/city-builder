@@ -38,7 +38,7 @@ function serializeGame() {
       if (t.pipe) pipes.push(i);
     }
   return {
-    v: 3, seed: game.seed, size: N, money: game.money, nextId: game.nextId,
+    v: 3, seed: game.seed, size: N, tg: game.terrainGen || 1, money: game.money, nextId: game.nextId,
     entries: game.entries, diffs, paths, fields, pipes,
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
@@ -90,7 +90,8 @@ function loadGame(id) {
   resetBridges();
 
   if (d.v >= 3) {
-    game.map = generateTerrain(d.seed, d.size);
+    game.terrainGen = d.tg || 1;   // partite di prima: il terreno si ricrea con il generatore di allora
+    game.map = generateTerrain(d.seed, d.size, game.terrainGen);
     rememberBaseTerrain();
     for (const [x, y, type, elev] of d.diffs) { game.map[y][x].type = type; game.map[y][x].elev = elev; }
     for (const [x, y, code, main, dir] of d.paths) {
@@ -128,7 +129,8 @@ function loadGame(id) {
     const elev = d.v >= 2 ? unrle(d.elev) : d.elev;
     const paths = d.v >= 2 ? unrle(d.paths) : d.roads;
     const fields = d.v >= 2 ? unrle(d.fields) : '';
-    game.map = generateTerrain(d.seed, d.size);
+    game.terrainGen = 1;
+    game.map = generateTerrain(d.seed, d.size, 1);
     rememberBaseTerrain();
     let i = 0;
     for (let y = 0; y < d.size; y++)

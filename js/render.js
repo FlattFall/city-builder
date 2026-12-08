@@ -592,7 +592,15 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
       // dove il muretto non continua dritto (curva o fine) si allunga di w: nelle curve i due pezzi si
       // sovrappongono nell'angolo e non resta la tacca (segnalazione dell'utente del 08/12)
       const c0 = cont(0), c1 = cont(1);
-      const EA = ext(c0 ? (earlyEnd === 0 ? -0.2 : 0) : -w), EB = ext(c1 ? (earlyEnd === 1 ? 1.2 : 1) : 1 + w);
+      // l'allungo di 0.2 nel tile disegnato prima solo se tutti e due sono in piano alla stessa quota: con una
+      // rampa il pezzo allungato restava per aria (segnalazione dell'utente del 08/12, salite e discese)
+      const flatWith = end => {
+        if (icon) return true;
+        const ax2 = B[0] - A[0], ay2 = B[1] - A[1], sx = end ? Math.sign(ax2) : -Math.sign(ax2), sy = end ? Math.sign(ay2) : -Math.sign(ay2);
+        const nx = x + sx, ny = y + sy; if (!inMap(nx, ny)) return false;
+        return rampDir(x, y) < 0 && rampDir(nx, ny) < 0 && game.map[ny][nx].elev === t.elev;
+      };
+      const EA = ext(c0 ? (earlyEnd === 0 && flatWith(0) ? -0.2 : 0) : -w), EB = ext(c1 ? (earlyEnd === 1 && flatWith(1) ? 1.2 : 1) : 1 + w);
       const Ao = uvAt(EA, inw, -w), Bo = uvAt(EB, inw, -w), foot = [Ao, Bo, uvAt(EB, inw, w), uvAt(EA, inw, w)];
       const sh = h => foot.map(q => { const p = P(...q); return [p[0], p[1] - h]; });
       const fillP = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fill(); };

@@ -83,16 +83,32 @@ function buildGroupIcons() {
       tree(c, 0.5, 0.45, 2);
     }, 0.98, 0);
     // Demolisci: macerie di mattoni di una casa buttata giù e la ruspa del gioco che le spinge
+    // Demolisci: solo la ruspa, grande (08/12 sera, l'utente: con le macerie sul fondo marrone non si capiva)
+    // Demolisci: solo una ruspa grande e tozza (08/12 sera, l'utente: con le macerie sul fondo marrone non si capiva)
     mk('demolish', c => {
-      island(c, 2, (u, v) => (u + v) % 2 ? '#9a7a52' : '#a88a60');
-      const brick = { l: '#b85a3a', r: '#8f4228', t: '#cf7452' }, stone = { l: '#a8a294', r: '#857f72', t: '#c4beb0' };
-      for (const [u0, v0, u1, v1, h, col] of [[0.15, 0.2, 0.55, 0.45, 9, brick], [0.2, 0.5, 0.45, 0.75, 5, stone], [0.55, 0.15, 0.8, 0.4, 4, stone],
-        [0.6, 0.5, 0.75, 0.62, 3, brick], [0.32, 0.82, 0.48, 0.95, 2.5, brick], [0.82, 0.25, 0.95, 0.42, 2, brick]]) box(c, 0, 0, 0, u0, v0, u1, v1, h, col);
-      box(c, 0, 0, 0, 0.15, 0.18, 0.22, 0.45, 16, brick);   // pezzo di muro rimasto in piedi
-      agSet(c, 0, 0, 0, 0);
-      wsDozerDraw(1.25, 1.2, false, 0, 1.75);
-      c.fillStyle = 'rgba(200,180,150,0.55)';   // polvere
-      for (const [u, v, r] of [[0.9, 0.75, 5], [0.75, 0.95, 4], [1.0, 0.55, 3.5]]) { const p = iso(0, 0, u, v, 4 / STEP); c.beginPath(); c.arc(p[0], p[1], r, 0, Math.PI * 2); c.fill(); }
-    }, 0.98, 0);
+      const o = iso(0, 0, 1, 1, 0), k = 1.95;
+      c.setTransform(k, 0, 0, k, 62 - k * o[0], 68 - k * o[1]);
+      const Y = { l: '#e0a922', r: '#b8861a', t: '#f6c93c', plain: true }, Yd = { l: '#c8941c', r: '#9e7114', t: '#e8b52e', plain: true };
+      const K = { l: '#2e2e34', r: '#222227', t: '#45454c', plain: true }, G = { l: '#9fd3ea', r: '#7fb6d0', t: null, plain: true };
+      const B = (u0, v0, u1, v1, z, h, col) => box(c, 0, 0, z / STEP, u0, v0, u1, v1, h, col);
+      c.fillStyle = 'rgba(0,0,0,0.28)'; { const s0 = iso(0, 0, 1.05, 1.1, 0); c.beginPath(); c.ellipse(s0[0], s0[1], 30, 11, 0, 0, Math.PI * 2); c.fill(); }
+      B(0.42, 0.45, 0.68, 1.45, 0, 7, K);                    // cingolo dietro
+      B(0.68, 0.5, 1.32, 1.35, 3, 9, Y);                     // corpo
+      B(0.7, 0.52, 1.25, 0.92, 12, 10, G);                   // cabina di vetro
+      aline(c, iso(0, 0, 0.7, 0.92, 12 / STEP), iso(0, 0, 0.7, 0.92, 22 / STEP), '#b8861a', 1, 1.2);   // montanti
+      aline(c, iso(0, 0, 1.25, 0.92, 12 / STEP), iso(0, 0, 1.25, 0.92, 22 / STEP), '#8a6512', 1, 1.2);
+      aline(c, iso(0, 0, 1.25, 0.52, 12 / STEP), iso(0, 0, 1.25, 0.52, 22 / STEP), '#8a6512', 1, 1.2);
+      B(0.66, 0.48, 1.29, 0.96, 22, 2.5, Yd);                // tetto della cabina
+      B(1.12, 1.1, 1.19, 1.17, 12, 8, K);                    // marmitta
+      B(1.32, 0.45, 1.58, 1.45, 0, 7, K);                    // cingolo davanti
+      for (let i = 0; i < 4; i++) {                          // ruote del cingolo sul fianco
+        const p = iso(0, 0, 1.58, 0.6 + i * 0.25, 3 / STEP);
+        c.fillStyle = '#5a5a62'; c.beginPath(); c.ellipse(p[0], p[1], 3.2, 2.4, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#8a8a92'; c.beginPath(); c.ellipse(p[0], p[1], 1.3, 1, 0, 0, Math.PI * 2); c.fill();
+      }
+      B(0.55, 1.36, 0.6, 1.5, 4, 3, K); B(1.4, 1.36, 1.45, 1.5, 4, 3, K);   // bracci della lama
+      B(0.3, 1.5, 1.7, 1.62, 0, 10, Yd);                     // lama
+      aline(c, iso(0, 0, 0.3, 1.62, 0.4 / STEP), iso(0, 0, 1.7, 1.62, 0.4 / STEP), '#5a5a62', 1, 1.6);   // filo d'acciaio della lama
+    });
   } finally { [DETAIL, FINE] = keep; }
 }

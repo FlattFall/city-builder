@@ -454,6 +454,7 @@ function spend(cost) {
 function newGame(seed, size) {
   game.seed = seed;
   game.size = size || MAP_SIZES[0].size;
+  game.terrainGen = TERRAIN_GEN;
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
   game.grid = null; game.elec = null; game.stats = null;
