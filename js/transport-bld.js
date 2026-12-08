@@ -46,11 +46,15 @@ function busBaySide(x, y) {
   return -1;
 }
 // bus fermo nel golfo: { v, k } con k = 0 in corsia ... 1 dentro il golfo (entra ed esce in BUS_BAY.slide secondi)
+// k del bus v: 0 in corsia ... 1 dentro il golfo
+function busBayK(v) { const el = (v.bayTot || 0) - v.hold; return Math.max(0, Math.min(1, Math.min(el, v.hold) / BUS_BAY.slide)); }
+// la strada sta dietro la fermata (disegnata prima): allora il bus lo disegna la fermata (così la pensilina davanti lo copre);
+// se la strada sta davanti il bus resta un veicolo vero spostato nel golfo (vehiclesByTile), altrimenti la strada lo coprirebbe
+function busBayRoadBehind(b) { const f = busStopFront(b); return f[0] < b.ax || f[1] < b.ay; }
 function busBayState(b) {
   const v = b._bayBus;
-  if (!v || v.bay !== b.id || !(v.hold > 0) || !vehicles.includes(v)) return null;
-  const el = (v.bayTot || 0) - v.hold;
-  return { v, k: Math.max(0, Math.min(1, Math.min(el, v.hold) / BUS_BAY.slide)) };
+  if (!v || v.bay !== b.id || !(v.hold > 0) || !busBayRoadBehind(b) || !vehicles.includes(v)) return null;
+  return { v, k: busBayK(v) };
 }
 function busBaySig(b) { const st = busBayState(b); return st ? 'bus' + Math.round(st.k * 10) + vehicleDir(st.v) : ''; }
 // punto del golfo (in coordinate della mappa), con k come sopra

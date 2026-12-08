@@ -645,9 +645,13 @@ function vehiclesByTile() {
   let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
   for (const v of all) {
-    const p = vehiclePos(v);
+    let p = vehiclePos(v);
+    if (v.bay && zoomLevel() >= 1) {   // bus fermo nel golfo della fermata (transport-bld.js)
+      const s = game.buildings.get(v.bay);
+      if (s && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
+      if (s) { const q = busBayPoint(s, busBayK(v)); p = { ...p, mx: q[0], my: q[1] }; }   // veicolo vero spostato nel golfo
+    }
     v.pos = p;
-    if (v.bay && zoomLevel() >= 1) continue;   // bus fermo nel golfo: lo disegna la fermata (transport-bld.js)
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
