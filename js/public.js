@@ -35,6 +35,25 @@ function pbBikes(u0, u1, v) {
     }
   } };
 }
+// orologio dipinto nel piano della facciata +v (v = facciata): cornice, quadrante, tacche e lancette; solo se si vede
+function pbClock(u, v, z, R, RZ, rim = '#d4af37') {
+  if (!DETAIL || !sbSeen('+v')) return;
+  const c = R_C, P = (a, dz) => agP(u + a, v + 0.003, z + dz);
+  const ring = k => { const out = []; for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2; out.push(P(Math.cos(t) * R * k, Math.sin(t) * RZ * k)); } return out; };
+  sbFill(c, ring(1.2), rim); sbFill(c, ring(1), '#fbfaf4');
+  for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; enLn(P(Math.cos(t) * R * 0.78, Math.sin(t) * RZ * 0.78), P(Math.cos(t) * R * 0.92, Math.sin(t) * RZ * 0.92), '#3a3a40', i % 3 ? 0.3 : 0.6); }
+  const t = animT * 0.2, o = P(0, 0); animSeen = true;
+  enLn(o, P(Math.cos(t) * R * 0.72, Math.sin(t) * RZ * 0.72), '#3a3a40', 0.45); enLn(o, P(Math.cos(t / 12 + 1) * R * 0.5, Math.sin(t / 12 + 1) * RZ * 0.5), '#3a3a40', 0.7);
+}
+// tetto a piramide a quattro falde sopra il riquadro B (coordinate senza rotazione), punta alta h
+function pbPyramid(B, z, h, col) {
+  const c = R_C, cu = (B[0] + B[2]) / 2, cv = (B[1] + B[3]) / 2, tip = agP(cu, cv, z + h);
+  const fu = sbSeen('+u') ? B[2] : B[0], fv = sbSeen('+v') ? B[3] : B[1];
+  sbFill(c, [agP(fu, B[1], z), agP(fu, B[3], z), tip], shadeC(col, sbSeen('+u') ? -0.22 : -0.08));
+  sbFill(c, [agP(B[0], fv, z), agP(B[2], fv, z), tip], shadeC(col, sbSeen('+v') ? 0.06 : -0.14));
+  if (DETAIL) { enLn(agP(fu, fv, z), tip, shadeC(col, 0.3), 0.5); }
+  return tip;
+}
 // facce che si vedono, dato un lato senza rotazione
 function pbSeen(f) { return sbSeen(f); }
 
@@ -55,14 +74,6 @@ function drawTownHall(c, ax, ay, base, r) {
     { face: f, a: a - 0.015, b: a + w + 0.015, z0: z1 + 0.3, z1: z1 + 1.3, color: '#f6f0e0' },   // piattabanda
   ]);
   const pil = (f, list) => list.map(a => ({ face: f, a, b: a + 0.03, z0: 1.6, z1: 21, color: '#f6f0e0' }));   // lesene
-  const clock = (u, v, z) => {   // quadrante sulla facciata principale (+v), solo se si vede
-    if (!DETAIL || !sbSeen('+v')) return;
-    const R = 0.075, RZ = 2.3, P = (a, dz) => agP(u + a, v + 0.002, z + dz);
-    const ring = []; for (let k = 0; k < 18; k++) { const t = k / 18 * Math.PI * 2; ring.push(P(Math.cos(t) * R, Math.sin(t) * RZ)); }
-    sbFill(c, ring, '#ffffff'); c.strokeStyle = '#3a3a40'; c.lineWidth = 0.6; c.beginPath(); ring.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.stroke();
-    const t = animT * 0.2, o = P(0, 0); animSeen = true;
-    enLn(o, P(Math.cos(t) * R * 0.75, Math.sin(t) * RZ * 0.75), '#3a3a40', 0.5); enLn(o, P(0, RZ * 0.55), '#3a3a40', 0.6);
-  };
   drawParts2(c, ax, ay, base, r, [
     // corpo, cornicione con la balaustra
     { group: [
@@ -85,6 +96,32 @@ function drawTownHall(c, ax, ay, base, r) {
         for (const f of ['+u', '-u', '+v', '-v']) { if (!sbSeen(f)) continue; const Bb = [0.14, 0.19, 1.86, 1.27], [a, b] = agFaceSpan(f, Bb);
           for (let t = a + 0.04; t < b - 0.02; t += 0.05) enLn(agFacePt(f, Bb, t, 24), agFacePt(f, Bb, t, 25.8), '#c9bfa5', 0.5); }
       } },
+    // torre dell'orologio al centro del tetto (08/12 rifatta, l'utente: "messa male"): zoccolo che sporge sopra la
+    // balaustra, fusto con le lesene d'angolo e l'orologio grande sulla facciata, cornice, cella campanaria con gli
+    // archi e la campana, tetto a piramide verde rame con l'asta e la bandiera. Tutto in un gruppo, dal basso in alto.
+      { box: [0.7, 0.46, 1.3, 1.02], h: 3.4, z: 26.2, col: CREAM },
+      { box: [0.74, 0.5, 1.26, 0.98], h: 13, z: 29.6, col: STONE, doors: [
+        ...['+v', '-v'].flatMap(f => [{ face: f, a: 0.74, b: 0.79, z0: 0, z1: 13, color: '#f6f0e0' }, { face: f, a: 1.21, b: 1.26, z0: 0, z1: 13, color: '#f6f0e0' }]),
+        ...['+u', '-u'].flatMap(f => [{ face: f, a: 0.5, b: 0.55, z0: 0, z1: 13, color: '#f6f0e0' }, { face: f, a: 0.93, b: 0.98, z0: 0, z1: 13, color: '#f6f0e0' },
+          { face: f, a: 0.68, b: 0.8, z0: 3, z1: 9, color: '#7fb0cf' }]),
+        { face: '-v', a: 0.94, b: 1.06, z0: 3, z1: 9, color: '#7fb0cf' }], after() { pbClock(1.0, 0.98, 36.2, 0.13, 4); } },
+      { box: [0.71, 0.47, 1.29, 1.01], h: 1.4, z: 42.6, col: CREAM },
+      { box: [0.77, 0.53, 1.23, 0.95], h: 8, z: 44, col: STONE, doors: [
+        ...['+v', '-v'].flatMap(f => [{ face: f, a: 0.82, b: 0.97, z0: 1.2, z1: 6.8, color: '#3a3a40' }, { face: f, a: 1.03, b: 1.18, z0: 1.2, z1: 6.8, color: '#3a3a40' }]),
+        ...['+u', '-u'].flatMap(f => [{ face: f, a: 0.58, b: 0.72, z0: 1.2, z1: 6.8, color: '#3a3a40' }, { face: f, a: 0.76, b: 0.9, z0: 1.2, z1: 6.8, color: '#3a3a40' }])], after() {
+        if (!DETAIL) return;
+        for (const f of ['+u', '-u', '+v', '-v']) { if (!sbSeen(f)) continue; const Bb = [0.77, 0.53, 1.23, 0.95], m = f[1] === 'v' ? 1.0 : 0.74;
+          const p = agFacePt(f, Bb, m, 50), q = agFacePt(f, Bb, m, 46.2); enLn(p, q, '#5a4a30', 0.3);   // campana appesa
+          R_C.fillStyle = '#d4af37'; R_C.beginPath(); R_C.moveTo(q[0] - 1.3, q[1] + 0.6); R_C.quadraticCurveTo(q[0], q[1] - 3, q[0] + 1.3, q[1] + 0.6); R_C.closePath(); R_C.fill(); }
+      } },
+      { box: [0.74, 0.5, 1.26, 0.98], h: 1.2, z: 52, col: CREAM, after(bx, top) {
+        const tip = pbPyramid([0.74, 0.5, 1.26, 0.98], 53.2, 10, '#5aa88a');
+        const t2 = [tip[0], tip[1] - 7]; enLn(tip, t2, '#9aa1a9', 0.6);
+        R_C.fillStyle = '#e8c23a'; R_C.beginPath(); R_C.arc(t2[0], t2[1], 0.6, 0, Math.PI * 2); R_C.fill();
+        if (!DETAIL) return; animSeen = true;
+        for (let i = 0; i < 3; i++) { const x0 = t2[0] + 0.3 + i * 2, w0 = Math.sin(animT * 3 + i * 0.8) * 0.6, w1 = Math.sin(animT * 3 + (i + 1) * 0.8) * 0.6;
+          R_C.fillStyle = i === 1 ? '#f2c230' : '#3f6fd9'; R_C.beginPath(); R_C.moveTo(x0, t2[1] + 0.8 + w0); R_C.lineTo(x0 + 2, t2[1] + 0.8 + w1); R_C.lineTo(x0 + 2, t2[1] + 4.2 + w1); R_C.lineTo(x0, t2[1] + 4.2 + w0); R_C.closePath(); R_C.fill(); }
+      } },
     ] },
     // portico: gradini, sei colonne, trabeazione e frontone con il medaglione
     { group: [
@@ -96,20 +133,8 @@ function drawTownHall(c, ax, ay, base, r) {
         c.fillStyle = '#3f6fd9'; c.beginPath(); c.ellipse(p[0], p[1], 1, 1, 0, 0, Math.PI * 2); c.fill();
       } },
     ] },
-    // torre dell'orologio sul tetto, con le aperture della campana e la cupola
-    { group: [
-      { box: [0.78, 0.5, 1.22, 0.94], h: 16, z: 26.2, col: STONE, doors: [
-        ...['+v', '-v'].flatMap(f => [{ face: f, a: 0.84, b: 0.94, z0: 9, z1: 14, color: '#3a3a40' }, { face: f, a: 1.06, b: 1.16, z0: 9, z1: 14, color: '#3a3a40' }]),
-        ...['+u', '-u'].flatMap(f => [{ face: f, a: 0.56, b: 0.66, z0: 9, z1: 14, color: '#3a3a40' }, { face: f, a: 0.78, b: 0.88, z0: 9, z1: 14, color: '#3a3a40' }]),
-        ...['+v', '-v'].map(f => ({ face: f, a: 0.78, b: 1.22, z0: 7.5, z1: 8.3, color: '#f6f0e0' })),
-        ...['+u', '-u'].map(f => ({ face: f, a: 0.5, b: 0.94, z0: 7.5, z1: 8.3, color: '#f6f0e0' }))], after(bx, top) {
-        clock(1.0, 0.94, 30.5);
-        if (DETAIL) { const p = agP(1.0, 0.72, 37); c.fillStyle = '#d4af37'; c.beginPath(); c.arc(p[0], p[1] + 1, 1.1, 0, Math.PI * 2); c.fill(); }   // campana dentro
-      } },
-      { box: [0.76, 0.48, 1.24, 0.96], h: 1.2, z: 42.2, col: CREAM, after(bx, top) { agDome([0.79, 0.51, 1.21, 0.93], top, '#5aa88a', 4); } },
-    ] },
-    pbFlag(1.0, 0.72, 54, ['#3f6fd9', '#3f6fd9', '#3f6fd9']),
-    pbFlag(0.18, 1.62, 20, ['#2f8f4a', '#f4f4f0', '#d94141']), pbFlag(1.82, 1.62, 20, ['#3f6fd9', '#3f6fd9', '#3f6fd9']),
+    // bandiere della città (niente bandiere di nazioni: richiesta dell'utente)
+    pbFlag(0.18, 1.62, 20, ['#3f6fd9', '#f2c230', '#3f6fd9']), pbFlag(1.82, 1.62, 20, ['#3f6fd9', '#f2c230', '#3f6fd9']),
     agLamp(0.48, 1.9), agLamp(1.52, 1.9),
     bench(0.27, 1.6, true), bench(1.73, 1.6, true),
   ]);
@@ -147,16 +172,28 @@ function drawPolice(c, ax, ay, base, r) {
       { box: [0.3, 0.35, 0.5, 0.55], h: 3, z: 21, col: hflat('#d6d9dc', '#b4b9be', '#e4e6e8'), after(bx, top) { if (DETAIL) { const p = agP(0.4, 0.45, 3.1 + 21); c.strokeStyle = '#5b6068'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(p[0], p[1], 1.5, 0.8, 0, 0, Math.PI * 2); c.stroke(); } } },   // condizionatore
       { box: [0.6, 0.35, 0.8, 0.55], h: 3, z: 21, col: hflat('#d6d9dc', '#b4b9be', '#e4e6e8') },
       { box: [0.95, 0.3, 1.2, 0.6], h: 4, z: 21, col: W, doors: [{ face: '+v', a: 1.0, b: 1.1, z0: 0, z1: 3.5, color: '#5b6068' }] },   // uscita della scala
+      // antenna (08/12 rifatta, l'utente: "messa male"): basamento sul tetto, palo a traliccio dritto con le crociere,
+      // parabola girata verso chi guarda e attaccata con il braccio, pannello, stilo e luce rossa in cima.
+      // Nel gruppo del corpo, così il tetto non la copre mai.
+      { box: [0.18, 0.86, 0.32, 1.0], h: 1.5, z: 21, col: hflat('#b4b9be', '#8f959b', '#c9cdd1'), after() {
+        const c = R_C, z0 = 22.5, z1 = 42, b0 = agP(0.25, 0.93, z0), t0 = agP(0.25, 0.93, z1), hw = 1.1;
+        const L = (x0, y0, x1, y1, w = 0.45, col = '#8a9098') => enLn([b0[0] + x0, y0], [b0[0] + x1, y1], col, w);
+        L(-hw, b0[1], -hw * 0.6, t0[1], 0.6); L(hw, b0[1], hw * 0.6, t0[1], 0.6);
+        if (DETAIL) for (let y = b0[1], k = 0; y > t0[1] + 1.5; y -= 2.6, k++) { const f = (b0[1] - y) / (b0[1] - t0[1]), w0 = hw * (1 - 0.4 * f), w1 = hw * (1 - 0.4 * Math.min(1, f + 2.6 / (b0[1] - t0[1])));
+          L(k % 2 ? w0 : -w0, y, k % 2 ? -w1 : w1, y - 2.6, 0.35); L(-w0, y, w0, y, 0.3); }
+        // stilo e luce
+        enLn(t0, [t0[0], t0[1] - 6], '#5b6068', 0.45);
+        c.fillStyle = Math.sin(animT * 2.5) > 0 ? '#ff3b30' : '#8a2a24'; animSeen = true; c.beginPath(); c.arc(t0[0], t0[1] - 6, 0.7, 0, Math.PI * 2); c.fill();
+        // pannello (antenna dei telefoni) a sinistra
+        const pp = agP(0.25, 0.93, 37); c.fillStyle = '#e4e8ec'; c.fillRect(pp[0] - hw - 1.4, pp[1] - 2.2, 1.1, 4.4); c.fillStyle = '#b4b9be'; c.fillRect(pp[0] - hw - 0.4, pp[1] - 2.2, 0.3, 4.4);
+        // parabola a destra, con il braccio
+        const d = agP(0.25, 0.93, 31), cx = d[0] + hw + 2.6;
+        enLn([d[0] + hw * 0.8, d[1]], [cx - 0.6, d[1]], '#6b7077', 0.5);
+        c.fillStyle = '#c9cdd1'; c.beginPath(); c.ellipse(cx, d[1], 1.6, 2.4, -0.25, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#f2f4f6'; c.beginPath(); c.ellipse(cx + 0.4, d[1], 1.2, 2.0, -0.25, 0, Math.PI * 2); c.fill();
+        enLn([cx + 0.4, d[1]], [cx + 2.2, d[1] - 0.6], '#6b7077', 0.35);
+      } },
     ] },
-    // traliccio delle antenne con la parabola (sul tetto, dietro)
-    { box: [0.18, 0.2, 0.28, 0.3], h: 20, z: 21, draw() {
-      const z0 = 21, z1 = 40, pts = [[0.19, 0.21], [0.27, 0.21], [0.27, 0.29], [0.19, 0.29]];
-      for (const [u, v] of pts) enLn(agP(u, v, z0), agP(0.23, 0.25, z1), '#9aa1a9', 0.6);
-      if (DETAIL) for (let z = z0 + 3; z < z1 - 2; z += 3) { const k = (z - z0) / (z1 - z0), s = 0.04 * (1 - k); enLn(agP(0.23 - s, 0.25 - s, z), agP(0.23 + s, 0.25 + s, z + 3), '#9aa1a9', 0.35); enLn(agP(0.23 + s, 0.25 - s, z), agP(0.23 - s, 0.25 + s, z + 3), '#9aa1a9', 0.35); }
-      enLn(agP(0.23, 0.25, z1), agP(0.23, 0.25, z1 + 4), '#6b7077', 0.5);
-      const d = agP(0.25, 0.25, 32); c.fillStyle = '#e4e8ec'; c.beginPath(); c.ellipse(d[0] + 1.5, d[1], 1.2, 2.2, 0.3, 0, Math.PI * 2); c.fill();
-      const l = agP(0.23, 0.25, z1 + 4); c.fillStyle = Math.sin(animT * 2.5) > 0 ? '#ff3b30' : '#8a2a24'; animSeen = true; c.beginPath(); c.arc(l[0], l[1], 0.6, 0, Math.PI * 2); c.fill();
-    } },
     // rimessa con i portoni
     { box: GB, h: 12, col: hflat('#cdd3da', '#aab2ba', '#7d848b'), doors: [
       { face: '+v', a: 1.42, b: 1.62, z0: 0, z1: 8.5, color: '#8a9098' }, { face: '+v', a: 1.66, b: 1.84, z0: 0, z1: 8.5, color: '#8a9098' },
@@ -239,7 +276,6 @@ function drawSchool(c, ax, ay, base, r) {
     } },
     pbBikes(0.08, 0.28, 1.2),
     partTree(c, ax, ay, base, 0.16, 1.62, 11),
-    pbFlag(0.74, 1.9, 18, ['#2f8f4a', '#f4f4f0', '#d94141']),
     bench(1.0, 1.82, true),
   ]);
 }
@@ -273,15 +309,13 @@ function drawHighSchool(c, ax, ay, base, r) {
         { face: '+v', a: 0.76, b: 1.24, z0: 2.5, z1: 7, color: GLASS }, { face: '-v', a: 0.18, b: 1.24, z0: 2.5, z1: 7, color: GLASS },
         ...['+u', '-u'].flatMap(f => [11, 20, 2.5].map(z => ({ face: f, a: 0.2, b: 0.84, z0: z, z1: z + (z < 5 ? 4.5 : 5), color: GLASS }))),
         { face: '+v', a: 0.36, b: 0.64, z0: 0, z1: 8, color: '#6f8aa0' },
+        { face: '+v', a: 0.35, b: 0.65, z0: 19.2, z1: 25.8, color: '#eceef0' },   // riquadro pieno dell'orologio
       ], after(bx, top) {
         agFlatRoof(MB, top);
         if (!DETAIL) return;
         for (const f of ['+u', '-u', '+v', '-v']) { if (!sbSeen(f)) continue; const [a, b] = agFaceSpan(f, MB);
-          for (let t = a + 0.18; t < b - 0.08; t += 0.12) for (const z of [11, 20]) enLn(agFacePt(f, MB, t, z), agFacePt(f, MB, t, z + 5), '#f2f4f6', 0.55); }
-        if (sbSeen('+v')) {   // orologio e insegna col libro sopra l'entrata
-          const p = agP(0.5, 0.922, 21.5); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 2, 2, 0, 0, Math.PI * 2); c.fill();
-          c.strokeStyle = '#3a3a40'; c.lineWidth = 0.4; c.stroke(); enLn(p, [p[0], p[1] - 1.4], '#3a3a40', 0.5); enLn(p, [p[0] + 1, p[1]], '#3a3a40', 0.5);
-        }
+          for (let t = a + 0.18; t < b - 0.08; t += 0.12) for (const z of [11, 20]) if (!(f === '+v' && z === 20 && t > 0.34 && t < 0.66)) enLn(agFacePt(f, MB, t, z), agFacePt(f, MB, t, z + 5), '#f2f4f6', 0.55); }
+        pbClock(0.5, 0.92, 22.5, 0.1, 2.6, '#3a8f9a');   // orologio sopra l'entrata, nel piano della facciata
       } },
       { box: [0.22, 0.22, 0.5, 0.5], h: 4, z: 28, col: hflat('#cfd3d8', '#a9afb6', '#8a919c'), doors: [{ face: '+v', a: 0.3, b: 0.42, z0: 0, z1: 3.5, color: '#5b6068' }] },   // vano scale
       { box: [0.7, 0.3, 0.9, 0.5], h: 2.5, z: 28, col: hflat('#d6d9dc', '#b4b9be', '#e4e6e8') }, { box: [0.98, 0.3, 1.18, 0.5], h: 2.5, z: 28, col: hflat('#d6d9dc', '#b4b9be', '#e4e6e8') },

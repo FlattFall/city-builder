@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.17';
+const GAME_VERSION = '0.9.18';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -109,7 +109,7 @@ const BUILDINGS = {
   tramStop:   { name: 'Fermata del tram', w: 1, h: 1, cost: 300, height: 14, group: 'trains', infra: true },
   trainDepot: { name: 'Deposito dei treni', w: 3, h: 3, cost: 6000, height: 30, group: 'trains' },
   // municipio (uno solo: da qui si regolano le tasse) e stazione di polizia (contro i ladri): city.js
-  townHall:   { name: 'Municipio', w: 2, h: 2, cost: 6000, height: 62, group: 'city', unique: true },
+  townHall:   { name: 'Municipio', w: 2, h: 2, cost: 6000, height: 72, group: 'city', unique: true },
   police:     { name: 'Stazione di polizia', w: 2, h: 2, cost: 4000, height: 44, group: 'city' },
   // scuole (richiesta dell'utente): le case vicine (o collegate con il bus) sono più felici; SCHOOLS in city.js
   school:     { name: 'Scuola elementare', w: 2, h: 2, cost: 3000, height: 28, group: 'city' },

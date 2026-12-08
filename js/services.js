@@ -229,8 +229,14 @@ function drawClinic1(c, x, y, base, r) {
     { box: [0.08, 0.08, 0.92, 0.68], h: 1, z: 20, col: { l: '#e8ecf0', r: '#c8ced6', t: '#dfe4ea', plain: true }, after(bx, top) {
       if (!DETAIL) return;
       const p = iso(x, y, ...rotUV(0.5, 0.38, r), top);   // croce rossa sul tetto (dopo la lastra, prima la copriva)
-      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 4.2, 2.4, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#e0342c'; c.fillRect(p[0] - 2.6, p[1] - 0.6, 5.2, 1.2); c.fillRect(p[0] - 0.8, p[1] - 1.7, 1.6, 3.4);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 3.5, 2.0, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0342c'; c.fillRect(p[0] - 2.2, p[1] - 0.5, 4.4, 1.0); c.fillRect(p[0] - 0.7, p[1] - 1.45, 1.4, 2.9);
+      // condizionatore e pannello solare disegnati qui, sopra la lastra (08/12: come pezzi a parte a volte la lastra li copriva)
+      agSet(c, x, y, base, r);
+      oilPrism(0.1, 0.32, 0.22, 0.44, 21, 23.5, '#d6d9dc', '#e4e6e8');
+      const fan = agP(0.16, 0.38, 23.5); c.strokeStyle = '#5b6068'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(fan[0], fan[1], 1.1, 0.55, 0, 0, Math.PI * 2); c.stroke();
+      oilPrism(0.78, 0.28, 0.9, 0.48, 21, 22.2, '#2f4a7a', '#3f63a3');
+      const a = agP(0.84, 0.28, 22.2), b = agP(0.84, 0.48, 22.2); aline(c, a, b, '#ffffff', 0.4, 0.4);
     } },
     // pensilina dell'entrata con due pilastri
     { group: [
@@ -240,11 +246,7 @@ function drawClinic1(c, x, y, base, r) {
     ] },
     { box: [0.08, 0.72, 0.3, 0.92], h: 1.8, col: { l: '#4f9a3e', r: '#3f7f32', t: '#e86a9a', plain: true } },   // aiuola fiorita
     bench(0.78, 0.84, true),
-    // sul tetto: condizionatore e pannelli solari; lampione (08/12, più dettagli)
-    { group: [
-      { box: [0.16, 0.14, 0.36, 0.3], h: 3, z: 21, col: { l: '#d6d9dc', r: '#b4b9be', t: '#e4e6e8', plain: true } },
-      { box: [0.66, 0.14, 0.86, 0.3], h: 1.2, z: 21, col: { l: '#2f4a7a', r: '#24395e', t: '#3f63a3', plain: true } },
-    ] },
+    // lampione (08/12, più dettagli)
     agLampAt(c, x, y, base, r, 0.9, 0.94),
   ]);
 }
