@@ -282,7 +282,7 @@ function drawRoad(c, P, links, x, y, detail) {
   const n = links.filter(Boolean).length;
   if (!detail) { if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) line(c, P(0.5, 0.5), P(...MID_UV[d]), LANE_COLOR); return; }
   const curve = [0, 1, 2, 3].find(d => n === 2 && links[d] && links[(d + 1) % 4]);
-  if (curve !== undefined) {                                        // curva: mezzeria ad arco intorno all'angolo di dentro
+  if (false && curve !== undefined) {   // mezzeria ad arco: provata, all'utente piace di più come prima                                        // curva: mezzeria ad arco intorno all'angolo di dentro
     const C = EDGE_UV[curve][1], a = INWARD[curve], b = INWARD[(curve + 1) % 4];
     const at = th => P(C[0] + (a[0] * Math.cos(th) + b[0] * Math.sin(th)) * 0.5, C[1] + (a[1] * Math.cos(th) + b[1] * Math.sin(th)) * 0.5);
     for (const [f0, f1] of [[0.04, 0.22], [0.4, 0.6], [0.78, 0.96]]) {
