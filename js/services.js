@@ -258,7 +258,7 @@ function agLampAt(c, x, y, base, r, u, v) { return { box: [u - 0.02, v - 0.02, u
 
 // Ospedale 3x3: palazzo bianco di quattro piani con la fascia verde acqua e l'eliporto sul tetto,
 // ala bassa con il pronto soccorso e l'ambulanza, pensilina dell'entrata, parcheggio e alberi
-function drawHospital(c, ax, ay, base, r) { withRotSize(3, () => drawHospital3(c, ax, ay, base, r)); }
+function drawHospitalOld(c, ax, ay, base, r) { withRotSize(3, () => drawHospital3(c, ax, ay, base, r)); }   // 3x3 dei salvataggi di prima (b.small)
 function drawHospital3(c, ax, ay, base, r) {
   const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
   const teal = '#3aa3a0', glass = '#8fc3e0';

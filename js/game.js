@@ -372,7 +372,7 @@ function newBuilding(kind, x, y) {
     const n = HOME_LOOKS[kind];
     game.lookNext[kind] = (b.look + 1 + Math.floor(Math.random() * (n - 1))) % n;
   }
-  if (kind === 'busDepot' || kind === 'fireStation' || kind === 'coalPlant') b.big = true;   // 3x4 / 3x3; senza `big` (salvataggi di prima) restano 2x2   // 3x4 (02/12); i depositi senza `big` dei salvataggi di prima restano 2x2
+  if (BIGGER.has(kind)) b.big = true;   // 3x4 / 3x3; senza `big` (salvataggi di prima) restano 2x2   // 3x4 (02/12); i depositi senza `big` dei salvataggi di prima restano 2x2
   if (kind === 'farm') { b.crop = 'wheat'; b.growth = 0; b.fields = 0; }
   if (kind === 'livestock') { b.animal = defaultAnimal(x, y); b.growth = 0; }
   return initEconomy(b);
@@ -396,8 +396,11 @@ function rotUV(u, v, r) {
 function withRotSize(S, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = S; ROT_H = null; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
 function withRotRect(W, H, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = W; ROT_H = H; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
 // Dimensioni dell'impronta di un edificio (o di uno strumento con la rotazione r): i rettangolari girati di 90° scambiano w e h
+// edifici ingranditi: quelli dei salvataggi di prima (`small`) restano com'erano (2x2, l'ospedale 3x3)
+const BIGGER = new Set(['busDepot', 'fireStation', 'coalPlant', 'hospital']);
+const smallDim = b => b.kind === 'hospital' ? 3 : 2;
 function dimsOf(kind, r) {
-  if (typeof kind === 'object') { if (kind.small) return { w: 2, h: 2 }; r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
+  if (typeof kind === 'object') { if (kind.small) { const s = smallDim(kind); return { w: s, h: s }; } r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
   const d = BUILDINGS[kind];
   return (r & 1) && d.w !== d.h ? { w: d.h, h: d.w } : { w: d.w, h: d.h };
 }
@@ -410,7 +413,7 @@ function entranceOf(b) { return entrancesOf(b)[0] || null; }
 function entrancesOf(b) {
   const def = BUILDINGS[b.kind];
   if (def.w === 1 || def.anySide) return [];   // senza entrata: va bene una strada su qualsiasi lato
-  const out = [], S = b.small ? 2 : def.w, H = b.small ? 2 : def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
+  const out = [], S = b.small ? smallDim(b) : def.w, H = b.small ? smallDim(b) : def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
   withRotRect(S, H, () => {
     for (const u of def.wide ? [0.5, 1.5] : S === 3 || S === 4 ? [1.5] : [0.5]) {
       const inn = rotUV(u, H - 0.5, b.rot || 0), o = rotUV(u, H + 0.5, b.rot || 0);

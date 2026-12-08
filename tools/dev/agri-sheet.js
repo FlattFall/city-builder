@@ -23,7 +23,7 @@ const K = +(process.argv[4] || 3.2);
       oilWell: (c, r) => drawOilWell(c, 0, 0, 0, r), gasStation: (c, r) => drawGasStation(c, 0, 0, 0, r), refinery: (c, r) => drawRefinery(c, 0, 0, 0, r), oilPlatform: (c, r) => drawOilPlatform(c, 0, 0, 0, r), port: (c, r) => drawPort(c, 0, 0, 0, r),
       landfill: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.6, false), landfillLow: (c, r) => drawLandfill(c, 0, 0, 0, r, 0.15, false), landfillClosed: (c, r) => drawLandfill(c, 0, 0, 0, r, 1, true),
       townHall: (c, r) => drawTownHall(c, 0, 0, 0, r), police: (c, r) => drawPolice(c, 0, 0, 0, r), fireSmall: (c, r) => drawFireSmall(c, 0, 0, 0, r), fireStation: (c, r) => drawFireStationBig(c, 0, 0, 0, r),
-      clinic: (c, r) => drawClinic(c, 0, 0, 0, r), hospital: (c, r) => drawHospital(c, 0, 0, 0, r), cemetery: (c, r) => drawCemetery(c, 0, 0, 0, r), school: (c, r) => drawSchool(c, 0, 0, 0, r),
+      clinic: (c, r) => drawClinic(c, 0, 0, 0, r), hospital: (c, r) => drawHospital(c, 0, 0, 0, r), hospitalOld: (c, r) => drawHospitalOld(c, 0, 0, 0, r), cemetery: (c, r) => drawCemetery(c, 0, 0, 0, r), school: (c, r) => drawSchool(c, 0, 0, 0, r),
       highSchool: (c, r) => drawHighSchool(c, 0, 0, 0, r), university: (c, r) => drawUniversity(c, 0, 0, 0, r),
       incinerator: (c, r) => drawIncinerator(c, 0, 0, 0, r), recycling: (c, r) => drawRecycling(c, 0, 0, 0, r),
       coalPlant: (c, r) => drawCoalPlant(c, 0, 0, 0, r), coalPlant2: (c, r) => drawCoalPlant(c, 0, 0, 0, r, true), solarPlant: (c, r) => drawSolarPlant(c, 0, 0, 0, r), windPlant: (c, r) => drawWindPlant(c, 0, 0, 0, r),
@@ -40,7 +40,7 @@ const K = +(process.argv[4] || 3.2);
     const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = /^(house|town)/.test(key) ? 1 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospital', 'university'].includes(key) ? 3 : 2;
+      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = /^(house|town)/.test(key) ? 1 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university'].includes(key) ? 3 : key === 'hospital' ? 4 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
       const tall = ['coalPlant', 'windPlant', 'townHall', 'lux1'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);

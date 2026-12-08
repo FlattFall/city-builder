@@ -63,7 +63,7 @@ const TOOL_INFO = {
   fireSmall: { label: 'Presidio dei pompieri (1x1)', cost: BUILDINGS.fireSmall.cost, desc: 'Piccolo e conveniente: un camion che spegne gli incendi entro 12 tile. Senza pompieri il fuoco continua e passa agli edifici accanto. 2 pompieri.' },
   fireStation: { label: 'Caserma dei vigili del fuoco (3x3)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne: fino a 3 camion insieme. 6 pompieri.' },
   clinic: { label: 'Clinica (1x1)', cost: BUILDINGS.clinic.cost, desc: 'Piccola e conveniente: un\'ambulanza per chi sta male entro 12 tile. Le case vicine sono più felici. 3 tra medici e infermieri.' },
-  hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
+  hospital: { label: 'Ospedale (4x4)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
   landfill: { label: 'Discarica (4x4)', cost: BUILDINGS.landfill.cost, desc: 'I camion della spazzatura raccolgono i rifiuti delle case e delle attività entro ' + WASTE_KINDS.landfill.radius + ' tile. Si riempie piano piano: quando è piena la puoi chiudere (diventa una collina verde) o demolire. Le case vicine sentono la puzza. 3 lavoratori.' },
   recycling: { label: 'Centro di riciclaggio (3x3)', cost: BUILDINGS.recycling.cost, desc: 'I camion portano qui i rifiuti: il ' + Math.round(WASTE.recShare * 100) + '% diventa carta, plastica, vetro e metallo e si vende, gli scarti vanno in discarica o all\'inceneritore. Non si riempie e svuota piano piano le discariche vicine. 6 lavoratori.' },
   incinerator: { label: 'Inceneritore (2x2)', cost: BUILDINGS.incinerator.cost, desc: 'Brucia i rifiuti raccolti entro ' + WASTE_KINDS.incinerator.radius + ' tile e fa corrente (fino a ' + POWER.incinerator.out + '). Non si riempie mai; il fumo dà un po\' fastidio alle case vicine. 5 lavoratori.' },
@@ -439,7 +439,7 @@ function buildIcons() {
   const icon1 = (fn, g) => makeIcon(c => { c.setTransform(1.1, 0, 0, 1.1, 32, 46 - 16 * 1.1); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], g); fn(c); });
   ICONS.fireSmall = icon1(c => drawFireSmall(c, 0, 0, 0, 0), '#8d8f94');
   ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#69b058');
-  ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
+  ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 4);
   ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
   ICONS.landfill = bigIcon(c => drawLandfill(c, 0, 0, 0, 0, 0.6), '#5fae4c', 4);
   ICONS.incinerator = bigIcon(c => drawIncinerator(c, 0, 0, 0, 0), '#5fae4c');

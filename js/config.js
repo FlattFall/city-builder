@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.29';
+const GAME_VERSION = '0.9.30';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -124,7 +124,7 @@ const BUILDINGS = {
   fireStation: { name: 'Caserma dei vigili del fuoco', w: 3, h: 3, cost: 7000, height: 58, group: 'city' },   // 3x3 dal 04/12 (le 2x2 di prima: b.small)
   fireSmall:   { name: 'Presidio dei pompieri', w: 1, h: 1, cost: 1500, height: 36, group: 'city' },
   clinic:      { name: 'Clinica', w: 1, h: 1, cost: 2500, height: 30, group: 'city' },
-  hospital:    { name: 'Ospedale', w: 3, h: 3, cost: 15000, height: 50, group: 'city' },
+  hospital:    { name: 'Ospedale', w: 4, h: 4, cost: 15000, height: 66, group: 'city' },
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
   // rifiuti (richiesta dell'utente del 04/12): discarica 4x4, inceneritore 2x2 (fa corrente), riciclaggio 3x3 (waste.js)
   landfill:    { name: 'Discarica', w: 4, h: 4, cost: 3000, height: 30, group: 'city' },

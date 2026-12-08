@@ -1276,7 +1276,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
-  else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hospital') { if (b.small) drawHospitalOld(c, b.ax, b.ay, base, b.rot || 0); else drawHospital(c, b.ax, b.ay, base, b.rot || 0); }   // small = ospedale 3x3 dei salvataggi di prima
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'landfill') drawLandfill(c, b.ax, b.ay, base, b.rot || 0, Math.min(1, (b.fill || 0) / WASTE.landfillCap), !!b.closed);
   else if (b.kind === 'incinerator') drawIncinerator(c, b.ax, b.ay, base, b.rot || 0);
