@@ -10,7 +10,7 @@ const [out = '/home/claude/shots/case.png', zi = '3', W = '1400', H = '900', rot
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForTimeout(300);
-  await page.evaluate(([zi, rot]) => {
+  await page.evaluate(([zi, rot, PEDS_ON]) => {
     newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9;
     const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
     drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
@@ -32,12 +32,19 @@ const [out = '/home/claude/shots/case.png', zi = '3', W = '1400', H = '900', rot
     put('condoPop', 0, 2, 12); put('condoPop', 1, 5, 12); put('condoLux', 0, 9, 12); put('condoLux', 1, 12, 12);
     put('shopHouse', 0, 16, 14); put('shopHouse', 1, 17, 14); put('shopCorner', 2, 18, 13); put('houseMid', 1, 20, 13);
     vehicles.length = 0; peds.length = 0;
+    if (PEDS_ON) {   // PEDS=1: passanti finti sui marciapiedi delle vie (per vedere come sono in città)
+      let seed = 3; Math.random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+      for (const y of [4, 9, 15]) for (let x = 2; x < 22; x += 2) { const e = game.map[y0 + y][x0 + x].elev, side = (x % 4 ? 0.12 : 0.88), dir = x % 4 ? 1 : -1;
+        const p = newPed([[x0 + x + 0.5, y0 + y + side, e, 1, 0], [x0 + x + 0.5 + dir, y0 + y + side, e, 1, 0]]); p.step = x; peds.push(p); }
+      for (const x of [8, 15]) for (let y = 2; y < 22; y += 3) { const e = game.map[y0 + y][x0 + x].elev, side = (y % 2 ? 0.12 : 0.88);
+        const p = newPed([[x0 + x + side, y0 + y + 0.5, e, 1, 0], [x0 + x + side, y0 + y + 1.5, e, 1, 0]]); p.step = y; peds.push(p); }
+    }
     cam.zi = zi; const z = zoomLevel(), cx = x0 + 11, cy = y0 + 9;
     cam.x = view.w / 2 - (cx - cy) * TW / 2 * z;
     cam.y = view.h / 2 - ((cx + cy) * TH / 2 - 3 * STEP) * z;
     game.hover = null; game.tool = 'hand'; game.selected = null;
     requestDraw(); drawFrame();
-  }, [+zi, +rot]);
+  }, [+zi, +rot, !!process.env.PEDS]);
   await page.waitForTimeout(300);
   await page.screenshot({ path: out });
   if (errs.length) console.log('ERRORI:', errs.slice(0, 5));
