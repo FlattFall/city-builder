@@ -327,10 +327,13 @@ function bigIcon(drawBuilding, ground, n = 2, m = n) {   // n = lato in tile (3 
 
 function buildIcons() {
   for (const g of Object.keys(GOODS)) {
+    // a 3 volte la grandezza (09/12: a 24 px erano sgranate), dentro un SVG di 24x24 così le immagini restano
+    // della stessa grandezza dappertutto ma nitide
     const cv = document.createElement('canvas');
-    cv.width = 24; cv.height = 24;
-    drawGoodIcon(cv.getContext('2d'), g);
-    GOOD_ICONS[g] = cv.toDataURL();
+    cv.width = 72; cv.height = 72;
+    const gc = cv.getContext('2d'); gc.scale(3, 3);
+    drawGoodIcon(gc, g);
+    GOOD_ICONS[g] = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24"><image width="24" height="24" xlink:href="${cv.toDataURL()}" href="${cv.toDataURL()}"/></svg>`);
   }
   const diamond = (c, P, color) => poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], color);
   const straight = [false, true, false, true];
