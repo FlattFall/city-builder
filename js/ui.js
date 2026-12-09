@@ -18,8 +18,9 @@ const TOOL_INFO = {
   tramStop:  { label: 'Fermata del tram', cost: BUILDINGS.tramStop.cost, desc: 'Accanto alla via del tram. Chi abita entro ' + TRAIN.tramWalk + ' tile prende il tram per andare a lavorare vicino alle altre fermate.' },
   trainDepot: { label: 'Deposito dei treni (3x3)', cost: BUILDINGS.trainDepot.cost, desc: 'Da qui escono i treni e i tram: davanti al portone ci vuole il binario (o la via del tram). Appena costruito si apre la finestra per comporre il primo treno; poi cliccalo per cambiarlo o comprarne altri. 4 lavoratori.' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
-  house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
-  houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
+  house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Casetta a un piano: ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
+  houseTown: { label: 'Casa media', cost: BUILDINGS.houseTown.cost, desc: 'Casa del centro a due piani: ci abitano fino a ' + HOME_CAP.houseTown + ' persone (V per cambiare aspetto).' },
+  houseMid:  { label: 'Casa grande di lusso (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa di lusso con il giardino: ci abitano solo ' + HOME_CAP.houseMid + ' persone, ma nei negozi spendono il doppio (più tasse) e ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
   condoPop:  { label: 'Condominio popolare (3x3)', cost: BUILDINGS.condoPop.cost, desc: 'Palazzo popolare: ci abitano fino a ' + HOME_CAP.condoPop + ' persone. Costa poco, ma porta tanto traffico.' },
   condoLux:  { label: 'Condominio di lusso (3x3)', cost: BUILDINGS.condoLux.cost, desc: 'Ci abitano fino a ' + HOME_CAP.condoLux + ' persone ricche: nei negozi spendono il doppio (più tasse), ma vogliono un parco vicino.' },
   shopHouse: { label: 'Palazzo con bottega', cost: BUILDINGS.shopHouse.cost, desc: 'Palazzo di città: sopra ci abitano fino a ' + HOME_CAP.shopHouse + ' persone, sotto c\'è un\'attività (bar, pizzeria, panetteria, alimentari o ristorante: V per cambiarla) che dà lavoro, prende gli ingredienti dal supermercato più vicino e rende felici le case intorno.' },
@@ -88,7 +89,8 @@ const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
   { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
+  // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
   { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'policeSmall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
@@ -101,17 +103,19 @@ const TOOL_GROUPS = [
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
-  // treni e tram (trains.js, richiesta dell'utente del 05/12)
-  { key: '6', id: 'trains',   label: 'Treni',     tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot', 'tram', 'tramStop'] },
+  // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
+  { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
+  { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
+  { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
-const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' } };
+const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' }, transport: { key: '6', label: 'Trasporti', section: 'bus' } };
 const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
 // pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
 const groupBtnId = g => 'group-' + (g.parent || g.id);
 // strumenti che non sono nella barra ma stanno al posto di un altro (il condominio di lusso è un aspetto del Condominio)
-const TOOL_ALIAS = { condoLux: 'condoPop' };
+const TOOL_ALIAS = {};   // (il condominio di lusso ha il suo pulsante dal 09/12)
 const groupChoice = {};   // gruppo -> ultimo strumento scelto
 const ICONS = {};         // strumento -> immagine (data URL)
 const GOOD_ICONS = {};    // merce -> piccola immagine (data URL)
@@ -405,6 +409,7 @@ function buildIcons() {
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#5ead49');
+  ICONS.houseTown = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); townHouse1(c, 0, 0, 0, 0); }, 1.15);
   ICONS.houseMid = bigIcon(c => drawMidHouse(c, 0, 0, 0, 0, 0), '#72c05c');
   ICONS.shopHouse = makeIcon(c => { c.setTransform(0.82, 0, 0, 0.82, 32, 46 - 16 * 0.82); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#cfc8ba'); drawShopHouse(c, 0, 0, 0, 0, 0, 0); });
   ICONS.shopCorner = bigIcon(c => drawShopCorner(c, 0, 0, 0, 0, 4), '#cfc8ba');
@@ -600,15 +605,15 @@ function openSubmenu(g) {
     const img = document.createElement('img');
     img.src = ICONS[id]; img.alt = '';
     const lbl = document.createElement('span');
-    lbl.textContent = id === 'condoPop' ? TR('Condominio (3x3)') : TOOL_INFO[id].label;
+    lbl.textContent = TOOL_INFO[id].label;
     const cost = document.createElement('small');
-    cost.textContent = id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
+    cost.textContent = TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
     b.append(img, lbl, cost);
     markLockedSub(b, id);
     b.addEventListener('click', () => {
       closeSubmenu();
       if (toolLocked(id)) openProgress(unlockFor(id).id);   // bloccato: si apre la finestra per sbloccarlo
-      else setTool(id === 'condoPop' ? lastCondo : id, g.id);   // il Condominio riprende popolare o lusso come l'ultima volta
+      else setTool(id, g.id);
     });
     b.addEventListener('mouseenter', () => showToolDesc(id));
     sm.appendChild(b);
@@ -710,39 +715,25 @@ function rotationDir() { return [1, 2, 3, 0][game.rotation & 3]; }
 // ---------- Aspetto delle case prima di costruire (richiesta dell'utente del 30/11: tasto V o pulsante) ----------
 // nomi degli aspetti, nello stesso ordine di TOWN_LOOKS / MID_LOOKS / CONDO_LOOKS (city.js)
 const LOOK_NAMES = {
-  house: ['Casetta', 'Casa a schiera', 'Casa con la bottega', 'Casa stretta di mattoni', 'Casa con la mansarda'],
+  house: ['Casetta'],
+  houseTown: ['Casa a schiera', 'Casa con la bottega', 'Casa stretta di mattoni', 'Casa con la mansarda'],
   houseMid: ['Villetta americana', 'Villa moderna con piscina', 'Villa mediterranea', 'Cottage inglese'],
   condoPop: ['Palazzo popolare', 'Palazzine di mattoni'],
   condoLux: ['Torre di vetro (lusso)', 'Residenza a gradoni (lusso)'],
   shopHouse: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],   // palazzi con bottega: l'aspetto è l'attività (shops.js)
   shopCorner: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],
 };
-let lastCondo = 'condoPop';
-const CONDO_CYCLE = [['condoPop', 0], ['condoPop', 1], ['condoLux', 0], ['condoLux', 1]];   // il Condominio: prima i popolari, poi quelli di lusso
 // { n, m, name } dell'aspetto che lo strumento costruirà, o null se non è una casa con più aspetti
 function lookInfo(tool) {
-  if (!HOME_LOOKS[tool]) return null;
+  if (!(HOME_LOOKS[tool] > 1)) return null;
   const L = nextLook(tool);
-  if (tool === 'condoPop' || tool === 'condoLux') {
-    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
-    return { n: i + 1, m: CONDO_CYCLE.length, name: TR(LOOK_NAMES[tool][L]) };
-  }
   return { n: L + 1, m: HOME_LOOKS[tool], name: TR(LOOK_NAMES[tool][L]) };
 }
 function cycleLook() {
   const tool = game.tool;
-  if (!HOME_LOOKS[tool]) return false;
-  const L = nextLook(tool);
-  if (tool === 'condoPop' || tool === 'condoLux') {
-    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
-    const [k, l] = CONDO_CYCLE[(i + 1) % CONDO_CYCLE.length];
-    game.lookNext[k] = l; lastCondo = k;
-    if (k !== tool) setTool(k, 'homes'); else setTool(tool, 'homes');
-  } else {
-    game.lookNext[tool] = (L + 1) % HOME_LOOKS[tool];
-    setTool(tool, 'homes');
-  }
-  if (game.tool === 'condoLux' || tool === 'condoLux') showToolDesc(game.tool);
+  if (!(HOME_LOOKS[tool] > 1)) return false;
+  game.lookNext[tool] = (nextLook(tool) + 1) % HOME_LOOKS[tool];
+  setTool(tool, groupOf(tool).id);
   return true;
 }
 

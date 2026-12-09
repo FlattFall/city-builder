@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.53';
+const GAME_VERSION = '0.9.54';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -55,10 +55,11 @@ const TUNNEL = { costPerTile: 80 };
 
 // ---------- Edifici (w x h = tile occupati) ----------
 const BUILDINGS = {
-  house:     { name: 'Casa', w: 1, h: 1, cost: 100, height: 22, group: 'homes' },
+  house:     { name: 'Casa', w: 1, h: 1, cost: 100, height: 22, group: 'homes' },   // casa piccola: la casetta a 1 piano
+  houseTown: { name: 'Casa media', w: 1, h: 1, cost: 250, height: 34, group: 'homes' },   // casa media: le case del centro a 2 piani (09/12, richiesta dell'utente)
   // case più grandi: le sceglie il giocatore (richiesta dell'utente: niente crescita da sole). Diventano case
   // (kind 'house') con il loro livello `hlevel` (city.js: HOUSE_LEVEL_CAP)
-  houseMid:  { name: 'Casa media', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa 2x2 con il giardino
+  houseMid:  { name: 'Casa grande', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa di lusso 2x2 con il giardino (si chiamava Casa media)
   condoPop:  { name: 'Condominio popolare', w: 3, h: 3, cost: 2500, height: 64, group: 'homes', anySide: true },
   condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 110, group: 'homes', anySide: true },
   // palazzi con l'attività al piano terra (shops.js, richiesta dell'utente del 03/12): l'attività è `look`
@@ -142,7 +143,7 @@ const BUS = { walk: 6, boost: 0.15, every: 25, perDepot: 2, speed: 1.3,
   stopTime: 2.2, maxWait: 5, maxOff: 5 };   // sosta alla fermata (s), quanti aspettano al massimo, quanti scendono al massimo
 
 // ---------- Abitanti ----------
-const HOUSE_CAPACITY = 6;      // abitanti per casa piccola (del centro: più gente della casa media, richiesta dell'utente)
+const HOUSE_CAPACITY = 3;      // abitanti per casa piccola (del centro: più gente della casa media, richiesta dell'utente)
 const MOVE_IN_EVERY = 1.2;     // secondi tra l'arrivo di un'auto e la successiva
 const MAX_CARS = 150;          // veicoli in giro al massimo (per le prestazioni; prima 40, ora la gente usa l'auto ogni giorno)
 const CAR_SPEED = 1.8;         // tile al secondo
@@ -440,7 +441,7 @@ const COSTS = {
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')
-const HOME_KINDS = ['house', 'houseMid', 'condoPop', 'condoLux', 'apartments', 'shopHouse', 'shopCorner'];
+const HOME_KINDS = ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'apartments', 'shopHouse', 'shopCorner'];
 function isHome(b) { return !!b && HOME_KINDS.includes(b.kind); }
 // quanti aspetti ha ogni tipo di casa (b.look, scelto prima di costruire come i parchi)
-const HOME_LOOKS = { house: 5, houseMid: 4, condoPop: 2, condoLux: 2, shopHouse: 5, shopCorner: 5 };   // palazzi con bottega: il look è l'attività
+const HOME_LOOKS = { house: 1, houseTown: 4, houseMid: 4, condoPop: 2, condoLux: 2, shopHouse: 5, shopCorner: 5 };   // palazzi con bottega: il look è l'attività

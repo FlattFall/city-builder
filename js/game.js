@@ -223,7 +223,7 @@ function roadLinked0(x, y, d) {
 function topHeightPx(x, y, withBuildings) {
   const t = game.map[y][x];
   const tb = t.building;
-  const b = withBuildings && tb ? (tb.kind === 'house' && tb.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(tb.hlevel === 3 ? 3 : 6) : tb.kind === 'condoLux' && tb.look === 1 ? 60 : tb.kind === 'house' && tb.look ? 34 : BUILDINGS[tb.kind].height) : 0;
+  const b = withBuildings && tb ? (tb.kind === 'house' && tb.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(tb.hlevel === 3 ? 3 : 6) : tb.kind === 'condoLux' && tb.look === 1 ? 60 : (tb.kind === 'house' && tb.look) || tb.kind === 'houseTown' ? 34 : BUILDINGS[tb.kind].height) : 0;
   const over = withBuildings && bridgeOver(t);
   const deck = over ? Math.max(...over.e) * STEP + 3 : 0;
   return Math.max(Math.max(...cornerHeights(x, y)) * STEP + b, deck);

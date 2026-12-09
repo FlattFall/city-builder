@@ -112,6 +112,11 @@ function loadGame(id) {
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
       if (BIGGER.has(bd.kind) && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
+      // 09/12: le case del centro (casa piccola con un aspetto 1-4) sono la Casa media; la casetta tiene solo 3 abitanti
+      if (bd.kind === 'house' && (bd.hlevel || 1) === 1) {
+        if (bd.look) { bd.kind = 'houseTown'; bd.look = bd.look - 1; }
+        else if ((bd.residents || 0) > HOUSE_CAPACITY) bd.residents = HOUSE_CAPACITY;
+      }
       const b = initEconomy(Object.assign({}, bd, isHome(bd) ? { incoming: 0 } : {}));
       for (const p of footprint(b, b.ax, b.ay, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }

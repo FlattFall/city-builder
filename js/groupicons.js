@@ -74,8 +74,8 @@ function buildGroupIcons() {
     mk('public', c => { island(c, 2, '#b8b4a8'); drawTownHall(c, 0, 0, 0, 0); }, 0.68, 3);
     // Industrie: la fabbrica con la ciminiera
     mk('factories', c => { island(c, 2, GROUND.factory); drawFactory(c, 0, 0, 0, 0); }, 0.8, 1);
-    // Treni: binari con la locomotiva e una carrozza
-    mk('trains', c => {
+    // Trasporti (bus, treni, tram; prima solo Treni): binari con la locomotiva e una carrozza
+    mk('transport', c => {
       island(c, 2, G);
       for (let u = 0; u < 2; u++) drawRail(c, tileP(u, 1), [false, true, false, true]);
       drawRailcar(c, 0.55, 1.5, 0, 1, 'coach', {});

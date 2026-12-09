@@ -2,7 +2,7 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
   'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
@@ -135,7 +135,7 @@ function markLockedSub(b, id) {
   const locked = toolLocked(id);
   b.classList.toggle('locked', locked);
   const small = b.querySelector('small');
-  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
+  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
 }
 
 // ---------- Finestra Progressi (P) ----------

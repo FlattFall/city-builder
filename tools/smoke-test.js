@@ -382,7 +382,8 @@ function check(cond, msg) {
   check(t2 !== t1 && await page.isVisible('#submenu'), `tasto 2 ripetuto: ${t1} -> ${t2}, sottomenu aperto`);
   await page.click('#submenu .sub[data-tool="dirt"]');
   check(await page.evaluate(() => game.tool) === 'dirt' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie la strada di terra');
-  await page.keyboard.press('6'); await page.keyboard.press('6');   // gruppo Treni (05/12)
+  await page.keyboard.press('6'); await page.keyboard.press('6');   // Trasporti (09/12): scheda Treni
+  await page.click('#submenu .subtab[data-section="trains"]');
   await page.click('#submenu .sub[data-tool="rail"]');
   check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu dei treni sceglie i binari');
 
@@ -1088,20 +1089,25 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Treni,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
-  // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
-  await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
+  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Trasporti,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia; 09/12: Trasporti (bus, treni, tram)
+  // aspetto delle case scelto prima di costruire: tasto V; 09/12: casa piccola con un solo aspetto, condominio popolare e di lusso separati
+  await page.evaluate(() => { game.lookNext = {}; setTool('houseTown'); game.lookNext.houseTown = 3; setTool('houseTown'); });
   await page.keyboard.press('v');
-  const lk1 = await page.evaluate(() => ({ look: nextLook('house'), btn: !document.getElementById('look-btn').hidden, tn: document.getElementById('toolname').textContent }));
+  const lk1 = await page.evaluate(() => ({ look: nextLook('houseTown'), btn: !document.getElementById('look-btn').hidden, tn: document.getElementById('toolname').textContent }));
   await page.evaluate(() => { game.lookNext.condoPop = 1; setTool('condoPop', 'homes'); });
   await page.keyboard.press('v');
   const lk2 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
-  await page.keyboard.press('v'); await page.keyboard.press('v');
-  const lk3 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
+  await page.evaluate(() => setTool('house'));
+  const lk3 = await page.evaluate(() => document.getElementById('look-btn').hidden);
   await page.evaluate(() => setTool('hand'));
   const lk4 = await page.evaluate(() => document.getElementById('look-btn').hidden);
-  check(lk1.look === 0 && lk1.btn && lk1.tn.includes('1/5') && lk2.join() === 'condoLux,0' && lk3.join() === 'condoPop,0' && lk4,
-    'tasto V: aspetto della casa e condominio popolare -> lusso: ' + JSON.stringify([lk1, lk2, lk3, lk4]));
+  const lk5 = await page.evaluate(() => {   // gruppi: case nel gruppo Città, bus nei Trasporti
+    const homes = TOOL_GROUPS.find(g => g.id === 'homes').tools, bus = TOOL_GROUPS.find(g => g.id === 'bus');
+    return homes.includes('condoLux') && homes.includes('houseTown') && !homes.includes('busStop') && bus.parent === 'transport' && bus.tools.includes('busDepot')
+      && houseCap({ kind: 'house', hlevel: 1 }) === 3 && HOME_CAP.houseTown === 6 && HOME_CAP.houseMid === 5 && luxBuy({ kind: 'houseMid' }) === 2;
+  });
+  check(lk1.look === 0 && lk1.btn && lk1.tn.includes('1/4') && lk2.join() === 'condoPop,0' && lk3 && lk4 && lk5,
+    'tasto V e case divise (piccola 3, media 6, grande di lusso 5; condomini separati; bus nei Trasporti): ' + JSON.stringify([lk1, lk2, lk3, lk4, lk5]));
 
   // 34. allevamento unico: scelta dell'animale dal pannello, vecchi salvataggi convertiti
   const lvs = await page.evaluate(() => {
@@ -1427,7 +1433,7 @@ function check(cond, msg) {
   const kept = await page.evaluate(() => LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa');
   await page.evaluate(() => setLanguage('it'));
   const back = await page.evaluate(() => GOODS.wheat.name === 'Grano' && TOOL_GROUPS[1].label === 'Strade' && document.getElementById('m-new').textContent === 'Nuova mappa');
-  check(lgEn.group === 'Roads' && lgEn.good === 'Wheat' && lgEn.build === 'Farm' && lgEn.tool.startsWith('Up to') && lgEn.top === 'Funds:' && lgEn.stored === 'en', 'lingua inglese: barra, merci, edifici, descrizioni');
+  check(lgEn.group === 'Roads' && lgEn.good === 'Wheat' && lgEn.build === 'Farm' && lgEn.tool.includes('up to') && lgEn.top === 'Funds:' && lgEn.stored === 'en', 'lingua inglese: barra, merci, edifici, descrizioni');
   check(lgEs.group === 'Carreteras' && lgEs.good === 'Trigo' && lgEs.title === 'Opciones', 'lingua spagnola');
   check(!cover.en.length && !cover.es.length, 'nessuna frase senza traduzione' + (cover.en.length || cover.es.length ? ': ' + JSON.stringify(cover) : ''));
   check(kept && back, 'la lingua scelta resta dopo il riavvio; si torna all\'italiano');

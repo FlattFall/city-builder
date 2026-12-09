@@ -1377,6 +1377,7 @@ function drawBuildingOn0(c, x, y, b) {
     else drawHouse(c, x, y, t.elev, b.variant, b.rot, b.hlevel || 1);
     return;
   }
+  if (b.kind === 'houseTown') { const t = game.map[y][x]; TOWN_LOOKS[1 + ((b.look | 0) % 4)](c, x, y, t.elev, b.rot || 0); return; }   // casa media = casa del centro
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'policeSmall') { drawPoliceSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'fireSmall') { drawFireSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }

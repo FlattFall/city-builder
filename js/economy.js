@@ -465,7 +465,7 @@ function sellToCustomers(b, S, ok) {
   b.sold = b.sold || 0; b.taxes = b.taxes || 0;
   let customers = 0;
   for (const h of game.buildings.values())
-    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += (h.residents || 0) * (h.kind === 'condoLux' ? LUX.buy : 1);   // i ricchi comprano il doppio
+    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += (h.residents || 0) * luxBuy(h);   // i ricchi comprano il doppio
   b.customers = customers;
   let buys = Math.ceil(customers * S.buyRate * (typeof happyBuy === 'function' ? happyBuy() : 1));   // gente felice compra di più (city.js)
   const goods = Object.keys(b.store).filter(g => !ok || ok(g));

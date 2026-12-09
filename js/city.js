@@ -42,9 +42,12 @@ const HOUSE_LEVEL_CAP = [HOUSE_CAPACITY, 8, 16, 32];
 const HOUSE_GROW = { happy: 65, time: 60, down: 35, full: 0.75 };
 const CONDO_CAP = 48;   // vecchio condominio 2x2
 // abitanti per tipo (richiesta dell'utente: nelle case piccole del centro ci sta più gente che nelle ville)
-const HOME_CAP = { houseMid: 4, condoPop: 60, condoLux: 40, apartments: CONDO_CAP, shopHouse: 8, shopCorner: 24 };
+const HOME_CAP = { houseTown: 6, houseMid: 5, condoPop: 60, condoLux: 40, apartments: CONDO_CAP, shopHouse: 8, shopCorner: 24 };
 const HOUSE_COMFORT = 6;   // la casa media con il giardino: ci si vive meglio
 const LUX = { buy: 2, park: 5, noPark: -10 };   // condominio di lusso: comprano il doppio, vogliono un parco vicino
+// chi abita nelle case di lusso (condominio di lusso e casa grande) compra il doppio nei negozi
+const LUX_KINDS = new Set(['condoLux', 'houseMid']);
+function luxBuy(h) { return LUX_KINDS.has(h.kind) ? LUX.buy : 1; }
 function houseLevelCap(h) { return HOME_CAP[h.kind] || HOUSE_LEVEL_CAP[Math.min(3, Math.max(0, (h.hlevel || 1) - 1))]; }
 // cosa manca alla casa per salire al livello L (vuoto = niente)
 function houseGrowNeeds(h, L) {
