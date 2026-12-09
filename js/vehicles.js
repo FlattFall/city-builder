@@ -776,7 +776,7 @@ function drawVehicle0(c, v) {
   }
   if (v.kind === 'hearse') { drawCarPro(c, v, mx, my, h, d, HEARSE_PRO, '#232328'); return; }
   if (v.kind === 'garbage') { drawGarbagePro(c, v, mx, my, h, d); return; }
-  if (v.kind === 'van' && v.farm) { drawFarmSuv(c, v, mx, my, h, d); return; }
+  if (v.kind === 'van' && v.farm) { drawFarmTruck(c, v, mx, my, h, d); return; }
   if (v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance') { drawVanPro(c, v, mx, my, h, d); return; }
   if (v.kind === 'bus') { drawBusPro(c, v, mx, my, h, d); return; }
   drawVanPro(c, v, mx, my, h, d);   // altri tipi: come un furgone
@@ -955,6 +955,7 @@ function drawCarPro(c, v, mx, my, h, d, P, body) {
     K.sq(a0, a1, wf, z1, zt, inC);
     const af = front ? a0 : a1, an = front ? a1 : a0;
     K.eq(af, -W, W, z1, zt, inC);
+    if (P.cargo) P.cargo(K, a0, a1, z1, W);   // carico nel cassone (pick-up della fattoria): prima delle sponde vicine
     fill([LP(an, -W, z1), LP(an, W, z1), LP(an, W, zt), LP(an, -W, zt)], paint(K.endN));
     fill([LP(a0, nearSide * W, z1), LP(a1, nearSide * W, z1), LP(a1, nearSide * W, zt), LP(a0, nearSide * W, zt)], paint(K.sideN));
     if (DETAIL) { ln(LP(a0, nearSide * W, zt), LP(a1, nearSide * W, zt), shade(body, 0.25), 0.3); ln(LP(an, -W, zt), LP(an, W, zt), shade(body, 0.25), 0.3); }
@@ -1010,26 +1011,27 @@ function drawCarPro(c, v, mx, my, h, d, P, body) {
   return K;
 }
 
-// SUV della fattoria (09/12, l'utente: la fattoria è fattoria + casa, porta il raccolto col SUV): verde scuro,
-// con il carico le casse di legno legate sulle barre del tetto (piene di verdura), vuoto solo le barre
-const FARM_SUV = '#3d6b3f';
+// Pick-up della fattoria (09/12, l'utente: "invece del SUV metti car 3", il SUV resta un'auto normale): verde
+// scuro, con il carico nel cassone due casse di legno piene di verdura (colore della coltura), vuoto al ritorno
+const FARM_TRUCK = '#3d6b3f';
 const FARM_CROP_COL = { wheat: '#e2b93b', carrot: '#e8772e', potato: '#b98a52', corn: '#f2d04a', tomato: '#d9402f', cabbage: '#7cc35a', cotton: '#f4f2ea' };
-function drawFarmSuv(c, v, mx, my, h, d) {
-  const P = CAR_PRO[2], K = drawCarPro(c, v, mx, my, h, d, P, FARM_SUV);
-  if (!(v.load > 0)) return;
-  const { part, LP, ln, lit } = K, L = P.L, C = P.cab, ct0 = C.t0 * L, ct1 = C.t1 * L, cw = C.wt * P.W * 0.85, z = C.z1 + 0.5;
-  const wood = n => lit(n) ? '#b98a52' : '#8f6638', crop = FARM_CROP_COL[v.good] || '#5aa83c';
-  const crates = [[ct0 + 0.004, (ct0 + ct1) / 2 - 0.003], [(ct0 + ct1) / 2 + 0.003, ct1 - 0.004]];
-  if (!K.front) crates.reverse();
-  for (const [a0, a1] of crates) {
-    part(a0, a1, a0, a1, cw, cw, z, z + 1.5, wood, '#c99a60');
-    if (DETAIL) {   // la verdura che spunta e le doghe
-      const m = LP((a0 + a1) / 2, 0, z + 1.5);
-      c.fillStyle = crop; c.beginPath(); c.ellipse(m[0], m[1], 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();
-      ln(LP(a0, K.nearSide * cw, z + 0.75), LP(a1, K.nearSide * cw, z + 0.75), '#6d4c28', 0.25);
+function drawFarmTruck(c, v, mx, my, h, d) {
+  const crop = FARM_CROP_COL[v.good] || '#5aa83c';
+  const P = Object.assign({}, CAR_PRO[3], { cargo: v.load > 0 ? (K, a0, a1, z1, W) => {
+    const { part, LP, ln, lit } = K, wood = n => lit(n) ? '#b98a52' : '#8f6638', cw = W * 0.78, m0 = (a0 + a1) / 2;
+    const crates = [[a0 + 0.006, m0 - 0.003], [m0 + 0.003, a1 - 0.006]];
+    if (!K.front) crates.reverse();
+    for (const [c0, c1] of crates) {
+      part(c0, c1, c0, c1, cw, cw, z1, z1 + 2.2, wood, '#c99a60');
+      if (DETAIL) {
+        const m = LP((c0 + c1) / 2, 0, z1 + 2.2);
+        c.fillStyle = crop; c.beginPath(); c.ellipse(m[0], m[1], 1.5, 0.75, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(m[0] - 0.4, m[1] - 0.2, 0.5, 0.25, 0, 0, Math.PI * 2); c.fill();
+        ln(LP(c0, K.nearSide * cw, z1 + 1.1), LP(c1, K.nearSide * cw, z1 + 1.1), '#6d4c28', 0.25);
+      }
     }
-  }
-  if (DETAIL) for (const a of [ct0 + 0.01, ct1 - 0.01]) ln(LP(a, -cw, z + 1.2), LP(a, cw, z + 1.2), '#2b2f36', 0.3);   // cinghie
+  } : null });
+  drawCarPro(c, v, mx, my, h, d, P, FARM_TRUCK);
 }
 
 // furgoni, pompieri, ambulanza, camion della spazzatura: cassone dietro, cabina con il parabrezza inclinato davanti
