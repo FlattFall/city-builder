@@ -443,40 +443,48 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
     for (let u = 6.95; u < 9.8; u += 0.32) GL([[u, 0.02], [u, 0.26]], '#f4f1e6', 0.4);
   }
   // ---- pezzi ----
-  const TB = [0.4, 0.42, 5.4, 1.58], HB = [2.1, 0.42, 3.7, 1.66];
-  const glassFaces = (B, z0, z1) => [['+v', B[0], B[2]], ['-v', B[0], B[2]], ['+u', B[1], B[3]], ['-u', B[1], B[3]]].map(([face, a, bb]) => ({ face, a: a + 0.06, b: bb - 0.06, z0, z1, color: '#9fd3e8' }));
+  // terminal (09/12 sera, l'utente: "l'edificio azzurro sta sopra all'altro"): due ali basse vetrate e in mezzo la sala
+  // alta, tre volumi che si toccano senza entrare uno nell'altro (prima la sala attraversava il corpo lungo e i suoi
+  // fianchi si vedevano sopra il tetto del terminal)
+  const WL = [0.4, 0.42, 2.1, 1.58], WR = [3.7, 0.42, 5.4, 1.58], HB = [2.1, 0.42, 3.7, 1.64];
+  const glassFaces = (B, z0, z1, skip) => [['+v', B[0], B[2]], ['-v', B[0], B[2]], ['+u', B[1], B[3]], ['-u', B[1], B[3]]].filter(([f]) => f !== skip)
+    .map(([face, a, bb]) => ({ face, a: a + 0.06, b: bb - 0.06, z0, z1, color: '#9fd3e8' }));
   const parts = [];
-  // terminal: corpo lungo vetrato con la sala centrale più alta e l'insegna con l'aereo
-  parts.push({ group: [
-    { box: TB, h: 15, col: AIR_C.white, doors: [...glassFaces(TB, 2.5, 12.5), { face: '-v', a: 2.5, b: 3.3, z0: 0, z1: 7, color: '#6f9fbd' }], after(bx, top) {
-      agFlatRoof(TB, top, '#b6bcc4');
-      for (const [u0, u1] of [[0.6, 1.9], [3.9, 5.2]]) agSkylight(u0, 0.92, u1, 1.08, top);   // lucernari lungo il tetto
+  const wing = (B, inner, ac) => ({ group: [
+    { box: B, h: 15, col: AIR_C.white, doors: glassFaces(B, 2.5, 12.5, inner), after(bx, top) {
+      agFlatRoof(B, top, '#b6bcc4');
+      agSkylight(B[0] + 0.2, 0.92, B[2] - 0.2, 1.08, top);   // lucernario lungo il tetto
       if (!DETAIL) return;
-      for (const [face, fv] of [['+v', TB[3]], ['-v', TB[1]]]) if (sbSeen(face)) {   // marcapiano tra i due livelli e cornice
-        aline(c, agP(TB[0], fv, 7.5), agP(TB[2], fv, 7.5), '#e9edf1', 1.2);
-        aline(c, agP(TB[0], fv, 13.2), agP(TB[2], fv, 13.2), '#dfe3e8', 0.9);
+      for (const [face, fv] of [['+v', B[3]], ['-v', B[1]]]) if (sbSeen(face)) {   // marcapiano tra i due livelli e cornice
+        aline(c, agP(B[0], fv, 7.5), agP(B[2], fv, 7.5), '#e9edf1', 1.2);
+        aline(c, agP(B[0], fv, 13.2), agP(B[2], fv, 13.2), '#dfe3e8', 0.9);
       }
-      for (const [face, fu] of [['+u', TB[2]], ['-u', TB[0]]]) if (sbSeen(face)) aline(c, agP(fu, TB[1], 7.5), agP(fu, TB[3], 7.5), '#e9edf1', 1.2);
+      for (const [face, fu] of [['+u', B[2]], ['-u', B[0]]]) if (face !== inner && sbSeen(face)) aline(c, agP(fu, B[1], 7.5), agP(fu, B[3], 7.5), '#e9edf1', 1.2);
     } },
-    { box: HB, h: 25, z: 0.1, col: AIR_C.glass, doors: [{ face: '+v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' }, { face: '-v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' }],
-      roof: { rh: 5, roof: '#d9dde2', back: '#c3c8ce' }, after(bx, top) {
-        if (!DETAIL) return;
-        for (const [face, fv] of [['+v', HB[3]], ['-v', HB[1]]]) {   // aereo bianco sull'insegna blu
-          if (!sbSeen(face)) continue;
-          const Pf = (a, z) => agP(a, fv, z), m = 2.9, zz = 21.5;
-          sbFill(c, [Pf(m - 0.22, zz), Pf(m + 0.24, zz + 0.3), Pf(m + 0.24, zz - 0.3)], '#ffffff');
-          sbFill(c, [Pf(m - 0.02, zz), Pf(m + 0.08, zz + 1.6), Pf(m + 0.12, zz + 1.6), Pf(m + 0.1, zz)], '#ffffff');
-          sbFill(c, [Pf(m - 0.02, zz), Pf(m + 0.08, zz - 1.6), Pf(m + 0.12, zz - 1.6), Pf(m + 0.1, zz)], '#ffffff');
-        }
-        for (let a = HB[0] + 0.2; a < HB[2] - 0.1; a += 0.2) for (const [face, fv] of [['+v', HB[3]], ['-v', HB[1]]]) if (sbSeen(face)) aline(c, agP(a, fv, 2), agP(a, fv, 19), '#e8f4fa', 0.5);
-      } },
-    { box: [0.9, 0.7, 1.3, 1.0], h: 2.5, z: 15, col: hflat('#8d949c', '#727981', '#a5abb2') },   // impianti sul tetto
-    { box: [4.4, 0.8, 4.9, 1.2], h: 2.5, z: 15, col: hflat('#8d949c', '#727981', '#a5abb2') },
+    { box: ac, h: 2.5, z: 15, col: hflat('#8d949c', '#727981', '#a5abb2') },   // impianti sul tetto
   ] });
+  parts.push(wing(WL, '+u', [0.8, 0.7, 1.2, 1.0]), wing(WR, '-u', [4.5, 0.8, 5.0, 1.2]));
+  // sala centrale alta: vetrata con i montanti, porta dell'entrata sui due lati, insegna blu con l'aereo, tetto a due falde
+  parts.push({ box: HB, h: 25, col: AIR_C.glass,
+    doors: [{ face: '+v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' }, { face: '-v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' },
+      { face: '-v', a: 2.55, b: 3.25, z0: 0, z1: 7, color: '#5d8cab' }, { face: '+v', a: 2.55, b: 3.25, z0: 0, z1: 7, color: '#5d8cab' }],
+    roof: { rh: 5, roof: '#d9dde2', back: '#c3c8ce' }, after(bx, top) {
+      if (!DETAIL) return;
+      for (const [face, fv] of [['+v', HB[3]], ['-v', HB[1]]]) {
+        if (!sbSeen(face)) continue;
+        for (let a = HB[0] + 0.2; a < HB[2] - 0.1; a += 0.2) if (a < 2.5 || a > 3.3) aline(c, agP(a, fv, 1), agP(a, fv, 19), '#e8f4fa', 0.5); else aline(c, agP(a, fv, 7.5), agP(a, fv, 19), '#e8f4fa', 0.5);
+        aline(c, agP(HB[0], fv, 15), agP(HB[2], fv, 15), '#e8f4fa', 0.6);
+        const Pf = (a, z) => agP(a, fv, z), m = 2.9, zz = 21.5;   // aereo bianco sull'insegna blu
+        sbFill(c, [Pf(m - 0.22, zz), Pf(m + 0.24, zz + 0.3), Pf(m + 0.24, zz - 0.3)], '#ffffff');
+        sbFill(c, [Pf(m - 0.02, zz), Pf(m + 0.08, zz + 1.6), Pf(m + 0.12, zz + 1.6), Pf(m + 0.1, zz)], '#ffffff');
+        sbFill(c, [Pf(m - 0.02, zz), Pf(m + 0.08, zz - 1.6), Pf(m + 0.12, zz - 1.6), Pf(m + 0.1, zz)], '#ffffff');
+      }
+      for (const [face, fu] of [['+u', HB[2]], ['-u', HB[0]]]) if (sbSeen(face)) for (let a = HB[1] + 0.2; a < HB[3] - 0.1; a += 0.2) aline(c, agP(fu, a, 15), agP(fu, a, 24.5), '#e8f4fa', 0.5);
+    } });
   // pensilina dell'entrata (lato città) sui suoi pilastri: un gruppo a parte, davanti alla facciata
   parts.push({ group: [
     ...[1.8, 2.5, 3.3, 4.0].map(u => ({ box: [u - 0.025, 0.22, u + 0.025, 0.26], h: 8, col: hflat('#9aa0a7', '#7d838a') })),
-    { box: [1.6, 0.16, 4.2, 0.41], h: 1.5, z: 8, col: AIR_C.white, after(bx, top) { if (DETAIL) aline(c, agP(1.6, 0.16, 8.4), agP(4.2, 0.16, 8.4), '#2a5ca8', 0.9); } },
+    { box: [1.6, 0.16, 4.2, 0.4], h: 1.5, z: 8, col: AIR_C.white, after(bx, top) { if (DETAIL) aline(c, agP(1.6, 0.16, 8.4), agP(4.2, 0.16, 8.4), '#2a5ca8', 0.9); } },
   ] });
   // lato città: fioriere, auto parcheggiate, cartello con l'aereo
   for (const u of [0.6, 1.3, 4.6, 5.25]) parts.push(agPlanter(u, 0.2));
