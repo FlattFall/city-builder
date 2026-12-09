@@ -1289,7 +1289,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1336,6 +1336,7 @@ function drawBuildingCached(c, x, y, b) {
   if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;   // solo il tile dove si disegna davvero
   const T = c.getTransform(), s = T.a;
   if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  if (b.kind === 'airport' && airportMoving(b)) return false;   // un aereo si muove dentro l'aeroporto: dal vivo
   const base = game.map[b.ay][b.ax].elev;
   const sig = bcacheSig(b, s) + '|' + base;
   let e = BCACHE.get(b.id);
@@ -1395,7 +1396,8 @@ function drawBuildingOn0(c, x, y, b) {
   if (b.kind === 'gasStation') { drawGasStation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   { const D = dimsOf(b); if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return; }
   const base = game.map[b.ay][b.ax].elev;
-  if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
+  if (b.kind === 'airport') drawAirport(c, b.ax, b.ay, base, b.rot || 0, b);
+  else if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'warehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'goodsWarehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0, true);
   else if (b.kind === 'textileMill') drawTextileMill(c, b.ax, b.ay, base, b.rot || 0);
@@ -2183,6 +2185,7 @@ function drawFrameInner(linePlan) {
   if (linePlan) drawLineMarks(ctx, linePlan);   // contorni verdi/rossi della strada in anteprima
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
+  if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
   if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)

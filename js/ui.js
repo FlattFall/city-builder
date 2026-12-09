@@ -17,6 +17,7 @@ const TOOL_INFO = {
   trainStation: { label: 'Stazione (4x2)', cost: BUILDINGS.trainStation.cost, desc: 'Il binario passa davanti, lungo il marciapiede. La gente entro ' + TRAIN.walk + ' tile va col treno a lavorare vicino alle altre stazioni dello stesso treno. Merci: i furgoni la portano qui, il treno la porta alla stazione dopo e da lì i furgoni la consegnano alle destinazioni della stazione. 4 lavoratori.' },
   tramStop:  { label: 'Fermata del tram', cost: BUILDINGS.tramStop.cost, desc: 'Accanto alla via del tram. Chi abita entro ' + TRAIN.tramWalk + ' tile prende il tram per andare a lavorare vicino alle altre fermate.' },
   trainDepot: { label: 'Deposito dei treni (3x3)', cost: BUILDINGS.trainDepot.cost, desc: 'Da qui escono i treni e i tram: davanti al portone ci vuole il binario (o la via del tram). Appena costruito si apre la finestra per comporre il primo treno; poi cliccalo per cambiarlo o comprarne altri. 4 lavoratori.' },
+  airport:   { label: 'Aeroporto (10x7)', cost: BUILDINGS.airport.cost, desc: 'Pista, terminal, torre di controllo e hangar cargo. Nel pannello compri gli aerei (passeggeri o cargo) e li metti in viaggio: decollano, volano fuori città e tornano. I passeggeri pagano il biglietto, la merce che porti qui con i furgoni si vende fuori città. Serve tanto terreno piano. 12 lavoratori.' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
   house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Casetta a un piano: ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
   houseTown: { label: 'Casa media', cost: BUILDINGS.houseTown.cost, desc: 'Casa del centro a due piani: ci abitano fino a ' + HOME_CAP.houseTown + ' persone (V per cambiare aspetto).' },
@@ -107,6 +108,7 @@ const TOOL_GROUPS = [
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
   { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
   { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
+  { id: 'air',      parent: 'transport', label: 'Aerei',  tools: ['airport'] },   // airport.js (09/12)
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
@@ -406,6 +408,10 @@ function buildIcons() {
     drawTrainStation(c, 0, 0, 0, 0);
   });
   ICONS.trainDepot = bigIcon(c => drawTrainDepot(c, 0, 0, 0, 0, ['steam']), '#9a9488', 3);
+  ICONS.airport = makeIcon(c => {   // 10x7: più grande di bigIcon (lì restava piccolissimo), solo il prato dell'aeroporto
+    const k = 0.225; c.setTransform(k, 0, 0, k, 32 - (5 - 3.5) * TW / 2 * k, 31 - (5 + 3.5) * TH / 2 * k + 6);
+    drawAirport(c, 0, 0, 0, 0, { planes: [{ id: 'i1', num: 1, type: 'pax', stand: 1 }, { id: 'i2', num: 2, type: 'cargo', stand: 3 }] });
+  });
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#5ead49');

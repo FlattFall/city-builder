@@ -2143,6 +2143,31 @@ function check(cond, msg) {
   });
   check(pv.random && pv.preview && pv.cycle && pv.saved, 'parchi: cinque aspetti (l\'anteprima mostra quello che si costruisce), Cambia aspetto, salvati: ' + JSON.stringify(pv));
 
+  // aeroporto (09/12): aereo passeggeri e cargo comprati e messi in viaggio fanno il giro completo, merce venduta, salvati
+  const ap = await page.evaluate(() => {
+    clearVehicles(); __newGame(11, 128); unlockAll(); game.money = 1e7;
+    const x0 = 40, y0 = 40;
+    for (let y = y0 - 2; y < y0 + 9; y++) for (let x = x0 - 2; x < x0 + 12; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    const r = { placed: useTool('airport', x0, y0).ok };
+    const b = game.map[y0][x0].building;
+    r.buy = airportBuy(b, 'pax') && airportBuy(b, 'cargo') && b.planes.length === 2 && b.planes[1].stand === 3;
+    const g = Object.keys(GOODS).find(k => GOODS[k].price);
+    b.store[g] = 40; b.planes.forEach(p => { p.active = true; });
+    const seen = new Set(); const m0 = game.money;
+    for (let i = 0; i < 6000; i++) { b.workers = 12; b.waiting = Math.max(b.waiting || 0, 50); simUpdate(0.1); for (const p of b.planes) { const q = AIR_RUN.get(p.id); if (q) seen.add(q.state); } if (b.planes.every(p => p.flights >= 1 && AIR_RUN.get(p.id).state === 'parked')) break; }
+    r.states = ['push', 'taxiOut', 'roll', 'climb', 'away', 'approach', 'landroll', 'taxiIn', 'parked'].every(s => seen.has(s));
+    r.flights = b.planes.every(p => p.flights >= 1);
+    r.cargoSold = (b.store[g] || 0) === 0;
+    r.money = game.money > m0;
+    r.panel = (() => { game.selected = b.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Aereo passeggeri') && t.includes('Aereo cargo'); })();
+    game.saveId = null; saveGame(); loadGame(game.saveId);
+    const b2 = [...game.buildings.values()].find(q => q.kind === 'airport');
+    r.saved = !!b2 && b2.planes.length === 2 && b2.planes.every(p => p.active);
+    return r;
+  });
+  check(Object.values(ap).every(v => v === true), 'aeroporto: aerei comprati e messi in viaggio decollano, volano, atterrano, la merce si vende, salvati: ' + JSON.stringify(ap));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

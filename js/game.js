@@ -819,6 +819,7 @@ function removeBuilding(b) {
   if (typeof removeVehiclesFor === 'function') removeVehiclesFor(b.id, b);
   if (typeof onBuildingRemoved === 'function') onBuildingRemoved(b);
   if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
+  if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
 }
 
 // Cambia la quota di un tile: sotto il livello del mare diventa acqua, l'acqua alzata diventa sabbia

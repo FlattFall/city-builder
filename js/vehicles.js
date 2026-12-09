@@ -27,7 +27,7 @@ function parkedCar(x, y, slot, maxL = 1) {
   return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: list[Math.floor(hash(x * 5 + k, y + e * 11, 93) * list.length) % list.length] };
 }
 
-function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -552,6 +552,7 @@ function simUpdate0(dt) {
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
   if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
+  if (typeof airportsUpdate === 'function') airportsUpdate(dt);   // aerei (airport.js)
   if (vehicles.length || (typeof peds !== 'undefined' && peds.length)) requestDraw();
 }
 

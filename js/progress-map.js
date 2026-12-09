@@ -9,7 +9,7 @@ const PM_SECTORS = [   // ordine intorno al cerchio (dall'alto, in senso orario)
   ['Agroalimentare', '#8bbf3a', 'farm'], ['Legno', '#b07a3f', 'sawmill'], ['Tessile', '#b65ec9', 'textileMill'],
   ['Petrolio', '#e0703a', 'refinery'], ['Energia', '#f2c230', 'windPlant'], ['Rifiuti', '#4fb08a', 'recycling'],
   ['Servizi', '#e05050', 'hospital'], ['Istruzione', '#4f8ff0', 'university'], ['Parchi', '#3fa34d', 'bigPark'],
-  ['Strade', '#9aa6b8', 'busDepot'], ['Treni', '#d9a441', 'trainStation'],
+  ['Strade', '#9aa6b8', 'busDepot'], ['Trasporti', '#d9a441', 'trainStation'],
 ];
 const PM = { S: 2900, RH: 450, R0: 790, RD: 210, stagger: 120, gap: 0.9, minW: 2.1 };
 const PM_HI = {};   // immagini grandi degli edifici (3x le icone)
