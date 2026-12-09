@@ -734,25 +734,125 @@ function drawRail(c, P, links) {
   }
 }
 
-// Campo coltivabile: terra arata con file di piante. crop = coltura della fattoria (null se il
-// campo non ha una fattoria), stage = 0 semina, 1 germogli, 2 piante, 3 maturo
+// Campo coltivabile (09/12, l'utente: "migliora la texture di tutte le verdure e dei campi coltivati"):
+// terra arata con i solchi (cresta chiara, fondo scuro, grumi), bordo d'erba, e le piante disegnate a mano per
+// ogni coltura e ogni fase. crop = coltura della fattoria (null = campo senza fattoria), stage = 0 semina,
+// 1 germogli, 2 piante, 3 maturo. Le piante si disegnano dalla più lontana alla più vicina (u + v).
+const FIELD_ROWS = [0.14, 0.32, 0.5, 0.68, 0.86];
+const FIELD_LOOK = {   // quante piante per fila e colori
+  wheat:   { n: 12, leaf: ['#7fb83c', '#94c94a'], ripe: ['#e0b94c', '#c99a32', '#f0d27a'] },
+  carrot:  { n: 7, leaf: ['#4f9e34', '#6cbf44'], ripe: ['#f0852a', '#d96a1c'] },
+  potato:  { n: 5, leaf: ['#4d8f34', '#6aae44'], ripe: ['#b7a35a', '#8f9a3e'] },
+  corn:    { n: 5, leaf: ['#4f9a34', '#72b84a'], ripe: ['#f2cc44', '#c8a24a'] },
+  tomato:  { n: 5, leaf: ['#3f8a30', '#5fae3e'], ripe: ['#e2402f', '#f06b3a'] },
+  cabbage: { n: 5, leaf: ['#5ea84a', '#7cc35a'], ripe: ['#a9dc84', '#cdeaa6'] },
+  cotton:  { n: 6, leaf: ['#4f8f3a', '#6aa84a'], ripe: ['#f7f5ee', '#e4e0d4'] },
+};
+function fieldHash(u, v, k) { const s = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }
 function drawField(c, P, crop, stage) {
-  const rows = [0.15, 0.32, 0.5, 0.68, 0.85];
-  if (!crop) { for (const v of rows) line(c, P(0.08, v), P(0.92, v), '#6e4826'); return; }
-  const C = CROPS[crop];
-  for (const v of rows) {
-    if (stage === 0) {
-      line(c, P(0.08, v), P(0.92, v), '#6e4826');
-      c.fillStyle = '#4e3018';
-      for (const u of [0.2, 0.45, 0.7]) { const p = P(u, v); c.fillRect(Math.round(p[0]), Math.round(p[1]), 1, 1); }
-    } else if (stage === 1) {
-      for (const u of [0.12, 0.37, 0.62]) line(c, P(u, v), P(u + 0.12, v), C.young);
-    } else {
-      line(c, P(0.08, v), P(0.92, v), stage === 2 ? C.young : C.ripe);
-      if (stage === 3) {
-        c.fillStyle = crop === 'carrot' ? '#5dae3a' : shade(C.ripe, 0.3);
-        for (const u of [0.25, 0.55, 0.85]) { const p = P(u, v); c.fillRect(Math.round(p[0]), Math.round(p[1]) - 1, 1, 1); }
+  const detail = DETAIL;
+  // ---- terra: solchi lungo u (fondo scuro tra le file, cresta chiara sulla fila)
+  const band = (v0, v1, col) => poly(c, [P(0.04, v0), P(0.96, v0), P(0.96, v1), P(0.04, v1)], col);
+  if (!detail) {
+    for (const v of FIELD_ROWS) line(c, P(0.08, v), P(0.92, v), crop && stage >= 2 ? (stage === 3 ? CROPS[crop].ripe : CROPS[crop].young) : '#6e4826');
+    return;
+  }
+  for (let i = 0; i <= FIELD_ROWS.length; i++) {   // fondo dei solchi
+    const v0 = i ? FIELD_ROWS[i - 1] + 0.05 : 0.04, v1 = i < FIELD_ROWS.length ? FIELD_ROWS[i] - 0.05 : 0.96;
+    if (v1 > v0) band(v0, v1, '#6f4726');
+  }
+  for (const v of FIELD_ROWS) {   // creste: lato in ombra e lato alla luce
+    band(v - 0.055, v, '#9a6a3c');
+    band(v, v + 0.05, '#7d5230');
+    aline(c, P(0.05, v - 0.03), P(0.95, v - 0.03), 'rgba(255,230,190,0.28)', 0.6);
+  }
+  for (let i = 0; i < 18; i++) {   // grumi e sassolini
+    const u = 0.06 + fieldHash(i, 1, 3) * 0.88, v = 0.06 + fieldHash(i, 2, 5) * 0.88, p = P(u, v);
+    c.fillStyle = i % 3 ? 'rgba(60,35,15,0.45)' : 'rgba(200,170,120,0.5)';
+    c.fillRect(p[0] - 0.4, p[1] - 0.25, 0.8 + (i % 2) * 0.4, 0.5);
+  }
+  aline(c, P(0.04, 0.04), P(0.96, 0.04), 'rgba(40,25,10,0.35)', 0.6);   // bordo del campo
+  aline(c, P(0.04, 0.04), P(0.04, 0.96), 'rgba(40,25,10,0.35)', 0.6);
+  if (!crop) return;
+  const L = FIELD_LOOK[crop] || FIELD_LOOK.wheat;
+  if (stage === 0) {   // semina: semi nella cresta e qualche punta verde appena spuntata
+    for (const v of FIELD_ROWS) for (let k = 0; k < 6; k++) {
+      const p = P(0.12 + k * 0.15 + fieldHash(k, v, 1) * 0.04, v);
+      c.fillStyle = '#4a2c14'; c.fillRect(p[0] - 0.4, p[1] - 0.3, 0.8, 0.6);
+      if (k % 2 === 0) { c.fillStyle = L.leaf[1]; c.fillRect(p[0] - 0.2, p[1] - 1.2, 0.5, 0.9); }
+    }
+    return;
+  }
+  const s = stage === 1 ? 0.38 : stage === 2 ? 0.75 : 1;   // grandezza della pianta
+  const ripe = stage === 3;
+  const plants = [];
+  for (const v of FIELD_ROWS) for (let k = 0; k < L.n; k++) {
+    const u = 0.08 + (k + 0.5) / L.n * 0.84 + (fieldHash(k, v, 2) - 0.5) * 0.3 / L.n;
+    plants.push([u, v + (fieldHash(k, v, 4) - 0.5) * 0.02, fieldHash(k, v, 6)]);
+  }
+  plants.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  const blade = (x0, y0, dx, dy, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + dx * 0.3, y0 + dy * 0.6, x0 + dx, y0 + dy); c.stroke(); };
+  const blob = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  const shadow = (x, y, r) => blob(x + 0.4, y + 0.2, r, r * 0.45, 'rgba(30,20,5,0.28)');
+  for (const [u, v, h] of plants) {
+    const [x, y] = P(u, v), lean = (h - 0.5) * 0.8;
+    if (crop === 'wheat') {   // ciuffo di steli; maturo = dorato con la spiga
+      const n = 3, H = 6.5 * s;
+      for (let j = 0; j < n; j++) {
+        const dx = (j - 1) * 0.6 + lean, col = ripe ? L.ripe[(j + (h > 0.5 ? 1 : 0)) % 2] : L.leaf[j % 2];
+        blade(x + (j - 1) * 0.35, y, dx, -H * (0.85 + 0.15 * ((j + 1) % 2)), col, 0.55);
+        if (ripe) { const tx = x + (j - 1) * 0.35 + dx, ty = y - H * (0.85 + 0.15 * ((j + 1) % 2)); blob(tx, ty - 0.5, 0.45, 1.1, L.ripe[2]); blob(tx - 0.15, ty - 0.7, 0.2, 0.5, 'rgba(255,255,255,0.45)'); }
       }
+    } else if (crop === 'carrot') {   // ciuffo di foglie sottili; maturo = spalla arancione che spunta
+      if (ripe) { blob(x, y - 0.2, 0.9, 0.55, L.ripe[1]); blob(x - 0.2, y - 0.35, 0.5, 0.3, L.ripe[0]); }
+      const H = 5 * s;
+      for (let j = 0; j < 5; j++) { const a = (j - 2) * 0.55 + lean * 0.5; blade(x, y - 0.4, Math.sin(a) * H * 0.7, -Math.cos(a) * H, L.leaf[j % 2], 0.5); }
+      if (s > 0.5) for (let j = 0; j < 4; j++) { const a = (j - 1.5) * 0.7; blob(x + Math.sin(a) * H * 0.55, y - 0.4 - Math.cos(a) * H * 0.8, 0.7, 0.45, L.leaf[(j + 1) % 2]); }
+    } else if (crop === 'potato') {   // cespuglio basso e tondo; maturo = foglie che ingialliscono, fiorellini, patate a terra
+      const R = 2.6 * s;
+      shadow(x, y, R);
+      if (ripe) { blob(x + 1.6, y + 0.3, 0.8, 0.5, '#c79a5c'); blob(x - 1.5, y + 0.4, 0.7, 0.45, '#b88a4e'); }
+      blob(x, y - R * 0.6, R, R * 0.75, ripe ? L.ripe[1] : L.leaf[0]);
+      blob(x - R * 0.35, y - R * 0.85, R * 0.6, R * 0.45, ripe ? L.ripe[0] : L.leaf[1]);
+      blob(x + R * 0.4, y - R * 0.7, R * 0.5, R * 0.4, ripe ? L.ripe[0] : L.leaf[1]);
+      if (stage === 2 && h > 0.45) blob(x + (h - 0.7) * R, y - R * 1.15, 0.32, 0.32, h > 0.75 ? '#c9a2e0' : '#f4f2ea');   // qualche fiorellino
+    } else if (crop === 'corn') {   // stelo alto con le foglie arcuate; maturo = pannocchia e pennacchio
+      const H = 11 * s;
+      shadow(x, y, 1.3 * s + 0.4);
+      blade(x, y, lean * 0.5, -H, ripe ? '#8faa3a' : L.leaf[0], 0.8);
+      for (let j = 0; j < 4; j++) {
+        const yy = y - H * (0.25 + j * 0.18), dir = j % 2 ? 1 : -1;
+        const x0 = x + lean * 0.5 * (0.25 + j * 0.18), L2 = 3.2 * s * (1 - j * 0.12);   // foglia ad arco: sale e poi ricade
+        c.strokeStyle = ripe && j < 2 ? '#a9a84a' : L.leaf[(j + 1) % 2]; c.lineWidth = 0.7; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x0, yy); c.quadraticCurveTo(x0 + dir * L2 * 0.45, yy - 2.2 * s, x0 + dir * L2, yy + 0.6 * s); c.stroke();
+      }
+      if (ripe) {
+        blob(x + 0.7, y - H * 0.55, 0.6, 1.5, '#f2cc44'); blob(x + 0.95, y - H * 0.55 - 0.2, 0.3, 1.1, '#ffe27a');
+        blade(x + 0.7, y - H * 0.55 - 1.4, 0.4, -1.1, '#c8a24a', 0.35);
+        for (let j = -1; j <= 1; j++) blade(x + lean * 0.5, y - H, j * 0.9, -1.6, '#d8b45a', 0.35);
+      }
+    } else if (crop === 'tomato') {   // palo con la pianta legata; maturo = pomodori rossi
+      const H = 8 * s;
+      shadow(x, y, 1.6 * s + 0.3);
+      if (stage >= 2) { c.strokeStyle = '#8a6a42'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x + 0.6, y); c.lineTo(x + 0.6, y - 9); c.stroke(); }
+      for (let j = 0; j < 4; j++) blob(x + (j % 2 ? 0.9 : -0.7) * s, y - H * (0.25 + j * 0.2), 1.5 * s + 0.2, 1.1 * s + 0.2, L.leaf[j % 2]);
+      if (ripe) for (let j = 0; j < 3; j++) { const tx = x + [-1.2, 1.1, -0.2][j], ty = y - H * [0.32, 0.5, 0.72][j]; blob(tx, ty, 0.62, 0.62, L.ripe[(j + (h > 0.5 ? 1 : 0)) % 2]); blob(tx - 0.2, ty - 0.22, 0.2, 0.16, 'rgba(255,255,255,0.55)'); }
+      else if (stage === 2) for (let j = 0; j < 2; j++) blob(x + (j ? 1 : -1), y - H * (0.4 + j * 0.25), 0.5, 0.5, '#9fd06a');
+    } else if (crop === 'cabbage') {   // rosetta di foglie larghe e la palla chiara in mezzo
+      const R = 2.6 * s;
+      shadow(x, y, R + 0.3);
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + h; blob(x + Math.cos(a) * R * 0.75, y - R * 0.35 + Math.sin(a) * R * 0.38, R * 0.62, R * 0.36, L.leaf[j % 2]); }
+      if (stage >= 2) {
+        blob(x, y - R * 0.65, R * (ripe ? 0.66 : 0.48), R * (ripe ? 0.54 : 0.4), ripe ? L.ripe[0] : '#8fcc66');   // la palla cresce e schiarisce
+        blob(x - R * 0.15, y - R * 0.8, R * 0.32, R * 0.22, ripe ? L.ripe[1] : '#a9d884');
+        c.strokeStyle = 'rgba(60,110,40,0.5)'; c.lineWidth = 0.3; c.beginPath(); c.arc(x, y - R * 0.6, R * 0.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      }
+    } else if (crop === 'cotton') {   // arbusto; maturo = bambagia bianca
+      const H = 6 * s;
+      shadow(x, y, 1.5 * s + 0.3);
+      blade(x, y, lean * 0.4, -H * 0.6, '#6b5434', 0.5);
+      for (let j = 0; j < 3; j++) blob(x + (j - 1) * 1.1 * s, y - H * (0.5 + (j % 2) * 0.2), 1.4 * s + 0.2, 1 * s + 0.2, L.leaf[j % 2]);
+      if (ripe) for (let j = 0; j < 3; j++) { const tx = x + [-1.2, 1.1, -0.1][j], ty = y - H * [0.55, 0.62, 0.86][j]; blob(tx, ty, 0.62, 0.52, L.ripe[0]); blob(tx + 0.2, ty + 0.18, 0.36, 0.26, L.ripe[1]); }
     }
   }
 }
