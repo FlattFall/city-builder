@@ -112,7 +112,7 @@ function roomFor(b, g) {
 }
 
 function receive(b, g, q) {
-  if (b.kind === 'trainStation') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno (trains.js)
+  if (b.kind === 'trainStation' || b.kind === 'airport') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno o l'aereo (trains.js, airport.js)
   if (isProcessor(b) || POWER[b.kind]) addTo(b.input, g, q);
   else addTo(b.store, g, q);
 }
@@ -712,7 +712,7 @@ function economyUpdate(dt) {
     else if (isShopHome(b)) updateShopHome(b, dt);   // bar, pizzeria... sotto il palazzo (shops.js)
     else if (POWER[b.kind]) gen += updatePower(b, dt);
     else if (isWarehouse(b)) {
-      b.full = sumOf(b.store) >= CAPS[b.kind].store;
+      b.full = sumOf(b.store) + sumOf(b.outbox) >= CAPS[b.kind].store;
       if (b.workers) pushGoods(b);   // uscita: manda le scorte alle destinazioni scelte
     }
   }

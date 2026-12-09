@@ -2030,7 +2030,7 @@ function drawFrameInner(linePlan) {
   ctx.setTransform(z, 0, 0, z, Math.round(cam.x), Math.round(cam.y));
   ctx.imageSmoothingEnabled = false;
   DETAIL = z >= 1; FINE = z >= 2;
-  animT = performance.now() / 1000; waterSeen = false; animSeen = false;
+  animT = performance.now() / 1000; waterSeen = false; animSeen = false; if (typeof airFast !== 'undefined') airFast = false;
 
   const r = visibleRange();
   const detail = z >= 1;

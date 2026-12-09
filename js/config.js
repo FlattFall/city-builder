@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.10.2';
+const GAME_VERSION = '0.11.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -385,8 +385,10 @@ DEST_KINDS.port = [...new Set(['port', ...DEST_KINDS.warehouse, ...DEST_KINDS.go
 // la stazione dei treni come il porto: tutti le possono mandare la merce (parte col treno), e lei manda quella arrivata col treno
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('trainStation')) list.push('trainStation');
 DEST_KINDS.trainStation = DEST_KINDS.port.filter(k => k !== 'trainStation');
-// l'aeroporto prende tutte le merci (le vende l'aereo cargo fuori città) e non ne manda a nessuno
+// l'aeroporto prende tutte le merci (l'aereo cargo le vende fuori città o le porta a un altro aeroporto) e manda con i
+// furgoni quella arrivata in aereo da un altro aeroporto (10/12)
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('airport')) list.push('airport');
+DEST_KINDS.airport = DEST_KINDS.port.filter(k => k !== 'airport');
 
 // ---------- Supermercato e tasse ----------
 // Negozi: ogni "tick" secondi una parte (buyRate) degli abitanti entro "radius" compra qualcosa

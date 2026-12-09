@@ -59,7 +59,7 @@ function panelShapeOf(b) {
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
     isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
-    b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0)).join(';') : ''].join('|');
+    b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
 }
 
 function openBuildingPanel(b) {

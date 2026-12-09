@@ -25,8 +25,10 @@ function loop(now) {
   // l'acqua si anima ~8 volte al secondo (solo se si vede e lo zoom è vicino: da lontano costerebbe troppo)
   // pale eoliche, pompe, fumo e navi: ~30 volte al secondo, così girano lisce anche con il mouse fermo
   // (prima andavano insieme all'acqua a 8 volte al secondo e sembravano a scatti)
-  const every = animSeen ? 33 : 125;
-  if ((waterSeen || animSeen) && zoomLevel() >= 1 && lastTime - lastWaterFrame > every) { lastWaterFrame = lastTime; needsDraw = true; }
+  // aerei in movimento (airport.js): a ogni fotogramma, anche da lontano (vanno veloci: a 30 al secondo scattavano)
+  const fast = typeof airFast !== 'undefined' && airFast && (game.speed ?? 1) > 0;
+  const every = fast ? 0 : animSeen ? 33 : 125;
+  if ((fast || ((waterSeen || animSeen) && zoomLevel() >= 1)) && lastTime - lastWaterFrame > every) { lastWaterFrame = lastTime; needsDraw = true; }
   if (needsDraw) { needsDraw = false; drawFrame(); }
   requestAnimationFrame(loop);
 }

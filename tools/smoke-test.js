@@ -2153,12 +2153,12 @@ function check(cond, msg) {
     const b = game.map[y0][x0].building;
     r.buy = airportBuy(b, 'pax') && airportBuy(b, 'cargo') && b.planes.length === 2 && b.planes[1].stand === 3;
     const g = Object.keys(GOODS).find(k => GOODS[k].price);
-    b.store[g] = 40; b.planes.forEach(p => { p.active = true; });
+    receive(b, g, 40); b.planes.forEach(p => { p.active = true; });   // la merce dei furgoni aspetta l'aereo (outbox)
     const seen = new Set(); const m0 = game.money;
     for (let i = 0; i < 6000; i++) { b.workers = 12; b.waiting = Math.max(b.waiting || 0, 50); simUpdate(0.1); for (const p of b.planes) { const q = AIR_RUN.get(p.id); if (q) seen.add(q.state); } if (b.planes.every(p => p.flights >= 1 && AIR_RUN.get(p.id).state === 'parked')) break; }
     r.states = ['push', 'taxiOut', 'roll', 'climb', 'away', 'approach', 'landroll', 'taxiIn', 'parked'].every(s => seen.has(s));
     r.flights = b.planes.every(p => p.flights >= 1);
-    r.cargoSold = (b.store[g] || 0) === 0;
+    r.cargoSold = (b.outbox[g] || 0) === 0;
     r.money = game.money > m0;
     r.panel = (() => { game.selected = b.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Aereo passeggeri') && t.includes('Aereo cargo'); })();
     game.saveId = null; saveGame(); loadGame(game.saveId);
@@ -2167,6 +2167,32 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(ap).every(v => v === true), 'aeroporto: aerei comprati e messi in viaggio decollano, volano, atterrano, la merce si vende, salvati: ' + JSON.stringify(ap));
+  // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
+  const ap2 = await page.evaluate(() => {
+    clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;
+    for (let y = 30; y < 70; y++) for (let x = 30; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    game.rotation = 0; useTool('airport', 35, 35); game.rotation = 1; useTool('airport', 70, 50);
+    const A = game.map[35][35].building, B = game.map[50][70].building, r = { two: !!A && !!B && A !== B };
+    if (!r.two) return r;
+    const g = Object.keys(GOODS).find(k => GOODS[k].price);
+    airportBuy(A, 'pax'); airportBuy(A, 'cargo'); receive(A, g, 30);
+    for (const p of A.planes) { p.dest = B.id; p.active = true; }
+    const seen = new Set(), at = new Set(); let bridge = false;
+    for (let i = 0; i < 9000; i++) {
+      A.workers = 12; B.workers = 12; A.waiting = Math.max(A.waiting || 0, 50); B.waiting = Math.max(B.waiting || 0, 50); simUpdate(0.1);
+      for (const p of A.planes) { const q = AIR_RUN.get(p.id); seen.add(q.state); if (q.state === 'parked' && q.at === B.id) { at.add(p.type); if (p.type === 'pax' && q.stand < AIR.gates) bridge = true; } }
+      if (at.size === 2 && A.planes.every(p => { const q = AIR_RUN.get(p.id); return q.state === 'parked' && q.at === A.id; })) break;
+    }
+    r.cruise = seen.has('cruise');
+    r.visited = at.size === 2;
+    r.gate = bridge;
+    r.home = A.planes.every(p => AIR_RUN.get(p.id).at === A.id);
+    r.cargo = (B.store[g] || 0) === 30;
+    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Verso: ' + buildingName(B)); })();
+    return r;
+  });
+  check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

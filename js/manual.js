@@ -289,6 +289,7 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Il <b>tram</b> va sulla sua via con i fili, tra le case: metti le fermate accanto alla via e un deposito con il portone sulla via del tram. Chi abita entro {w} tile da una fermata va in tram a lavorare vicino alle altre.', { w: TRAIN.tramWalk })));
     b.appendChild(item('airport'));
     b.appendChild(mEl('p', null, TR("L'<b>aeroporto</b> è grande (10x7) e vuole il terreno piano. Nel suo pannello compri gli aerei (fino a {n}): <b>passeggeri</b> (biglietti per la gente della città che viaggia) e <b>cargo</b> (la merce che mandi all'aeroporto con i furgoni si vende fuori città). Un aereo parte solo quando lo metti <b>in viaggio</b>: si stacca dalla piazzola, rulla fino alla pista, decolla, vola fuori città e dopo un po' torna, atterra e rientra al gate.", { n: AIR.max })));
+    b.appendChild(mEl('p', null, TR("Con <b>Verso</b> scegli dove va ogni aereo: <b>fuori città</b> oppure un <b>altro aeroporto</b> della città. Allora l'aereo vola sopra la mappa, atterra là, si ferma a una piazzola libera (i passeggeri alle 3 porte d'imbarco, con il pontile che arriva fino alla porta dell'aereo), scarica, carica e torna. La merce portata da un aeroporto all'altro finisce nel deposito dell'aeroporto d'arrivo, che la manda con i furgoni alle sue destinazioni.")));
   } },
 
   { id: 'logistics', title: 'Magazzini e furgoni', icon: 'warehouse', build(b) {
