@@ -418,7 +418,7 @@ const winRow = (face, list, z0, z1, w = 0.16, color = '#9fd3e8') => list.map(a =
 function drawUniversity(c, ax, ay, base, r) { withRotSize(3, () => drawUniversity3(c, ax, ay, base, r)); }
 function drawUniversity3(c, ax, ay, base, r) {
   const pave = '#ddd6c4';
-  groundRect(c, ax, ay, base, [0.05, 0.05, 2.95, 2.95], r, '#69b058');         // prato
+  groundRect(c, ax, ay, base, [0.05, 0.05, 2.95, 2.95], r, '#5ead49');         // prato
   groundRect(c, ax, ay, base, [0.72, 1.32, 2.28, 2.1], r, pave);              // piazza
   groundRect(c, ax, ay, base, [1.3, 2.1, 1.7, 3.0], r, pave);                 // viale fino al cancello
   groundRect(c, ax, ay, base, [0.2, 2.25, 0.62, 2.4], r, pave);               // vialetti verso le porte delle ali
@@ -543,7 +543,7 @@ function flowerBed(c, ax, ay, base, r, cu, cv, rad, seed) {
     c.fillStyle = cols[k % cols.length]; c.fillRect(q[0] - 0.5, q[1] - 1.3, 1, 1);
   }
 }
-const PARK_GRASS = '#6fbd57', PARK_PATH = '#dccaa0', PARK_WATER = '#4fa8dc';
+const PARK_GRASS = '#5ead49', PARK_PATH = '#dccaa0', PARK_WATER = '#4fa8dc';
 const BENCH = { l: '#a0683c', r: '#7d5030', t: '#b97d4a', plain: true };
 // panchina lungo u o lungo v (seduta e schienale come un pezzo solo)
 // panchina: due gambe di ferro, seduta di doghe e schienale sul lato `back` (gruppo: dal basso verso l'alto)
@@ -946,7 +946,7 @@ const CONDO_FLOORS = 6;
 function condoHeightPx() { return CONDO_FLOORS * APT_FLOOR + 4; }
 function drawCondo(c, ax, ay, base, r, variant) {
   const s = CONDO_STYLES[(variant || 0) % CONDO_STYLES.length], H = condoHeightPx(), glass = '#9fd3e8';
-  groundRect(c, ax, ay, base, [0.04, 0.04, 1.96, 1.96], r, '#6fbd57');            // prato
+  groundRect(c, ax, ay, base, [0.04, 0.04, 1.96, 1.96], r, '#5ead49');            // prato
   groundRect(c, ax, ay, base, [0.2, 1.3, 1.8, 1.96], r, '#d3cdc1');               // cortile e parcheggio
   groundRect(c, ax, ay, base, [0.88, 1.24, 1.12, 2.0], r, '#e4ded0');             // vialetto al portone
   if (DETAIL) for (const u of [0.25, 0.47, 0.69, 1.31, 1.53, 1.75]) groundLine(c, ax, ay, base, r, [[u, 1.62], [u, 1.94]], '#ffffff', 0.6);   // posti auto
@@ -1234,7 +1234,7 @@ function midHouse3(c, x, y, base, r) {   // villa mediterranea con il pergolato,
   ]);
 }
 function midHouse4(c, x, y, base, r) {   // cottage inglese di pietra con lo stagno e le siepi
-  hLawn(c, x, y, base, r, 2, '#6fbd57');
+  hLawn(c, x, y, base, r, 2, '#5ead49');
   pond(c, x, y, base, r, 1.5, 1.45, 0.3, 0.24, x);
   groundPath(c, x, y, base, r, [[0.7, 2.0], [0.7, 1.15]], 0.12, '#cfc6b4');
   flowerStrip(c, x, y, base, r, 0.15, 1.2, 0.55, 1.32, x); flowerStrip(c, x, y, base, r, 0.15, 1.45, 0.55, 1.57, y);
@@ -1273,29 +1273,50 @@ const condoPop1 = condo3((c, ax, ay, base, r) => {   // palazzo popolare: lungo,
     hBins(1.0, 1.56, true), ...[0.46, 0.78, 1.1, 1.42, 1.74].map(u => agVehicle('car', u, 2.69, true)),
   ]);
 });
-const condoLux1 = condo3((c, ax, ay, base, r) => {   // torre di vetro di lusso con la piazza e la fontana
+const condoLux1 = condo3((c, ax, ay, base, r) => {   // grattacielo di lusso al centro della piazza
+  // 09/12 rifatto (l'utente: "la parte sotto bianca e la torre messa male"; prima la torre stava spostata verso il retro e un
+  // blocco basso color crema le stava davanti). Ora tutto è CENTRATO nel lotto e uguale da tutti e quattro i lati, perché
+  // girando l'edificio si vede ogni lato: zoccolo di due piani di vetro scuro con i montanti e la fascia di pietra, torre
+  // bianca con le finestre a nastro, fasce blu dei piani, coronamento, parapetto e locale macchine al centro del tetto.
+  // Zoccolo, torre e tetto sono UN gruppo (si disegnano dal basso verso l'alto in ogni rotazione).
   agSet(c, ax, ay, base, r);
-  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#e2ded5');
-  groundRect(c, ax, ay, base, [0.1, 2.1, 0.9, 2.9], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.1, 2.1, 2.9, 2.9], r, '#6fbd57');
-  groundRect(c, ax, ay, base, [0.1, 0.1, 0.6, 2.0], r, '#6fbd57'); groundRect(c, ax, ay, base, [2.4, 0.1, 2.9, 2.0], r, '#6fbd57');
-  const glass = { l: '#7fb3d0', r: '#5f93b0', t: '#c8d4dc' }, frame = hflat('#e8ecef', '#c8ccd0', '#f4f6f8'), H = 120, doors = [];
-  // fasce dei piani: davanti e dietro lungo u, sui fianchi lungo v (prima erano lunghe come la facciata e sporgevano dai fianchi)
-  for (let z = 7; z < H - 2; z += 8) for (const f of ['+v', '-v', '+u', '-u']) doors.push({ face: f, a: f.endsWith('v') ? 0.85 : 0.5, b: f.endsWith('v') ? 2.15 : 1.75, z0: z, z1: z + 0.8, color: '#eef2f5' });
-  doors.push({ face: '+v', a: 1.05, b: 1.95, z0: 0, z1: 6.5, color: '#9fd3e8' }, hDoor('+v', 1.38, 1.62, 6.5, '#3a4a5a', { lamp: false }));   // atrio di vetro con il portone
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#ddd8cd');                          // piazza lastricata
+  for (const [u0, v0] of [[0.1, 0.1], [2.3, 0.1], [0.1, 2.3], [2.3, 2.3]]) { groundRect(c, ax, ay, base, [u0, v0, u0 + 0.6, v0 + 0.6], r, PARK_GRASS); flowerBed(c, ax, ay, base, r, u0 + 0.3, v0 + 0.3, 0.15, ax * 3 + u0 * 7 + v0 * 11); }   // aiuole negli angoli con i fiori
+  if (DETAIL) for (let k = 0.3; k < 2.8; k += 0.3) { groundLine(c, ax, ay, base, r, [[k, 0.7], [k, 2.3]], 'rgba(0,0,0,0.06)', 0.4); groundLine(c, ax, ay, base, r, [[0.7, k], [2.3, k]], 'rgba(0,0,0,0.06)', 0.4); }
+  const frame = hflat('#e8ecef', '#c8ccd0', '#f4f6f8'), WH = { l: '#f1f3f5', r: '#d3d8de', t: '#e9edf0' };
+  const GL = '#8fc3e0', DARK = '#4d6f88', BAND = '#5f8fae';
+  const PB = [0.72, 0.72, 2.28, 2.28], TB = [0.88, 0.88, 2.12, 2.12], Z0 = 14, H = 84;
+  const FL = []; for (let z = Z0 + 3; z < H - 7; z += 8) FL.push(z);
+  const ALL = ['+v', '-v', '+u', '-u'];
+  const shaft = ALL.flatMap(f => { const [a, b] = agFaceSpan(f, TB); return FL.flatMap(z => [
+    { face: f, a: a + 0.07, b: b - 0.07, z0: z - Z0, z1: z - Z0 + 5, color: GL },
+    { face: f, a, b, z0: z - Z0 + 6, z1: z - Z0 + 6.8, color: BAND }]); });
+  // zoccolo: vetrata alta su tutti i lati, fascia di pietra in cima; porta d'entrata su ogni lato (si vede sempre una porta)
+  const lobby = ALL.flatMap(f => { const [a, b] = agFaceSpan(f, PB), m = (a + b) / 2; return [
+    { face: f, a: a + 0.06, b: b - 0.06, z0: 0.8, z1: 10.5, color: DARK },
+    { face: f, a: m - 0.13, b: m + 0.13, z0: 0, z1: 7.5, color: '#a9d6ec' },
+    { face: f, a, b, z0: 11, z1: 14, color: '#e6dfd2' }]; });
+  const mull = (B, zs, h, step) => () => { if (!DETAIL) return;
+    for (const f of ALL) { if (!sbSeen(f)) continue; const [a, b] = agFaceSpan(f, B);
+      for (let t = a + step; t < b - 0.05; t += step) for (const z of zs) enLn(agFacePt(f, B, t, z), agFacePt(f, B, t, z + h), '#e8eef2', 0.55); } };
+  const lobbyMull = () => { if (!DETAIL) return;
+    for (const f of ALL) { if (!sbSeen(f)) continue; const [a, b] = agFaceSpan(f, PB), m = (a + b) / 2;
+      for (let t = a + 0.06; t <= b - 0.05; t += 0.155) { if (Math.abs(t - m) < 0.14) continue; enLn(agFacePt(f, PB, t, 0.8), agFacePt(f, PB, t, 10.5), '#c9d6de', 0.6); }
+      enLn(agFacePt(f, PB, a + 0.06, 5.6), agFacePt(f, PB, b - 0.06, 5.6), '#c9d6de', 0.5);   // traverso tra i due piani
+      enLn(agFacePt(f, PB, m - 0.13, 7.5), agFacePt(f, PB, m + 0.13, 7.5), '#e6dfd2', 0.9);   // architrave della porta
+      enLn(agFacePt(f, PB, m, 0), agFacePt(f, PB, m, 7.5), '#6f8ea4', 0.5); } };
   drawParts2(c, ax, ay, base, r, [
-    // corpo e tetto in un gruppo solo (09/12, l'utente: "sul tetto una cassa bianca nascosta": prima il tetto veniva
-    // disegnato prima della torre e la torre lo copriva): parapetto, locale macchine con la porta, condizionatori, antenna
-    { group: [ { box: [0.85, 0.5, 2.15, 1.75], h: H, col: glass, doors },
-      ...[[0.85, 0.5, 2.15, 0.55], [0.85, 0.55, 0.9, 1.7], [2.1, 0.55, 2.15, 1.7], [0.85, 1.7, 2.15, 1.75]].map(box => ({ box, h: 2.5, z: H, col: frame })),
-      { box: [1.2, 0.75, 1.8, 1.3], h: 9, z: H, col: frame, doors: [{ face: '+v', a: 1.42, b: 1.58, z1: 6, color: '#7d838b' }, { face: '+u', a: 0.85, b: 1.2, z0: 5, z1: 7.5, color: '#9aa0a8' }] },
-      { box: [1.0, 1.4, 1.25, 1.6], h: 3.5, z: H, col: hflat('#d9dcdf', '#b9bcc0', '#e8eaec'), after() { if (!DETAIL) return; const m = agP(1.125, 1.5, H + 3.5); R_C.strokeStyle = '#6e747c'; R_C.lineWidth = 0.5; R_C.beginPath(); R_C.ellipse(m[0], m[1], 3, 1.5, 0, 0, Math.PI * 2); R_C.stroke(); } },
-      { box: [1.75, 1.4, 2.0, 1.6], h: 3.5, z: H, col: hflat('#d9dcdf', '#b9bcc0', '#e8eaec'), after() { if (!DETAIL) return; const m = agP(1.875, 1.5, H + 3.5); R_C.strokeStyle = '#6e747c'; R_C.lineWidth = 0.5; R_C.beginPath(); R_C.ellipse(m[0], m[1], 3, 1.5, 0, 0, Math.PI * 2); R_C.stroke(); } },
-      { box: [1.48, 1.0, 1.52, 1.04], h: 16, z: H + 9, col: hflat('#9aa0a8', '#7d838b'), after() { if (!DETAIL) return; const p = agP(1.5, 1.02, H + 25); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1, 0, Math.PI * 2); R_C.fill(); } },   // antenna con la luce rossa
+    { group: [
+      { box: PB, h: Z0, col: hflat('#e6dfd2', '#c9c1b2', '#c3c8cd'), doors: lobby, after(bx, top) { lobbyMull(); agFlatRoof(PB, top, '#b7bcc2'); } },
+      { box: TB, h: H - Z0, z: Z0, col: WH, doors: shaft, after: mull(TB, FL, 5, 0.155) },
+      { box: [0.85, 0.85, 2.15, 2.15], h: 4, z: H - 1, col: hflat(BAND, '#4d7894', '#dde2e6'), after(bx, top) { agFlatRoof([0.85, 0.85, 2.15, 2.15], top, '#a9b0b8'); } },   // coronamento
+      { box: [1.22, 1.22, 1.78, 1.78], h: 8, z: H + 3, col: frame, doors: ALL.map(f => ({ face: f, a: 1.44, b: 1.56, z1: 5.5, color: '#7d838b' })) },   // locale macchine
+      { box: [1.48, 1.48, 1.52, 1.52], h: 14, z: H + 11, col: hflat('#9aa0a8', '#7d838b'), after() { if (!DETAIL) return; const p = agP(1.5, 1.5, H + 25); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1, 0, Math.PI * 2); R_C.fill(); } },   // antenna con la luce rossa
     ] },
-    { box: [1.1, 1.75, 1.9, 1.95], h: 1, z: 8, col: frame },
-    fountainPart(c, ax, ay, base, 1.5, 2.45, 0.28, 2),
-    partTree(c, ax, ay, base, 0.4, 2.5, ax), partTree(c, ax, ay, base, 2.6, 2.5, ay), partTree(c, ax, ay, base, 0.35, 0.7, ax + 1), partTree(c, ax, ay, base, 2.65, 0.7, ay + 1),
-    bench(1.0, 2.5, false), bench(2.0, 2.5, false), agPlanter(1.0, 1.9), agPlanter(2.0, 1.9),
+    // negli angoli aiuole basse con la siepe sui due lati esterni (con gli alberi, l'angolo davanti copriva l'entrata in ogni rotazione)
+    ...[[0.1, 0.1], [2.3, 0.1], [0.1, 2.3], [2.3, 2.3]].flatMap(([u0, v0]) => [hedge(u0, v0 < 1 ? v0 : v0 + 0.52, u0 + 0.6, v0 < 1 ? v0 + 0.08 : v0 + 0.6), hedge(u0 < 1 ? u0 : u0 + 0.52, v0 < 1 ? v0 + 0.08 : v0, u0 < 1 ? u0 + 0.08 : u0 + 0.6, v0 < 1 ? v0 + 0.6 : v0 + 0.52)]),
+    fountainPart(c, ax, ay, base, 1.5, 2.6, 0.2, 1),
+    bench(1.08, 2.62, false), bench(1.92, 2.62, false), bench(2.62, 1.5, true), bench(0.38, 1.5, true),
   ]);
 });
 const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di mattoni con le scale antincendio e il campetto
@@ -1321,7 +1342,7 @@ const condoPop2 = condo3((c, ax, ay, base, r) => {   // palazzine popolari di ma
 });
 const condoLux2 = condo3((c, ax, ay, base, r) => {   // residenza di lusso a gradoni con i tetti verdi (il disegno di prima, più grande)
   agSet(c, ax, ay, base, r);
-  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#6fbd57');
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#5ead49');
   groundRect(c, ax, ay, base, [1.32, 2.2, 1.68, 3.0], r, '#e4ded0');
   const wall = { l: '#f1efe9', r: '#d4d0c6', t: '#7fb85a' };
   const doorsOf = (n, vEnd) => { const d = []; for (let f = 0; f < n; f++) { const z = f * 9 + 2; d.push(...HW('+v', [0.3, 0.75, 1.2, 1.65, 2.1, 2.55], z, z + 5, 0.22), ...HW('-v', [0.4, 1.1, 1.8, 2.5], z, z + 5, 0.22), ...HW('+u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2), ...HW('-u', [0.35, 0.8, 1.25, 1.7].filter(a => a < vEnd - 0.3), z, z + 5, 0.2)); } return d; };

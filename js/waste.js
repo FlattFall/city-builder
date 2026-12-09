@@ -12,9 +12,23 @@ function wsLayer(c, ax, ay, base, r, cu, cv, ru, rv, z, top, side, seed, specks)
     pts.push([cu + Math.cos(t) * ru * w, cv + Math.sin(t) * rv * w]);
   }
   const P = (u, v, zz) => { const p = rotUV(u, v, r); return iso(ax, ay, p[0], p[1], base + zz / STEP); };
-  poly(c, pts.map(([u, v]) => P(u, v, Math.max(0, z - 3))), side);
-  poly(c, pts.map(([u, v]) => P(u, v, z)), top);
-  if (!DETAIL || !specks) return;
+  // 09/12 (controllo dello stile): il fianco era un poligono piatto di un colore solo, senza spigoli. Ora è una parete
+  // vera come quelle del terreno e degli edifici: una faccia per tratto, più chiara verso +v e più scura verso +u,
+  // con il bordo chiaro in cima e la riga scura alla base
+  const zb = Math.max(0, z - 4.5), W = pts.map(([u, v]) => rotUV(u, v, r)), n = pts.length, quads = [];
+  for (let k = 0; k < n; k++) {
+    const a = W[k], b2 = W[(k + 1) % n], nu = b2[1] - a[1], nv = a[0] - b2[0];   // normale verso fuori (i punti girano in senso orario sullo schermo)
+    const L = Math.hypot(nu, nv) || 1, fu = nu / L, fv = nv / L;
+    if (fu + fv <= 0.02) continue;
+    quads.push({ k, d: (a[0] + b2[0] + a[1] + b2[1]) / 2, t: (fv - fu + 1) / 2 });
+  }
+  quads.sort((q1, q2) => q1.d - q2.d);
+  const Q = k => { const [u0, v0] = pts[k], [u1, v1] = pts[(k + 1) % n]; return [P(u0, v0, zb), P(u1, v1, zb), P(u1, v1, z), P(u0, v0, z)]; };
+  for (const q of quads) sbFill(c, Q(q.k), shadeC(side, 0.34 * q.t - 0.14));
+  sbFill(c, pts.map(([u, v]) => P(u, v, z)), top);
+  if (!DETAIL) return;
+  for (const q of quads) { const g = Q(q.k); aline(c, g[3], g[2], '#ffffff', 0.32); aline(c, g[0], g[1], '#000000', 0.3); }
+  if (!specks) return;
   for (let i = 0; i < specks.n; i++) {   // sacchetti e pezzi colorati (sempre uguali per quel cumulo)
     const a = hash(i, seed * 7 | 0, 11) * Math.PI * 2, d = Math.sqrt(hash(i, seed * 7 | 0, 12)) * 0.82;
     const p = P(cu + Math.cos(a) * ru * d, cv + Math.sin(a) * rv * d, z);

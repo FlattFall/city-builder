@@ -325,7 +325,7 @@ function drawBusDepot34(c, ax, ay, base, r) {
   for (const u of [0.44, 0.92, 1.4]) groundLine(c, ax, ay, base, r, [[u - 0.1, 3.08], [u + 0.1, 3.08]], '#f2d23c', 0.9);   // fermaruote
   groundLine(c, ax, ay, base, r, [[0.1, 1.95], [2.0, 1.95]], '#f2d23c', 0.7);       // linea gialla davanti ai portoni
   for (let k = 0; k < 5; k++) { const v = 2.2 + k * 0.12; groundRect(c, ax, ay, base, [1.72, v, 2.0, v + 0.06], r, '#e8e8e8'); }   // strisce pedonali
-  groundRect(c, ax, ay, base, [0.04, 3.3, 0.6, 3.96], r, '#69b058');                    // aiuola con gli alberi
+  groundRect(c, ax, ay, base, [0.04, 3.3, 0.6, 3.96], r, '#5ead49');                    // aiuola con gli alberi
     const bus = (u, v, drv) => ({ box: [u - 0.13, v - 0.42, u + 0.13, v + 0.42], h: 14, draw(b) {
     const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
     drawVehicle(c, { kind: 'bus', pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });

@@ -7,9 +7,9 @@
 // dall'uno all'altro.
 const SPORT = { pitch: { radius: 10, happy: 5, perPlayer: 8, maxPlayers: 10 } };
 const PITCH_LOOKS = [
-  { name: 'Erba', grass: '#6fbd57', a: '#4f9a44', b: '#5aa84e', line: '#f2f2f2', fence: '#2f5a3c', mesh: 'rgba(40,80,55,0.22)', wear: '#a3a865' },
+  { name: 'Erba', grass: '#5ead49', a: '#4f9a44', b: '#5aa84e', line: '#f2f2f2', fence: '#2f5a3c', mesh: 'rgba(40,80,55,0.22)', wear: '#a3a865' },
   { name: 'Terra battuta', grass: '#86ad58', a: '#c49a62', b: '#c49a62', line: '#f4ecd8', fence: '#6a6e74', mesh: 'rgba(80,85,92,0.22)', wear: '#b08752' },
-  { name: 'Sintetico', grass: '#6fbd57', band: '#3a6fb0', a: '#2fae4a', b: '#3abb55', line: '#ffffff', fence: '#2f4f8a', mesh: 'rgba(40,70,130,0.22)' },
+  { name: 'Sintetico', grass: '#5ead49', band: '#3a6fb0', a: '#2fae4a', b: '#3abb55', line: '#ffffff', fence: '#2f4f8a', mesh: 'rgba(40,70,130,0.22)' },
 ];
 function pitchLook(b) { return ((b && b.variant) | 0) % PITCH_LOOKS.length; }
 // quanti aspetti ha un edificio "verde" (parchi 5, campetto 3): game.js li usa per l'aspetto del prossimo

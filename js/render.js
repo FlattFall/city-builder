@@ -110,25 +110,31 @@ function drawTree(c, sx, sy, x, y) {
   c.fillStyle = '#3e2714'; c.fillRect(bx + 0.5, by - th, 0.5, th + 0.4);
   if (pine) {
     const snow = treeSnowy(x, y);
-    const L = ['#3a8a3e', '#459a46', '#52aa50', '#60b85c'], D = ['#2a6a32', '#317838', '#38863e', '#409346'];   // 08/12 più chiari (l'utente: troppo scuri)
+    // 09/12 (controllo dello stile, seconda versione): il pino è fatto come le latifoglie, a ciuffi tondi sovrapposti
+    // (prima palchi triangolari divisi a metà, chiari a sinistra e scuri a destra: sembravano di carta). Quattro palchi
+    // che si stringono verso l'alto; in ogni palco prima i ciuffi in ombra (sotto e a destra), poi quelli al sole
+    const PG = ['#26692f', '#348a3b', '#45a045', '#66b85c'];
     for (let i = 0; i < 4; i++) {
-      const w = (6.4 - i * 1.35) * s, yb = by - (2.6 + i * 3.1) * s, yt = yb - (i === 3 ? 6.5 : 5.4) * s;
-      const j = (H(30 + i) - 0.5) * 0.8;
-      // bordo in basso frastagliato: punte di rami
-      const left = [[bx, yt], [bx - w, yb + j], [bx - w * 0.78, yb - 0.9 * s], [bx - w * 0.6, yb + 0.5], [bx - w * 0.38, yb - 0.7 * s], [bx - w * 0.18, yb + 0.7], [bx, yb + 0.2]];
-      const right = left.map(([px, py]) => [2 * bx - px, py]);
-      if (i > 0) poly(c, [[bx - w * 0.9, yb + 0.6], [bx + w * 0.9, yb + 0.6], [bx + w * 0.6, yb + 1.9], [bx - w * 0.6, yb + 1.9]], 'rgba(10,35,15,0.2)');   // ombra sul palco sotto
-      poly(c, left, L[i]);
-      poly(c, right, D[i]);
-      aline(c, [bx - w * 0.15, yt + 2.2 * s], [bx - w * 0.62, yb - 0.6 * s], '#7ac06a', 0.45, 0.6);   // aghi al sole
-      aline(c, [bx - w * 0.1, yt + 3.2 * s], [bx - w * 0.35, yb - 0.2], '#9ad07e', 0.35, 0.5);
-      aline(c, [bx + w * 0.2, yt + 2.6 * s], [bx + w * 0.55, yb - 0.4], '#14401c', 0.4, 0.5);
-      if (snow) {                                                                      // neve sui rami
-        poly(c, [[bx, yt + 0.2], [bx - w * 0.62, yt + (yb - yt) * 0.62], [bx - w * 0.3, yt + (yb - yt) * 0.5], [bx, yt + (yb - yt) * 0.58]], '#f6f6f1');
-        poly(c, [[bx, yt + 0.2], [bx + w * 0.55, yt + (yb - yt) * 0.6], [bx + w * 0.25, yt + (yb - yt) * 0.52], [bx, yt + (yb - yt) * 0.58]], '#dcdcd6');
+      const w = (6.3 - i * 1.3) * s, yb = by - (2.8 + i * 3.1) * s, hh = (i === 3 ? 6.4 : 5.4) * s, yt = yb - hh;
+      if (i > 0) fillEll(bx + w * 0.15, yb + 0.9 * s, w * 0.9, 1.2 * s, 'rgba(10,35,15,0.22)');   // ombra sul palco sotto
+      poly(c, [[bx, yt], [bx + w * 0.92, yb - 0.6 * s], [bx - w * 0.92, yb - 0.6 * s]], PG[1]);   // sagoma piena
+      const n = i < 2 ? 4 : 3, R = w / n;
+      for (let k = 0; k < n; k++) {   // bordo in basso a ciuffi tondi: chiari a sinistra, in ombra a destra
+        const fx = bx - w + R * (2 * k + 1), jy = (H(30 + i * 5 + k) - 0.5) * 0.5;
+        fillEll(fx, yb - 0.7 * s + jy, R * 1.1, R * 0.62, k >= n / 2 ? PG[0] : PG[1]);
+      }
+      sbFill(c, [[bx + w * 0.08, yt + hh * 0.3], [bx + w * 0.86, yb - 0.9 * s], [bx + w * 0.1, yb - 0.6 * s]], PG[0]);   // ombra morbida a destra
+      fillEll(bx - w * 0.34, yb - hh * 0.38, w * 0.36, hh * 0.24, PG[2]);   // ciuffo al sole
+      fillEll(bx - w * 0.1, yb - hh * 0.66, w * 0.2, hh * 0.16, PG[2]);
+      fillEll(bx - w * 0.4, yb - hh * 0.45, w * 0.15, hh * 0.09, PG[3]);   // luce
+      c.fillStyle = PG[3]; c.fillRect(bx - w * 0.62, yb - hh * 0.22, 0.8, 0.6);
+      if (snow) {                                                                      // neve sui ciuffi in alto
+        fillEll(bx - w * 0.15, yb - hh * 0.85, w * 0.3, w * 0.14, '#f6f6f1');
+        fillEll(bx - w * 0.55, yb - hh * 0.45, w * 0.2, w * 0.1, '#f6f6f1');
+        fillEll(bx + w * 0.4, yb - hh * 0.4, w * 0.18, w * 0.08, '#dcdcd6');
       }
     }
-    aline(c, [bx, by - 16.5 * s], [bx, by - 18 * s], snow ? '#f6f6f1' : '#5cae58', 1, 0.8);   // punta
+    poly(c, [[bx, by - 18.6 * s], [bx + 0.9 * s, by - 16.4 * s], [bx - 0.9 * s, by - 16.4 * s]], snow ? '#f6f6f1' : PG[2]);   // punta
   } else {
     const G = BROAD_GREENS[Math.floor(H(29) * 3)];
     const cy = by - 9.2 * s;
@@ -939,7 +945,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   const r = (rot || 0) & 3;
   const tall = level === 2 || (TALL_HOUSES && hash(x, y, 42) > 0.6);   // casa a due piani
   const P = (u, v, z) => iso(x, y, u, v, base + z / STEP);
-  const A = 0.17, B = 0.83, H = tall ? 21 : 13;
+  const A = 0.17, B = 0.83, H = tall ? 21 : 12;   // 09/12: porta e finestre alla scala delle case del centro (prima grandi il doppio)
   const doorFace = ['+v', '-u', '-v', '+u'][r];
   // quadrilatero su un lato del muro: face '+v' (v = B) o '+u' (u = B), da a0 a a1, alto da z0 a z1
   const onFace = (face, a0, a1, z0, z1, color) => {
@@ -950,9 +956,9 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   };
   const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
   const windowOn = (face, a, z0, flowers) => {
-    if (!DETAIL) { onFace(face, a - 0.065, a + 0.065, z0, z0 + 5, '#9fd3e8'); return; }
+    if (!DETAIL) { onFace(face, a - 0.05, a + 0.05, z0, z0 + 4.5, '#9fd3e8'); return; }
     const pt = (aa, z) => face === '+v' ? P(aa, B, z) : P(B, aa, z);
-    const q = [pt(a - 0.065, z0), pt(a + 0.065, z0), pt(a + 0.065, z0 + 5), pt(a - 0.065, z0 + 5)];
+    const q = [pt(a - 0.05, z0), pt(a + 0.05, z0), pt(a + 0.05, z0 + 4.5), pt(a - 0.05, z0 + 4.5)];
     drawHouseWindow(c, q, { a, z0, face, win: { shutter: s.shutter, sw: 0.3, box: flowers } }, lerp);
   };
   // vialetto davanti alla porta e due cespugli
@@ -961,32 +967,38 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   const bush = { l: '#4a9a3c', r: '#3a7f30', t: '#5aae48', plain: true };
   // corpo della casa (senza coperchio: sopra c'è il tetto)
   const top = box(c, x, y, base, A, A, B, B, H, { l: s.l, r: s.r });
+  if (DETAIL) for (const face of ['+v', '+u']) {   // 09/12 come le case del centro: zoccolo di pietra, cantonali chiari, fascia sotto la gronda
+    onFace(face, A, B, 0, 1.8, face === '+v' ? '#bdb19c' : '#a3977f');
+    const tr = face === '+v' ? '#f6f3ec' : '#dcd7cc';
+    onFace(face, B - 0.035, B, 1.8, H, tr); onFace(face, A, A + 0.035, 1.8, H, tr);
+    onFace(face, A, B, H - 1.1, H, tr);
+  }
   const alongV = (r & 1) === 1;                           // il colmo è parallelo al lato della porta
   const chim = alongV ? [0.3, 0.6, 0.4, 0.7] : [0.6, 0.3, 0.7, 0.4];
   gableRoof(c, x, y, top, A - 0.07, A - 0.07, B + 0.07, B + 0.07, 8, { back: s.back, roof: s.roof, gable: s.r, gableL: s.l }, alongV,
-    () => box(c, x, y, top, chim[0], chim[1], chim[2], chim[3], 13, { l: '#b5634a', r: '#8f4a36', t: '#3a3034', plain: true }));
+    () => box(c, x, y, top, chim[0], chim[1], chim[2], chim[3], 10.5, { l: '#b5634a', r: '#8f4a36', t: '#3a3034', plain: true }));
   // porta, finestre (sui due lati che si vedono)
   for (const face of ['+v', '+u']) {
     const floors = tall ? [4, 12] : [4];
     if (face === doorFace) {
-      const q = onFace(face, 0.43, 0.57, 0, 9, s.door || '#6b4424');
-      if (DETAIL) drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 9 }, lerp);
+      const q = onFace(face, 0.44, 0.56, 0, 7.2, s.door || '#6b4424');
+      if (DETAIL) drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 7.2 }, lerp);
       const fl = hash(x, y, 31) > 0.4;                                            // fioriere sotto le finestre
-      windowOn(face, 0.27, 4, fl); windowOn(face, 0.73, 4, fl);
+      windowOn(face, 0.28, 3.6, fl); windowOn(face, 0.72, 3.6, fl);
       if (tall) { windowOn(face, 0.3, 12); windowOn(face, 0.7, 12); }
-    } else for (const z of floors) { windowOn(face, 0.33, z); windowOn(face, 0.67, z); }
+    } else for (const z of floors) { windowOn(face, 0.33, z - 0.4); windowOn(face, 0.67, z - 0.4); }
   }
   // cespugli tondi agli angoli davanti, con i fiori
   for (const [u, v] of [[0.09, 0.91], [0.91, 0.09]]) {
     const p = P(u, v, 0);
     if (!DETAIL) { box(c, x, y, base, u - 0.05, v - 0.05, u + 0.05, v + 0.05, 3, bush); continue; }
     c.fillStyle = 'rgba(20,50,20,0.3)'; c.beginPath(); c.ellipse(p[0] + 0.8, p[1] + 0.3, 3.4, 1.4, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#3a7f30'; c.beginPath(); c.ellipse(p[0], p[1] - 1.8, 3, 2.4, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#4f9f40'; c.beginPath(); c.ellipse(p[0] - 0.6, p[1] - 2.5, 2.1, 1.7, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#6cbd52'; c.fillRect(p[0] - 1.6, p[1] - 3.6, 1, 0.8);
-    c.fillStyle = hash(x, y, 33) > 0.5 ? '#f06a8a' : '#f4d34a'; c.fillRect(p[0] + 0.6, p[1] - 2.6, 0.9, 0.9); c.fillRect(p[0] - 1.4, p[1] - 1.4, 0.9, 0.9);
+    c.fillStyle = '#3a7f30'; c.beginPath(); c.ellipse(p[0], p[1] - 1.5, 2.4, 1.9, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4f9f40'; c.beginPath(); c.ellipse(p[0] - 0.5, p[1] - 2.1, 1.7, 1.35, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6cbd52'; c.fillRect(p[0] - 1.3, p[1] - 3.0, 0.8, 0.7);
+    c.fillStyle = hash(x, y, 33) > 0.5 ? '#f06a8a' : '#f4d34a'; c.fillRect(p[0] + 0.5, p[1] - 2.1, 0.75, 0.75); c.fillRect(p[0] - 1.1, p[1] - 1.2, 0.75, 0.75);
   }
-  if (DETAIL) {                                                                  // cassetta delle lettere sul vialetto
+  if (DETAIL && (doorFace === '+v' || doorFace === '+u')) {                     // cassetta delle lettere sul vialetto (con la porta dietro la casa non si vede: prima restava appesa al muro)
     const mb = { '+v': [0.62, 0.95], '+u': [0.95, 0.62], '-v': [0.62, 0.05], '-u': [0.05, 0.62] }[doorFace], p = P(mb[0], mb[1], 0);
     aline(c, p, [p[0], p[1] - 3.2], '#4a4f57', 1, 0.7);
     c.fillStyle = s.mail || '#c94a3a'; c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 1.6); c.fillStyle = shadeC(s.mail || '#c94a3a', 0.3); c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 0.5);
@@ -1282,7 +1294,7 @@ function bcacheSig(b, s) {
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
   const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
-  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 140 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
+  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 120 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
   const x0 = Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1 = Math.ceil(Math.max(...cs.map(p => p[0])) + 26);
   const y0 = Math.floor(Math.min(...cs.map(p => p[1])) - up), y1 = Math.ceil(Math.max(...cs.map(p => p[1])) + 14);
   const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);

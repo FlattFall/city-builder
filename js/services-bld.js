@@ -75,7 +75,7 @@ function drawFireSmall1(c, x, y, base, r) {
   const { brick: BR, stone: ST, red: RED } = SVB;
   groundRect(c, x, y, base, [0.04, 0.36, 0.96, 0.98], r, '#a3a5aa');                   // piazzale
   groundRect(c, x, y, base, [0.14, 0.36, 0.62, 0.8], r, '#76787e');                    // pavimento della rimessa
-  groundRect(c, x, y, base, [0.72, 0.56, 0.96, 0.96], r, '#69b058');                   // aiuola nell'angolo
+  groundRect(c, x, y, base, [0.72, 0.56, 0.96, 0.96], r, '#5ead49');                   // aiuola nell'angolo
   if (DETAIL) {
     groundLine(c, x, y, base, r, [[0.14, 0.8], [0.14, 0.96], [0.62, 0.96], [0.62, 0.8]], '#f2d23c', 0.6);
     for (let k = 0; k < 4; k++) groundLine(c, x, y, base, r, [[0.04, 0.42 + k * 0.08], [0.1, 0.46 + k * 0.08]], '#f2d23c', 0.5);
@@ -163,7 +163,7 @@ function drawPoliceSmall1(c, x, y, base, r) {
   agSet(c, x, y, base, r);
   groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#bdbab2');                  // lastre
   groundRect(c, x, y, base, [0.62, 0.5, 0.96, 0.96], r, '#55585f');                   // posto auto
-  groundRect(c, x, y, base, [0.04, 0.8, 0.2, 0.96], r, '#69b058');                    // aiuola
+  groundRect(c, x, y, base, [0.04, 0.8, 0.2, 0.96], r, '#5ead49');                    // aiuola
   if (DETAIL) {
     groundLine(c, x, y, base, r, [[0.66, 0.54], [0.66, 0.92]], '#e8e8e8', 0.5);
     groundLine(c, x, y, base, r, [[0.92, 0.54], [0.92, 0.92]], '#e8e8e8', 0.5);
@@ -235,7 +235,7 @@ function drawPoliceSmall1(c, x, y, base, r) {
 function drawFireStation3(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const { brick: BR, stone: ST, red: RED, steel: STEEL } = SVB;
-  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#69b058');                  // prato
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#5ead49');                  // prato
   groundRect(c, ax, ay, base, [0.06, 1.6, 2.1, 2.96], r, '#a3a5aa');                    // piazzale
   groundRect(c, ax, ay, base, [2.1, 1.62, 2.94, 2.94], r, '#a8503f');                   // campo delle esercitazioni
   groundRect(c, ax, ay, base, [2.06, 0.06, 2.94, 0.86], r, '#b9b4a6');                  // ghiaia dietro
@@ -347,7 +347,7 @@ function drawHospital(c, ax, ay, base, r) { withRotSize(4, () => drawHospital4(c
 function drawHospital4(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const TEAL = '#3aa3a0', GLASS = '#8fc3e0', WH = SVB.white;
-  groundRect(c, ax, ay, base, [0.04, 0.04, 3.96, 3.96], r, '#69b058');
+  groundRect(c, ax, ay, base, [0.04, 0.04, 3.96, 3.96], r, '#5ead49');
   groundRect(c, ax, ay, base, [0.06, 2.66, 1.16, 3.94], r, '#5d6066');                   // parcheggio
   groundRect(c, ax, ay, base, [0.6, 2.2, 2.5, 2.62], r, '#6a6d73');                       // giro davanti all'atrio
   groundRect(c, ax, ay, base, [1.22, 2.6, 1.78, 3.98], r, '#6a6d73');                     // strada d'ingresso
@@ -593,7 +593,7 @@ function svRange(a, b, step) { const out = []; for (let t = a; t <= b + 1e-9; t 
 function drawUniversity3(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const pave = '#ddd6c4';
-  groundRect(c, ax, ay, base, [0.05, 0.05, 2.95, 2.95], r, '#69b058');
+  groundRect(c, ax, ay, base, [0.05, 0.05, 2.95, 2.95], r, '#5ead49');
   groundRect(c, ax, ay, base, [0.72, 1.32, 2.28, 2.1], r, pave);
   groundRect(c, ax, ay, base, [1.3, 2.1, 1.7, 3.0], r, pave);
   groundRect(c, ax, ay, base, [0.2, 2.25, 0.62, 2.4], r, pave);

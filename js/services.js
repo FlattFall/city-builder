@@ -202,7 +202,7 @@ function drawClinic(c, x, y, base, r) { withRotSize(1, () => drawClinic1(c, x, y
 function drawClinic1(c, x, y, base, r) {
   const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
   const teal = '#3aa3a0', glass = '#8fc3e0';
-  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#69b058');
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#5ead49');
   groundRect(c, x, y, base, [0.36, 0.66, 0.66, 0.98], r, '#cfc8ba');                   // vialetto
   const seen = f => { const sg = f[0] === '-' ? -1 : 1, n = rotVec(f[1] === 'u' ? sg : 0, f[1] === 'v' ? sg : 0, r); return (n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0); };
   const cross = (face, cu, cv, z, k) => {   // croce rossa dipinta sulla faccia
@@ -262,7 +262,7 @@ function drawHospitalOld(c, ax, ay, base, r) { withRotSize(3, () => drawHospital
 function drawHospital3(c, ax, ay, base, r) {
   const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
   const teal = '#3aa3a0', glass = '#8fc3e0';
-  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#69b058');                  // prato
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#5ead49');                  // prato
   groundRect(c, ax, ay, base, [0.1, 2.12, 1.22, 2.92], r, '#5d6066');                   // parcheggio
   for (const u of [0.38, 0.66, 0.94]) groundLine(c, ax, ay, base, r, [[u, 2.16], [u, 2.5]], '#e8e8e8', 0.6);
   groundRect(c, ax, ay, base, [1.3, 1.9, 1.7, 2.96], r, '#d8d4ca');                     // vialetto all'entrata

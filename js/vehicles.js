@@ -803,7 +803,7 @@ function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fa
   K.lit = n => n[1] > 0.5;   // (con il muso girato la normale non è più esatta)
   const fill = K.fill = (pts, col, edge) => {
     c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
-    if (edge !== false && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.28; c.stroke(); }
+    if (edge !== false && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 0.28; c.stroke(); }   // contorno leggero come gli edifici (09/12)
   };
   K.ln = (p, q, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
   K.sq = (a0, a1, w, z0, z1, col) => fill([LP(a0, w, z0), LP(a1, w, z0), LP(a1, w, z1), LP(a0, w, z1)], col, false);   // sul fianco
@@ -815,24 +815,29 @@ function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fa
     fill([LP(ae, -wb, z0), LP(ae, wb, z0), LP(te, wt, z1), LP(te, -wt, z1)], S(K.endN));
     fill([LP(a0, wn * wb, z0), LP(a1, wn * wb, z0), LP(t1, wn * wt, z1), LP(t0, wn * wt, z1)], S(K.sideN));
     fill([LP(t0, -wt, z1), LP(t1, -wt, z1), LP(t1, wt, z1), LP(t0, wt, z1)], top);
+    if (DETAIL && z1 - z0 >= 0.8) {   // spigoli chiari come in box(): spigolo davanti e bordi in cima
+      aline(c, LP(ae, wn * wb, z0), LP(te, wn * wt, z1), '#ffffff', 0.28, 0.22);
+      aline(c, LP(te, -wt, z1), LP(te, wt, z1), '#ffffff', 0.26, 0.22);
+      aline(c, LP(t0, wn * wt, z1), LP(t1, wn * wt, z1), '#ffffff', 0.18, 0.22);
+    }
   };
   K.box = (a0, a1, w, z0, z1, side, top) => K.part(a0, a1, a0, a1, w, w, z0, z1, side, top);
   // prisma non simmetrico (da w0 a w1 di lato): testata verso lo schermo, fianco vicino, sopra
   K.prism = (a0, a1, w0, w1, z0, z1, col, top) => {
-    const ae = front ? a1 : a0, wf = nearSide > 0 ? w1 : w0, lc = n => K.lit(n) ? col : shade(col, -0.2);
+    const ae = front ? a1 : a0, wf = nearSide > 0 ? w1 : w0, lc = n => K.lit(n) ? col : shade(col, -0.14);
     fill([LP(ae, w0, z0), LP(ae, w1, z0), LP(ae, w1, z1), LP(ae, w0, z1)], lc(K.endN));
     fill([LP(a0, wf, z0), LP(a1, wf, z0), LP(a1, wf, z1), LP(a0, wf, z1)], lc(K.sideN));
     fill([LP(a0, w0, z1), LP(a1, w0, z1), LP(a1, w1, z1), LP(a0, w1, z1)], top || shade(col, 0.12));
   };
   // veicolo dentro un edificio: posizione e direzione girate con il riquadro (a lungo +u del riquadro se !alongV)
 
-  K.shadow = (L, W) => { if (!DETAIL) return; const sp = []; for (let k = 0; k < 20; k++) { const t = k / 20 * Math.PI * 2; sp.push(LP(Math.cos(t) * (L + 0.03), Math.sin(t) * (W + 0.03), 0)); } fill(sp, 'rgba(0,0,0,0.22)', false); };
+  K.shadow = (L, W) => { if (!DETAIL) return; const sp = []; for (let k = 0; k < 20; k++) { const t = k / 20 * Math.PI * 2; sp.push(LP(Math.cos(t) * (L + 0.03), Math.sin(t) * (W + 0.03), 0)); } fill(sp, 'rgba(0,0,0,0.15)', false); };
   // ruote: gomma, cerchione con 5 raggi, mozzo (le lontane solo la gomma)
   K.wheels = (axles, w, WR, WA, near) => {
     const disc = (a, ww, r, col) => { const pts = []; for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2; pts.push(LP(a + Math.cos(t) * WA * r, ww, WR + Math.sin(t) * WR * r)); } fill(pts, col, false); };
     const s = Math.sign(w);
     for (const a of axles) {
-      disc(a, w, 1, '#1b1b20');
+      disc(a, w, 1, '#2e3036');
       if (!near || !DETAIL) continue;
       disc(a, w + 0.002 * s, 0.62, '#b8bec6');
       const cnt = LP(a, w + 0.003 * s, WR);
@@ -841,11 +846,11 @@ function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fa
     }
   };
   K.arches = (axles, w, WR, WA, zb) => {   // passaruota scuri sul fianco vicino
-    for (const a of axles) { const pts = []; for (let k = 0; k <= 10; k++) { const t = Math.PI * k / 10; pts.push(LP(a + Math.cos(t) * WA * 1.35, w, WR + Math.sin(t) * WR * 1.25)); } pts.push(LP(a - WA * 1.35, w, zb)); pts.push(LP(a + WA * 1.35, w, zb)); fill(pts, '#1e2026', false); }
+    for (const a of axles) { const pts = []; for (let k = 0; k <= 10; k++) { const t = Math.PI * k / 10; pts.push(LP(a + Math.cos(t) * WA * 1.35, w, WR + Math.sin(t) * WR * 1.25)); } pts.push(LP(a - WA * 1.35, w, zb)); pts.push(LP(a + WA * 1.35, w, zb)); fill(pts, '#454850', false); }
   };
   K.BP = 0.01;
   K.bumper = (isFront, L, W, z0, z1) => { const BP = K.BP, a0 = isFront ? L - 0.02 : -L - BP, a1 = isFront ? L + BP : -L + 0.02;
-    K.part(a0, a1, a0, a1, W * 1.005, W * 1.005, z0, z1, n => K.lit(n) ? '#4a4f57' : '#3a3f47', '#6b7078'); };
+    K.part(a0, a1, a0, a1, W * 1.005, W * 1.005, z0, z1, n => K.bumpCol ? (K.lit(n) ? K.bumpCol : shade(K.bumpCol, -0.11)) : K.lit(n) ? '#8a9098' : '#737981', K.bumpCol ? shade(K.bumpCol, 0.12) : '#a2a8af'); };   // paraurti: del colore della scocca nelle auto, grigio chiaro negli altri (09/12: quello scuro faceva un contorno nero)
   // punti sulla testata verso lo schermo (E) e sulla faccia del paraurti (EB)
   K.E = (L, w, z) => LP(front ? L + 0.001 : -L - 0.001, w, z);
   K.EB = (L, w, z) => LP(front ? L + K.BP + 0.001 : -L - K.BP - 0.001, w, z);
@@ -933,12 +938,13 @@ const HEARSE_PRO = { L: 0.23, W: 0.1, WR: 1.0, WA: 0.036, ax: [0.065, 0.06], z0:
 function drawCarPro(c, v, mx, my, h, d, P, body) {
   const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
   const L = P.L, W = P.W, z0 = P.z0, z1 = P.z1, axles = [-L + P.ax[0], L - P.ax[1]];
-  const paint = n => lit(n) ? body : shade(body, -0.22), roofC = P.roof || shade(body, 0.14);
+  const paint = n => lit(n) ? body : shade(body, -0.11), roofC = P.roof || shade(body, 0.2);
+  K.bumpCol = shade(body, -0.04);
   const glass = n => P.glass ? (lit(n) ? P.glass[0] : P.glass[1]) : lit(n) ? '#a9d8ec' : '#86b6cc';
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), P.WR, P.WA, false);
   K.bumper(!front, L, W, z0 - 0.05, z0 + 0.55);
-  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.96, W * 0.96, z0 - 0.6, z0, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');   // sottoscocca
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');   // sottoscocca
   part(-L, L, -L, L, W, W, z0, z1, paint, roofC);
   if (P.clad) { const wn = nearSide * W * 1.002; K.sq(-L, L, wn, z0, z0 + P.clad, '#33373e'); K.eq(front ? L + 0.001 : -L - 0.001, -W, W, z0, z0 + P.clad, '#2b2f36'); }   // fascia scura del SUV
   K.arches(axles, nearSide * W * 1.003, P.WR, P.WA, z0 - 0.6);
@@ -995,9 +1001,13 @@ function drawCarPro(c, v, mx, my, h, d, P, body) {
     const wn = nearSide, S = k => LP(ca0 + (ct0 - ca0) * k, wn * (cwb + (cwt - cwb) * k), C.z0 + (C.z1 - C.z0) * k), S1 = k => LP(ca1 + (ct1 - ca1) * k, wn * (cwb + (cwt - cwb) * k), C.z0 + (C.z1 - C.z0) * k);
     const pil = P.roof && !P.glass ? '#e2e2de' : shade(body, -0.3);
     if (C.a1 - C.a0 > 0.5) { const m0 = (ca0 + ca1) / 2 - 0.01, m1 = (ct0 + ct1) / 2 - 0.01; ln(LP(m0, wn * cwb, C.z0), LP(m1, wn * cwt, C.z1), pil, 0.5); }   // montante centrale
-    ln(LP(ca0, wn * cwb, C.z0 + 0.05), LP(ca1, wn * cwb, C.z0 + 0.05), '#2b2f36', 0.4);
+    { const fr = 'rgba(246,248,250,0.85)';   // cornice chiara dei vetri come le finestre degli edifici (09/12)
+      ln(LP(ca0, wn * cwb, C.z0 + 0.05), LP(ca1, wn * cwb, C.z0 + 0.05), fr, 0.4);
+      ln(LP(ca0, wn * cwb, C.z0), LP(ct0, wn * cwt, C.z1), fr, 0.35); ln(LP(ca1, wn * cwb, C.z0), LP(ct1, wn * cwt, C.z1), fr, 0.35);
+      const ae = front ? ca1 : ca0, te = front ? ct1 : ct0;
+      ln(LP(ae, -cwb, C.z0 + 0.05), LP(ae, cwb, C.z0 + 0.05), fr, 0.4); ln(LP(ae, -cwb, C.z0), LP(te, -cwt, C.z1), fr, 0.35); }
     ln(S(1), S1(1), P.roof || shade(body, 0.05), 0.45);
-    ln(LP(ca0 + 0.03, wn * cwb, C.z0 + 0.5), LP(ct0 + 0.02, wn * cwt, C.z1 - 0.4), 'rgba(255,255,255,0.55)', 0.35);   // riflesso
+    ln(LP(ca0 + 0.03, wn * cwb, C.z0 + 0.5), LP(ct0 + 0.02, wn * cwt, C.z1 - 0.4), 'rgba(255,255,255,0.38)', 0.35);   // riflesso
     const m = LP(ca1 - 0.005, wn * (W + 0.018), C.z0 + 0.25); c.fillStyle = shade(body, -0.2); c.fillRect(m[0] - 0.3, m[1] - 0.25, 0.6, 0.5);   // specchietto
     fill([LP(ct0 + 0.01, -cwt * 0.6, C.z1), LP(ct1 - 0.01, -cwt * 0.6, C.z1), LP(ct1 - 0.01, -cwt * 0.2, C.z1), LP(ct0 + 0.01, -cwt * 0.2, C.z1)], 'rgba(255,255,255,0.22)', false);
     if (P.rails) for (const s of [-1, 1]) { const w = s * cwt * 0.75; ln(LP(ct0 + 0.01, w, C.z1 + 0.45), LP(ct1 - 0.01, w, C.z1 + 0.45), '#2b2f36', 0.5);
@@ -1042,12 +1052,12 @@ function drawVanPro(c, v, mx, my, h, d) {
   const cabC = fire ? '#d63a2f' : amb ? '#f4f4f4' : trash ? '#f2f2f2' : v.stripe || '#3fa34d';
   const boxC = fire ? '#d63a2f' : trash ? '#4a9a55' : '#f2f2f2';
   const band = fire ? '#f2f2f2' : amb ? '#d94141' : trash ? '#f2c230' : cabC;
-  const sideC = col => n => lit(n) ? col : shade(col, -0.18);
+  const sideC = col => n => lit(n) ? col : shade(col, -0.11);
   const ztop = trash ? 9.4 : 8.8, ca = 0.28 * L, cargo0 = trash ? -L + 0.06 : -L;
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
   K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
-  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.96, W * 0.96, z0 - 0.6, z0, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');
   const hopper = () => {   // bocca di carico grigia dietro, più bassa, con l'apertura scura
     part(-L, cargo0, -L + 0.012, cargo0, W * 0.94, W * 0.9, z0, 7.4, n => lit(n) ? '#7a8088' : '#5f646b', '#4a4f56');
     if (DETAIL && !front) K.eq(-L - 0.001, -W * 0.6, W * 0.6, 3.6, 6.4, '#26292e');
@@ -1120,7 +1130,7 @@ function drawGarbagePro(c, v, mx, my, h, d) {
   const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
   const L = 0.27, W = 0.118, WR = 1.25, WA = 0.046, z0 = 1.4, axles = [-L + 0.09, -L + 0.165, L - 0.075];
   const G = '#3f8f4a', CW = '#f2f2f2', wn = nearSide * W * 1.003;
-  const sideC = col => n => lit(n) ? col : shade(col, -0.18);
+  const sideC = col => n => lit(n) ? col : shade(col, -0.11);
   const cab0 = 0.6 * L, body0 = -L + 0.1, body1 = 0.56 * L;
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
@@ -1186,7 +1196,7 @@ function drawBusPro(c, v, mx, my, h, d) {
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
   K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
-  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.96, W * 0.96, z0 - 0.6, z0, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');
   part(-L, L, -L + 0.004, L - 0.004, W, W * 0.985, z0, zt, n => lit(n) ? Y : '#e0a820', '#f2f2f2');
   const wn = nearSide * W * 1.003;
   K.sq(-L + 0.03, L - 0.15, wn, 5.0, 7.7, '#2b3f55');   // fascia dei finestrini

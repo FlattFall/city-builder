@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.51';
+const GAME_VERSION = '0.9.52';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -60,7 +60,7 @@ const BUILDINGS = {
   // (kind 'house') con il loro livello `hlevel` (city.js: HOUSE_LEVEL_CAP)
   houseMid:  { name: 'Casa media', w: 2, h: 2, cost: 600, height: 32, group: 'homes', anySide: true },   // villa 2x2 con il giardino
   condoPop:  { name: 'Condominio popolare', w: 3, h: 3, cost: 2500, height: 64, group: 'homes', anySide: true },
-  condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 130, group: 'homes', anySide: true },
+  condoLux:  { name: 'Condominio di lusso', w: 3, h: 3, cost: 6000, height: 110, group: 'homes', anySide: true },
   // palazzi con l'attività al piano terra (shops.js, richiesta dell'utente del 03/12): l'attività è `look`
   shopHouse: { name: 'Palazzo con bottega', w: 1, h: 1, cost: 700, height: 48, group: 'homes' },
   shopCorner: { name: "Palazzo d'angolo", w: 2, h: 2, cost: 1800, height: 62, group: 'homes', anySide: true },

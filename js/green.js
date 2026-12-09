@@ -9,7 +9,7 @@
 function parkLawn(c, ax, ay, base, r, W, H, m = 0.04) {
   if (!DETAIL) return;
   const n = Math.max(2, Math.round((W - 2 * m) / 0.25));
-  for (let k = 0; k < n; k += 2) { const u0 = m + k * (W - 2 * m) / n, u1 = m + (k + 1) * (W - 2 * m) / n; groundPoly(c, ax, ay, base, r, [[u0, m], [u1, m], [u1, H - m], [u0, H - m]], '#78c763'); }
+  for (let k = 0; k < n; k += 2) { const u0 = m + k * (W - 2 * m) / n, u1 = m + (k + 1) * (W - 2 * m) / n; groundPoly(c, ax, ay, base, r, [[u0, m], [u1, m], [u1, H - m], [u0, H - m]], '#65b451'); }
 }
 // vialetto di ghiaia con il bordo e i sassolini
 function groundPath(c, ax, ay, base, r, pts, w, color) {
