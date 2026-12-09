@@ -103,8 +103,8 @@ canvas.addEventListener('mousedown', e => {
     setPlanMsg(currentLinePlan());
     requestDraw();
   } else if (e.button === 0 && game.tool === 'pipe') {
-    // tubo (09/12, l'utente): si preme e si trascina fino all'arrivo, oppure un clic = fino al tubo più vicino;
-    // il percorso lo trova il gioco (pochi dislivelli e poche curve, riusa i tubi che ci sono già)
+    // tubo (09/12, l'utente): un clic = un tile; si preme e si trascina fino all'arrivo e il gioco sceglie la
+    // strada tra i due punti (pochi dislivelli e poche curve, riusa i tubi che ci sono già)
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
     pipeDown = tile; game.pipePlan = planPipe(tile, null);

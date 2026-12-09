@@ -175,7 +175,8 @@ function pipeRoute(starts, goal) {
   }
   return null;
 }
-// piano del tubo (anteprima e costruzione): da a fino a b, o senza b fino al tubo più vicino
+// piano del tubo (anteprima e costruzione): da a fino a b (trascinando), o solo il tile a (un clic).
+// Il tubo lo mette sempre il giocatore (09/12, l'utente: "non deve essere in automatico, lo devi collegare tu").
 function planPipe(a, b) {
   if (!a || !inMap(a.x, a.y)) return null;
   const ta = game.map[a.y][a.x];
@@ -184,8 +185,7 @@ function planPipe(a, b) {
     if (game.map[b.y][b.x].type === T.WATER) return { path: [a, b], add: [], bad: TR("I tubi non vanno nell'acqua") };
     return pipeRoute([a], b) || { path: [a, b], add: [], bad: TR('Il tubo non ci passa') };
   }
-  if (hasPipe(ta)) return { path: [a], add: [] };
-  return pipeRoute([a], null) || { path: [a], add: [a], far: true };   // niente tubi vicino: solo questo tile
+  return { path: [a], add: hasPipe(ta) ? [] : [a] };
 }
 function pipeCost(plan) { return plan ? plan.add.length * COSTS.pipe : 0; }
 function layPipes(plan) {
@@ -199,30 +199,36 @@ function layPipes(plan) {
   game.dirty = true;
   return { ok: true, n: plan.add.length, cost };
 }
-// edificio dell'acqua appena costruito (scarico, pozzo, depuratore) senza tubi accanto: il tubo fino al tubo
-// (o alla strada) più vicino si mette da solo (09/12, l'utente: "quando si posiziona lo scarico ci sia già un tubo")
-function autoPipe(b) {
+// scarico appena costruito senza tubi accanto: ha già UN pezzo di tubo (gratis) sul lato verso la strada più
+// vicina, da lì il giocatore lo collega con il tubo (09/12, l'utente: "un tile con il tubo sotto, però il
+// collegamento lo fai tu")
+function sewageStub(b) {
   if (pipeNextTo(b)) return null;
-  const d = dimsOf(b), starts = [];
+  const d = dimsOf(b), N = game.size, sides = [];
   for (let y = b.ay - 1; y <= b.ay + d.h; y++) for (let x = b.ax - 1; x <= b.ax + d.w; x++) {
     const side = (y === b.ay - 1 || y === b.ay + d.h) !== (x === b.ax - 1 || x === b.ax + d.w);
-    if (side && inMap(x, y) && game.map[y][x].type !== T.WATER) starts.push({ x, y });
+    if (side && inMap(x, y) && game.map[y][x].type !== T.WATER && !game.map[y][x].building) sides.push({ x, y });
   }
-  const plan = starts.length && pipeRoute(starts, null);
-  return plan ? layPipes(plan) : { ok: false };
+  if (!sides.length) return null;
+  let best = sides[0], bd = Infinity;
+  for (const s of sides) for (const k of [...game.pathKeys, ...(game.pipes || [])]) {
+    const x = k % N, y = (k - x) / N, dd = Math.abs(x - s.x) + Math.abs(y - s.y);
+    if (dd < bd && hasPipe(game.map[y][x])) { bd = dd; best = s; }
+  }
+  const t = game.map[best.y][best.x];
+  t.pipe = true; game.pipes.add(best.y * N + best.x);
+  if (typeof elecChanged === 'function') elecChanged();
+  return best;
 }
-function onWaterBuildingPlaced(b) {
-  const r = autoPipe(b);
-  if (!r) return;
-  if (r.ok) { if (typeof toast === 'function') toast(TR('Tubo collegato da solo: {n} tratti ({m})', { n: r.n, m: money(r.cost) })); return; }
-  if (typeof setTool !== 'function') return;   // niente tubi raggiungibili: si passa al tubo
+function onSewagePlaced(b) {
+  const stub = sewageStub(b);
+  if (!stub || typeof setTool !== 'function') return;
   setTool('pipe');
-  if (typeof toast === 'function') toast(r.msg || TR("Collega lo scarico: trascina il tubo fino a una strada (sotto ogni strada c'è un tubo dell'acqua)"));
+  if (typeof toast === 'function') toast(TR("Lo scarico ha già un pezzo di tubo: trascina il tubo da lì fino a una strada (sotto ogni strada c'è un tubo dell'acqua)"));
 }
-function onSewagePlaced(b) { onWaterBuildingPlaced(b); }
 // anteprima del tubo (con il tubo in mano): la linea che si metterà, verde (rossa se non va), e il costo
 function drawPipePlan(c, plan) {
-  if (!plan || !plan.path.length) return;
+  if (!plan || !plan.path.length || (plan.path.length === 1 && !plan.add.length && !plan.bad)) return;
   const pts = plan.path.map(p => surface(p.x, p.y)(0.5, 0.5));
   const bad = plan.bad || game.money < pipeCost(plan);
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';

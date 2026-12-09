@@ -757,7 +757,7 @@ function useTool(tool, x, y) {
     if (isHome(b)) game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
-    if ((tool === 'sewage' || tool === 'waterWell' || tool === 'waterPlant') && typeof onWaterBuildingPlaced === 'function') onWaterBuildingPlaced(b);   // tubo che si collega da solo (water.js)
+    if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);   // un pezzo di tubo già messo accanto (water.js)
     if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);
     if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
     if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)

@@ -1,5 +1,5 @@
-// Prova dei tubi automatici (09/12): pozzo lontano dalla strada su un terreno a gradini = il tubo si mette da
-// solo fino alla strada; con il tubo in mano un clic collega al tubo più vicino, trascinando va fino all'arrivo.
+// Prova dei tubi (09/12): niente collegamento automatico; un clic = un tile, trascinando il gioco sceglie il
+// percorso tra i due punti (dritto se si può, pochi dislivelli).
 // Uso: NODE_PATH=/opt/npm-tools/node_modules node tools/dev/pipe-test.js [cartella-foto]
 const path = require('path'); const { chromium } = require('playwright');
 const dir = process.argv[2];
@@ -26,7 +26,7 @@ const dir = process.argv[2];
     const road = game.map[y0 + 2][x0 + 5];
     const pipes = [...game.pipes].length;
     // tubo a mano: clic su un tile lontano = va al tubo più vicino
-    const plan = planPipe({ x: x0 + 3, y: y0 + 15 }, null);
+    const plan = planPipe({ x: x0 + 3, y: y0 + 15 }, { x: x0 + 3, y: y0 + 3 });
     const lay = layPipes(plan); buildWaterNets();
     const plan2 = planPipe({ x: x0 + 20, y: y0 + 18 }, { x: x0 + 20, y: y0 + 8 });
     const straight = plan2 && plan2.path.every(p => p.x === x0 + 20);
@@ -36,12 +36,11 @@ const dir = process.argv[2];
   });
   const net = await page.evaluate(() => { buildWaterNets(); const w = [...game.buildings.values()].find(b => b.kind === 'waterWell'); const x = 35, y = 32; return { same: w && w.wnet != null && w.wnet === (() => { const N = game.size; for (const b of game.buildings.values()) {} return w.wnet; })(), wnet: w && w.wnet }; });
   check(r.w, 'pozzo costruito');
-  check(r.pipes > 0 && r.spent > 0, 'tubo messo da solo: ' + r.pipes + ' tratti, ' + r.spent + ' €');
-  check(net.wnet != null, 'pozzo collegato alla rete');
-  check(r.lay && r.layN > 0, 'clic col tubo = collegato al più vicino (' + r.layN + ')');
+  check(r.pipes === 0, 'il pozzo NON si collega da solo');
+  check(r.lay && r.layN > 0, 'tubo trascinato fino alla strada (' + r.layN + ')');
   check(r.straight, 'trascinando dritto il tubo resta dritto (' + r.plan2n + ' nuovi)');
   if (dir) {
-    await page.evaluate(() => { const x0 = 30, y0 = 30; window.__noIcons = true; game.hover = { x: x0 + 22, y: y0 + 16 }; game.pipePlan = planPipe(game.hover, null); requestDraw(); });
+    await page.evaluate(() => { const x0 = 30, y0 = 30; window.__noIcons = true; game.hover = { x: x0 + 22, y: y0 + 16 }; game.pipePlan = planPipe({ x: x0 + 14, y: y0 + 12 }, { x: x0 + 14, y: y0 + 3 }); requestDraw(); });
     await page.waitForTimeout(400);
     await page.screenshot({ path: dir + '/tubi.png' });
   }

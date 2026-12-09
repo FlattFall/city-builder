@@ -1964,7 +1964,7 @@ function check(cond, msg) {
     game.rotation = 0;
     const sw = game.map[c - 6][N - 8].building;
     for (let i = 0; i < 20; i++) simUpdate(0.1);
-    r.notLinked = sw && sw.wnet != null && game.pipes.size > 0;   // dal 09/12 il tubo fino alla strada si mette da solo (autoPipe)
+    r.notLinked = sw && pipeNextTo(sw) && game.tool === 'pipe' && h.watered < 0.5;   // dal 09/12: un pezzo di tubo accanto, il resto lo mette il giocatore
     // tubo dallo scarico alla strada
     for (let y = c - 4; y < c; y++) useTool('pipe', N - 8, y);
     useTool('pipe', N - 8, c - 5);
