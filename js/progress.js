@@ -151,50 +151,13 @@ function openProgress(focus) {
   progressFocus = focus || null;
   document.getElementById('progress').hidden = false;
   game.hover = null;
+  if (progressFocus) pmCenter = progressFocus;
   renderProgress();
-  const f = progressFocus && document.querySelector('#progress [data-unlock="' + progressFocus + '"]');
-  if (f) f.scrollIntoView({ block: 'center' });
 }
 function closeProgress() { progressOpen = false; document.getElementById('progress').hidden = true; }
 function toggleProgress() { if (progressOpen) closeProgress(); else openProgress(); }
 
-function renderProgress() {
-  const box = document.getElementById('progress-body');
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  box.textContent = '';
-  const done = UNLOCKS.filter(u => isUnlocked(u.id)).length;
-  document.getElementById('progress-sub').textContent = TR('Sbloccati {a} di {b} - Fondi: {m}', { a: done, b: UNLOCKS.length, m: money(game.money) });
-  const start = el('div', 'pg-start');
-  start.append(el('b', null, TR('Già disponibili:') + ' '), document.createTextNode(START_TOOLS.filter(t => TOOL_INFO[t] && t !== 'field')
-    .map(t => TOOL_INFO[t].label.replace(/ \(.*\)$/, '')).join(', ') + '; ' + TR('colture:') + ' ' + START_CROPS.map(c => CROPS[c].name).join(', ') + '.'));
-  box.appendChild(start);
-  for (const sector of [...new Set(UNLOCKS.map(u => u.sector))]) {
-    box.appendChild(el('h3', 'pg-sector', sector));
-    const grid = el('div', 'pg-grid');
-    for (const u of UNLOCKS.filter(x => x.sector === sector)) {
-      const owned = isUnlocked(u.id), miss = missingNeeds(u);
-      const card = el('div', 'pg-card' + (owned ? ' owned' : miss.length ? ' wait' : '') + (progressFocus === u.id ? ' focus' : ''));
-      card.dataset.unlock = u.id;
-      const imgs = el('div', 'pg-imgs');
-      for (const t of u.tools || []) { const i = el('img'); i.src = ICONS[t]; i.alt = ''; imgs.appendChild(i); }
-      if (!u.tools) for (const c of u.crops) { const i = el('img', 'good'); i.src = GOOD_ICONS[c]; i.alt = ''; imgs.appendChild(i); }
-      card.appendChild(imgs);
-      card.appendChild(el('b', null, unlockName(u)));
-      card.appendChild(el('div', 'pg-desc', u.desc || (TOOL_INFO[u.tools[0]].desc || '').split('. ')[0].replace(/\.$/, '') + '.'));
-      if (miss.length) card.appendChild(el('div', 'pg-need', TR('Serve prima: {list}', { list: miss.map(n => unlockName(UNLOCK_BY_ID[n])).join(', ') })));
-      if (owned) card.appendChild(el('div', 'pg-owned', '✓ ' + TR('Sbloccato')));
-      else {
-        const btn = el('button', 'pg-buy', TR('Sblocca - {m}', { m: money(u.cost) }));
-        btn.id = 'unlock-' + u.id;
-        btn.disabled = miss.length > 0 || game.money < u.cost;
-        btn.addEventListener('click', () => { const r = buyUnlock(u.id); toast(r.msg); renderProgress(); });
-        card.appendChild(btn);
-      }
-      grid.appendChild(card);
-    }
-    box.appendChild(grid);
-  }
-}
+function renderProgress() { renderProgressMap(); }   // mappa concettuale (progress-map.js; prima era una lista di schede)
 
 function initProgress() {
   document.getElementById('progress-close').addEventListener('click', closeProgress);

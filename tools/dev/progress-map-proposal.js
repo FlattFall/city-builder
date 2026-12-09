@@ -1,10 +1,9 @@
-// Foto della PROVA dei Progressi come mappa concettuale (tools/dev/progress-map-mock.js).
+// Foto della PROVA dei Progressi come mappa concettuale (js/progress-map.js).
 // Uso: NODE_PATH=/opt/npm-tools/node_modules node tools/dev/progress-map-proposal.js cartella
 const path = require('path'), fs = require('fs');
 const { chromium, devices } = require('playwright');
 const dir = process.argv[2] || '/tmp/pmap';
 fs.mkdirSync(dir, { recursive: true });
-const mock = fs.readFileSync(path.join(__dirname, 'progress-map-mock.js'), 'utf8');
 async function open(ctxOpt) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext(ctxOpt);
@@ -13,12 +12,10 @@ async function open(ctxOpt) {
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForTimeout(400);
-  await page.addScriptTag({ content: mock });
   await page.evaluate(() => {
     newGame(4242, 128); game.started = true; closeMenu(); document.getElementById('menu').hidden = true;
     for (const id of ['crops', 'factory', 'livestock', 'bus', 'rail', 'forestry', 'highSchool', 'oneway']) game.unlocked.add(id);
     game.money = 12500; refreshLocks();
-    renderProgress = renderProgressMap;
     openProgress();
   });
   await page.waitForTimeout(600);

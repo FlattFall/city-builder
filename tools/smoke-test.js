@@ -1172,7 +1172,8 @@ function check(cond, msg) {
   // 41. finestre: P progressi, M manuale (tutti i capitoli), Esc chiude
   await page.evaluate(() => { game.money = 50000; closePanel && panelIsOpen() && closePanel(); });
   await page.keyboard.press('p');
-  const w1 = await page.evaluate(() => ({ open: !document.getElementById('progress').hidden, cards: document.querySelectorAll('#progress .pg-card').length === UNLOCKS.length }));
+  const w1 = await page.evaluate(() => ({ open: !document.getElementById('progress').hidden, cards: document.querySelectorAll('#progress .pm-node[data-unlock]').length === UNLOCKS.length }));
+  await page.evaluate(() => pmShowCard('oneway'));
   await page.click('#unlock-oneway');
   const w2 = await page.evaluate(() => !toolLocked('oneway') && document.querySelector('#progress [data-unlock="oneway"]').classList.contains('owned'));
   await page.keyboard.press('Escape');
@@ -1190,7 +1191,7 @@ function check(cond, msg) {
   await page.keyboard.press('5');
   await page.click('#submenu .subtab[data-section="wood"]');
   await page.click('#submenu .sub[data-tool="sawmill"]');
-  const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pg-card.focus[data-unlock="sawmill"]') && game.tool !== 'sawmill');
+  const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pm-node.sel[data-unlock="sawmill"]') && !!document.getElementById('unlock-sawmill') && game.tool !== 'sawmill');
   await page.keyboard.press('Escape');
   check(w1.open && w1.cards && w2 && w3, 'tasto P: finestra progressi, sblocco con il clic, Esc chiude');
   check(manOk && w4 && pages.length >= 10, 'tasto M: manuale con ' + pages.length + ' capitoli, M chiude');
