@@ -30,7 +30,7 @@ function trPoster(k) {
 // rientra: sul tile della strada restano due cunei (sidewalks con `bay`), sul tile della fermata il golfo d'asfalto
 // con i cordoli inclinati e la scritta BUS, dietro il marciapiede lastricato con la pensilina. Il bus fermo esce
 // dalla corsia ed entra nel golfo: mentre aspetta lo disegna la fermata (busBayState), il veicolo vero è nascosto.
-const BUS_BAY = { depth: 0.36, taper: 0.25, busV: 0.86, laneV: 1.3, slide: 0.5 };
+const BUS_BAY = { depth: 0.36, taper: 0.25, busV: 0.86, laneV: 1.3, slide: 0.6, inLen: 1.15, outLen: 1.15, maxYaw: 0.3 };   // maxYaw: con l'angolo vero (35°) in isometria sembrava girato di traverso
 BUS_BAY.xe = BUS_BAY.taper * SW / (SW + BUS_BAY.depth);   // dove il cordolo inclinato attraversa il bordo tra strada e fermata
 // tile di strada davanti alla fermata (lo stesso punto di busStopRotation)
 function busStopFront(b) { const f = rotUV(1, 2.6, b.rot || 0).map(k => k / 2); return [b.ax + Math.floor(f[0]), b.ay + Math.floor(f[1])]; }
@@ -45,18 +45,32 @@ function busBaySide(x, y) {
   }
   return -1;
 }
-// bus fermo nel golfo: { v, k } con k = 0 in corsia ... 1 dentro il golfo (entra ed esce in BUS_BAY.slide secondi)
-// k del bus v: 0 in corsia ... 1 dentro il golfo
-function busBayK(v) { const el = (v.bayTot || 0) - v.hold; return Math.max(0, Math.min(1, Math.min(el, v.hold) / BUS_BAY.slide)); }
+// Bus che entra, aspetta ed esce dal golfo (v.bm, bus.js): posizione e muso per il disegno. La posizione logica resta
+// in corsia; di lato si aggiunge Lv x l (l = 0 in corsia ... 1 nel golfo) con una S dolce lungo il cammino, e il muso
+// segue la tangente della curva (al massimo maxYaw radianti), così sembra che parcheggi davvero.
+function busBayPose(v) {
+  const m = v.bm; if (!m) return null;
+  const p = vehiclePos(v), Sm = t => t * t * (3 - 2 * t), dS = t => 6 * t * (1 - t);
+  let l, dl;
+  if (m.phase === 'in') { const x = Math.min(1, Math.max(0, 1 - ((m.C[0] - p.mx) * m.F[0] + (m.C[1] - p.my) * m.F[1]) / m.E)); l = Sm(x); dl = dS(x) / m.E; }
+  else if (m.phase === 'stop') { l = m.slide ? Math.min(1, Math.max(0, ((v.bayTot || 0) - v.hold) / BUS_BAY.slide)) : 1; dl = 0; l = Sm(l); }
+  else { const t = Math.hypot(p.mx - m.start[0], p.my - m.start[1]), x = Math.min(1, Math.max(0, t / BUS_BAY.outLen)); l = 1 - Sm(x); dl = -dS(x) / BUS_BAY.outLen; }
+  const LL = Math.hypot(m.Lv[0], m.Lv[1]) || 1, ln = [m.Lv[0] / LL, m.Lv[1] / LL];
+  const D = DIRS[vehicleDir(v)], F = m.phase === 'out' ? [D.dx, D.dy] : m.F;   // uscendo il muso va dove va la strada
+  const yaw = Math.max(-BUS_BAY.maxYaw, Math.min(BUS_BAY.maxYaw, Math.atan(dl * LL)));
+  const f = [F[0] * Math.cos(yaw) + ln[0] * Math.sin(yaw), F[1] * Math.cos(yaw) + ln[1] * Math.sin(yaw)];
+  return { mx: p.mx + m.Lv[0] * l, my: p.my + m.Lv[1] * l, h: p.h, f, l };
+}
 // la strada sta dietro la fermata (disegnata prima): allora il bus lo disegna la fermata (così la pensilina davanti lo copre);
 // se la strada sta davanti il bus resta un veicolo vero spostato nel golfo (vehiclesByTile), altrimenti la strada lo coprirebbe
 function busBayRoadBehind(b) { const f = busStopFront(b); return f[0] < b.ax || f[1] < b.ay; }
 function busBayState(b) {
   const v = b._bayBus;
-  if (!v || v.bay !== b.id || !(v.hold > 0) || !busBayRoadBehind(b) || !vehicles.includes(v)) return null;
-  return { v, k: busBayK(v) };
+  if (!v || !v.bm || v.bm.s !== b.id || !busBayRoadBehind(b) || !vehicles.includes(v)) return null;
+  const pose = busBayPose(v);
+  return pose.l >= 0.08 ? { v, pose } : null;
 }
-function busBaySig(b) { const st = busBayState(b); return st ? 'bus' + Math.round(st.k * 10) + vehicleDir(st.v) : ''; }
+function busBaySig(b) { const st = busBayState(b); return st ? 'bus' + Math.round(st.pose.mx * 60) + ',' + Math.round(st.pose.my * 60) + ',' + Math.round(st.pose.f[0] * 40) : ''; }
 // punto del golfo (in coordinate della mappa), con k come sopra
 function busBayPoint(b, k = 1) {
   let q; withRotSize(1, () => { q = rotUV(0.5, BUS_BAY.busV + (1 - k) * (BUS_BAY.laneV - BUS_BAY.busV), b.rot || 0); });
@@ -128,8 +142,8 @@ function drawBusStop1(c, x, y, base, r) {
     parkBin(0.07, 0.3),
     // il bus fermo nel golfo (il veicolo vero intanto non si disegna)
     ...(st ? [{ box: [0.1, 0.74, 0.9, 0.99], h: 13, draw() {
-      const [mx, my] = busBayPoint(me, st.k), D = DIRS[vehicleDir(st.v)];
-      drawVehicle(R_C, { kind: 'bus', calm: true, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + D.dx, my + D.dy]], seg: 0 });
+      const { mx, my, f } = st.pose, F = st.v.bm.F;
+      drawVehicle(R_C, { kind: 'bus', calm: true, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + F[0], my + F[1]]], seg: 0, _f: f, _slope: 0 });
     } }] : []),
   ]);
 }

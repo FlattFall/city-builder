@@ -137,25 +137,62 @@ function busTrip(d, stops) {
 // uno alla volta i passeggeri, che camminano sul marciapiede fino al posto di lavoro (o a un negozio)
 // vicino alla fermata. Restituisce true finché il bus deve restare fermo (simUpdate non lo muove).
 function busHold(v, dt) {
+  v.speedMul = 1;
   if (v.hold > 0) {
     v.hold -= dt;
-    if (v.hold <= 0) v.bay = null;   // esce dal golfo
     // scendono uno alla volta
     while (v.off && v.off.length && v.off[0].t >= v.hold) { const o = v.off.shift(); busAlight(v, o.stop); }
     if (v.hold <= 0 && peds.some(p => p.board === v)) v.hold = 0.3;   // aspetta chi sta ancora salendo
+    if (v.hold <= 0 && v.bm) { const p = vehiclePos(v); v.bm.phase = 'out'; v.bm.start = [p.mx, p.my]; }   // esce dal golfo guidando
+    else if (v.hold <= 0) v.bay = null;
     return v.hold > 0;
+  }
+  // golfo (09/12, l'utente: "deve entrare con il muso come se stesse parcheggiando"): l'entrata e l'uscita sono una
+  // curva a S fatta guidando davvero (posizione logica in corsia che avanza, spostamento di lato e muso girato solo nel
+  // disegno: busBayPose); entrando rallenta fino a fermarsi, uscendo riparte piano
+  if (v.bm && v.bm.phase === 'out') {
+    const p = vehiclePos(v), m = v.bm, t = Math.hypot(p.mx - m.start[0], p.my - m.start[1]);   // strada fatta (anche se gira)
+    if (t >= BUS_BAY.outLen || !game.buildings.has(m.s)) { v.bm = null; v.bay = null; }
+    else v.speedMul = 0.22 + 0.78 * Math.sqrt(Math.max(0, t) / BUS_BAY.outLen);
+    return false;
   }
   const st = v.stops && v.stops[v.nextStop];
   if (!st) return false;
   const p = vehiclePos(v);
-  if (Math.floor(p.mx) !== st[0] || Math.floor(p.my) !== st[1]) return false;
-  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
-  const along = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? p.mx - st[0] : p.my - st[1], dirPos = (b[0] - a[0]) + (b[1] - a[1]) >= 0;
-  if (dirPos ? along < 0.45 : along > 0.55) return false;   // si ferma a metà del tile, davanti alla fermata
-  v.nextStop++;
   const s = game.buildings.get(st[2]);
-  if (!s || s.kind !== 'busStop') return false;
-  const bayOk = typeof busStopFront === 'function' && busStopFront(s)[0] === st[0] && busStopFront(s)[1] === st[1];
+  const bayOk = !!s && s.kind === 'busStop' && typeof busStopFront === 'function' && busStopFront(s)[0] === st[0] && busStopFront(s)[1] === st[1];
+  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
+  const sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, F = [(b[0] - a[0]) / sl, (b[1] - a[1]) / sl];
+  let arrived = false;
+  if (bayOk && v.bm && v.bm.phase === 'in' && v.bm.s === s.id && vehicleDir(v) === v.bm.d) {
+    const m = v.bm, rem = (m.C[0] - p.mx) * m.F[0] + (m.C[1] - p.my) * m.F[1];
+    if (rem > 0.03) { v.speedMul = Math.max(0.16, Math.sqrt(rem / m.E)); return false; }   // frena piano fino al punto giusto
+    m.phase = 'stop'; arrived = true;
+  } else if (bayOk && v.bm && v.bm.phase === 'in') { v.bm = null; v.bay = null; }   // ha cambiato strada: niente golfo
+  if (bayOk && !v.bm) {
+    const cx = st[0] + 0.5, cy = st[1] + 0.5, fwd = (cx - p.mx) * F[0] + (cy - p.my) * F[1], lat = Math.abs((cx - p.mx) * F[1] - (cy - p.my) * F[0]);
+    const ap = busStopApproach(s), tx = Math.floor(p.mx), ty = Math.floor(p.my);
+    const lined = ap && vehicleDir(v) === ap.h && ((tx === st[0] && ty === st[1]) || (ap.B && tx === ap.B[0] && ty === ap.B[1]));   // sulla corsia giusta, nel tile prima o in quello della fermata
+    if (lined && fwd > 0.25 && fwd <= BUS_BAY.inLen && lat < 0.45) {   // dritto verso la fermata: comincia a entrare nel golfo
+      const C = [p.mx + F[0] * fwd, p.my + F[1] * fwd], q = busBayPoint(s), dq = [q[0] - C[0], q[1] - C[1]], k = dq[0] * F[0] + dq[1] * F[1];
+      v.bm = { s: s.id, C, F, Lv: [dq[0] - F[0] * k, dq[1] - F[1] * k], phase: 'in', E: fwd, d: vehicleDir(v) };
+      v.bay = s.id; s._bayBus = v;
+      v.speedMul = 1;
+      return false;
+    }
+  }
+  if (!arrived) {
+    if (Math.floor(p.mx) !== st[0] || Math.floor(p.my) !== st[1]) return false;
+    const along = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? p.mx - st[0] : p.my - st[1], dirPos = (b[0] - a[0]) + (b[1] - a[1]) >= 0;
+    if (dirPos ? along < 0.45 : along > 0.55) return false;   // si ferma a metà del tile, davanti alla fermata
+    if (bayOk) {   // arrivato girando (non dritto): entra nel golfo di lato in un attimo, poi esce guidando
+      const C = [p.mx, p.my], q = busBayPoint(s), dq = [q[0] - C[0], q[1] - C[1]], k = dq[0] * F[0] + dq[1] * F[1];
+      v.bm = { s: s.id, C, F, Lv: [dq[0] - F[0] * k, dq[1] - F[1] * k], phase: 'stop', slide: true, E: 1 };
+      v.bay = s.id; s._bayBus = v;
+    }
+  }
+  v.nextStop++;
+  if (!s || s.kind !== 'busStop') { v.bm = null; v.bay = null; return false; }
   const bp = bayOk ? busBayPoint(s) : [p.mx, p.my];   // dove sta il bus fermo (nel golfo della fermata)
   // chi aspettava sale: cammina fino al bus e sparisce dentro
   let on = 0;
@@ -169,11 +206,11 @@ function busHold(v, dt) {
   // (dove ci sono aziende o negozi scendono in 2-5 per andare al lavoro, dove ci sono solo case 1-2 che tornano a casa)
   const near = busTargetsNear(s);
   const n = near.work ? 2 + Math.floor(Math.random() * (BUS.maxOff - 1)) : near.home ? 1 + Math.floor(Math.random() * 2) : 0;
-  v.hold = Math.max(on || n ? BUS.stopTime : 0.8, 0.9 + n * 0.45);
+  v.hold = Math.max(on || n ? BUS.stopTime : 1.6, 0.9 + n * 0.45);   // almeno un attimo fermo anche se nessuno sale
   v.off = [];
-  v.hold += bayOk ? 2 * BUS_BAY.slide : 0;   // il tempo per entrare e uscire dal golfo
-  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - BUS_BAY.slide - i * 0.45, stop: s });
-  if (bayOk) { v.bay = s.id; v.bayTot = v.hold; s._bayBus = v; }
+  if (v.bm && v.bm.slide) v.hold += BUS_BAY.slide;   // entrato di lato: il tempo per spostarsi nel golfo
+  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - (v.bm && v.bm.slide ? BUS_BAY.slide : 0) - i * 0.45, stop: s });
+  v.bayTot = v.hold;
   return true;
 }
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata

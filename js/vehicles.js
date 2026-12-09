@@ -427,7 +427,7 @@ function moveVehicle(v, dt) {
   while (left > 0 && v.seg < v.pts.length - 1) {
     const a = v.pts[v.seg], b = v.pts[v.seg + 1];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.0001;
-    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2;
+    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1);   // speedMul: il bus che frena e riparte alla fermata
     const need = (len - v.s) / sp;
     if (need <= left) { left -= need; v.seg++; v.s = 0; }
     else { v.s += sp * left; left = 0; }
@@ -450,7 +450,7 @@ function blockedAhead(v) {
   const p = vehiclePos(v), ship = v.kind === 'ship';
   for (const o of nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js)
     if (o === v || (o.kind === 'ship') !== ship) continue;   // navi e auto non si incontrano
-    if (o.bay && o.hold > BUS_BAY.slide && (o.bayTot - o.hold) > BUS_BAY.slide) continue;   // bus fermo dentro il golfo: si passa
+    if (o.bm && o.bm.phase === 'stop' && o.hold > 0 && (!o.bm.slide || (o.bayTot - o.hold) > BUS_BAY.slide)) continue;   // bus fermo dentro il golfo: si passa
     const q = vehiclePos(o);
     if (ship) {   // una nave aspetta solo quella davanti che va nella stessa direzione
       const oa = o.pts[o.seg], ob = o.pts[Math.min(o.seg + 1, o.pts.length - 1)];
@@ -666,6 +666,25 @@ function vehiclePos(v) {
     alongU: Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]), layer: Math.max(a[4] || 0, b[4] || 0) };
 }
 
+// quota della strada lungo il percorso del veicolo, ds tile avanti (o indietro se negativo)
+const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, hearse: 0.14 };
+function vehPathH(v, ds) {
+  let seg = v.seg, s = v.s, P = v.pts;
+  if (!P || P.length < 2) return null;
+  if (ds >= 0) {
+    while (true) {
+      const a = P[seg], b = P[Math.min(seg + 1, P.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (seg >= P.length - 1 || s + ds <= L) { const f = L ? Math.min(1, (s + ds) / L) : 0; return a[2] + (b[2] - a[2]) * f; }
+      ds -= L - s; seg++; s = 0;
+    }
+  }
+  ds = -ds;
+  while (true) {
+    const a = P[seg], b = P[Math.min(seg + 1, P.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s - ds >= 0 || seg === 0) { const f = L ? Math.max(0, (s - ds) / L) : 0; return a[2] + (b[2] - a[2]) * f; }
+    ds -= s; seg--; const a2 = P[seg], b2 = P[seg + 1]; s = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
+  }
+}
 // Veicoli raggruppati per tile: ognuno si disegna dopo il tile più avanti che occupa,
 // così i tile sotto sono già disegnati e i blocchi davanti lo coprono
 function vehiclesByTile() {
@@ -675,10 +694,16 @@ function vehiclesByTile() {
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
   for (const v of all) {
     let p = vehiclePos(v);
-    if (v.bay && zoomLevel() >= 1) {   // bus fermo nel golfo della fermata (transport-bld.js)
-      const s = game.buildings.get(v.bay);
-      if (s && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
-      if (s) { const q = busBayPoint(s, busBayK(v)); p = { ...p, mx: q[0], my: q[1] }; }   // veicolo vero spostato nel golfo
+    v._f = null; v._slope = 0;
+    if (v.bm && zoomLevel() >= 1) {   // bus che entra, aspetta o esce dal golfo della fermata (transport-bld.js)
+      const s = game.buildings.get(v.bm.s), q = s ? busBayPose(v) : null;
+      if (q && q.l >= 0.08 && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
+      if (q) { p = { ...p, mx: q.mx, my: q.my }; v._f = q.f; }   // veicolo vero spostato verso il golfo, col muso girato
+    } else if (v.kind !== 'ship' && v.kind !== 'ped' && v.kind !== 'railcar' && v.pts) {
+      // in salita e in discesa (09/12, l'utente: il bus sulle rampe era storto): quota del centro = media tra le ruote
+      // davanti e dietro, il veicolo si inclina lungo la marcia (vehKit con VEH_POSE.slope)
+      const A = VEH_AXLE[v.kind] || 0.2, fr = vehPathH(v, A), bk = vehPathH(v, -A);
+      if (fr != null && bk != null && Math.abs(fr - bk) > 1e-3) { v._slope = Math.max(-1.2, Math.min(1.2, (fr - bk) / (2 * A))); p = { ...p, h: (fr + bk) / 2 }; }
     }
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
@@ -724,6 +749,11 @@ function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
+  VEH_POSE = (v._f || v._slope) ? { f: v._f, slope: v._slope || 0 } : null;   // muso girato (golfo) e inclinazione (rampe)
+  try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
+}
+let VEH_POSE = null;
+function drawVehicle0(c, v) {
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
   // tutti i veicoli di strada disegnati a mano (07/12): auto, polizia, carro funebre, furgoni, bus
@@ -748,11 +778,13 @@ function drawVehicle(c, v) {
 // passaruota scuri, paraurti che sporgono appena (larghi come la scocca: più sporgenti sembravano staccati),
 // luci sugli spigoli (bianche davanti, rosse dietro) così si capisce il verso anche dal fianco.
 function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fattoria è un po' più grande)
-  const f = DIRS[d], sd = [-f.dy, f.dx];
-  const front = d === 1 || d === 2, nearSide = (sd[0] + sd[1]) > 0 ? 1 : -1;
+  // VEH_POSE (drawVehicle): f = muso girato di poco rispetto a d (le facce che si vedono restano quelle di d),
+  // slope = livelli a tile lungo la marcia (salite e discese: ogni punto sale con la sua distanza dal centro)
+  const PO = VEH_POSE, f = PO && PO.f ? { dx: PO.f[0], dy: PO.f[1] } : DIRS[d], sd = [-f.dy, f.dx], slope = PO ? PO.slope || 0 : 0;
+  const front = d === 1 || d === 2, nearSide = (DIRS[d].dx - DIRS[d].dy) > 0 ? 1 : -1;   // come prima: (sd0 + sd1) > 0 con sd di d
   const K = { c, f, sd, front, nearSide, sideN: [sd[0] * nearSide, sd[1] * nearSide], endN: front ? [f.dx, f.dy] : [-f.dx, -f.dy] };
-  const LP = K.LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP);
-  K.lit = n => n[1] === 1;
+  const LP = K.LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP + slope * a * sc);
+  K.lit = n => n[1] > 0.5;   // (con il muso girato la normale non è più esatta)
   const fill = K.fill = (pts, col, edge) => {
     c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
     if (edge !== false && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 0.28; c.stroke(); }
