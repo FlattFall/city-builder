@@ -753,6 +753,15 @@ function drawVehicle(c, v) {
   try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
 }
 let VEH_POSE = null;
+// Inclinazione rigida (veicoli e vagoni sulle rampe): slope = livelli a tile; SLOPE_LZ = pixel in verticale che
+// valgono un tile (proiezione con la camera a 30 gradi: 16 x radice di 2 x cos 30 = 19,6), così l'angolo vero è
+// atan(slope x STEP / SLOPE_LZ) e il fondo del veicolo segue la strada come prima.
+const SLOPE_LZ = (TW / 2) * Math.SQRT2 * Math.cos(Math.PI / 6);
+function slopeRot(slope) {
+  if (!slope) return null;
+  const t = Math.atan(slope * STEP / SLOPE_LZ);
+  return { c: Math.cos(t), s: Math.sin(t) };
+}
 function drawVehicle0(c, v) {
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
@@ -783,7 +792,13 @@ function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fa
   const PO = VEH_POSE, f = PO && PO.f ? { dx: PO.f[0], dy: PO.f[1] } : DIRS[d], sd = [-f.dy, f.dx], slope = PO ? PO.slope || 0 : 0;
   const front = d === 1 || d === 2, nearSide = (DIRS[d].dx - DIRS[d].dy) > 0 ? 1 : -1;   // come prima: (sd0 + sd1) > 0 con sd di d
   const K = { c, f, sd, front, nearSide, sideN: [sd[0] * nearSide, sd[1] * nearSide], endN: front ? [f.dx, f.dy] : [-f.dx, -f.dy] };
-  const LP = K.LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP + slope * a * sc);
+  // in salita il veicolo GIRA tutto insieme (rotazione rigida intorno al centro a terra), non si "taglia":
+  // prima ogni punto saliva solo con a e gli spigoli restavano verticali, il bus sembrava deformato (09/12, l'utente)
+  const rot = slopeRot(slope);
+  const LP = K.LP = rot ? (a, w, z) => {
+    const A = a * sc, Z = z * sc, a2 = A * rot.c - Z / SLOPE_LZ * rot.s, z2 = A * SLOPE_LZ * rot.s + Z * rot.c;
+    return iso(0, 0, mx + f.dx * a2 + sd[0] * w * sc, my + f.dy * a2 + sd[1] * w * sc, h + z2 / STEP);
+  } : (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP);
   K.lit = n => n[1] > 0.5;   // (con il muso girato la normale non è più esatta)
   const fill = K.fill = (pts, col, edge) => {
     c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();

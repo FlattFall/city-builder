@@ -40,7 +40,12 @@ function drawRailcar(c, mx, my, h, d, type, opt = {}) {
     for (const a of [a0 * CAR_AS, a1 * CAR_AS]) for (const w of [w0 * CAR_WS, w1 * CAR_WS]) { us.push(mx + f.dx * a + sd[0] * w); vs.push(my + f.dy * a + sd[1] * w); }
     return [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)];
   };
-  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + (z + tilt(a)) / STEP);
+  // rotazione rigida (slopeRot, vehicles.js): gli spigoli girano con il vagone, niente taglio (09/12, l'utente: "deforme")
+  const rot = slopeRot(slope);
+  const LP = rot ? (a, w, z) => {
+    const A = a * CAR_AS, a2 = A * rot.c - z / SLOPE_LZ * rot.s, z2 = A * SLOPE_LZ * rot.s + z * rot.c;
+    return iso(0, 0, mx + f.dx * a2 + sd[0] * w * CAR_WS, my + f.dy * a2 + sd[1] * w * CAR_WS, h + z2 / STEP);
+  } : (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + z / STEP);
   const toward = f.dx + f.dy > 0;              // il davanti guarda lo schermo
   const nearW = (sd[0] + sd[1]) > 0 ? 1 : -1;   // il fianco che guarda lo schermo
   const parts = [];
