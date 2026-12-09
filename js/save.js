@@ -118,7 +118,8 @@ function loadGame(id) {
     game.entries = d.entries || [];
     game.grid = null; game.stats = null;
     game.unlocked = Array.isArray(d.unlocked) ? new Set(d.unlocked) : null;
-    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');   // prima la caserma era sbloccata da subito
+    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');
+    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato

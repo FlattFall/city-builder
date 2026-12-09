@@ -126,7 +126,7 @@ function statusHelp(b, st) {
   if (st === 'empty') return TR('Scaffali vuoti: mandagli merce o mettila in un magazzino.');
   if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
   if (st === 'sick') return b.sick && b.sick.amb ? TR("Qualcuno sta male: l'ambulanza sta arrivando.") : TR("Qualcuno sta male e nessuna ambulanza arriva: costruisci un ospedale entro {n} tile, altrimenti muore.", { n: HEALTH.radius });
-  if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.radius });
+  if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.smallRadius });
   if (st === 'unhappy') {
     const why = b.happyWhy || {};
     const worst = Object.keys(why).filter(k => why[k] < 0).sort((p, q) => why[p] - why[q]).slice(0, 3).map(k => TR(HAPPY_LABELS[k]).toLowerCase());
@@ -505,7 +505,7 @@ function renderPanel() {
     if (isShopHome(b)) shopSection(box, b);   // bar, pizzeria... al piano terra (shops.js)
   }
   if (b.kind === 'townHall') townHallSection(box, b);
-  if (b.kind === 'police') policeSection(box, b);
+  if (isPoliceSt(b)) policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)

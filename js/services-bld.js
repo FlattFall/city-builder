@@ -154,6 +154,79 @@ function drawFireSmall1(c, x, y, base, r) {
   ]);
 }
 
+// ============ Posto di polizia 1x1 ============
+// (richiesta dell'utente del 09/12: piccolo da subito come il presidio dei pompieri, la stazione 2x2 si sblocca)
+// palazzina bianca di due piani con le fasce blu e le finestre a nastro, targa blu con la stella, atrio di vetro con la
+// pensilina blu, antenna e condizionatore sul tetto; posto auto con la volante vera, paletti, cespuglio e lampione
+function drawPoliceSmall(c, x, y, base, r) { withRotSize(1, () => drawPoliceSmall1(c, x, y, base, r)); }
+function drawPoliceSmall1(c, x, y, base, r) {
+  agSet(c, x, y, base, r);
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#bdbab2');                  // lastre
+  groundRect(c, x, y, base, [0.62, 0.5, 0.96, 0.96], r, '#55585f');                   // posto auto
+  groundRect(c, x, y, base, [0.04, 0.8, 0.2, 0.96], r, '#69b058');                    // aiuola
+  if (DETAIL) {
+    groundLine(c, x, y, base, r, [[0.66, 0.54], [0.66, 0.92]], '#e8e8e8', 0.5);
+    groundLine(c, x, y, base, r, [[0.92, 0.54], [0.92, 0.92]], '#e8e8e8', 0.5);
+    groundLine(c, x, y, base, r, [[0.62, 0.5], [0.96, 0.5]], '#3f6fd9', 0.8);
+    for (let k = 1; k < 4; k++) groundLine(c, x, y, base, r, [[0.04 + k * 0.14, 0.62], [0.04 + k * 0.14, 0.96]], '#a9a69e', 0.35);
+  }
+  const W = hflat('#f2f4f6', '#cdd3da', '#8a919c'), BLUE = '#2f55b0', GLASS = '#9fc4e0';
+  const MB = [0.06, 0.06, 0.58, 0.6];
+  const band = (f, z0, z1) => { const [a, b] = f[1] === 'v' ? [MB[0], MB[2]] : [MB[1], MB[3]]; return { face: f, a, b, z0, z1, color: BLUE }; };
+  const RIB = { '+v': [0.24, 0.53], '-v': [0.11, 0.53], '+u': [0.12, 0.54], '-u': [0.12, 0.54] };
+  const star = (p, R) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R * 0.45 : R; c.lineTo(p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr); } c.closePath(); c.fill(); };
+  drawParts2(c, x, y, base, r, [
+    { group: [
+      { box: MB, h: 20, col: W, doors: [
+        ...['+v', '-v', '+u', '-u'].flatMap(f => [band(f, 8.5, 9.8), band(f, 18.6, 20)]),
+        ...['+v', '-v', '+u', '-u'].map(f => ({ face: f, a: RIB[f][0], b: RIB[f][1], z0: 11.5, z1: 16.5, color: GLASS })),
+        { face: '+v', a: 0.4, b: 0.52, z0: 3, z1: 7.5, color: GLASS }, { face: '-v', a: 0.14, b: 0.5, z0: 3, z1: 7.5, color: GLASS },
+        { face: '+u', a: 0.16, b: 0.34, z0: 3, z1: 7.5, color: GLASS }, { face: '-u', a: 0.3, b: 0.52, z0: 3, z1: 7.5, color: GLASS },
+        { face: '+v', a: 0.09, b: 0.2, z0: 11.5, z1: 16.5, color: BLUE, paint(cc, P) {   // targa blu con la stella
+          cc.fillStyle = '#ffd966'; const m = P(0.5, 0.55); const p = m;
+          cc.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.75 : 1.7; cc.lineTo(p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr); } cc.closePath(); cc.fill();
+          if (DETAIL) { const l = P(0.2, 0.15), q = P(0.8, 0.15); aline(cc, l, q, '#ffffff', 1, 0.5); }
+        } },
+      ], after(bx, top) {
+        agFlatRoof(MB, top);
+        if (!DETAIL) return;   // montanti delle finestre a nastro
+        for (const f of ['+u', '-u', '+v', '-v']) { if (!sbSeen(f)) continue; const [a, b] = RIB[f];
+          for (let t = a + 0.1; t < b - 0.03; t += 0.1) enLn(agFacePt(f, MB, t, 11.5), agFacePt(f, MB, t, 16.5), '#e4e8ec', 0.5); }
+      } },
+      { box: [0.14, 0.14, 0.26, 0.24], h: 3, z: 20, col: hflat('#d6d9dc', '#b4b9be', '#e4e6e8'), after() {   // condizionatore
+        if (DETAIL) { const p = agP(0.2, 0.19, 23.1); c.strokeStyle = '#5b6068'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(p[0], p[1], 1.1, 0.55, 0, 0, Math.PI * 2); c.stroke(); }
+      } },
+      // antenna: basamento, palo a traliccio, parabola col braccio, stilo con la luce rossa
+      { box: [0.4, 0.14, 0.5, 0.24], h: 1.4, z: 20, col: hflat('#b4b9be', '#8f959b', '#c9cdd1'), after() {
+        const z0 = 21.4, z1 = 34, b0 = agP(0.45, 0.19, z0), t0 = agP(0.45, 0.19, z1), hw = 0.8;
+        const L = (x0, y0, x1, y1, w = 0.4) => enLn([b0[0] + x0, y0], [b0[0] + x1, y1], '#8a9098', w);
+        L(-hw, b0[1], -hw * 0.6, t0[1], 0.55); L(hw, b0[1], hw * 0.6, t0[1], 0.55);
+        if (DETAIL) for (let yy = b0[1], k = 0; yy > t0[1] + 1.5; yy -= 2.4, k++) L(k % 2 ? hw * 0.8 : -hw * 0.8, yy, k % 2 ? -hw * 0.7 : hw * 0.7, yy - 2.4, 0.3);
+        enLn(t0, [t0[0], t0[1] - 4.5], '#5b6068', 0.4);
+        c.fillStyle = Math.sin(animT * 2.5) > 0 ? '#ff3b30' : '#8a2a24'; animSeen = true; c.beginPath(); c.arc(t0[0], t0[1] - 4.5, 0.6, 0, Math.PI * 2); c.fill();
+        const d = agP(0.45, 0.19, 29), cx = d[0] + hw + 2;
+        enLn([d[0] + hw * 0.7, d[1]], [cx - 0.5, d[1]], '#6b7077', 0.45);
+        c.fillStyle = '#c9cdd1'; c.beginPath(); c.ellipse(cx, d[1], 1.2, 1.9, -0.25, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#f2f4f6'; c.beginPath(); c.ellipse(cx + 0.3, d[1], 0.9, 1.5, -0.25, 0, Math.PI * 2); c.fill();
+      } },
+    ] },
+    // atrio di vetro con la pensilina blu e la stella
+    { group: [
+      { box: [0.14, 0.6, 0.38, 0.73], h: 9, col: hflat('#9fc4e0', '#7fa8c8', '#5f7fa3'), after() {
+        if (!DETAIL) return; const Bb = [0.14, 0.6, 0.38, 0.73];
+        for (const f of ['+v', '+u', '-u']) { if (!sbSeen(f)) continue; const [a, b] = agFaceSpan(f, Bb); for (let t = a + 0.06; t < b - 0.02; t += 0.06) enLn(agFacePt(f, Bb, t, 0), agFacePt(f, Bb, t, 9), '#e4e8ec', 0.5); }
+      } },
+      { box: [0.11, 0.6, 0.41, 0.8], h: 1.5, z: 9, col: hflat('#3f6fd9', '#2f55b0', '#2f55b0'), after() {
+        if (!DETAIL || !sbSeen('+v')) return;
+        c.fillStyle = '#ffd966'; star(agP(0.26, 0.8, 9.75), 1.5);
+      } },
+    ] },
+    pbVeh('police', 0.79, 0.73, true, 0.15, '#f4f4f4'),
+    ...[0.46, 0.54].map(u => ({ box: [u - 0.015, 0.7, u + 0.015, 0.73], h: 2.5, cyl: true, col: { l: '#4a4f57', r: '#3a3f47', t: '#f2c230' } })),   // paletti
+    svBush(0.12, 0.88, 0.06),
+  ]);
+}
+
 // ============ Caserma dei vigili del fuoco 3x3 ============
 // rimessa di mattoni con quattro portoni (due aperti: i camion sono fuori), cornici di pietra, fascia bianca con lo stemma
 // e i numeri, sirena e lucernari sul tetto; palazzina degli uffici con le finestre vere, la porta con la pensilina e la

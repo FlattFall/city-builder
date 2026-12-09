@@ -12,7 +12,10 @@
 // rari, l'auto della polizia (sirena blu e rossa) arriva e il ladro viene arrestato.
 const TAX = { min: 0.2, max: 0.9, step: 0.05 };
 const HAPPY = { base: 50, grace: 40, noArrive: 25, leave: 20, unhappy: 30, every: 2, leaveChance: 0.06, noise: 3 };
-const POLICE = { radius: 16, carSpeed: 1.9 };
+const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
+// posto di polizia 1x1 (da subito, raggio più piccolo) e stazione 2x2 (da sbloccare): richiesta dell'utente del 09/12
+const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
+const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? POLICE.smallRadius : POLICE.radius;
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
   taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
@@ -90,9 +93,9 @@ function isNoisy(b) { return isProcessor(b) || b.kind === 'coalPlant' || b.kind 
 function policeFor(b) {
   let best = null, bd = Infinity;
   for (const p of game.buildings.values()) {
-    if (p.kind !== 'police' || !(p.workers > 0)) continue;
+    if (!isPoliceSt(p) || !(p.workers > 0)) continue;
     const d = distToBuilding(p, b.ax, b.ay);
-    if (d <= POLICE.radius && d < bd) { bd = d; best = p; }
+    if (d <= policeRadius(p) && d < bd) { bd = d; best = p; }
   }
   return best;
 }
@@ -107,7 +110,7 @@ function houseHappiness(h, ctx) {
   for (const s of ctx.shops) if (distToBuilding(s, h.ax, h.ay) <= SHOPS[s.kind].radius) shops |= 1 << Object.keys(SHOPS).indexOf(s.kind);
   const kinds = shops ? shops.toString(2).split('1').length - 1 : 0;
   why.shops = kinds ? 6 + 2 * Math.min(3, kinds - 1) : -10;
-  const cop = ctx.police.some(p => distToBuilding(p, h.ax, h.ay) <= POLICE.radius);
+  const cop = ctx.police.some(p => distToBuilding(p, h.ax, h.ay) <= policeRadius(p));
   why.safety = cop ? 10 : game.population < CRIME.minPop ? 0 : -Math.min(18, 4 + Math.round(game.population / 50));
   if (h.crimeT > 0) why.crime = -Math.round(15 * h.crimeT / CRIME.memory);
   why.taxes = Math.round((TAX_RATE - taxRate()) * 60);
@@ -165,7 +168,7 @@ function updateHappiness() {
   updatePitches(all);   // ragazzi che giocano nei campetti (pitch.js)
   const ctx = {
     shops: all.filter(b => SHOPS[b.kind] && b.workers > 0),
-    police: all.filter(b => b.kind === 'police' && b.workers > 0),
+    police: all.filter(b => isPoliceSt(b) && b.workers > 0),
     noisy: all.filter(isNoisy),
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
     parks: all.filter(b => PARKS[b.kind]),
@@ -342,8 +345,8 @@ function townHallSection(box, b) {
   box.appendChild(liveText('div', 'pnote', () => TR('Furti: {a} - ladri arrestati: {b} - soldi rubati: {m}', { a: C.thefts, b: C.caught, m: money(C.stolen) })));
 }
 function policeSection(box, b) {
-  const n = () => [...game.buildings.values()].filter(h => (isHome(h) || SHOPS[h.kind]) && distToBuilding(b, h.ax, h.ay) <= POLICE.radius).length;
-  box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} case e negozi entro {r} tile.', { n: n(), r: POLICE.radius })));
+  const n = () => [...game.buildings.values()].filter(h => (isHome(h) || SHOPS[h.kind]) && distToBuilding(b, h.ax, h.ay) <= policeRadius(b)).length;
+  box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} case e negozi entro {r} tile.', { n: n(), r: policeRadius(b) })));
   const C = cityState();
   box.appendChild(liveText('div', 'pnote', () => TR('Ladri arrestati in città: {n}', { n: C.caught })));
 }

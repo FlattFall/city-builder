@@ -1366,6 +1366,7 @@ function drawBuildingOn0(c, x, y, b) {
     return;
   }
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'policeSmall') { drawPoliceSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'fireSmall') { drawFireSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'clinic') { drawClinic(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'shopHouse') { drawShopHouse(c, x, y, game.map[y][x].elev, b.rot || 0, b.look | 0, (b.ax * 7 + b.ay * 13) & 1); return; }   // facciata ocra o rosa secondo il posto
@@ -2052,8 +2053,8 @@ function drawFrameInner(linePlan) {
     const f = game.fieldMode ? game.buildings.get(game.fieldMode) : (game.tool === 'farm' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : null);
     if (f) { const R = FARM.fieldRadius; return { x0: f.ax - R, y0: f.ay - R, x1: f.ax + 1 + R, y1: f.ay + 1 + R }; }
     // azienda forestale: la zona dove prende il legno (in mano o selezionata), in verde (richiesta dell'utente)
-    const po = game.tool === 'police' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'police' ? sel : null;
-    if (po) { const R = POLICE.radius; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + 1 + R, y1: po.ay + 1 + R, elec: true }; }
+    const po = isPoliceSt({ kind: game.tool }) && game.hover ? { ax: game.hover.x, ay: game.hover.y, kind: game.tool } : sel && isPoliceSt(sel) ? sel : null;
+    if (po) { const R = policeRadius(po), S = po.kind === 'policeSmall' ? 0 : 1; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + S + R, y1: po.ay + S + R, elec: true }; }
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
     const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && SVC[sel.kind] ? sel : null;

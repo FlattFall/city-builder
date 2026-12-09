@@ -229,8 +229,10 @@ const MANUAL = [
     b.appendChild(mEl('div', 'man-tip', TR("Senza un supermercato vicino con gli ingredienti il locale si ferma: sopra il palazzo compare l'icona delle materie prime mancanti.")));
     b.appendChild(item('townHall'));
     b.appendChild(mEl('p', null, TR('Nel pannello del municipio regoli le <b>tasse sulle vendite</b> dal {a}% al {b}% (si parte dal {c}%). Più tasse = più soldi da ogni pezzo venduto, ma la gente è meno felice; tasse basse la rendono più contenta. Senza municipio le tasse restano al {c}%.', { a: Math.round(TAX.min * 100), b: Math.round(TAX.max * 100), c: Math.round(TAX_RATE * 100) })));
+    b.appendChild(item('policeSmall'));
     b.appendChild(item('police'));
     b.appendChild(mEl('p', null, TR('Quando la città supera i {n} abitanti arrivano i <b>ladri</b>: rubano soldi e la gente delle case vicine si sente meno sicura per un po\'. La stazione di polizia protegge tutto entro {r} tile: i furti sono molto più rari e quando un ladro ci prova parte la volante e lo arresta.', { n: CRIME.minPop, r: POLICE.radius })));
+    b.appendChild(mEl('div', 'man-tip', TR("All'inizio c'è il <b>posto di polizia</b> (1x1): costa poco e protegge {a} tile. La <b>stazione di polizia</b> 2x2 ({b} tile, più agenti) si sblocca nei <b>Progressi</b>.", { a: POLICE.smallRadius, b: POLICE.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Più la città è grande, più servono stazioni di polizia: una sola non copre tutte le case lontane.')));
     b.appendChild(item('fireSmall'));
     b.appendChild(item('fireStation'));
