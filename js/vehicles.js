@@ -1399,118 +1399,193 @@ function shipHeading(v) {
   const l = Math.hypot(dx, dy) || 1;
   return { dx: dx / l, dy: dy / l };
 }
+// Navi rifatte (09/12, l'utente: "ci sono angolazioni dove si vede male"). Ogni pezzo è un solido vero
+// (prisma con le facce, normali nel mondo): si disegnano solo le facce girate verso la camera (SHIP_VIEW),
+// con la luce secondo la normale, e i pezzi vanno in ordine dal più lontano; così la nave sta bene in
+// qualsiasi direzione, anche in diagonale. Scafo con la prua slanciata e il cassero che sale, la fascia
+// rossa solo sopra l'acqua (prima la parte sotto l'acqua spuntava come una punta), castello con le file di
+// finestre, plancia larga con le alette e i vetri scuri, fumaiolo affusolato con la fascia, scialuppe
+// arancioni, albero col radar; portacontainer con le baie di container su tre piani, petroliera con i tubi,
+// la passerella e il collettore con la gru.
+const SHIP_VIEW = [1 / Math.hypot(1, 1, 0.816), 1 / Math.hypot(1, 1, 0.816), 0.816 / Math.hypot(1, 1, 0.816)];
 function drawShip(c, v) {
   const { mx, my } = v.pos;
   const f = shipHeading(v), sd = [-f.dy, f.dx];   // direzione di marcia qualsiasi (anche in curva)
   const bob = DETAIL ? Math.sin(animT * 2.2 + (v.from || 0)) * 0.025 : 0;
   const h = v.pos.h + bob;
-  const L = 0.46, W = 0.115, DECK = 3.4, K = 1.3;   // K = grandezza della nave (tutto in proporzione)
+  const L = 0.46, W = 0.115, DECK = 3.2, K = 1.3;   // K = grandezza della nave (tutto in proporzione)
   const LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K, h + z * K / STEP);
-  // pezzi sul ponte: rettangoli nel verso della nave (a = lungo la nave, w = di lato), girati con lei
-  const R = (a0, a1, w0, w1) => ({ a0, a1, w0, w1 });
-  const W2 = (a, w) => [mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K];   // punto nel mondo
-  const vbox = (rc, z0, hp, col) => {   // scatola girata: facce verso lo schermo e coperchio
-    const cs = [[rc.a0, rc.w0], [rc.a1, rc.w0], [rc.a1, rc.w1], [rc.a0, rc.w1]];
-    const lo = cs.map(([a, w]) => LP(a, w, z0)), hi = cs.map(([a, w]) => LP(a, w, z0 + hp));
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4, A = W2(...cs[i]), B = W2(...cs[j]);
-      const nu = B[1] - A[1], nv = -(B[0] - A[0]);   // normale (il giro dei vertici va in senso orario)
-      if (nu + nv <= 0) continue;                      // faccia girata dall'altra parte
-      poly(c, [lo[i], lo[j], hi[j], hi[i]], nv >= nu ? col.l : col.r);
-    }
-    poly(c, hi, col.t);
-    if (DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(...hi[0]); for (const q of hi.slice(1)) c.lineTo(...q); c.closePath(); c.stroke(); }
-  };
+  const P3 = (a, w, z) => [(f.dx * a + sd[0] * w) * K, (f.dy * a + sd[1] * w) * K, z * K / SLOPE_LZ];   // nel mondo (tile)
+  const cargo = v.shipType === 'cargo';
+  const seed = (v.from || 0) * 7 + (v.id || 0);
   if (DETAIL) {   // scia dietro e onde ai lati della prua
     const wake = 0.35 + 0.15 * Math.sin(animT * 3);
     c.fillStyle = 'rgba(255,255,255,' + wake.toFixed(2) + ')';
     c.beginPath(); c.moveTo(...LP(-L + 0.02, -W * 0.9, 0)); c.lineTo(...LP(-L - 0.38, -W * 0.25, 0)); c.lineTo(...LP(-L - 0.38, W * 0.25, 0)); c.lineTo(...LP(-L + 0.02, W * 0.9, 0)); c.closePath(); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.6;
-    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(...LP(L, 0, 0)); c.lineTo(...LP(L * 0.55, s * W * 1.45, 0)); c.stroke(); }
-    // acqua che si muove: anelli che si allargano dietro la poppa e schiuma che scorre lungo i fianchi
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(...LP(L * 0.95, 0, 0)); c.lineTo(...LP(L * 0.5, s * W * 1.5, 0)); c.stroke(); }
     const ph = animT + (v.from || 0) * 0.37;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i++) {   // anelli che si allargano dietro la poppa
       const t = (ph * 0.7 + i / 3) % 1, a0 = -L - 0.12 - t * 0.55, r = 0.05 + t * 0.16;
       c.strokeStyle = 'rgba(255,255,255,' + (0.55 * (1 - t)).toFixed(2) + ')'; c.lineWidth = 0.7;
       c.beginPath();
-      for (let k = 0; k <= 12; k++) { const q = k / 12 * Math.PI * 2, P = LP(a0 + Math.cos(q) * r * 0.7, Math.sin(q) * r * 1.4, 0); k ? c.lineTo(...P) : c.moveTo(...P); }
+      for (let k = 0; k <= 28; k++) { const q = k / 28 * Math.PI * 2, P = LP(a0 + Math.cos(q) * r * 0.7, Math.sin(q) * r * 1.4, 0); k ? c.lineTo(...P) : c.moveTo(...P); }
       c.stroke();
     }
-    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.6;
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.6;   // schiuma che scorre lungo i fianchi
     for (const s2 of [-1, 1]) for (let i = 0; i < 4; i++) {
       const t = (ph * 1.1 + i / 4) % 1, a1 = L * 0.55 - t * (L * 1.5);
       c.beginPath(); c.moveTo(...LP(a1, s2 * W * 1.2, 0)); c.lineTo(...LP(a1 - 0.07, s2 * W * (1.3 + t * 0.4), 0)); c.stroke();
     }
-    animSeen = true;   // così il gioco continua a ridisegnare (30 volte al secondo) e l'acqua si vede muovere
+    animSeen = true;
   }
-  // scafo: contorno con la prua a punta e la poppa squadrata
-  const out = [[-L, -W], [L * 0.5, -W], [L * 0.82, -W * 0.62], [L, 0], [L * 0.82, W * 0.62], [L * 0.5, W], [-L, W]];
-  const ring = (z, k) => out.map(([a, w]) => LP(a * (k || 1), w * (k || 1), z));
-  const sides = (z0, z1, col, k0, k1) => {
-    const lo = ring(z0, k0), hi = ring(z1, k1);
-    for (let i = 0; i < out.length; i++) {
-      const j = (i + 1) % out.length, A = out[i], B = out[j];
-      const nx = B[1] - A[1], ny = -(B[0] - A[0]);              // normale verso fuori nel piano (marcia, lato)
-      const wu = f.dx * nx + sd[0] * ny, wv = f.dy * nx + sd[1] * ny;
-      if (wu + wv <= 0) continue;                                 // faccia girata dall'altra parte
-      poly(c, [lo[i], lo[j], hi[j], hi[i]], wu > wv ? shadeC(col, -0.3) : col);
-    }
+  // ---- facce: normale (Newell) girata verso fuori dal centro del pezzo, visibile se guarda la camera
+  const fill = (pts, col, edge) => {
+    c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    if (edge && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 0.3; c.stroke(); }
   };
-  const cargo = v.shipType === 'cargo';     // nave portacontainer (le altre merci); altrimenti petroliera
-  sides(-0.6, 1.2, '#b5473a', 0.96, 1);      // opera viva rossa, un po' rientrata sotto
-  sides(1.2, DECK, cargo ? '#2f5f4a' : '#24324a', 1, 1);   // fiancata: verde scuro (container) o blu scuro (petroliera)
-  const deck = ring(DECK);
-  poly(c, deck, cargo ? '#8a8f96' : '#4f7a52');
-  if (DETAIL) {
-    c.strokeStyle = '#f2f2f2'; c.lineWidth = 0.45;   // bordo bianco del ponte
-    c.beginPath(); c.moveTo(...deck[0]); for (const p of deck.slice(1)) c.lineTo(...p); c.closePath(); c.stroke();
-    if (!cargo) {                                    // petroliera: tubo lungo il ponte
-      c.strokeStyle = '#c9ced4'; c.lineWidth = 0.7;
-      c.beginPath(); c.moveTo(...LP(-0.12, 0, DECK + 0.6)); c.lineTo(...LP(L * 0.7, 0, DECK + 0.6)); c.stroke();
+  const normal = (pts, cen) => {
+    const p = pts.map(q => P3(...q)); let nx = 0, ny = 0, nz = 0, gx = 0, gy = 0, gz = 0;
+    for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length];
+      nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); gx += a[0]; gy += a[1]; gz += a[2]; }
+    const l = Math.hypot(nx, ny, nz) || 1; let n = [nx / l, ny / l, nz / l];
+    if (cen) { const C = P3(...cen), o = [gx / p.length - C[0], gy / p.length - C[1], gz / p.length - C[2]]; if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map(x => -x); }
+    return n;
+  };
+  const seen = n => n[0] * SHIP_VIEW[0] + n[1] * SHIP_VIEW[1] + n[2] * SHIP_VIEW[2] > 0.01;
+  const lit = (col, n) => shadeC(col, -0.12 + 0.12 * n[1] - 0.16 * n[0] + 0.16 * n[2]);
+  const lerp3 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const quadAt = q => (s, t) => lerp3(lerp3(q[0], q[1], s), lerp3(q[3], q[2], s), t);   // q = [b0, b1, t1, t0]
+  const onFace = (Q, s0, s1, t0, t1, col) => fill([LP(...Q(s0, t0)), LP(...Q(s1, t0)), LP(...Q(s1, t1)), LP(...Q(s0, t1))], col, false);
+  // prisma: pianta (a, w) in basso a z0, in alto la stessa scalata (sc) e spostata (da); o.win, o.bands, o.top, o.ribs
+  const prism = (base, z0, z1, col, o = {}) => {
+    const sc = o.sc || 1, da = o.da || 0, ca = base.reduce((s, p) => s + p[0], 0) / base.length, cw = base.reduce((s, p) => s + p[1], 0) / base.length;
+    const top = base.map(([a, w]) => [ca + da + (a - ca) * sc, cw + (w - cw) * sc]);
+    const cen = [ca + da / 2, cw, (z0 + z1) / 2];
+    return { cen, z0, draw() {
+      for (let i = 0; i < base.length; i++) {
+        const j = (i + 1) % base.length, q = [[...base[i], z0], [...base[j], z0], [...top[j], z1], [...top[i], z1]];
+        const n = normal(q, cen); if (!seen(n)) continue;
+        fill(q.map(p => LP(...p)), lit(col, n), true);
+        const Q = quadAt(q), len = Math.hypot(base[j][0] - base[i][0], base[j][1] - base[i][1]) * K;
+        if (o.bands) for (const [t0, t1, bc] of o.bands) onFace(Q, 0, 1, t0, t1, lit(bc, n));
+        if (o.win && DETAIL && len > 0.03) {
+          const cnt = Math.max(1, Math.round(len * (o.win.per || 40)));
+          for (const [t0, t1] of o.win.rows) for (let k = 0; k < cnt; k++) {
+            const s0 = (k + 0.22) / cnt, s1 = (k + 0.78) / cnt;
+            onFace(Q, s0, s1, t0, t1, o.win.col || '#2c3b4c');
+            if (FINE) onFace(Q, s0, s0 + (s1 - s0) * 0.35, t1 - (t1 - t0) * 0.35, t1, 'rgba(255,255,255,0.35)');
+          }
+        }
+        if (o.band && DETAIL) { const [t0, t1, bc] = o.band; onFace(Q, 0, 1, t0, t1, bc);
+          if (FINE) for (let k = 1; k < Math.round(len * 40); k++) { const s = k / Math.round(len * 40); c.strokeStyle = 'rgba(200,220,235,0.5)'; c.lineWidth = 0.25; c.beginPath(); c.moveTo(...LP(...Q(s, t0))); c.lineTo(...LP(...Q(s, t1))); c.stroke(); } }
+        if (o.ribs && DETAIL && FINE) { const cnt = Math.max(2, Math.round(len * 60)); c.strokeStyle = shadeC(col, -0.35); c.lineWidth = 0.22;
+          for (let k = 1; k < cnt; k++) { c.beginPath(); c.moveTo(...LP(...Q(k / cnt, 0.08))); c.lineTo(...LP(...Q(k / cnt, 0.92))); c.stroke(); } }
+      }
+      const tq = top.map(([a, w]) => [a, w, z1]), n = normal(tq, cen);
+      if (seen(n)) fill(tq.map(p => LP(...p)), o.top || lit(shadeC(col, 0.1), n), true);
+      if (o.after) o.after();
+    } };
+  };
+  const rect = (a0, a1, w0, w1) => [[a0, w0], [a1, w0], [a1, w1], [a0, w1]];
+  const box = (a0, a1, w0, w1, z0, z1, col, o) => prism(rect(a0, a1, w0, w1), z0, z1, col, o);
+  const ring = (a, w, ra, rw, n = 10) => { const r = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; r.push([a + Math.cos(t) * ra, w + Math.sin(t) * rw]); } return r; };
+  // ---- scafo: sezioni dalla poppa alla prua, larghezza in coperta e al galleggiamento, coperta che sale a prua
+  const ST = [-1, -0.9, -0.6, -0.2, 0.2, 0.45, 0.62, 0.76, 0.87, 0.95, 1];
+  const wDeck = t => t <= 0.45 ? W * (t < -0.92 ? 0.93 : 1) : W * Math.pow(Math.max(0, 1 - Math.pow((t - 0.45) / 0.55, 2)), 0.62);
+  const zDeck = t => DECK + (t > 0.3 ? Math.pow((t - 0.3) / 0.7, 2) * 1.5 : 0);
+  const aWl = t => t >= 1 ? L * 0.9 : t <= -1 ? -L + 0.015 : t * L * (t > 0.6 ? 0.94 : 1);   // prua slanciata: al pelo dell'acqua sta indietro
+  const sideRing = (fn) => { const R = []; for (const t of ST) R.push(fn(t, 1)); for (const t of ST.slice().reverse()) if (t < 1) R.push(fn(t, -1)); return R; };
+  const deckR = sideRing((t, s) => [t * L, s * wDeck(t), zDeck(t)]);
+  const wlR = sideRing((t, s) => [aWl(t), s * wDeck(t) * (t < -0.95 ? 0.9 : 0.86), 0]);
+  const midR = deckR.map((p, i) => lerp3(wlR[i], p, 0.3));   // fine della fascia rossa
+  const hullCol = cargo ? '#2c5a47' : '#22314a', HC = [0, 0, DECK / 2];
+  // ombra scura nell'acqua intorno allo scafo
+  if (DETAIL) fill(sideRing((t, s) => LP(aWl(t) + (t >= 1 ? 0.03 : 0), s * (wDeck(t) * 0.86 + 0.025), 0)), 'rgba(10,30,50,0.25)', false);
+  const hullQuads = [];
+  for (let i = 0; i < deckR.length; i++) {
+    const j = (i + 1) % deckR.length;
+    for (const [lo, hi, col] of [[wlR, midR, '#b8483a'], [midR, deckR, hullCol]]) {
+      const q = [lo[i], lo[j], hi[j], hi[i]];
+      if (Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) < 1e-4 && Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]) < 1e-4) continue;
+      const tri = q.filter((p, k) => k === 0 || Math.hypot(p[0] - q[k - 1][0], p[1] - q[k - 1][1], p[2] - q[k - 1][2]) > 1e-4);
+      const n = normal(tri, HC); if (seen(n)) hullQuads.push([tri, lit(col, n)]);
     }
   }
-  // pezzi sul ponte, dal fondo dello schermo verso il davanti
-  const stripe = v.stripe || (cargo ? '#3f6fd9' : '#d94141');
-  const WHITE = { l: '#f4f4f2', r: '#cfd1d4', t: '#ffffff' }, AZURE = { l: '#7cc4ea', r: '#5aa3cc', t: '#9fd8f2' };
-  const CONT = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e07b39', '#8e5bd1'];
+  for (const [q, col] of hullQuads) fill(q.map(p => LP(...p)), col, true);
+  // coperta, bordo bianco e linea di galleggiamento
+  fill(deckR.map(p => LP(...p)), cargo ? '#7c838b' : '#5c7d55', true);
+  if (DETAIL) {
+    c.strokeStyle = '#eef0f0'; c.lineWidth = 0.55; c.beginPath(); deckR.forEach((p, i) => i ? c.lineTo(...LP(...p)) : c.moveTo(...LP(...p))); c.closePath(); c.stroke();
+    // nome/numero a prua e ancora sui due fianchi (solo il fianco che si vede)
+    for (const s of [-1, 1]) {
+      const q = [[0.78 * L, s * wDeck(0.78), zDeck(0.78) - 0.5], [0.86 * L, s * wDeck(0.86), zDeck(0.86) - 0.5]], n = normal([[...q[0]], [...q[1]], [q[1][0], q[1][1], 0.5], [q[0][0], q[0][1], 0.5]], HC);
+      if (!seen(n)) continue;
+      const A = LP(0.84 * L, s * (wDeck(0.84) + 0.002), zDeck(0.84) - 0.9); c.fillStyle = '#d8dadc'; c.beginPath(); c.arc(A[0], A[1], 0.55, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(...A); c.lineTo(...LP(0.84 * L, s * wDeck(0.84), 1.2)); c.stroke();
+    }
+    // segni di pescaggio a poppa
+  }
   const parts = [];
-  if (cargo) {   // file di container colorati, due piani
-    const fill = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0]];
-    for (const [k, lvl] of fill) {
-      const a = -0.14 + k * 0.11, col = CONT[(k * 2 + lvl + (v.from || 0)) % CONT.length];
-      for (const side of [-1, 1]) {
-        const w0 = side < 0 ? -W * 0.8 : 0.005, w1 = side < 0 ? -0.005 : W * 0.8;
-        parts.push({ rc: R(a - 0.05, a + 0.05, w0, w1), z: DECK + lvl * 2.4, hp: 2.4, col: { l: col, r: shadeC(col, -0.25), t: shadeC(col, 0.2) } });
+  // ---- coperta: carico
+  if (cargo) {
+    const CONT = ['#c9453a', '#3c67c8', '#e3b93a', '#3f9a4a', '#dc7535', '#8a5ac9', '#2f9fa8', '#d9d3c4'];
+    const bays = 6, b0 = -0.235, b1 = 0.24, bl = (b1 - b0) / bays;
+    for (let b = 0; b < bays; b++) {
+      const a = b0 + b * bl, tiers = b === 0 || b === bays - 1 ? 2 : 3 - ((b + seed) % 4 === 0 ? 1 : 0);
+      const half = Math.min(W * 0.84, wDeck((a + bl / 2) / L) * 0.86);
+      parts.push(box(a + 0.004, a + bl - 0.004, -half - 0.004, half + 0.004, DECK, DECK + 0.6, '#5b6168'));   // boccaporto
+      for (let col = 0; col < 3; col++) for (let k = 0; k < tiers; k++) {
+        const w0 = -half + col * (2 * half / 3), w1 = w0 + 2 * half / 3 - 0.004, cc = CONT[(b * 5 + col * 3 + k * 2 + seed) % CONT.length];
+        parts.push(box(a + 0.007, a + bl - 0.007, w0 + 0.002, w1, DECK + 0.6 + k * 2.1, DECK + 0.6 + (k + 1) * 2.1 - 0.1, cc, { ribs: true }));
       }
     }
   } else {
-    for (const a of [-0.12, -0.01, 0.1, 0.21])   // boccaporti
-      parts.push({ rc: R(a - 0.03, a + 0.03, -W * 0.45, W * 0.45), z: DECK, hp: 0.8, col: { l: '#6b8f6a', r: '#4f6f4e', t: '#86a884' } });
-  }
-  // castello di poppa: due piani, bianco - azzurro (le finestre) - bianco, e il fumaiolo
-  const cab = R(-L + 0.03, -L + 0.17, -W * 0.8, W * 0.8);
-  parts.push({ rc: cab, z: DECK, hp: 1.6, col: WHITE, stack: true },
-    { rc: cab, z: DECK + 1.6, hp: 1.6, col: AZURE, stack: true },
-    { rc: cab, z: DECK + 3.2, hp: 1.6, col: WHITE, stack: true },
-    { rc: R(-L + 0.07, -L + 0.12, -0.03, 0.03), z: DECK + 4.8, hp: 3.6, col: { l: stripe, r: shadeC(stripe, -0.25), t: '#1f1f24' }, funnel: true },
-    { rc: R(L * 0.72, L * 0.74, -0.01, 0.01), z: DECK, hp: 5, col: { l: '#e8e8e8', r: '#bfc3c8', t: '#ffffff' } });   // albero a prua
-  // ordine: dal fondo; i pezzi uno sopra l'altro (castello, fumaiolo) dal basso verso l'alto
-  const depth = p => { const [u, vv] = W2((p.rc.a0 + p.rc.a1) / 2, (p.rc.w0 + p.rc.w1) / 2); return u + vv; };
-  parts.sort((p, q) => {
-    const sameSpot = p.stack && q.stack;
-    if (sameSpot) return p.z - q.z;
-    if (p.funnel && q.stack) return 1;
-    if (q.funnel && p.stack) return -1;
-    return depth(p) - depth(q) || p.z - q.z;
-  });
-  for (const p of parts) {
-    vbox(p.rc, p.z, p.hp, p.col);
-    if (p.funnel && DETAIL) {   // fascia nera in cima al fumaiolo e un filo di fumo
-      const z1 = p.z + p.hp;
-      vbox(p.rc, z1 - 0.9, 0.9, { l: '#1f1f24', r: '#16161a', t: '#1f1f24' });
-      smokePuff(c, ...LP((p.rc.a0 + p.rc.a1) / 2, (p.rc.w0 + p.rc.w1) / 2, z1), 0.5 + (v.from || 0) * 0.1);
+    // petroliera: tubi lungo la coperta e passerella (disegnati subito, sono bassi), boccaporti, collettore con la gru
+    if (DETAIL) {
+      for (const w of [-0.035, -0.012, 0.012]) { c.strokeStyle = '#b9bec4'; c.lineWidth = 0.75; c.beginPath(); c.moveTo(...LP(-0.25, w, DECK + 0.4)); c.lineTo(...LP(0.3, w, DECK + 0.4)); c.stroke(); }
+      c.strokeStyle = '#d6b23a'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(...LP(-0.25, 0.04, DECK + 1.3)); c.lineTo(...LP(0.32, 0.04, DECK + 1.3)); c.stroke();   // passerella
+      for (let a = -0.24; a < 0.32; a += 0.07) { c.strokeStyle = '#8a8f96'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(...LP(a, 0.04, DECK)); c.lineTo(...LP(a, 0.04, DECK + 1.3)); c.stroke(); }
     }
+    for (const a of [-0.19, -0.1, 0.1, 0.19, 0.27]) parts.push(prism(ring(a, -0.06, 0.018, 0.018, 8), DECK, DECK + 0.9, '#7f9b7c'));   // boccaporti tondi
+    parts.push(box(-0.02, 0.03, -W * 0.85, W * 0.85, DECK, DECK + 0.7, '#c6cbd0'));   // collettore di traverso
+    parts.push(prism(ring(0.005, 0.07, 0.01, 0.01, 6), DECK, DECK + 4.2, '#e3c24a', { after() { if (!DETAIL) return;   // gru del collettore
+      const P = LP(0.005, 0.07, DECK + 4), Q = LP(0.09, 0.02, DECK + 2.4); c.strokeStyle = '#e3c24a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...P); c.lineTo(...Q); c.stroke();
+      c.strokeStyle = '#333'; c.lineWidth = 0.25; c.beginPath(); c.moveTo(...Q); c.lineTo(...LP(0.09, 0.02, DECK + 1)); c.stroke(); } }));
   }
+  // ---- prua: argano e albero di prua con la luce
+  parts.push(box(0.33, 0.37, -0.03, 0.03, zDeck(0.75), zDeck(0.75) + 0.7, '#4a4f55'));
+  parts.push(prism(ring(0.395, 0, 0.007, 0.007, 6), zDeck(0.86), zDeck(0.86) + 6, '#f0f0ee', { after() { if (!DETAIL) return;
+    c.strokeStyle = '#f0f0ee'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(...LP(0.395, -0.025, zDeck(0.86) + 4.6)); c.lineTo(...LP(0.395, 0.025, zDeck(0.86) + 4.6)); c.stroke();
+    const p = LP(0.395, 0, zDeck(0.86) + 6.2); c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(p[0], p[1], 0.5, 0, Math.PI * 2); c.fill(); } }));
+  // ---- castello di poppa (un gruppo: prima il corpo, poi quello che ci sta sopra; scialuppe dalla parte lontana prima)
+  const SA0 = -L + 0.03, SA1 = -L + 0.2, SW = W * 0.8, Z1 = DECK + 4.6, stripe = v.stripe || (cargo ? '#3f6fd9' : '#d94141');
+  const body = box(SA0, SA1, -SW, SW, DECK, Z1, '#f2f2ef', { win: { rows: [[0.12, 0.24], [0.44, 0.56], [0.76, 0.88]], per: 46 } });
+  const bridge = box(SA1 - 0.08, SA1 + 0.006, -W * 1.12, W * 1.12, Z1, Z1 + 1.9, '#f7f7f4', { band: [0.38, 0.84, '#26333f'] });
+  const roof = box(SA1 - 0.085, SA1 + 0.01, -W * 1.14, W * 1.14, Z1 + 1.9, Z1 + 2.2, '#c9ccd0');
+  const funnel = prism(ring(SA0 + 0.055, 0, 0.036, 0.03, 10), Z1, Z1 + 5.2, '#f2f2ef', { sc: 0.88, da: -0.012, bands: [[0.42, 0.72, stripe], [0.84, 1, '#26262b']], top: '#141417',
+    after() { if (DETAIL) smokePuff(c, ...LP(SA0 + 0.043, 0, Z1 + 5.4), 0.5 + (v.from || 0) * 0.1); } });
+  const mast = prism(ring(SA1 - 0.04, 0, 0.006, 0.006, 6), Z1 + 2.2, Z1 + 6, '#e9e9e6', { after() { if (!DETAIL) return;
+    const ang = animT * 2.5 + seed, ra = Math.cos(ang) * 0.04, rw = Math.sin(ang) * 0.04;   // radar che gira
+    c.strokeStyle = '#2a2d33'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(...LP(SA1 - 0.04 - ra, -rw, Z1 + 5.4)); c.lineTo(...LP(SA1 - 0.04 + ra, rw, Z1 + 5.4)); c.stroke();
+    const p = LP(SA1 - 0.04, 0, Z1 + 6.2); c.fillStyle = '#ff5050'; c.beginPath(); c.arc(p[0], p[1], 0.45, 0, Math.PI * 2); c.fill(); } });
+  const boats = [-1, 1].map(s => ({ s, p: box(SA0 + 0.045, SA0 + 0.125, s > 0 ? SW + 0.004 : -SW - 0.03, s > 0 ? SW + 0.03 : -SW - 0.004, DECK + 2.6, DECK + 3.5, '#ef8424', { top: '#f6f1e8' }) }));
+  const farSide = s => !seen(normal([[0, s, 0], [1, s, 0], [1, s, 1], [0, s, 1]], [0.5, 0, 0.5]));
+  const castle = { cen: [(SA0 + SA1) / 2, 0, DECK], z0: DECK, draw() {
+    for (const b of boats) if (farSide(b.s)) b.p.draw();
+    body.draw();
+    for (const b of boats) if (!farSide(b.s)) b.p.draw();
+    // sul tetto: fumaiolo dietro la plancia o davanti, secondo da dove si guarda
+    const top = [bridge, roof, mast, funnel].map(p => ({ p, d: depthOf(p) }));
+    const brd = depthOf(bridge), fnd = depthOf(funnel);
+    const order = fnd < brd ? [funnel, bridge, roof, mast] : [bridge, roof, mast, funnel];
+    for (const p of order) p.draw();
+  } };
+  parts.push(castle);
+  // ordine: dal più lontano (u + v del centro), a parità dal basso
+  function depthOf(p) { const C = P3(...p.cen); return C[0] + C[1]; }
+  parts.sort((p, q) => (depthOf(p) - depthOf(q)) || (p.z0 - q.z0));
+  for (const p of parts) p.draw();
 }
 
 // Schiarisce (f > 0) o scurisce (f < 0) un colore #rrggbb
