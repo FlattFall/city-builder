@@ -79,6 +79,7 @@ canvas.addEventListener('mousedown', e => {
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
   if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
+  if (e.button === 2 && pipeDown) { pipeDown = null; game.pipePlan = null; requestDraw(); return; }   // annulla il tubo
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
     downX = e.clientX; downY = e.clientY; handDown = e.button === 0;
@@ -100,6 +101,13 @@ canvas.addEventListener('mousedown', e => {
     else if (game.roadDrag) { game.hover = tile; roadAskShow(tile); return; }   // secondo clic = punto di arrivo
     game.roadDrag = tile; game.hover = tile; roadDownTile = tile;
     setPlanMsg(currentLinePlan());
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'pipe') {
+    // tubo (09/12, l'utente): si preme e si trascina fino all'arrivo, oppure un clic = fino al tubo più vicino;
+    // il percorso lo trova il gioco (pochi dislivelli e poche curve, riusa i tubi che ci sono già)
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    pipeDown = tile; game.pipePlan = planPipe(tile, null);
     requestDraw();
   } else if (e.button === 0 && isTunnelTool(game.tool)) {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
@@ -141,6 +149,16 @@ addEventListener('mouseup', e => {
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
   }
+  if (pipeDown) {   // tubo: si costruisce quello dell'anteprima
+    const end = pickTile(e.clientX, e.clientY) || game.hover;
+    const plan = planPipe(pipeDown, end && (end.x !== pipeDown.x || end.y !== pipeDown.y) ? end : null);
+    pipeDown = null;
+    const r = layPipes(plan);
+    if (r.ok) { updateHud(); toast(TR('Tubo posato: {n} tratti ({m})', { n: r.n, m: money(r.cost) })); }
+    else if (r.msg) toast(r.msg);
+    game.pipePlan = game.hover ? planPipe(game.hover, null) : null;
+    requestDraw();
+  }
   if (bridgeStart && bridgeDown) {
     bridgeDown = false;
     const plan = game.bridgePlan;
@@ -157,7 +175,7 @@ addEventListener('mouseup', e => {
   canvas.style.cursor = game.tool === 'hand' ? 'grab' : 'crosshair';
 });
 
-let mouseX = 0, mouseY = 0;
+let mouseX = 0, mouseY = 0, pipeDown = null;
 addEventListener('mousemove', e => {
   mouseX = e.clientX; mouseY = e.clientY;
   if (menuIsOpen()) return;
@@ -168,6 +186,7 @@ addEventListener('mousemove', e => {
   game.hover = pickTile(e.clientX, e.clientY);
   if (painting && game.hover) paintTo(game.hover);
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
+  if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
   if (bridgeStart) setPlanMsg(game.bridgePlan);
   if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());

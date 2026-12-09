@@ -776,6 +776,7 @@ function drawVehicle0(c, v) {
   }
   if (v.kind === 'hearse') { drawCarPro(c, v, mx, my, h, d, HEARSE_PRO, '#232328'); return; }
   if (v.kind === 'garbage') { drawGarbagePro(c, v, mx, my, h, d); return; }
+  if (v.kind === 'van' && v.farm) { drawFarmSuv(c, v, mx, my, h, d); return; }
   if (v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance') { drawVanPro(c, v, mx, my, h, d); return; }
   if (v.kind === 'bus') { drawBusPro(c, v, mx, my, h, d); return; }
   drawVanPro(c, v, mx, my, h, d);   // altri tipi: come un furgone
@@ -1007,6 +1008,28 @@ function drawCarPro(c, v, mx, my, h, d, P, body) {
   }
   if (P.bed && !front) bed();
   return K;
+}
+
+// SUV della fattoria (09/12, l'utente: la fattoria è fattoria + casa, porta il raccolto col SUV): verde scuro,
+// con il carico le casse di legno legate sulle barre del tetto (piene di verdura), vuoto solo le barre
+const FARM_SUV = '#3d6b3f';
+const FARM_CROP_COL = { wheat: '#e2b93b', carrot: '#e8772e', potato: '#b98a52', corn: '#f2d04a', tomato: '#d9402f', cabbage: '#7cc35a', cotton: '#f4f2ea' };
+function drawFarmSuv(c, v, mx, my, h, d) {
+  const P = CAR_PRO[2], K = drawCarPro(c, v, mx, my, h, d, P, FARM_SUV);
+  if (!(v.load > 0)) return;
+  const { part, LP, ln, lit } = K, L = P.L, C = P.cab, ct0 = C.t0 * L, ct1 = C.t1 * L, cw = C.wt * P.W * 0.85, z = C.z1 + 0.5;
+  const wood = n => lit(n) ? '#b98a52' : '#8f6638', crop = FARM_CROP_COL[v.good] || '#5aa83c';
+  const crates = [[ct0 + 0.004, (ct0 + ct1) / 2 - 0.003], [(ct0 + ct1) / 2 + 0.003, ct1 - 0.004]];
+  if (!K.front) crates.reverse();
+  for (const [a0, a1] of crates) {
+    part(a0, a1, a0, a1, cw, cw, z, z + 1.5, wood, '#c99a60');
+    if (DETAIL) {   // la verdura che spunta e le doghe
+      const m = LP((a0 + a1) / 2, 0, z + 1.5);
+      c.fillStyle = crop; c.beginPath(); c.ellipse(m[0], m[1], 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();
+      ln(LP(a0, K.nearSide * cw, z + 0.75), LP(a1, K.nearSide * cw, z + 0.75), '#6d4c28', 0.25);
+    }
+  }
+  if (DETAIL) for (const a of [ct0 + 0.01, ct1 - 0.01]) ln(LP(a, -cw, z + 1.2), LP(a, cw, z + 1.2), '#2b2f36', 0.3);   // cinghie
 }
 
 // furgoni, pompieri, ambulanza, camion della spazzatura: cassone dietro, cabina con il parabrezza inclinato davanti

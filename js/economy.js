@@ -165,18 +165,19 @@ function sendGoods(from, to, g, q, extra) {
   const total = sumOf(cargo);
   from.status = TR('Furgone in viaggio verso {b}', { b: buildingLabel(to) });
   const fid = from.id, tid = to.id, stripe = VAN_STRIPES[from.kind === 'livestock' ? from.animal : from.kind];
+  const farm = from.kind === 'farm';   // la fattoria (fattoria + casa) porta il raccolto con il SUV, non col furgone (09/12, l'utente)
   vanOut(from);
   spawnVehicle({
-    kind: 'van', from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts: routePoints(route, false), speed: VAN_SPEED,
+    kind: 'van', farm, from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts: routePoints(route, false), speed: VAN_SPEED,
     arrive() {
       const t = game.buildings.get(tid), f = game.buildings.get(fid);
       if (t) for (const [g2, q2] of Object.entries(cargo)) { addTo(t.expect, g2, -q2); receive(t, g2, Math.min(q2, Math.max(0, freeFor(t, g2)))); }
-      if (!f) { if (t) leaveMap({ kind: 'van', stripe }, accessTiles(t)); return; }   // casa del furgone demolita: se ne va
+      if (!f) { if (t) leaveMap({ kind: 'van', farm, stripe }, accessTiles(t)); return; }   // casa del furgone demolita: se ne va
       const back = t && findRoute(accessTiles(t), accessTiles(f));
       if (!back) { vanHome(f); f.status = ''; return; }
       f.status = TR('Furgone di ritorno');
       spawnVehicle({
-        kind: 'van', from: fid, load: 0, stripe, tiles: back, pts: routePoints(back, false), speed: VAN_SPEED,
+        kind: 'van', farm, from: fid, load: 0, stripe, tiles: back, pts: routePoints(back, false), speed: VAN_SPEED,
         arrive() { const ff = game.buildings.get(fid); if (ff) { vanHome(ff); ff.status = ''; } },
         cancel() { const ff = game.buildings.get(fid); if (ff) vanHome(ff); },
       });

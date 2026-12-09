@@ -137,12 +137,107 @@ function toggleUnderground() {
   if (typeof toast === 'function') toast(game.underground ? TR('Sottosuolo: si vedono i tubi dell\'acqua (con la ruspa si tolgono)') : TR('Sottosuolo nascosto'));
   requestDraw();
 }
-// scarico appena costruito senza tubi accanto: si passa al tubo e si vede la mappa dei tubi
-// (richiesta dell'utente: non serve la strada, si collega con un tubo a quelli sotto le strade)
-function onSewagePlaced(b) {
-  if (pipeNextTo(b) || typeof setTool !== 'function') return;
+// ---------- Tubi con il percorso automatico (09/12, l'utente: i tubi erano difficili da mettere, salivano e
+// scendevano e se ne mettevano tanti senza senso) ----------
+// pipeRoute(partenze, arrivo): percorso più corto a 4 direzioni sulla terra (mai nell'acqua) con poche curve e
+// pochi dislivelli; i tubi che ci sono già (anche sotto le strade) costano quasi niente, così si riusano.
+// Senza arrivo si va al tubo più vicino. Restituisce { path: tutti i tile, add: quelli dove serve un tubo nuovo }.
+const PIPE_ROUTE = { max: 70, turn: 0.35, climb: 0.6, have: 0.05, under: 0.3 };
+function pipeRoute(starts, goal) {
+  const N = game.size, sk = new Set(starts.map(p => p.y * N + p.x));
+  let x0 = N, y0 = N, x1 = 0, y1 = 0;
+  for (const p of goal ? [...starts, goal] : starts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const M = goal ? 12 : PIPE_ROUTE.max;
+  x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(N - 1, x1 + M); y1 = Math.min(N - 1, y1 + M);
+  const dist = new Map(), prev = new Map(), H = [];
+  const push = (c, s) => { H.push([c, s]); let i = H.length - 1; while (i) { const j = (i - 1) >> 1; if (H[j][0] <= H[i][0]) break; [H[i], H[j]] = [H[j], H[i]]; i = j; } };
+  const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } } return top; };
+  for (const p of starts) { const st = (p.y * N + p.x) * 5 + 4; dist.set(st, 0); push(0, st); }
+  while (H.length) {
+    const [cost, st] = pop();
+    if (cost > (dist.get(st) ?? Infinity) || cost > PIPE_ROUTE.max) continue;
+    const k = Math.floor(st / 5), dir = st % 5, x = k % N, y = (k - x) / N, t = game.map[y][x];
+    if (goal ? (x === goal.x && y === goal.y) : (hasPipe(t) && !sk.has(k))) {
+      const path = []; let q = st;
+      while (q != null) { const kk = Math.floor(q / 5); path.push({ x: kk % N, y: Math.floor(kk / N) }); q = prev.get(q); }
+      path.reverse();
+      return { path, add: path.filter(p => !hasPipe(game.map[p.y][p.x])) };
+    }
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (nx < x0 || ny < y0 || nx > x1 || ny > y1) continue;
+      const n = game.map[ny][nx];
+      if (n.type === T.WATER) continue;
+      const c2 = cost + (hasPipe(n) ? PIPE_ROUTE.have : 1 + PIPE_ROUTE.climb * Math.abs(n.elev - t.elev) + (n.building ? PIPE_ROUTE.under : 0)) + (dir < 4 && dir !== d ? PIPE_ROUTE.turn : 0);
+      const ns = (ny * N + nx) * 5 + d;
+      if (c2 < (dist.get(ns) ?? Infinity)) { dist.set(ns, c2); prev.set(ns, st); push(c2, ns); }
+    }
+  }
+  return null;
+}
+// piano del tubo (anteprima e costruzione): da a fino a b, o senza b fino al tubo più vicino
+function planPipe(a, b) {
+  if (!a || !inMap(a.x, a.y)) return null;
+  const ta = game.map[a.y][a.x];
+  if (ta.type === T.WATER) return { path: [a], add: [], bad: TR("I tubi non vanno nell'acqua") };
+  if (b && (b.x !== a.x || b.y !== a.y)) {
+    if (game.map[b.y][b.x].type === T.WATER) return { path: [a, b], add: [], bad: TR("I tubi non vanno nell'acqua") };
+    return pipeRoute([a], b) || { path: [a, b], add: [], bad: TR('Il tubo non ci passa') };
+  }
+  if (hasPipe(ta)) return { path: [a], add: [] };
+  return pipeRoute([a], null) || { path: [a], add: [a], far: true };   // niente tubi vicino: solo questo tile
+}
+function pipeCost(plan) { return plan ? plan.add.length * COSTS.pipe : 0; }
+function layPipes(plan) {
+  if (!plan || plan.bad) return { ok: false, msg: plan && plan.bad };
+  if (!plan.add.length) return { ok: false };
+  const cost = pipeCost(plan);
+  if (game.money < cost) return { ok: false, msg: TR('Fondi insufficienti') };
+  game.money -= cost;
+  for (const p of plan.add) { const t = game.map[p.y][p.x]; t.pipe = true; game.pipes.add(p.y * game.size + p.x); }
+  if (typeof elecChanged === 'function') elecChanged();
+  game.dirty = true;
+  return { ok: true, n: plan.add.length, cost };
+}
+// edificio dell'acqua appena costruito (scarico, pozzo, depuratore) senza tubi accanto: il tubo fino al tubo
+// (o alla strada) più vicino si mette da solo (09/12, l'utente: "quando si posiziona lo scarico ci sia già un tubo")
+function autoPipe(b) {
+  if (pipeNextTo(b)) return null;
+  const d = dimsOf(b), starts = [];
+  for (let y = b.ay - 1; y <= b.ay + d.h; y++) for (let x = b.ax - 1; x <= b.ax + d.w; x++) {
+    const side = (y === b.ay - 1 || y === b.ay + d.h) !== (x === b.ax - 1 || x === b.ax + d.w);
+    if (side && inMap(x, y) && game.map[y][x].type !== T.WATER) starts.push({ x, y });
+  }
+  const plan = starts.length && pipeRoute(starts, null);
+  return plan ? layPipes(plan) : { ok: false };
+}
+function onWaterBuildingPlaced(b) {
+  const r = autoPipe(b);
+  if (!r) return;
+  if (r.ok) { if (typeof toast === 'function') toast(TR('Tubo collegato da solo: {n} tratti ({m})', { n: r.n, m: money(r.cost) })); return; }
+  if (typeof setTool !== 'function') return;   // niente tubi raggiungibili: si passa al tubo
   setTool('pipe');
-  if (typeof toast === 'function') toast(TR("Collega lo scarico: trascina il tubo fino a una strada (sotto ogni strada c'è un tubo dell'acqua)"));
+  if (typeof toast === 'function') toast(r.msg || TR("Collega lo scarico: trascina il tubo fino a una strada (sotto ogni strada c'è un tubo dell'acqua)"));
+}
+function onSewagePlaced(b) { onWaterBuildingPlaced(b); }
+// anteprima del tubo (con il tubo in mano): la linea che si metterà, verde (rossa se non va), e il costo
+function drawPipePlan(c, plan) {
+  if (!plan || !plan.path.length) return;
+  const pts = plan.path.map(p => surface(p.x, p.y)(0.5, 0.5));
+  const bad = plan.bad || game.money < pipeCost(plan);
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 5; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.stroke();
+  c.strokeStyle = bad ? '#ff5a4a' : '#7cf07a'; c.lineWidth = 3; c.setLineDash([5, 3]); c.lineDashOffset = -((typeof animT === 'number' ? animT : 0) * 12);
+  c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.stroke(); c.setLineDash([]);
+  for (const p of plan.add) { const q = surface(p.x, p.y)(0.5, 0.5); c.fillStyle = bad ? '#ff5a4a' : '#7cf07a'; c.beginPath(); c.arc(q[0], q[1], 2.2, 0, Math.PI * 2); c.fill(); }
+  const e = pts[pts.length - 1], txt = plan.bad || (plan.add.length ? TR('{n} tubi · {m}', { n: plan.add.length, m: money(pipeCost(plan)) }) : TR('Già collegato'));
+  const m = c.getTransform(), sx = m.a * e[0] + m.c * e[1] + m.e, sy = m.b * e[0] + m.d * e[1] + m.f;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.font = 'bold 12px sans-serif'; const w = c.measureText(txt).width + 10;
+  c.fillStyle = 'rgba(20,26,36,0.85)'; c.fillRect(sx + 8, sy - 24, w, 18);
+  c.fillStyle = bad ? '#ff8a7a' : '#ffffff'; c.fillText(txt, sx + 13, sy - 11);
+  c.restore();
+  animSeen = true;
 }
 const WATER_TOOLS = ['pipe', 'sewage', 'waterWell', 'waterPlant'];
 // mappa dei tubi (con il tubo o gli edifici dell'acqua in mano): linee azzurre sotto strade e tubi,
@@ -160,6 +255,7 @@ function drawPipeOverlay(c) {
     if (hasPipe(game.map[y][x])) drawPipeView(c, x, y);
   }
   for (const br of game.bridges.values()) drawBridgePipe(c, br);
+  if (game.tool === 'pipe' && game.pipePlan) drawPipePlan(c, game.pipePlan);
 }
 // Tubo lungo un ponte (sotto l'impalcato, da una testa all'altra) o dentro un tunnel (tratteggiato):
 // richiesta dell'utente, l'acqua passa anche sui ponti
@@ -194,7 +290,8 @@ function drawPipeView(c, x, y) {
     const other = toBuilding ? edge : surface(nx, ny)(0.5 - D.dx * 0.5, 0.5 - D.dy * 0.5);   // stesso bordo visto dal vicino
     c.strokeStyle = mine || toBuilding ? 'rgba(79,170,255,0.95)' : 'rgba(79,170,255,0.65)';
     c.lineWidth = mine || toBuilding ? 3 : 2;
-    c.beginPath(); c.moveTo(...m); c.lineTo(...edge); if (Math.abs(other[1] - edge[1]) > 0.5) c.lineTo(...other); c.stroke();
+    const mid = Math.abs(other[1] - edge[1]) > 0.5 ? [(edge[0] + other[0]) / 2, (edge[1] + other[1]) / 2] : edge;   // tra due quote il tubo scende in diagonale, niente gradino (09/12)
+    c.beginPath(); c.moveTo(...m); c.lineTo(...mid); c.stroke();
     if (toBuilding) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(edge[0], edge[1], 2.2, 0, Math.PI * 2); c.fill(); }   // attacco all'edificio
   }
   c.fillStyle = mine ? '#4faaff' : 'rgba(79,170,255,0.75)';

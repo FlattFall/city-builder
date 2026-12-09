@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.9.44';
+const GAME_VERSION = '0.9.45';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -162,7 +162,7 @@ const FARM = {
   inventoryCap: 100,  // inventario massimo della fattoria
   cycleSec: 240,      // secondi dalla semina al raccolto (con tutto il personale; prima 120: il supermercato si riempiva troppo in fretta)
   yieldPerField: 1,   // unità raccolte per ogni campo (prima 4: con il deposito pieno 12 campi rendevano quasi come 170)
-  vanCapacity: 25,    // quanto porta il furgone in un viaggio
+  vanCapacity: 40,    // quanto porta il furgone in un viaggio (09/12 da 25 a 40, l'utente: con due fattorie al massimo il magazzino restava pieno)
   vanMinLoad: 10,     // il furgone parte quando c'è almeno questo
 };
 const WAREHOUSE_CAPACITY = 1000;
