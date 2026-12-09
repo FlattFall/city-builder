@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
       return poly.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / d * M, y + (y - cy) / d * M]; }); };
     const scenery = {
       terminal: rect(0.4, 0.42, 5.4, 1.64), tower: rect(5.88, 0.45, 6.72, 1.29), hangar: rect(6.95, 0.36, 9.75, 1.6),
-      uld: rect(9.45, 1.95, 9.72, 2.47), lamp1: rect(0.22, 1.87, 0.28, 1.93), lamp2: rect(6.97, 1.87, 7.03, 1.93), windsock: rect(5.6, 0.53, 5.7, 0.9),
+      uld: rect(9.45, 1.95, 9.72, 2.47), lamp2: rect(6.97, 1.87, 7.03, 1.93), windsock: rect(5.6, 0.53, 5.7, 0.9),
     };
     for (let g = 0; g < AIR.gates; g++) { const us = AIR.stands[g], uR = us - 0.55; scenery['ponte' + g] = rect(uR - 0.07, 1.58, uR + 0.35, airDoorV('pax') + 0.07); }
     const parkedShapes = (type, st) => shapes(type, { u: AIR.stands[st], v: airStandV(type), yaw: -Math.PI / 2 });

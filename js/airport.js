@@ -745,8 +745,9 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
     { box: [9.47, 1.97, 9.7, 2.15], h: 5, z: 6, col: hflat('#e2761f', '#b85e18', '#ef8a37') },
     { box: [9.45, 2.25, 9.72, 2.47], h: 6, col: hflat('#3f6fa8', '#30588a', '#4d80bb') },
   ] });
-  // lampioni del piazzale: ai lati, lontani dalle ali e dalla facciata del terminal
-  for (const u of [0.25, 7.0]) parts.push(agLamp(u, 1.9, 18));
+  // lampione del piazzale tra la torre e l'hangar (lontano dalle ali e dalla facciata del terminal: davanti agli aerei
+  // sembrava un palo nero piantato nell'aereo)
+  parts.push(agLamp(7.0, 1.9, 18));
   // manica a vento sull'erba tra il terminal e la torre (lontana dalle strade degli aerei)
   parts.push({ box: [5.62, 0.55, 5.68, 0.61], h: 12, draw() {
     if (!DETAIL) return;
