@@ -1,5 +1,6 @@
 // Foglio degli edifici agroalimentari (agri.js) nelle 4 rotazioni, disegnati da soli sul prato.
 // Uso: NODE_PATH=/opt/npm-tools/node_modules node tools/dev/agri-sheet.js file.png farm,warehouse,... [scala]
+// ONE=0..3 = una sola rotazione per edificio, in una griglia di COLS colonne (foglio di confronto dello stile).
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const OUT = process.argv[2] || '/home/claude/shots/agri.png';
@@ -12,7 +13,7 @@ const K = +(process.argv[4] || 3.2);
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForTimeout(300);
-  const data = await page.evaluate(([keys, k]) => {
+  const data = await page.evaluate(([keys, k, one, cols]) => {
     DETAIL = true; FINE = true; animT = 1.3;
     const D = {
       farm: (c, r) => drawFarm(c, 0, 0, 0, r), warehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r), goodsWarehouse: (c, r) => drawWarehouse(c, 0, 0, 0, r, true),
@@ -40,20 +41,22 @@ const K = +(process.argv[4] || 3.2);
     D.tramStop = (c, r) => drawTramStop(c, 0, 0, 0, r); D.trainDepot = (c, r) => drawTrainDepot(c, 0, 0, 0, r, null);
     for (let i = 0; i < 3; i++) D['pitch' + i] = (c, r) => { animT = 1.3; drawPitch(c, 0, 0, 0, r, i, 8); };
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
+    for (let i = 0; i < 5; i++) { D['shop' + i] = (c, r) => drawShopHouse(c, 0, 0, 0, r, i, i & 1); D['corner' + i] = (c, r) => drawShopCorner(c, 0, 0, 0, r, i); }
     const cw = Math.round(95 * k), ch = Math.round(80 * k);
-    const cv = document.createElement('canvas'); cv.width = cw * 4 + 10; cv.height = keys.length * ch + 10;
+    const ONE = one >= 0, COLS = ONE ? cols : 4;
+    const cv = document.createElement('canvas'); cv.width = cw * COLS + 10; cv.height = (ONE ? Math.ceil(keys.length / COLS) : keys.length) * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
-    keys.forEach((key, ri) => [0, 1, 2, 3].forEach(r => {
-      const x0 = 5 + r * cw, y0 = 5 + ri * ch, n = /^(house|town|garden|busStop|tramStop)/.test(key) ? 1 : /^(trainStation|busDepot)/.test(key) ? 4 : key === 'trainDepot' ? 3 : /^(bigPark|pitch)/.test(key) ? 3 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'policeSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university'].includes(key) ? 3 : key === 'hospital' ? 4 : 2;
+    keys.forEach((key, ri) => (ONE ? [one] : [0, 1, 2, 3]).forEach(r => {
+      const x0 = 5 + (ONE ? ri % COLS : r) * cw, y0 = 5 + (ONE ? Math.floor(ri / COLS) : ri) * ch, n = /^(house|town|garden|busStop|tramStop|shop)/.test(key) ? 1 : /^(trainStation|busDepot)/.test(key) ? 4 : key === 'trainDepot' ? 3 : /^(bigPark|pitch)/.test(key) ? 3 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'policeSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university'].includes(key) ? 3 : key === 'hospital' ? 4 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
       const tall = ['coalPlant', 'windPlant', 'townHall', 'lux1'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }
-      c.restore(); c.fillStyle = '#fff'; c.font = '14px monospace'; c.fillText(key + ' r' + (r + 1), x0 + 8, y0 + 18);
+      c.restore(); c.fillStyle = '#fff'; c.font = '14px monospace'; c.fillText(ONE ? key : key + ' r' + (r + 1), x0 + 8, y0 + 18);
     }));
     return cv.toDataURL();
-  }, [KEYS, K]);
+  }, [KEYS, K, process.env.ONE === undefined ? -1 : +process.env.ONE, +(process.env.COLS || 5)]);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, Buffer.from(data.split(',')[1], 'base64'));
   if (errs.length) console.log(errs.join('\n'));

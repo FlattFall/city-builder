@@ -423,6 +423,11 @@ Supplyville (nome scelto dall'utente): gioco city builder isometrico in stile re
 ## Test
 `node tools/smoke-test.js` (serve `playwright`; `SHOTS=cartella` per gli screenshot). Nei test `newGame` è avvolta da `unlockAll()` (i test vecchi usano tutti gli strumenti); i progressi si provano con la vera `__newGame`. Copre menu, grandezze, picking, strade, rampe, rotonde, binari, campi, edifici 2x2, demolizione, salvataggi e barra.
 
+## Controllo dello stile e proposte di design (09/12, richiesta dell'utente: guardare tutti i modelli, dire quali non sono dello stesso design e proporre 3 design da applicare a tutto; l'utente deve ANCORA scegliere)
+- Fogli di confronto: `ONE=0 COLS=4 node tools/dev/agri-sheet.js foto.png chiavi 4` (una rotazione per edificio in griglia; chiavi nuove `shop0..4`, `corner0..4`); `tools/dev/style-town.js cartella [zoom]` = tutti gli edifici nella stessa scena alla stessa scala (una foto per fila).
+- Modelli segnalati come fuori stile: torre di vetro (`condoLux` aspetto 0: fasce piatte, pochi dettagli, alta il doppio del resto), casetta `house` aspetto 0 (finestre e porta grandi il doppio delle case del centro), cumulo della discarica (liscio, senza contorni), pini (a facce, "low poly") accanto alle latifoglie (a ciuffi tondi), prato dei parchi di un verde diverso dal terreno; vecchi disegni solo nei salvataggi di prima (ospedale 3x3, centrale 2x2).
+- Proposte (`tools/dev/style-proposal.js cartella`, solo prova: cambia nella pagina colori (setter di fillStyle/strokeStyle), `aline`, `box` e `drawTile`, NON il gioco): A "Retro deciso" (contorni scuri sugli spigoli lunghi, colori più pieni, faccia destra più scura), B "Sole e ombre" (contorni leggeri, muri sfumati caldi/freddi, ombre degli edifici a terra verso destra, un pezzo per tile), C "Pastello morbido" (colori tenui, niente righe nere, ombra corta). Quando l'utente sceglie, portare lo stile nelle funzioni di base di render.js (non con i setter) e ricordarsi delle memorie dei tile/edifici.
+
 ## Da fare / idee
 - Prestazioni: con zoom molto lontano si disegnano tanti tile ad ogni movimento del mouse; si può mettere in memoria la mappa a blocchi (chunk) e ridisegnare solo l'anteprima.
 - Prodotti senza sbocco: travature (solo vendita), farina di mais e cavoli (solo vendita). Idee: industria tessile, uova/burro al panificio.
