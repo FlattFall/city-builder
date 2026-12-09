@@ -482,7 +482,14 @@ function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
         hold: stay, onHold: () => { if (done) done(); }, arrive() {}, cancel() {} }, extra));
     },
     cancel() { if (done) done(); } }, extra));
-  return true;
+  return go;   // il percorso (vero = partito): serve per sapere quanto ci mette
+}
+// secondi di strada di un veicolo di servizio sul percorso (velocità del veicolo x velocità della strada)
+function svcRouteTime(go, speed) {
+  const pts = routePoints(go, false);
+  let t = 0;
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; t += Math.hypot(b[0] - a[0], b[1] - a[1]) / (speed * ((a[3] || 1) + (b[3] || 1)) / 2); }
+  return t;
 }
 
 // ---- incendi ----
@@ -494,21 +501,96 @@ function igniteBuilding(b, why) {
   const r = sendFireTruck(b);
   toast(r === 'ok' || r === 'busy' ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
     : r === 'noRoad' ? TR('Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all\'entrata.', { name: buildingLabel(b) })
+    : fireStationsAll(b).length ? TR('Incendio a {name}, fuori dalla zona dei vigili del fuoco! Apri l\'edificio e chiamali: arrivano da lontano.', { name: buildingLabel(b) })
     : TR('Incendio a {name}! Senza vigili del fuoco vicini il fuoco si allarga agli edifici accanto.', { name: buildingLabel(b) }));
 }
-function sendFireTruck(b) {
-  if (!b.fire || b._truck) return 'ok';
-  // al massimo SVC.out camion fuori per caserma; se la più vicina non è collegata prova le altre
-  const r = svcDispatch('fire', b, 'fire', st => svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
+// camion dei pompieri dalla caserma st all'edificio b: arriva, spegne e torna; b.fire.eta = quando arriva (tempo di gioco)
+function fireTrip(st, b) {
+  const go = svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; if (b.fire) b.fire.eta = null; }, () => {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
     b.fire = null; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }));
     game.dirty = true; requestDraw();
-  }));
+  });
+  if (go && b.fire) { b.fire.eta = (game.simT || 0) + svcRouteTime(go, FIRE.truckSpeed); b.fire.from = st.id; }
+  return go;
+}
+function sendFireTruck(b) {
+  if (!b.fire || b._truck) return 'ok';
+  // in automatico solo le caserme che coprono la zona (al massimo SVC.out camion fuori per caserma; se la più vicina
+  // non è collegata prova le altre)
+  const r = svcDispatch('fire', b, 'fire', st => fireTrip(st, b));
   if (r === 'ok') b._truck = true;
   b.fire.noRoad = r === 'noRoad';   // per il pannello
   return r;
+}
+// Chiamata a mano (10/12, richiesta dell'utente): se nessuna caserma copre la zona, dal pannello dell'edificio che
+// brucia si chiamano i pompieri della caserma più vicina che ci arriva per strada, anche lontana. Non è automatico:
+// il camion fa tutta la strada e intanto il fuoco può passare agli edifici accanto.
+function fireStationsAll(b) {
+  return [...game.buildings.values()].filter(s => isFireSt(s) && s.workers > 0).sort((a, c) => svcDist(a, b) - svcDist(c, b));
+}
+function sendFireTruckFar(b) {
+  if (!b.fire || b._truck) return 'ok';
+  const all = fireStationsAll(b);
+  if (!all.length) return 'none';
+  const free = all.filter(s => svcOut('fire', s) < SVC[s.kind].out);
+  if (!free.length) return 'busy';
+  for (const s of free) if (fireTrip(s, b)) { b._truck = true; b.fire.noRoad = false; b.fire.far = true; return 'ok'; }
+  b.fire.noRoad = true;
+  return 'noRoad';
+}
+// stima per il pannello: da quale caserma partirebbe e quanti secondi di strada (ricalcolata al massimo ogni 2 s)
+function fireCallGuess(b) {
+  const now = performance.now();
+  if (b._fcg && now - b._fcg.at < 2000) return b._fcg;
+  let g = { at: now, st: null, t: 0, why: 'none' };
+  const all = fireStationsAll(b);
+  if (all.length) {
+    g.why = 'noRoad';
+    const free = all.filter(s => svcOut('fire', s) < SVC[s.kind].out);
+    if (!free.length) g.why = 'busy';
+    for (const s of free) { const go = findRoute(accessTiles(s), accessTiles(b)); if (go) { g = { at: now, st: s, t: svcRouteTime(go, FIRE.truckSpeed), why: 'ok' }; break; } }
+  }
+  b._fcg = g;
+  return g;
+}
+// riga nel pannello dell'edificio che brucia: chi sta arrivando, o il pulsante per chiamare i pompieri da lontano
+function fireCallSection(box, b) {
+  const row = el('div', 'pnote pfire'), txt = el('div'), btn = el('button', 'pupgrade', TR('🚒 Chiama i vigili del fuoco'));
+  btn.addEventListener('click', () => {
+    const r = sendFireTruckFar(b);
+    b._fcg = null;
+    if (r === 'ok') toast(TR('I vigili del fuoco sono partiti ({name}): arrivano tra circa {s} s.', { name: buildingLabel(game.buildings.get(b.fire.from)), s: Math.max(1, Math.round(b.fire.eta - (game.simT || 0))) }));
+    else if (r === 'busy') toast(TR('Tutti i camion dei pompieri sono già fuori: riprova tra poco.'));
+    else if (r === 'noRoad') toast(TR('Nessuna caserma ci arriva per strada: collega l\'entrata con una strada.'));
+    else toast(TR('In città non c\'è nessuna caserma dei vigili del fuoco con i pompieri al lavoro.'));
+    upd();
+  });
+  const upd = () => {
+    if (!b.fire) { row.hidden = true; return; }
+    row.hidden = false;
+    let t, show = false;
+    if (b._fighting > 0) t = TR('🚒 I vigili del fuoco stanno spegnendo l\'incendio.');
+    else if (b._truck) {
+      const s = b.fire.eta != null ? Math.max(0, Math.ceil(b.fire.eta - (game.simT || 0))) : null;
+      t = s != null ? TR('🚒 I vigili del fuoco stanno arrivando: circa {s} s.', { s }) : TR('🚒 I vigili del fuoco stanno arrivando.');
+    } else if (svcList('fire', b).length) t = TR('Una caserma copre questa zona: il camion parte da solo appena ce n\'è uno libero.');
+    else {
+      const g = fireCallGuess(b);
+      show = g.why === 'ok';
+      t = g.why === 'ok' ? TR('Nessuna caserma copre questa zona. Puoi chiamare lo stesso i pompieri ({name}): fanno tutta la strada (circa {s} s) e intanto il fuoco può passare agli edifici accanto.', { name: buildingLabel(g.st), s: Math.max(1, Math.round(g.t)) })
+        : g.why === 'busy' ? TR('Nessuna caserma copre questa zona e tutti i camion sono fuori: riprova tra poco.')
+        : g.why === 'noRoad' ? TR('Nessuna caserma copre questa zona e nessuna ci arriva per strada.')
+        : TR('Nessuna caserma copre questa zona: costruisci i vigili del fuoco (servizi pubblici).');
+    }
+    if (txt.textContent !== t) txt.textContent = t;
+    btn.hidden = !show;
+  };
+  row.append(txt, btn);
+  upd(); panelLive.push(upd);
+  box.appendChild(row);
 }
 function fireTick(dt) {
   const S = svcState();
@@ -523,7 +605,8 @@ function fireTick(dt) {
   if ((S.spreadT -= dt) <= 0) {
     S.spreadT = FIRE.spreadEvery * (0.7 + Math.random() * 0.6);
     for (const b of burning) {
-      if (b._truck || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
+      // con i pompieri in arrivo si ferma, ma se li si è chiamati da lontano il fuoco si allarga finché non arrivano
+      if ((b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
       const near = [...game.buildings.values()].filter(o => o !== b && !o.fire && canBurn(o) && distToBuilding(o, b.ax, b.ay) <= 1 && distToBuilding(b, o.ax, o.ay) <= 1);
       if (near.length) igniteBuilding(near[Math.floor(Math.random() * near.length)]);
     }

@@ -2167,6 +2167,29 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(ap).every(v => v === true), 'aeroporto: aerei comprati e messi in viaggio decollano, volano, atterrano, la merce si vende, salvati: ' + JSON.stringify(ap));
+  // pompieri chiamati a mano (10/12): fuori dalla zona della caserma non partono da soli, dal pannello sì (e arrivano dopo tutta la strada)
+  const fc = await page.evaluate(() => {
+    clearVehicles(); __newGame(13, 128); unlockAll(); game.money = 1e7;
+    const fm = FIRE.minPop; FIRE.minPop = 1e9;
+    for (let y = 30; y < 50; y++) for (let x = 20; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = 22; x < 88; x++) useTool('road', x, 40);
+    useTool('fireSmall', 24, 41); useTool('house', 70, 39);
+    const st = game.map[41][24].building, h = game.map[39][70].building, keep = () => { st.workers = 2; h.residents = 3; };
+    keep(); igniteBuilding(h);
+    for (let i = 0; i < 40; i++) { keep(); simUpdate(0.1); }
+    const r = { noAuto: !h._truck };
+    game.selected = h.id; renderPanel();
+    const btn = [...document.querySelectorAll('#panel button')].find(b => b.textContent.includes('Chiama i vigili del fuoco') && !b.hidden);
+    r.button = !!btn; if (btn) btn.click();
+    r.sent = !!h._truck; const eta = h.fire && h.fire.eta != null ? h.fire.eta - game.simT : 0, t0 = game.simT;
+    for (let i = 0; i < 3000 && h.fire && !(h._fighting > 0); i++) { keep(); simUpdate(0.1); }
+    r.onTime = Math.abs(game.simT - t0 - eta) < 2 && eta > 5;
+    for (let i = 0; i < 2000 && h.fire; i++) { keep(); simUpdate(0.1); }
+    r.out = !h.fire; closePanel(); FIRE.minPop = fm;
+    return r;
+  });
+  check(Object.values(fc).every(v => v === true), 'pompieri chiamati a mano fuori dalla zona della caserma (solo col pulsante, arrivano dopo tutta la strada, spengono): ' + JSON.stringify(fc));
   // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
   const ap2 = await page.evaluate(() => {
     clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;

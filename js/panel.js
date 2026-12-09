@@ -59,7 +59,7 @@ function panelShapeOf(b) {
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
     isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
-    b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
+    b.fire ? 'fire' : '', b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
 }
 
 function openBuildingPanel(b) {
@@ -125,7 +125,7 @@ function statusHelp(b, st) {
     return TR('Mancano materie prime: mandale qui da una fattoria o mettile in un magazzino.');
   }
   if (st === 'empty') return TR('Scaffali vuoti: mandagli merce o mettila in un magazzino.');
-  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
+  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : fireStationsAll(b).length ? TR('Brucia e non lavora. Nessuna caserma copre questa zona: chiama i vigili del fuoco con il pulsante qui sotto (arrivano da lontano) o costruiscine una più vicina.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
   if (st === 'sick') return b.sick && b.sick.amb ? TR("Qualcuno sta male: l'ambulanza sta arrivando.") : TR("Qualcuno sta male e nessuna ambulanza arriva: costruisci un ospedale entro {n} tile, altrimenti muore.", { n: HEALTH.radius });
   if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.smallRadius });
   if (st === 'unhappy') {
@@ -479,6 +479,7 @@ function renderPanel() {
   box.appendChild(head);
 
   statusSection(box, b);
+  if (b.fire) fireCallSection(box, b);   // incendio: chi arriva o il pulsante per chiamare i pompieri da lontano (services.js)
   chipsSection(box, b);
 
   // schede: Produzione (o Scorte) e Spedizioni, solo per chi manda merce da qualche parte
