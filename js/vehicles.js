@@ -16,7 +16,7 @@ function carModel(v) {
 // Auto parcheggiate negli edifici: colore, modello e se il posto è occupato cambiano da edificio a edificio e,
 // ogni PARK_EPOCH secondi di gioco, anche nello stesso posto (la gente va e viene). slot = numero del posto.
 const PARK_EPOCH = 150, PARK_FULL = 0.78;
-const PARKED_KINDS = new Set(['supermarket', 'slaughterhouse', 'furnitureStore', 'hospital', 'warehouse', 'goodsWarehouse']);
+const PARKED_KINDS = new Set(['airport', 'supermarket', 'slaughterhouse', 'furnitureStore', 'hospital', 'warehouse', 'goodsWarehouse']);
 function parkEpoch() { return Math.floor((game.simT || 0) / PARK_EPOCH); }
 // maxL = mezza lunghezza massima del posto: i veicoli hanno grandezze diverse (il pick-up è più lungo
 // dell'utilitaria), in un posto corto ci va solo un modello che ci sta (richiesta dell'utente)

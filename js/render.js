@@ -2060,12 +2060,26 @@ function drawFrameInner(linePlan) {
   // grande, aspetta il tile più avanti di quell'edificio (che a sua volta aspetta i suoi tile).
   // Prima la casa accanto alla fattoria veniva coperta dalla fattoria (segnalazione dell'utente).
   const N = game.size;
-  const rowA = y => Math.max(r.x0, Math.floor(y + left / (TW / 2)));
-  const rowB = y => Math.min(r.x1, Math.ceil(y + right / (TW / 2)));
+  // le file si percorrono un po' più larghe: un edificio grande si disegna sul suo tile più avanti, che può stare
+  // fuori dallo schermo mentre l'edificio si vede (09/12: guardando il terminal dell'aeroporto 10x7 da vicino
+  // spariva tutto l'aeroporto). Per i tile normali vale il riquadro stretto di prima.
+  const WIDE = 6;
+  const rowA = y => Math.max(r.x0, Math.floor(y + left / (TW / 2)) - WIDE);
+  const rowB = y => Math.min(r.x1, Math.ceil(y + right / (TW / 2)) + WIDE);
+  const bigSeen = (x, y) => {   // tile più avanti di un edificio grande: si guarda il riquadro di tutto l'edificio
+    const b = game.map[y][x].building;
+    if (!b) return false;
+    const D = dimsOf(b);
+    if (D.w * D.h < 2 || x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;
+    const e = game.map[b.ay][b.ax].elev, cs = [iso(b.ax, b.ay, 0, 0, e), iso(b.ax, b.ay, D.w, 0, e), iso(b.ax, b.ay, 0, D.h, e), iso(b.ax, b.ay, D.w, D.h, e)];
+    const xs = cs.map(q => q[0]), ys = cs.map(q => q[1]), up = (BUILDINGS[b.kind].height || 30) + 40;
+    return Math.max(...xs) >= left && Math.min(...xs) <= right && Math.max(...ys) >= topY && Math.min(...ys) - up <= bottomY;
+  };
   const visible = (x, y) => {
     if (y < r.y0 || y > r.y1 || x < rowA(y) || x > rowB(y)) return false;
     const gy = (x + y) * TH / 2;
-    return !(gy - game.map[y][x].elev * STEP > bottomY || gy + TH < topY);
+    const tight = x >= Math.floor(y + left / (TW / 2)) && x <= Math.ceil(y + right / (TW / 2)) && !(gy - game.map[y][x].elev * STEP > bottomY || gy + TH < topY);
+    return tight || bigSeen(x, y);
   };
   // zona dei campi della fattoria (modalità campi, o fattoria in mano): si colora tile per tile alla
   // quota di ogni tile, così segue il terreno (prima una linea sola alla quota della fattoria sembrava

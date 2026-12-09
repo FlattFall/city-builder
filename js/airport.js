@@ -443,12 +443,21 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
     for (let u = 6.95; u < 9.8; u += 0.32) GL([[u, 0.02], [u, 0.26]], '#f4f1e6', 0.4);
   }
   // ---- pezzi ----
-  const TB = [0.4, 0.42, 5.4, 1.58], HB = [2.1, 0.36, 3.7, 1.66];
+  const TB = [0.4, 0.42, 5.4, 1.58], HB = [2.1, 0.42, 3.7, 1.66];
   const glassFaces = (B, z0, z1) => [['+v', B[0], B[2]], ['-v', B[0], B[2]], ['+u', B[1], B[3]], ['-u', B[1], B[3]]].map(([face, a, bb]) => ({ face, a: a + 0.06, b: bb - 0.06, z0, z1, color: '#9fd3e8' }));
   const parts = [];
   // terminal: corpo lungo vetrato con la sala centrale più alta e l'insegna con l'aereo
   parts.push({ group: [
-    { box: TB, h: 15, col: AIR_C.white, doors: [...glassFaces(TB, 2.5, 12.5), { face: '-v', a: 2.5, b: 3.3, z0: 0, z1: 7, color: '#6f9fbd' }], after(bx, top) { agFlatRoof(TB, top, '#b6bcc4'); } },
+    { box: TB, h: 15, col: AIR_C.white, doors: [...glassFaces(TB, 2.5, 12.5), { face: '-v', a: 2.5, b: 3.3, z0: 0, z1: 7, color: '#6f9fbd' }], after(bx, top) {
+      agFlatRoof(TB, top, '#b6bcc4');
+      for (const [u0, u1] of [[0.6, 1.9], [3.9, 5.2]]) agSkylight(u0, 0.92, u1, 1.08, top);   // lucernari lungo il tetto
+      if (!DETAIL) return;
+      for (const [face, fv] of [['+v', TB[3]], ['-v', TB[1]]]) if (sbSeen(face)) {   // marcapiano tra i due livelli e cornice
+        aline(c, agP(TB[0], fv, 7.5), agP(TB[2], fv, 7.5), '#e9edf1', 1.2);
+        aline(c, agP(TB[0], fv, 13.2), agP(TB[2], fv, 13.2), '#dfe3e8', 0.9);
+      }
+      for (const [face, fu] of [['+u', TB[2]], ['-u', TB[0]]]) if (sbSeen(face)) aline(c, agP(fu, TB[1], 7.5), agP(fu, TB[3], 7.5), '#e9edf1', 1.2);
+    } },
     { box: HB, h: 25, z: 0.1, col: AIR_C.glass, doors: [{ face: '+v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' }, { face: '-v', a: 2.2, b: 3.6, z0: 19.5, z1: 23.5, color: '#1f4f9a' }],
       roof: { rh: 5, roof: '#d9dde2', back: '#c3c8ce' }, after(bx, top) {
         if (!DETAIL) return;
@@ -461,20 +470,43 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
         }
         for (let a = HB[0] + 0.2; a < HB[2] - 0.1; a += 0.2) for (const [face, fv] of [['+v', HB[3]], ['-v', HB[1]]]) if (sbSeen(face)) aline(c, agP(a, fv, 2), agP(a, fv, 19), '#e8f4fa', 0.5);
       } },
-    { box: [1.6, 0.2, 4.2, 0.42], h: 1.5, z: 8, col: AIR_C.white },                         // pensilina dell'entrata (lato città)
     { box: [0.9, 0.7, 1.3, 1.0], h: 2.5, z: 15, col: hflat('#8d949c', '#727981', '#a5abb2') },   // impianti sul tetto
     { box: [4.4, 0.8, 4.9, 1.2], h: 2.5, z: 15, col: hflat('#8d949c', '#727981', '#a5abb2') },
   ] });
-  for (const u of [1.8, 2.3, 3.5, 4.0]) parts.push({ box: [u - 0.025, 0.22, u + 0.025, 0.26], h: 8, col: hflat('#9aa0a7', '#7d838a') });   // pilastri della pensilina
+  // pensilina dell'entrata (lato città) sui suoi pilastri: un gruppo a parte, davanti alla facciata
+  parts.push({ group: [
+    ...[1.8, 2.5, 3.3, 4.0].map(u => ({ box: [u - 0.025, 0.22, u + 0.025, 0.26], h: 8, col: hflat('#9aa0a7', '#7d838a') })),
+    { box: [1.6, 0.16, 4.2, 0.41], h: 1.5, z: 8, col: AIR_C.white, after(bx, top) { if (DETAIL) aline(c, agP(1.6, 0.16, 8.4), agP(4.2, 0.16, 8.4), '#2a5ca8', 0.9); } },
+  ] });
+  // lato città: fioriere, auto parcheggiate, cartello con l'aereo
+  for (const u of [0.6, 1.3, 4.6, 5.25]) parts.push(agPlanter(u, 0.2));
+  for (const u of [7.1, 7.75, 8.4, 9.05, 9.6]) parts.push(agVehicle('car', u, 0.14, true, '#c03a3a', 0.12));
+  parts.push({ box: [6.0, 0.08, 6.5, 0.14], h: 9, col: hflat('#2a5ca8', '#204a88', '#3a6cb8'), after(bx, top) {
+    if (!DETAIL) return;
+    for (const [face, fv] of [['+v', 0.14], ['-v', 0.08]]) if (sbSeen(face)) {
+      const Pf = (a, z) => agP(a, fv, z), m = 6.25, zz = 6;
+      sbFill(c, [Pf(m - 0.12, zz), Pf(m + 0.12, zz + 0.25), Pf(m + 0.12, zz - 0.25)], '#ffffff');
+      sbFill(c, [Pf(m - 0.01, zz), Pf(m + 0.04, zz + 1.4), Pf(m + 0.07, zz + 1.4), Pf(m + 0.05, zz)], '#ffffff');
+      sbFill(c, [Pf(m - 0.01, zz), Pf(m + 0.04, zz - 1.4), Pf(m + 0.07, zz - 1.4), Pf(m + 0.05, zz)], '#ffffff');
+      aline(c, Pf(6.02, 3.2), Pf(6.48, 3.2), '#f2c230', 0.8);
+    }
+  } });
+  for (const u of [6.03, 6.47]) parts.push({ box: [u - 0.015, 0.1, u + 0.015, 0.12], h: 3, col: hflat('#7d838a', '#62686f') });
   // torre di controllo: fusto tondo, cabina vetrata più larga, tetto con l'antenna e la luce rossa
   parts.push({ group: [
     { box: [6.05, 0.62, 6.55, 1.12], h: 40, cyl: true, col: AIR_C.conc, z: 0 },
-    { box: [5.9, 0.47, 6.7, 1.27], h: 3, z: 40, col: AIR_C.conc },
+    { box: [5.9, 0.47, 6.7, 1.27], h: 3, z: 40, col: AIR_C.conc, after(bx, top) {   // ballatoio con la ringhiera
+      if (!DETAIL) return;
+      const q = [[5.9, 0.47], [6.7, 0.47], [6.7, 1.27], [5.9, 1.27]];
+      for (let i = 0; i < 4; i++) { const [a, b2] = [q[i], q[(i + 1) % 4]]; aline(c, agP(a[0], a[1], 45.5), agP(b2[0], b2[1], 45.5), '#5a5f66', 0.6); }
+    } },
     { box: [5.93, 0.5, 6.67, 1.24], h: 7, z: 43, col: hflat('#3d6d8c', '#2f5873', '#4d7d9c'), doors: [['+v'], ['-v'], ['+u'], ['-u']].map(([face]) => ({ face, a: face[1] === 'v' ? 5.97 : 0.54, b: face[1] === 'v' ? 6.63 : 1.2, z0: 0.6, z1: 6.4, color: '#9fd3e8' })) },
     { box: [5.88, 0.45, 6.72, 1.29], h: 1.8, z: 50, col: AIR_C.white, after(bx, top) {
       if (!DETAIL) return;
       const a = agP(6.3, 0.87, 51.8), t = agP(6.3, 0.87, 60);
       aline(c, a, t, '#4a4f57', 0.8);
+      const rd = agP(6.5, 0.6, 51.8), rt = agP(6.5, 0.6, 54.5);   // radar: palo e antenna a barra
+      aline(c, rd, rt, '#5a5f66', 0.9); aline(c, [rt[0] - 2.6, rt[1] + 0.6], [rt[0] + 2.6, rt[1] - 0.6], '#e8ebee', 1.3); aline(c, [rt[0] - 2.6, rt[1] + 1.2], [rt[0] + 2.6, rt[1]], '#9aa0a7', 0.6);
       c.fillStyle = '#ff4040'; c.beginPath(); c.arc(t[0], t[1], 0.9, 0, Math.PI * 2); c.fill();
     } },
   ] });
@@ -483,9 +515,27 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
   parts.push({ box: KB, h: 20, col: hflat('#a9b3bd', '#8c96a1', '#bcc5ce'),
     doors: [{ face: '+v', a: 7.2, b: 9.5, z0: 0, z1: 15, color: '#c9ced4' }, { face: '+v', a: 7.0, b: 9.7, z0: 16.5, z1: 19.2, color: '#e2761f' },
       { face: '-v', a: 7.0, b: 9.7, z0: 16.5, z1: 19.2, color: '#e2761f' }, { face: '-v', a: 7.4, b: 7.8, z0: 0, z1: 7, color: '#5d656e' },
-      { face: '+u', a: 0.6, b: 1.6, z0: 6, z1: 10, color: '#9fd3e8' }, { face: '-u', a: 0.6, b: 1.6, z0: 6, z1: 10, color: '#9fd3e8' }],
+      { face: '+u', a: 0.6, b: 1.6, z0: 6, z1: 10, color: '#9fd3e8' }, { face: '-u', a: 0.6, b: 1.6, z0: 6, z1: 10, color: '#9fd3e8' },
+      { face: '+u', a: 1.55, b: 1.72, z0: 0, z1: 6.5, color: '#4d5560' }, { face: '-u', a: 1.55, b: 1.72, z0: 0, z1: 6.5, color: '#4d5560' }],
     roof: { rh: 7, roof: '#9aa3ad', back: '#86909a', cross: false },
     after(bx, top) { agRibs(KB, 0, 16, 0.12, '#6c7680', 0.3); if (DETAIL && sbSeen('+v')) for (let a = 7.35; a < 9.5; a += 0.25) aline(c, agP(a, KB[3], 0.5), agP(a, KB[3], 14.5), '#9ea4ab', 0.6); } });
+  // container cargo (ULD) e carrello accanto all'hangar
+  parts.push({ group: [
+    { box: [9.45, 2.0, 9.72, 2.22], h: 6, col: hflat('#c9ccd0', '#a7abb1', '#d9dcdf'), doors: [{ face: '+v', a: 9.48, b: 9.69, z0: 0.6, z1: 5.4, color: '#8d939a' }] },
+    { box: [9.47, 2.02, 9.7, 2.2], h: 5, z: 6, col: hflat('#e2761f', '#b85e18', '#ef8a37') },
+    { box: [9.45, 2.3, 9.72, 2.52], h: 6, col: hflat('#3f6fa8', '#30588a', '#4d80bb') },
+  ] });
+  // cartelli gialli e neri delle linee d'attesa (tra il rullaggio e la pista)
+  for (const u of [1.75, 8.15]) parts.push({ box: [u - 0.08, 5.18, u + 0.08, 5.22], h: 2.2, z: 0.8, col: hflat('#f2c230', '#c99a1e', '#2a2c30'), after(bx, top) {   // cartellino basso
+    if (!DETAIL) return;
+    for (const [face, fv] of [['+v', 5.22], ['-v', 5.18]]) if (sbSeen(face)) sbFill(c, [agP(u - 0.07, fv, 1.0), agP(u - 0.01, fv, 1.0), agP(u - 0.01, fv, 2.8), agP(u - 0.07, fv, 2.8)], '#1d1f23');
+  } });
+  // recinzione lungo il bordo esterno della pista
+  parts.push({ box: [0.1, 6.93, 9.9, 6.97], h: 4, draw() {
+    if (!DETAIL) return;
+    aline(c, agP(0.1, 6.95, 3.5), agP(9.9, 6.95, 3.5), '#8a9098', 0.6); aline(c, agP(0.1, 6.95, 1.8), agP(9.9, 6.95, 1.8), 'rgba(138,144,152,0.6)', 0.4);
+    for (let u = 0.1; u <= 9.91; u += 0.5) aline(c, agP(u, 6.95, 0), agP(u, 6.95, 3.8), '#6a7078', 0.6);
+  } });
   // lampioni del piazzale e manica a vento
   for (const u of [2.5, 4.7, 7.0]) parts.push(agLamp(u, 1.9, 18));
   parts.push({ box: [4.97, 6.82, 5.03, 6.88], h: 12, draw() {   // manica a vento oltre la pista
@@ -501,8 +551,8 @@ function drawAirport(c, ax, ay, base, r, b) { withRotRect(AIR.W, AIR.H, () => {
     if (!pose || !airInside(pose)) continue;
     const zpx = (pose.zt || 0) * SLOPE_LZ, fin = (PLANES[p.type].zc + 0.4) * SLOPE_LZ;
     parts.push({ box: planeBox(p.type, pose), z: zpx, h: fin, draw: () => {
-      if (pose.parked && DETAIL) airStairs(c, p.type, pose);
       drawPlane(c, p.type, pose, { lights: !!pose.moving, seed: p.num });
+      if (pose.parked && DETAIL) airStairs(c, p.type, pose);   // scaletta e carrelli dal lato che si vede: davanti all'aereo
     } });
   }
   drawParts2(c, ax, ay, base, r, parts);
@@ -514,6 +564,22 @@ function airStairs(c, type, pose) {
   // la scaletta sta dal lato che si vede (quello più vicino allo schermo)
   const lat = rotVec(-sy, cy, SB_R), side = lat[0] + lat[1] > 0 ? 1 : -1;
   const x0 = 0.5 * k, yb = side * (T.r + 0.02), yf = side * (T.r + 0.3), zt = T.zc + T.r * 0.2;
+  // trattorino dei bagagli con due carrelli, dietro l'ala dallo stesso lato (disegnati prima della scaletta)
+  const lx = rotVec(cy, sy, SB_R), ly = rotVec(-sy, cy, SB_R);
+  const seeX = (lx[0] + lx[1]) > 0 ? 1 : -1, seeY = (ly[0] + ly[1]) > 0 ? 1 : -1;
+  const lbox = (xa, xb, ya, yb2, za, zb, col) => {   // scatola nelle coordinate dell'aereo: solo le facce che si vedono
+    const fx = seeX > 0 ? xb : xa, fy = seeY > 0 ? Math.max(ya, yb2) : Math.min(ya, yb2), y0 = Math.min(ya, yb2), y1 = Math.max(ya, yb2);
+    sbFill(c, [L(fx, y0, za), L(fx, y1, za), L(fx, y1, zb), L(fx, y0, zb)], shadeC(col, -0.18));
+    sbFill(c, [L(xa, fy, za), L(xb, fy, za), L(xb, fy, zb), L(xa, fy, zb)], shadeC(col, -0.06));
+    sbFill(c, [L(xa, y0, zb), L(xb, y0, zb), L(xb, y1, zb), L(xa, y1, zb)], shadeC(col, 0.12));
+  };
+  const yc = side * (T.r + 0.24), items = [[-0.56 * k, '#f2c230', 0.07, 0.05], [-0.44 * k, '#9aa0a7', 0.08, 0.045], [-0.32 * k, '#9aa0a7', 0.08, 0.045]];
+  const order = seeX > 0 ? items : items.slice().reverse();
+  for (const [x, col, len, hh] of order) {
+    sbFill(c, [L(x - len / 2, yc - 0.04, 0), L(x + len / 2, yc - 0.04, 0), L(x + len / 2, yc + 0.04, 0), L(x - len / 2, yc + 0.04, 0)], 'rgba(0,0,0,0.16)');
+    lbox(x - len / 2, x + len / 2, yc - 0.035, yc + 0.035, 0.008, hh, col);
+    if (col !== '#f2c230') lbox(x - len / 2 + 0.01, x + len / 2 - 0.01, yc - 0.028, yc + 0.028, hh, hh + 0.04, ['#3a6fb0', '#c0392b', '#4a8a3a'][Math.abs(Math.round(x * 50)) % 3]);   // valigie
+  }
   sbFill(c, [L(x0, yb, 0), L(x0 + 0.1, yb, 0), L(x0 + 0.1, yf, 0), L(x0, yf, 0)], 'rgba(0,0,0,0.18)');
   sbFill(c, [L(x0, yb, zt), L(x0 + 0.1, yb, zt), L(x0 + 0.1, yf, 0.01), L(x0, yf, 0.01)], '#e6e8ea');
   aline(c, L(x0, yb, zt + 0.04), L(x0, yf, 0.05), '#8a9098', 0.5);
