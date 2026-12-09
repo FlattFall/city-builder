@@ -119,10 +119,10 @@ function ducks(c, ax, ay, base, r, cu, cv, ru, rv, n) {
   }
 }
 // panchina di legno: fianchi di ghisa coi braccioli, tre doghe della seduta e due dello schienale (sul lato -v o -u)
-function bench(u, v, alongU) {
+function bench(u, v, alongU, z0 = 0) {   // z0 = quota del piano su cui sta (marciapiede rialzato della stazione)
   const L = 0.12, W = 0.04;
-  return { box: alongU ? [u - L, v - W, u + L, v + W] : [u - W, v - L, u + W, v + L], h: 3.8, draw() {
-    const c = R_C, P = (a, b, z) => alongU ? agP(u + a, v + b, z) : agP(u + b, v + a, z);
+  return { box: alongU ? [u - L, v - W, u + L, v + W] : [u - W, v - L, u + W, v + L], h: 3.8, z: z0, draw() {
+    const c = R_C, P = (a, b, z) => alongU ? agP(u + a, v + b, z + z0) : agP(u + b, v + a, z + z0);
     const iron = '#2f3338', front = sbSeen(alongU ? '+v' : '+u');
     sbFill(c, [P(-L, -W, 0), P(L, -W, 0), P(L, W + 0.02, 0), P(-L, W + 0.02, 0)], 'rgba(0,0,0,0.16)');
     const ends = () => { for (const a of [-L + 0.012, L - 0.012]) {
@@ -348,6 +348,6 @@ function parkLamp(u, v) {
   } };
 }
 // cestino verde col coperchio
-function parkBin(u, v) {
-  return { box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 3, cyl: true, col: { l: '#3f7a4a', r: '#2f5f3a', t: '#26292e' } };
+function parkBin(u, v, z0 = 0) {
+  return { box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 3, z: z0, cyl: true, col: { l: '#3f7a4a', r: '#2f5f3a', t: '#26292e' } };
 }

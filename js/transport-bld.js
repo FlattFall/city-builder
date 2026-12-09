@@ -298,7 +298,7 @@ function drawTrainStation42(c, ax, ay, base, r) {
     } },
     // cose sul marciapiede
     ...[0.5, 1.5, 2.5, 3.5].map(lamp),
-    bench(0.95, 1.35, true), bench(2.65, 1.35, true),
+    bench(0.95, 1.35, true, Z), bench(2.65, 1.35, true, Z),   // sul marciapiede rialzato (a quota 0 l'ordine dei pezzi si incastrava)
     { group: [   // tabellone delle partenze su due pali
       { box: [1.08, 1.55, 1.1, 1.57], h: 7, z: Z, col: TR_STEEL }, { box: [1.4, 1.55, 1.42, 1.57], h: 7, z: Z, col: TR_STEEL },
       { box: [1.04, 1.53, 1.46, 1.59], h: 3.6, z: Z + 7, col: { l: '#2a2d33', r: '#1e2126', t: '#3a3e45', plain: true }, after() {
@@ -307,9 +307,10 @@ function drawTrainStation42(c, ax, ay, base, r) {
       } },
     ] },
     ...[0.2, 3.8].map(u => ({ group: [   // cartelli blu col nome della stazione
-      { box: [u - 0.15, 1.9, u - 0.13, 1.92], h: 7, z: Z, col: TR_STEEL }, { box: [u + 0.13, 1.9, u + 0.15, 1.92], h: 7, z: Z, col: TR_STEEL },
-      { box: [u - 0.17, 1.89, u + 0.17, 1.93], h: 2.4, z: Z + 6, col: { l: '#2f55b0', r: '#24448e', t: '#3f6fd9', plain: true }, after() {
-        if (!DETAIL) return; const f = sbSeen('+v') ? '+v' : '-v'; trRect(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.16, u + 0.16, Z + 6.2, Z + 8.2, '#2f55b0'); trText(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.13, u + 0.13, Z + 7.2, 1, 6, '#ffffff');
+      // più bassi (09/12): con l'edificio davanti il cartello dietro spuntava sopra il tetto e sembrava appoggiato lì
+      { box: [u - 0.15, 1.9, u - 0.13, 1.92], h: 5, z: Z, col: TR_STEEL }, { box: [u + 0.13, 1.9, u + 0.15, 1.92], h: 5, z: Z, col: TR_STEEL },
+      { box: [u - 0.17, 1.89, u + 0.17, 1.93], h: 2.4, z: Z + 4, col: { l: '#2f55b0', r: '#24448e', t: '#3f6fd9', plain: true }, after() {
+        if (!DETAIL) return; const f = sbSeen('+v') ? '+v' : '-v'; trRect(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.16, u + 0.16, Z + 4.2, Z + 6.2, '#2f55b0'); trText(f, [u - 0.17, 1.89, u + 0.17, 1.93], u - 0.13, u + 0.13, Z + 5.2, 1, 6, '#ffffff');
       } },
     ] })),
     { box: [3.25, 1.05, 3.4, 1.15], h: 7, z: Z, col: { l: '#d8443a', r: '#a3352d', t: '#f06a5e', plain: true }, doors: [   // distributore delle bibite
@@ -330,7 +331,7 @@ function drawTrainStation42(c, ax, ay, base, r) {
       }
       for (const u of [0.48, 0.67]) { const p = agP(u, 1.4, Z + 0.5); c.fillStyle = '#2a2a30'; c.beginPath(); c.arc(p[0], p[1], 0.6, 0, Math.PI * 2); c.fill(); }
     } },
-    parkBin(1.62, 1.12), parkBin(3.0, 1.12),
+    parkBin(1.62, 1.12, Z), parkBin(3.0, 1.12, Z),
     pbBikes(0.15, 0.6, 0.06),
   ]);
 }

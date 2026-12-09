@@ -1824,7 +1824,13 @@ function previewTile() {
 // Tile da ridisegnare in anteprima: per i percorsi anche quelli vicini (possono diventare
 // rampe, rotonde o collegarsi), per gli edifici tutta l'impronta
 function previewTiles(p) {
-  if (BUILDINGS[game.tool]) return footprint(game.tool, p.x, p.y);
+  if (BUILDINGS[game.tool]) {
+    const fp = footprint(game.tool, p.x, p.y);
+    // stazione: anche i 4 tile del binario che verrà messo da solo (09/12, l'utente: nell'anteprima non si vedevano)
+    if (game.tool === 'trainStation' && typeof stationTrackTiles === 'function')
+      for (const [x, y] of stationTrackTiles({ ax: p.x, ay: p.y, rot: game.rotation })) fp.push({ x, y });
+    return fp;
+  }
   const list = [p];
   if (PATHS[game.tool])
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)

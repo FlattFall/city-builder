@@ -50,7 +50,12 @@ function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (r
   for (const p of parts) {
     if (!p.group) { flat.push(p); continue; }
     const bs = p.group.map(q => q.box);
-    flat.push({ box: [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))], group: p.group });
+    // quota del gruppo = dal pezzo più basso al più alto (09/12): senza, un gruppo appoggiato su un altro pezzo (cartelli e
+    // tabellone sul marciapiede della stazione) si ordinava solo per profondità, l'ordine si incastrava e il marciapiede
+    // finiva disegnato sopra il tetto dell'ala in due rotazioni
+    const zs = p.group.map(q => q.z || 0), hs = p.group.map(q => q.h), z0 = Math.min(...zs);
+    const zr = hs.every(h => h != null) ? { z: z0, h: Math.max(...p.group.map(q => (q.z || 0) + q.h)) - z0 } : {};
+    flat.push({ box: [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))], group: p.group, ...zr });
   }
   const items = flat.map((p, i) => { const b = rb(p.box); return { p, b, i, depth: b[2] + b[3] }; });
   for (const it of sortParts(items)) {

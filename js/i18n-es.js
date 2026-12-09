@@ -876,6 +876,7 @@ Object.assign(DICT.es, {
   'fermo in stazione': 'parado en la estación',
   'in viaggio': 'en viaje',
   'locomotiva': 'locomotora',
+  'locomotiva in coda': 'locomotora de cola',
   'passeggeri portati: {n}': 'pasajeros transportados: {n}',
   '{n} pezzi · {c}': '{n} unidades · {c}',
   '{n} pezzi': '{n} unidades',

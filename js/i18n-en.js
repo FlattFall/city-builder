@@ -877,6 +877,7 @@ Object.assign(DICT.en, {
   'fermo in stazione': 'stopped at a station',
   'in viaggio': 'on the way',
   'locomotiva': 'locomotive',
+  'locomotiva in coda': 'rear locomotive',
   'passeggeri portati: {n}': 'passengers carried: {n}',
   '{n} pezzi · {c}': '{n} units · {c}',
   '{n} pezzi': '{n} units',
