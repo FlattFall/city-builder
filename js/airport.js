@@ -17,7 +17,7 @@
 // sotto le ali e venivano disegnati sopra l'aereo: segnalazione dell'utente del 10/12).
 const AIR = {
   W: 10, H: 7, stands: [1.4, 3.6, 5.8, 8.2], gates: 3, noseV: 1.95, taxiV: 4.85, rwV: 5.98, conn: 1.1, exitU: 8.9, lineU: 2.0,
-  liftU: 7.0, touchU: 2.6, outU: 46, approachU: -34, cruiseU: 13, appU2: -15,
+  liftU: 7.0, touchU: 2.6, outU: 46, approachU: -34, cruiseU: 13, cruiseZ: 2.6, appU2: -15,
   taxi: 1.2, push: 0.45, acc: 1.7, vAir: 6, climb: 0.15, glide: 0.12, vApp: 4.6, vTouch: 3.4, brake: 1.3, vCruise: 7.5,
   turn: 12, minLoad: 10, paxRate: 0.004, maxWait: 400, max: 4, cargoMul: 1.2, freight: 3, legCost: 0.6, holdR: 3, holdMax: 3, patience: 60,
 };
@@ -76,6 +76,15 @@ function airBase(b) { return game.map[b.ay] && game.map[b.ay][b.ax] ? game.map[b
 // punto dell'aeroporto (u, v senza rotazione) -> tile del mondo
 function airToWorld(b, u, v) { const [a, c] = withRotRect(AIR.W, AIR.H, () => rotUV(u, v, b.rot || 0)); return [b.ax + a, b.ay + c]; }
 function airDirWorld(b, du, dv) { return rotVec(du, dv, b.rot || 0); }
+// tile da fare lungo la pista (sign 1 = verso il decollo, -1 = da dove arriva chi atterra) prima di uscire dalla mappa
+function airEdgeDist(b, u, sign) {
+  const N = game.map.length, P = airToWorld(b, u, AIR.rwV), h = airDirWorld(b, sign, 0);
+  const t = h[0] > 0.5 ? N - P[0] : h[0] < -0.5 ? P[0] : h[1] > 0.5 ? N - P[1] : P[1];
+  return Math.max(4, t);
+}
+// quota in salita e in avvicinamento: sale/scende con la pendenza e si mette in piano a AIR.cruiseZ
+function airClimbZ(d) { return d <= 0 ? 0 : airSmin(AIR.climb * d * Math.min(1, d / 1.5 + 0.3), AIR.cruiseZ, 0.35); }
+function airGlideZ(left) { return left <= 0 ? 0 : airSmin(AIR.glide * left * Math.min(1, 0.55 + left / 4), AIR.cruiseZ, 0.35); }
 // curva del volo: Bézier dal punto di partenza (con la sua direzione) al punto d'inizio dell'avvicinamento
 function airCruisePath(P0, h0, z0, P1, h1, z1) {
   const d = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), cl = Math.max(6, d / 3);
@@ -181,15 +190,15 @@ function airPlaneUpdate(home, p, r, dt) {
       break;
     case 'roll':   // corsa di decollo
       r.spd += AIR.acc * dt; r.u += r.spd * dt; r.v = AIR.rwV; r.yaw = 0;
-      if (r.u >= AIR.liftU) r.state = 'climb';
+      if (r.u >= AIR.liftU) { r.state = 'climb'; r.outU = r.u + airEdgeDist(A, r.u, 1) + 4; }   // vola fino al bordo della mappa
       break;
     case 'climb': {
       r.spd = Math.min(AIR.vAir, r.spd + 0.6 * dt); r.u += r.spd * dt;
       const d = r.u - AIR.liftU;
-      r.zt = AIR.climb * d * Math.min(1, d / 1.5 + 0.3);
-      r.pitch = Math.atan(AIR.climb) * Math.min(1, d / 1.2);
+      r.zt = airClimbZ(d);
+      r.pitch = Math.atan((airClimbZ(d + 0.1) - airClimbZ(d - 0.1)) / 0.2) * Math.min(1, d / 1.2);
       if (A._tok === p.id && d > 2.5) A._tok = null;   // la pista è libera
-      if (r.to == null && r.u >= AIR.outU) { r.state = 'away'; r.t = T.away; p.flights = (p.flights || 0) + 1; }
+      if (r.to == null && r.u >= (r.outU || AIR.outU)) { r.state = 'away'; r.t = T.away; p.flights = (p.flights || 0) + 1; }
       else if (r.to != null && r.u >= AIR.cruiseU) {
         const to = game.buildings.get(r.to);
         if (!to) { r.to = home.id; }
@@ -204,7 +213,10 @@ function airPlaneUpdate(home, p, r, dt) {
       if (r.t <= 0) r.state = 'inbound';
       break;
     case 'inbound':   // torna da fuori città: aspetta che pista e piazzale siano liberi
-      if (!home._tok) { home._tok = p.id; airStartApproach(r, home, AIR.approachU, AIR.vApp); r.stand = p.stand; }
+      if (!home._tok) {   // arriva dal bordo della mappa
+        home._tok = p.id; r.stand = p.stand;
+        airStartApproach(r, home, AIR.touchU - airEdgeDist(home, AIR.touchU, -1) - 4, AIR.vApp);
+      }
       break;
     case 'cruise': {   // sopra la mappa verso l'altro aeroporto (coordinate del mondo)
       const tgt = r.cruise.len - r.cs < 14 ? AIR.vApp : AIR.vCruise;   // rallenta prima dell'avvicinamento
@@ -224,11 +236,13 @@ function airPlaneUpdate(home, p, r, dt) {
       break;
     }
     case 'approach': {
-      r.spd += (AIR.vTouch - r.spd) * Math.min(1, dt * 0.25);
+      const far = AIR.touchU - r.u > 12;   // da lontano a velocità d'avvicinamento, poi rallenta per toccare
+      r.spd += ((far ? AIR.vApp : AIR.vTouch) - r.spd) * Math.min(1, dt * (far ? 0.6 : 0.25));
       r.u += r.spd * dt;
       const left = AIR.touchU - r.u;
-      r.zt = Math.max(0, AIR.glide * left * Math.min(1, 0.55 + left / 4));   // richiamata: scende più piano sulla soglia
-      r.pitch = left < 3 ? 0.06 * (1 - left / 3) : -0.04;
+      r.zt = airGlideZ(left);   // in piano a quota di crociera, poi la planata; richiamata sulla soglia
+      const dz = (airGlideZ(left + 0.1) - airGlideZ(left - 0.1)) / 0.2;   // > 0 = sta scendendo
+      r.pitch = left < 3 ? 0.06 * (1 - left / 3) : -0.04 * Math.min(1, dz / AIR.glide);
       if (r.u >= AIR.touchU) { r.zt = 0; r.pitch = 0; r.state = 'landroll'; }
       break;
     }
@@ -251,10 +265,10 @@ function airPlaneUpdate(home, p, r, dt) {
 }
 function airStartApproach(r, T, u0, spd) {
   r.at = T.id; r.world = false; r.state = 'approach';
-  r.u = u0; r.v = AIR.rwV; r.yaw = 0; r.spd = spd; r.zt = AIR.glide * (AIR.touchU - u0);
+  r.u = u0; r.appU = u0; r.v = AIR.rwV; r.yaw = 0; r.spd = spd; r.zt = airGlideZ(AIR.touchU - u0);
 }
 function airStartCruise(r, P0, h0, z0, T) {
-  const P1 = airToWorld(T, AIR.appU2, AIR.rwV), h1 = airDirWorld(T, 1, 0), z1 = AIR.glide * (AIR.touchU - AIR.appU2) + airBase(T) * AIR_LZ();
+  const P1 = airToWorld(T, AIR.appU2, AIR.rwV), h1 = airDirWorld(T, 1, 0), z1 = airGlideZ(AIR.touchU - AIR.appU2) + airBase(T) * AIR_LZ();
   r.cruise = airCruisePath(P0, h0, z0, P1, h1, z1);
   r.cs = 0; r.to = T.id; r.at = null; r.world = true; r.state = 'cruise';
   r.wu = P0[0]; r.wv = P0[1]; r.wz = z0;
@@ -597,7 +611,8 @@ function drawAirTraffic(c) {
     withRotRect(AIR.W, AIR.H, () => {
       agSet(c, b.ax, b.ay, airBase(b), b.rot || 0);
       const r = AIR_RUN.get(p.id), outside = r && r.to == null;
-      const fade = !outside ? 1 : pose.u > AIR.outU - 6 ? Math.max(0, (AIR.outU - pose.u) / 6) : pose.u < AIR.approachU + 4 ? Math.max(0, (pose.u - AIR.approachU) / 4) : 1;
+      const oU = (r && r.outU) || AIR.outU, aU = (r && r.appU) || AIR.approachU;   // sparisce solo oltre il bordo della mappa
+      const fade = !outside ? 1 : pose.u > oU - 6 ? Math.max(0, (oU - pose.u) / 6) : pose.u < aU + 5 ? Math.max(0, (pose.u - aU) / 5) : 1;
       if (far && airInside(pose) && (pose.zt || 0) < 0.3) drawPlaneShadow(c, p.type, pose);
       c.save(); c.globalAlpha *= fade; drawPlane(c, p.type, pose, { lights: !!pose.moving, seed: p.num, open: pose.parked && p.type === 'pax' && pose.stand < AIR.gates ? -1 : null }); c.restore();
     });

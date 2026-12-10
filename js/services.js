@@ -711,21 +711,88 @@ function drawBurning(c, b) {
     c.beginPath(); c.arc(sx + t * 10 + Math.sin(animT + k) * 2, sy - 6 - t * 34, 3 + t * 8, 0, Math.PI * 2); c.fill();
   }
 }
-// getto d'acqua dal camion dei pompieri fermo davanti all'edificio
+// getto d'acqua dal camion dei pompieri fermo davanti all'edificio: arco dalla lancia sul camion al tetto
+// (il tetto si vede da tutti i lati), alone di nebbiolina, getto pieno che si apre e si rompe in gocce,
+// spruzzi e vapore dove l'acqua colpisce il fuoco
 function drawFireHose(c) {
   if (!DETAIL) return;
   for (const v of vehicles) {
     if (v.kind !== 'fire' || !(v.hold > 0) || !v.pos) continue;
     const t = v.tiles[0], b = [...game.buildings.values()].find(o => o.fire && o._fighting > 0 && distToBuilding(o, t[0], t[1]) <= 1);
     if (!b) continue;
-    const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
-    const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h + 10 / STEP), [x1, y1] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + 14 / STEP);
     animSeen = true;
-    for (let k = 0; k < 10; k++) {
-      const f = (animT * 1.6 + k / 10) % 1, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * 14;
-      c.fillStyle = 'rgba(160,210,255,0.85)'; c.fillRect(x - 1, y - 1, 2, 2);
-    }
+    drawWaterJet(c, v, b);
   }
+}
+function drawWaterJet(c, v, b) {
+  const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
+  const H = Math.max(10, Math.min(60, topHeightPx(b.ax, b.ay, true) - e * STEP));
+  // sul tetto, verso il colmo (in alto al centro) un po' spostato verso il camion: lì c'è sempre il tetto
+  const nu = Math.max(0.3, Math.min(d.w - 0.3, v.pos.mx - b.ax)), nv = Math.max(0.3, Math.min(d.h - 0.3, v.pos.my - b.ay));
+  const cu = d.w / 2 + (nu - d.w / 2) * 0.25, cv = d.h / 2 + (nv - d.h / 2) * 0.25;
+  const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h + 13 / STEP), [x1, y1] = iso(b.ax, b.ay, cu, cv, e + H * 0.88 / STEP);
+  const dist = Math.hypot(x1 - x0, y1 - y0), peak = Math.min(y0, y1) - (5 + dist * 0.12);
+  const cx = (x0 + x1) / 2, cy = 2 * peak - (y0 + y1) / 2;   // punto di controllo: il punto più alto dell'arco = peak
+  const P = f => { const a = (1 - f) * (1 - f), m = 2 * f * (1 - f), q = f * f; return [a * x0 + m * cx + q * x1, a * y0 + m * cy + q * y1]; };
+  const D = f => { const dx = 2 * (1 - f) * (cx - x0) + 2 * f * (x1 - cx), dy = 2 * (1 - f) * (cy - y0) + 2 * f * (y1 - cy), l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const seed = v.id || 1, T = animT, wob = f => Math.sin(T * 8 + seed + f * 5) * 0.5 * f;   // la lancia trema un po'
+  const Q = f => { const [x, y] = P(f); return [x, y + wob(f)]; };
+  const N = 24, END = 0.78;   // fino a END il getto è pieno, poi si rompe in gocce
+  const line = (f0, f1) => { c.beginPath(); const [ax, ay] = Q(f0); c.moveTo(ax, ay); for (let i = 1; i <= 4; i++) { const [x, y] = Q(f0 + (f1 - f0) * i / 4); c.lineTo(x, y); } c.stroke(); };
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  // 1) nebbiolina leggera intorno al getto, più larga verso la fine (passate intere: niente giunte che si vedono)
+  for (const [f0, w, a] of [[0, 2.4, 0.07], [0.3, 4.2, 0.06], [0.55, 6.5, 0.06]]) {
+    c.strokeStyle = `rgba(225,240,255,${a})`; c.lineWidth = w;
+    c.beginPath(); for (let i = 0; i <= 20; i++) { const [x, y] = Q(f0 + (1 - f0) * i / 20); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  }
+  c.lineCap = 'butt';   // i pezzi del getto si toccano senza sovrapporsi
+  // 2) getto: bordo azzurro e anima bianca, sottile, si assottiglia e diventa trasparente verso la fine
+  for (let i = 0; i < N * END; i++) {
+    const f0 = i / N, f1 = Math.min(END, (i + 1) / N), k = f0 / END;
+    c.strokeStyle = `rgba(140,195,245,${(0.8 - 0.35 * k).toFixed(2)})`; c.lineWidth = 2.0 - 0.8 * k;
+    line(f0, f1);
+  }
+  for (let i = 0; i < N * END; i++) {
+    const f0 = i / N, f1 = Math.min(END, (i + 1) / N), k = f0 / END;
+    c.strokeStyle = `rgba(250,253,255,${(0.9 - 0.5 * k).toFixed(2)})`; c.lineWidth = 0.8 - 0.35 * k;
+    line(f0, f1);
+  }
+  c.lineCap = 'round';
+  // 3) perline d'acqua che corrono lungo il getto (si vede che scorre)
+  for (let k = 0; k < 9; k++) {
+    const f = ((T * 1.5 + k / 9) % 1) * END, [x, y] = Q(f);
+    c.fillStyle = `rgba(255,255,255,${(0.7 - 0.4 * f).toFixed(2)})`;
+    c.beginPath(); c.arc(x, y, 0.62 - 0.2 * f, 0, Math.PI * 2); c.fill();
+  }
+  // 4) il getto si rompe in gocce che si allargano a ventaglio
+  for (let k = 0; k < 26; k++) {
+    const h1 = hash(seed, k, 31), h2 = hash(seed, k, 37);
+    const f = END - 0.1 + ((T * 1.7 + h1) % 1) * 0.34;
+    if (f > 1) continue;
+    const [x, y] = Q(f), [nx, ny] = D(f), spread = Math.max(0, f - END + 0.1) * 34 * (h2 - 0.5);
+    c.fillStyle = h2 > 0.5 ? `rgba(240,248,255,${(1 - (f - END + 0.1) * 2).toFixed(2)})` : `rgba(160,208,250,${(0.95 - (f - END + 0.1) * 2).toFixed(2)})`;
+    c.beginPath(); c.arc(x - ny * spread, y + nx * spread, 0.35 + hash(seed, k, 41) * 0.4, 0, Math.PI * 2); c.fill();
+  }
+  // 5) spruzzi dove l'acqua colpisce: gocce che saltano a ventaglio e ricadono
+  for (let k = 0; k < 14; k++) {
+    const ph = (T * 2.4 + hash(seed, k, 53)) % 1, a = -Math.PI * (0.15 + 0.7 * hash(seed, k, 59));
+    const sp = 5 + 6 * hash(seed, k, 61), x = x1 + Math.cos(a) * sp * ph, y = y1 + Math.sin(a) * sp * ph * 0.8 + 10 * ph * ph;
+    c.fillStyle = `rgba(235,246,255,${(0.8 * (1 - ph)).toFixed(2)})`;
+    c.beginPath(); c.arc(x, y, 0.45 + 0.35 * (1 - ph), 0, Math.PI * 2); c.fill();
+  }
+  // 6) vapore bianco che sale piano dal fuoco bagnato
+  for (let k = 0; k < 4; k++) {
+    const ph = (T * 0.4 + k / 4) % 1, sx = x1 + (hash(seed, k, 71) - 0.5) * 8 + Math.sin(T * 1.3 + k) * 2 + ph * 4;
+    const sy = y1 - 2 - ph * 20, rr = 2 + ph * 5;
+    const g = c.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    g.addColorStop(0, `rgba(255,255,255,${(0.38 * (1 - ph)).toFixed(2)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(sx, sy, rr, 0, Math.PI * 2); c.fill();
+  }
+  // lancia: uscita dell'acqua
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.beginPath(); c.arc(x0, y0, 1.0, 0, Math.PI * 2); c.fill();
+  c.restore();
 }
 
 // ---- pannelli ----
