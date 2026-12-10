@@ -70,15 +70,15 @@ const { chromium } = require('playwright');
 
     // 3. Parcheggio nelle 4 rotazioni: la casa vicina ci lascia l'auto
     out.lots = [];
-    for (let r = 0; r < 4; r++) {
+    for (const kind of ['parking', 'parkingMid', 'parkingTower']) for (let r = 0; r < 4; r++) {
       fresh();
-      const x0 = 40, y0 = 45, D = dimsOf('parking', r);
+      const x0 = 40, y0 = 45, D = dimsOf(kind, r);
       for (let i = -1; i <= D.w; i++) { useTool('road', x0 + i, y0 - 1); useTool('road', x0 + i, y0 + D.h); }
       for (let i = -1; i <= D.h; i++) { useTool('road', x0 - 1, y0 + i); useTool('road', x0 + D.w, y0 + i); }
       for (let x = x0 + D.w; x < 62; x++) useTool('road', x, y0 - 1);
-      const P = put('parking', x0, y0, r), Hh = put('houseTown', x0 - 2, y0, 3, 0);
+      const P = put(kind, x0, y0, r), Hh = put('houseTown', x0 - 2, y0, 3, 0);
       mk = put('supermarket', 56, y0 - 3, 0);
-      const o = { placed: !!P && !!Hh && !!mk };
+      const o = { kind, placed: !!P && !!Hh && !!mk };
       if (o.placed) {
         o.goal = (homeParkGoal(Hh) || {}).type;
         spawnCommute(mk, Hh, Hh, true, 2); run(900, () => !vehicles.length && P._lot && P._lot.cars.some(c => c.state === 'parked'));
@@ -88,6 +88,18 @@ const { chromium } = require('playwright');
         o.call = homeCarTrip(Hh, mk, 2) === true;
         let dr = false; run(1200, () => { if (vehicles.some(v => v.commute)) dr = true; return dr && !vehicles.length; });
         o.left = dr && homeCarList(Hh).length === 0 && P._lot.cars.length === 0;
+        if (kind !== 'parking') {   // tante auto insieme: tutte dentro e poi tutte fuori, senza fermarsi per sempre
+          const hs = []; for (let k = 0; k < 4; k++) { const h = put('houseTown', x0 - 2, y0 + (k < 2 ? -3 - k : 3 + k), 3, k % 4); if (h) hs.push(h); }
+          run(400);   // le auto di prima tornano
+          const before = P._lot ? P._lot.cars.length : 0;
+          hs.forEach((h, k) => { spawnCommute(mk, h, h, true, 1); run(12 + k * 8); });
+          run(1500, () => !vehicles.length && P._lot && P._lot.cars.every(c => c.state === 'parked'));
+          o.many = !!P._lot && P._lot.cars.length - before >= hs.length - 1 && P._lot.cars.every(c => c.state === 'parked') && !vehicles.length;
+          run(300, () => !peds.length && !pk().busy.length);
+          let calls = 0; for (const h of hs) if (homeCarTrip(h, mk, 1)) calls++;
+          run(2400, () => !vehicles.length && !pk().busy.length && P._lot.cars.filter(c => hs.some(h => homeCarList(h).some(x => x.lc === c))).length === 0);
+          o.manyLeft = calls >= 3 && hs.every(h => homeCarList(h).length === 0);
+        }
       }
       out.lots.push(o);
     }
@@ -101,7 +113,7 @@ const { chromium } = require('playwright');
     return out;
   });
   const bad = [];
-  for (const [k, v] of Object.entries(res)) if (k === 'lots') res.lots.forEach((o, r) => { for (const [kk, vv] of Object.entries(o)) if (kk === 'goal' ? vv !== 'lot' : vv !== true) bad.push('rot' + r + '.' + kk + '=' + vv); }); else if (v !== true) bad.push(k + '=' + v);
+  for (const [k, v] of Object.entries(res)) if (k === 'lots') res.lots.forEach((o, r) => { for (const [kk, vv] of Object.entries(o)) { if (kk === 'kind') continue; if (kk === 'goal' ? vv !== 'lot' : vv !== true) bad.push(o.kind + '.rot' + (r % 4) + '.' + kk + '=' + vv); } }); else if (v !== true) bad.push(k + '=' + v);
   console.log(JSON.stringify(res));
   console.log(bad.length ? 'SBAGLIATO: ' + bad.join(', ') : 'auto di casa: tutto a posto', errs.length ? 'ERRORI: ' + errs.slice(0, 5).join(' | ') : 'nessun errore');
   await browser.close();

@@ -2311,10 +2311,22 @@ function check(cond, msg) {
     seedParkedCars();
     const c2 = homeCarList(Hh)[0];
     r.seed = !!c2;
+    // parcheggio medio e a più piani: l'auto entra dal cancello, la gente va a casa, poi riparte
+    for (const kind of ['parkingMid', 'parkingTower']) {
+      fresh();
+      mk = put('supermarket', 52, 38); const D = dimsOf(kind, 0), Q = put(kind, 34, 40 - D.h), Hk = put('houseTown', 32, 39, 1);
+      const ok = !!Q && (homeParkGoal(Hk) || {}).type === 'lot';
+      spawnCommute(mk, Hk, Hk, true, 2); run(1200, () => !vehicles.length && Q._lot && Q._lot.cars.some(c => c.state === 'parked'));
+      const parked = homeCarList(Hk).length === 1 && Q._lot.cars.length === 1;
+      run(400, () => !peds.length && !pk().busy.length);
+      const call = homeCarTrip(Hk, mk, 2) === true;
+      let dr = false; run(1500, () => { if (vehicles.some(v => v.commute)) dr = true; return dr && !vehicles.length; });
+      r[kind] = ok && parked && call && dr && Q._lot.cars.length === 0 && homeCarList(Hk).length === 0;
+    }
     tripsTick = keep[0]; spawnPed = keep[1]; spawnResident = keep[2]; FIRE.minPop = keep[3]; HEALTH.minPop = keep[4];
     return r;
   });
-  check(Object.values(pkc).every(v => v === true), 'auto di casa: parcheggiata lungo il marciapiede, nel posto auto della villa e nel Parcheggio, la gente va a casa a piedi e riparte: ' + JSON.stringify(pkc));
+  check(Object.values(pkc).every(v => v === true), 'auto di casa: parcheggiata lungo il marciapiede, nel posto auto della villa e nei parcheggi (piccolo, medio, a più piani), la gente va a casa a piedi e riparte: ' + JSON.stringify(pkc));
   // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
   const ap2 = await page.evaluate(() => {
     clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;

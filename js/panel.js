@@ -516,7 +516,7 @@ function renderPanel() {
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
   if (SPORT[b.kind]) pitchSection(box, b);
-  if (b.kind === 'parking') parkingSection(box, b);   // parking.js
+  if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
 
   if (isWarehouse(b)) {
     prod.appendChild(goodsList(() => b.store, TR('Vuoto.')));

@@ -165,7 +165,7 @@ function homeLotArrived(b, lc) {
   if (lc.home == null || !game.buildings.has(lc.home)) return;
   const car = { id: pk().seq++, type: 'lot', home: lc.home, b: b.id, lc, color: lc.color, model: lc.model, state: 'parked' };
   pkRegister(car);
-  if (lc.people > 0 && !lc.seeded) { car.arr = { n: Math.min(lc.people, 4), sent: 0, t: 0.3 }; pk().busy.push(car); }
+  if (lc.people > 0 && !lc.seeded) { car.arr = { n: Math.min(lc.people, 4), sent: 0, t: parkOf(b).tower ? 2.4 : 0.3 }; pk().busy.push(car); }   // dal multipiano si esce dalle scale: un po' dopo
 }
 // le auto di una casa che sono davvero ancora al loro posto
 function homeCarList(h) {
@@ -176,9 +176,11 @@ function homeCarList(h) {
 }
 
 // ---------- dove va a parcheggiare chi torna a casa ----------
+const LOT_KINDS = new Set(['parking', 'parkingMid', 'parkingTower']);   // edifici parcheggio per le case vicine
+const lotRadiusOf = l => (PARK[l.kind] && PARK[l.kind].radius) || STREET.lotRadius;
 function parkingLots() {
   const S = pk();
-  if (!S.lots || game.simT - S.lotsT > 2 || game.simT < S.lotsT) { S.lotsT = game.simT; S.lots = [...game.buildings.values()].filter(b => b.kind === 'parking'); }
+  if (!S.lots || game.simT - S.lotsT > 2 || game.simT < S.lotsT) { S.lotsT = game.simT; S.lots = [...game.buildings.values()].filter(b => LOT_KINDS.has(b.kind)); }
   return S.lots;
 }
 // { type: 'own' | 'lot' | 'street', b (dove), goals (tile di strada dove deve arrivare il percorso) } o null (la casa ha
@@ -189,11 +191,11 @@ function homeParkGoal(h) {
   for (const v of vehicles) if (v.parkHome === h.id) n++;
   if (n >= (HOME_CARS[h.kind] || 1)) return null;
   if (parkOf(h)) { const g = lotFrontTiles(h, true); if (g.length) return { type: 'own', b: h, goals: g }; }
-  let best = null, bd = STREET.lotRadius + 0.01;
+  let best = null, bd = 1e9;
   for (const l of parkingLots()) {
     if (!game.buildings.has(l.id)) continue;
     const d = distToBuilding(l, h.ax, h.ay);
-    if (d < bd) { const g = lotFrontTiles(l, true); if (g.length) { bd = d; best = { type: 'lot', b: l, goals: g }; } }
+    if (d <= lotRadiusOf(l) && d < bd) { const g = lotFrontTiles(l, true); if (g.length) { bd = d; best = { type: 'lot', b: l, goals: g }; } }
   }
   return best || { type: 'street', goals: accessTiles(h) };
 }
@@ -267,6 +269,12 @@ function streetSide(car, i) {
 function lotInside(b, lc, i) {
   const P = parkOf(b), us = P.spots[lc.spot], sd = i % 2 ? 1 : -1, cu = us + sd * 0.105, e = game.map[b.ay][b.ax].elev;
   const W = (u, v) => { const w = lotW(b, u, v); return [w[0], w[1], e, 1, 0]; };
+  if (P.gates) {   // parcheggio medio: dall'auto alla corsia e lungo il passaggio a piedi; a più piani: dalla porta delle scale
+    const wu = P.tower ? P.tower.door[0] + sd * 0.04 : P.walkU, tw = lotW(b, P.tower ? P.tower.door[0] : P.walkU, P.edge + 0.5);
+    const pts = P.tower ? [W(wu, P.tower.door[1]), W(wu, P.edge + 0.12)]
+      : [W(cu, P.spotV[lc.spot] - P.spotN[lc.spot] * 0.06 * (i >> 1)), W(cu, P.aisle + (P.spotN[lc.spot] > 0 ? 0.12 : -0.12)), W(wu, P.aisle), W(wu, P.edge + 0.12)];
+    return { pts, road: [Math.floor(tw[0]), Math.floor(tw[1])], side: pts[0] };
+  }
   const tw = lotW(b, us, P.edge + 0.5);
   return { pts: [W(cu, P.sv + 0.04 - 0.07 * (i >> 1)), W(cu, Math.min(P.edge - 0.05, P.sv + 0.3)), W(cu, P.edge + 0.12)], road: [Math.floor(tw[0]), Math.floor(tw[1])], side: W(cu, P.sv) };
 }
@@ -462,7 +470,7 @@ function seedParkedCars() {
       return true;
     };
     if (parkOf(h)) while (n < want && put(h)) n++;
-    for (const l of parkingLots()) { if (n >= want) break; if (distToBuilding(l, h.ax, h.ay) <= STREET.lotRadius) while (n < want && put(l)) n++; }
+    for (const l of parkingLots()) { if (n >= want) break; if (distToBuilding(l, h.ax, h.ay) <= lotRadiusOf(l)) while (n < want && put(l)) n++; }
     if (n >= want) continue;
     // in strada: i tile accanto alla casa e qualcuno più in là lungo la via
     const seen = new Set(), tiles = [];
@@ -556,9 +564,331 @@ function drawParking(c, ax, ay, base, r, b) { withRotRect(2, 1, () => {
   ]);
 }); }
 function parkingSection(box, b) {
-  const used = () => (b._lot ? b._lot.cars.length : 0), tot = PARK.parking.spots.length;
-  const homes = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= STREET.lotRadius).length;
+  const used = () => (b._lot ? b._lot.cars.length : 0), tot = parkOf(b).spots.length, rad = lotRadiusOf(b);
+  const homes = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= rad).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Posti occupati: {n} su {t}.', { n: used(), t: tot })));
-  box.appendChild(liveText('div', 'pnote', () => TR('Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.', { n: homes(), r: STREET.lotRadius })));
+  box.appendChild(liveText('div', 'pnote', () => TR('Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.', { n: homes(), r: rad })));
   box.appendChild(el('div', 'pnote', TR('Serve la strada davanti; non servono lavoratori. Quando è pieno le altre auto restano lungo il marciapiede.')));
 }
+
+// ---------- Parcheggi col cancello: medio (4x2) e a più piani (3x3) ----------
+// Percorsi nelle coordinate del parcheggio (u lungo la strada, v verso la strada, la strada oltre v = edge).
+const GATE = { R: 0.3, look: 0.34, gap: 0.3 };
+// polilinea con gli angoli arrotondati: punti [u, v, muso u, muso v]; rev = in retromarcia (il muso guarda indietro)
+function lotPoly(c, R, rev) {
+  const out = [], dir = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d, d]; };
+  const push = (u, v, du, dv) => out.push([u, v, rev ? -du : du, rev ? -dv : dv]);
+  const d0 = dir(c[0], c[1]); push(c[0][0], c[0][1], d0[0], d0[1]);
+  for (let i = 1; i < c.length - 1; i++) {
+    const a = dir(c[i - 1], c[i]), b = dir(c[i], c[i + 1]), th = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
+    if (th < 0.03) { push(c[i][0], c[i][1], b[0], b[1]); continue; }
+    const tn = Math.tan(th / 2), t = Math.min(R * tn, a[2] * (i === 1 ? 0.95 : 0.5), b[2] * (i === c.length - 2 ? 0.95 : 0.5)), r = t / tn;
+    const sg = Math.sign(a[0] * b[1] - a[1] * b[0]), p0 = [c[i][0] - a[0] * t, c[i][1] - a[1] * t], C = [p0[0] - a[1] * sg * r, p0[1] + a[0] * sg * r];
+    const n = Math.max(3, Math.ceil(th / 0.18));
+    for (let k = 0; k <= n; k++) {
+      const f = sg * th * k / n, cs = Math.cos(f), sn = Math.sin(f), hx = a[0] * cs - a[1] * sn, hy = a[0] * sn + a[1] * cs;
+      const rx = a[1] * sg * r, ry = -a[0] * sg * r;      // dal centro al punto d'inizio dell'arco, girato di f
+      push(C[0] + rx * cs - ry * sn, C[1] + rx * sn + ry * cs, hx, hy);
+    }
+  }
+  const dl = dir(c[c.length - 2], c[c.length - 1]); push(c[c.length - 1][0], c[c.length - 1][1], dl[0], dl[1]);
+  return out;
+}
+const gateLane = (P, t) => P.edge + 0.5 + 0.18 * t;   // corsia della strada davanti, verso t (+1 = verso +u)
+// entrata: da e (muso h, sulla strada) fino al posto i
+function gateEntry(P, e, h, i) {
+  const gi = P.gates.in, c = [[e[0], e[1]]];
+  if (Math.abs(h[0]) > 0.7) { if ((gi - e[0]) * Math.sign(h[0]) < 0.08) return null; c.push([gi, e[1]]); }
+  else c.push([gi, P.edge + 0.1]);
+  if (P.tower) { c.push([gi, P.tower.inside]); return lotPoly(c, GATE.R, false); }
+  if (P.spotN[i] > 0 && P.spots[i] < gi + 0.5) return null;   // fila davanti troppo vicina al cancello: non ci gira
+  c.push([gi, P.aisle], [P.spots[i], P.aisle], [P.spots[i], P.spotV[i]]);
+  return lotPoly(c, GATE.R, false);
+}
+// uscita: dal posto i fino alla corsia della strada verso t (in retromarcia fino alla corsia interna, poi avanti)
+function gateExit(P, i, t) {
+  const go = P.gates.out, lane = gateLane(P, t), end = [[go, lane], [go + t * 0.45, lane]];
+  if (P.tower) return lotPoly([[go, P.tower.inside], ...end], GATE.R, false);
+  const us = P.spots[i], ue = Math.max(P.gates.in + 0.15, us - 0.4);
+  const back = lotPoly([[us, P.spotV[i]], [us, P.aisle], [ue, P.aisle]], GATE.R, true);
+  return back.concat(lotPoly([[ue, P.aisle], [go, P.aisle], ...end], GATE.R, false).slice(1));
+}
+// taglia il percorso dove passa la linea v = lim (il veicolo vero da una parte, l'auto del parcheggio dall'altra)
+function gateSplit(M, lim, goingIn) {
+  for (let j = 1; j < M.length; j++) {
+    const a = M[j - 1], q = M[j];
+    if (goingIn ? q[1] < lim : q[1] > lim) {
+      const f = (a[1] - lim) / ((a[1] - q[1]) || 1), S = [a[0] + (q[0] - a[0]) * f, lim, q[2], q[3]];
+      return [M.slice(0, j).concat([S]), [S, ...M.slice(j)]];
+    }
+  }
+  return [M, [M[M.length - 1]]];
+}
+function gateFree(P, L) { return P.spots.map((u, i) => i).filter(i => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i]))); }
+function gateReserve(b, route, pts) {
+  const P = parkOf(b), L = lotOf(b), free = gateFree(P, L);
+  if (!free.length) return null;
+  const g = lotW(b, P.gates.in, P.edge + 0.5), last = route[route.length - 1];
+  if (Math.floor(g[0]) !== last[0] || Math.floor(g[1]) !== last[1]) return null;   // non arriva al cancello d'entrata
+  const ew = pts[pts.length - 2], cw = pts[pts.length - 1], dl = Math.hypot(cw[0] - ew[0], cw[1] - ew[1]) || 1;
+  const h = rotVec((cw[0] - ew[0]) / dl, (cw[1] - ew[1]) / dl, lotInv(b));
+  for (let k = free.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [free[k], free[j]] = [free[j], free[k]]; }
+  const pick = e => { for (const i of free) { const M = gateEntry(P, e, h, i); if (M) return { i, M }; } return null; };
+  let drop = 1, e = lotL(b, ew[0], ew[1]), r = pick(e);
+  const n = route.length;   // il cancello sta subito dopo il bordo del tile: la manovra parte un tile prima, se lì la strada è dritta
+  if (!r && Math.abs(h[0]) > 0.7 && n >= 3 && pts.length >= 5 && route[n - 1][0] - route[n - 2][0] === route[n - 2][0] - route[n - 3][0] && route[n - 1][1] - route[n - 2][1] === route[n - 2][1] - route[n - 3][1] && !route[n - 2][2]) {
+    const e2 = pts[pts.length - 4]; e = lotL(b, e2[0], e2[1]); drop = 3; r = pick(e);
+  }
+  if (!r) return null;
+  let real = [r.M[0]], rest = r.M;
+  if (lotFront(b)) [real, rest] = gateSplit(r.M, P.edge - LOT.split, true);   // la strada si disegna dopo: sulla strada guida il veicolo vero
+  for (let i = 0; i < drop; i++) pts.pop();
+  for (let i = 1; i < real.length; i++) pts.push(lotWorldPt(b, real[i], i === 1 && drop === 3 ? 0.85 : 0.5, 1));
+  return { b: b.id, spot: r.i, rest, tile: real.length > 1 ? [Math.floor(g[0]), Math.floor(g[1])] : null };
+}
+// un'auto del parcheggio che si muove aspetta se davanti (nel verso in cui va, anche in retromarcia) c'è un'altra auto
+// che si muove; se si bloccano a vicenda aspetta quella arrivata dopo; dopo 5 s passa comunque
+function gateAhead(c) {
+  const q = lotPose(c.path, c.s), n = lotPose(c.path, Math.min(c.path.len, c.s + 0.05)), d = Math.hypot(n[0] - q[0], n[1] - q[1]);
+  const m = d > 1e-4 ? [(n[0] - q[0]) / d, (n[1] - q[1]) / d] : [0, 0];
+  return { q, a: [q[0] + m[0] * GATE.look, q[1] + m[1] * GATE.look] };
+}
+function gateHits(A, B) { return Math.hypot(B.q[0] - A.a[0], B.q[1] - A.a[1]) < GATE.gap || Math.hypot(B.q[0] - A.q[0], B.q[1] - A.q[1]) < 0.24; }
+function gateBlocked(L, car, dt) {
+  const me = gateAhead(car);
+  for (const o of L.cars) {
+    if (o === car || (o.state !== 'in' && o.state !== 'out')) continue;
+    const ot = gateAhead(o);
+    if (!gateHits(me, ot)) continue;
+    if (gateHits(ot, me) && o.id > car.id && (o.wait || 0) < 5) continue;   // si bloccano a vicenda: aspetta l'altra (arrivata dopo)
+    car.wait = (car.wait || 0) + dt;
+    if (car.wait < 5) return true;
+  }
+  car.wait = 0;
+  return false;
+}
+function gateStartOut(b, L, car) {
+  const P = parkOf(b), r = car.back;
+  if (L.cars.some(o => o !== car && (o.state === 'in' || o.state === 'out'))) return false;   // un'auto alla volta nella corsia
+  const to = r && game.buildings.get(r.to), home = r && game.buildings.get(r.home);
+  const gw = lotW(b, P.gates.out, P.edge + 0.5), start = [Math.floor(gw[0]), Math.floor(gw[1])];
+  const goals = to ? (!car.trip && homeParkGoal(to) || { goals: accessTiles(to) }).goals : entryTiles();
+  const route = inMap(start[0], start[1]) && roadAt(start[0], start[1]) && goals.length ? findRoute([start], goals) : null;
+  if (!route || route.length < 2) return (car.tries = (car.tries || 0) + 1) > 6 ? 'gone' : false;
+  const rp = routePoints(route, false, !to), p0 = lotL(b, rp[0][0], rp[0][1]), p1 = lotL(b, rp[1][0], rp[1][1]);
+  const du = p1[0] - p0[0], t = Math.abs(du) > 0.2 ? Math.sign(du) : (p0[0] < P.gates.out ? -1 : 1);
+  const M = gateExit(P, car.spot, t), Q = M[M.length - 1];
+  if (!lotClear(b, [[Q[0], Q[1], 0.75], [P.gates.out, P.edge + 0.32, 0.6], [P.gates.out - t * 0.5, gateLane(P, t), 0.5]])) return false;   // passa qualcuno: aspetta
+  let skip = 0;
+  while (skip < rp.length - 1) { const q = lotL(b, rp[skip][0], rp[skip][1]); if ((q[0] - Q[0]) * t > 0.04) break; skip++; }
+  const front = lotFront(b);
+  car.out = { tile: front ? start : null, route, to, home, out: !to, t, skip };
+  if (front) { const [mine, road] = gateSplit(M, P.edge - LOT.split, false); car.path = lotPathOf(mine); car.out.pre = road.slice(1).map((p, i, a) => lotWorldPt(b, p, 0.5, i === a.length - 1 ? 0 : 1)); }
+  else { car.path = lotPathOf(M); car.out.pre = [lotWorldPt(b, Q, 0.6, 0)]; }
+  if (!car.out.pre.length) car.out.pre = [lotWorldPt(b, Q, 0.6, 0)];
+  car.state = 'out'; car.s = 0;
+  return true;
+}
+// sbarra del cancello: su se un'auto del parcheggio le passa vicino (o un veicolo vero sul tile davanti sta entrando)
+function gateArmUp(b, u) {
+  const L = b && b._lot, P = b && parkOf(b);
+  if (!L || !P) return 0;
+  let up = 0;
+  for (const c of L.cars) if (c.state === 'in' || c.state === 'out') { const q = lotPose(c.path, c.s); up = Math.max(up, 1 - Math.max(0, Math.hypot(q[0] - u, q[1] - (P.edge - 0.2)) - 0.35) / 0.45); }
+  if (u === P.gates.in) for (const i in L.res) { const v = L.res[i]; if (v && vehicles.includes(v) && v.lotTile2 && v.pos) { const q = lotL(b, v.pos.mx, v.pos.my); if (Math.abs(q[0] - u) < 0.9 && q[1] < P.edge + 1.2) up = 1; } }
+  return Math.max(0, Math.min(1, up));
+}
+
+// ---------- disegni ----------
+const PK_ASPH = '#4f5258', PK_KERB = '#c9c4b8', PK_GRASS = '#5ead49', PK_PAVE = '#cfc9bd';
+const PK_CONC = { l: '#cfccc3', r: '#aeaba2', t: '#dedbd2', plain: true };   // (hflat è in city.js, caricato dopo)
+// freccia dipinta a terra: in (u, v) verso (du, dv), lunga L
+function pkArrow(c, ax, ay, base, r, u, v, du, dv, L = 0.22, col = '#f2f2f2') {
+  const nu = -dv, nv = du, w = L * 0.16, hw = L * 0.36, hl = L * 0.42, P = (a, b) => [u + du * a + nu * b, v + dv * a + nv * b];
+  groundPoly(c, ax, ay, base, r, [P(-L / 2, -w), P(L / 2 - hl, -w), P(L / 2 - hl, -hw), P(L / 2, 0), P(L / 2 - hl, hw), P(L / 2 - hl, w), P(-L / 2, w)], col);
+}
+// cartello blu con la P su un palo alto z (sempre girato verso chi guarda)
+function pkSign(u, v, z = 12, k = 1, z0 = 0) {
+  return { box: [u - 0.02, v - 0.02, u + 0.02, v + 0.02], h: z + 6 * k, z: z0, draw() {
+    const g = R_C, a = agP(u, v, z0), p = agP(u, v, z0 + z);
+    enLn(a, p, '#6f757d', 0.7);
+    pkP(g, p[0], p[1] - 0.4 * k, k);
+  } };
+}
+function pkP(g, x, y, k) {
+  g.fillStyle = '#f4f4f4'; g.fillRect(x - 2.6 * k, y - 2.5 * k, 5.2 * k, 5.2 * k);
+  g.fillStyle = '#2f62c9'; g.fillRect(x - 2.2 * k, y - 2.1 * k, 4.4 * k, 4.4 * k);
+  g.fillStyle = '#ffffff'; g.fillRect(x - 1.0 * k, y - 1.3 * k, 0.7 * k, 2.9 * k); g.fillRect(x - 1.0 * k, y - 1.3 * k, 2.0 * k, 0.6 * k); g.fillRect(x + 0.5 * k, y - 1.3 * k, 0.6 * k, 1.7 * k); g.fillRect(x - 1.0 * k, y - 0.1 * k, 2.0 * k, 0.6 * k);
+}
+// sbarra del cancello: colonnina a (u, v) e asta bianca e rossa verso du (lunga L) che si alza
+function pkBarrier(b, u, v, du, L, gu) {
+  return { box: [u - 0.035, v - 0.035, u + 0.035, v + 0.035], h: 6, draw() {
+    const g = R_C, up = gateArmUp(b, gu), base = agP(u, v, 0), top = agP(u, v, 5);
+    sbFill(g, [agP(u - 0.03, v, 0), agP(u + 0.03, v, 0), agP(u + 0.03, v, 5), agP(u - 0.03, v, 5)], '#e8e4da');
+    g.fillStyle = '#f2c230'; g.fillRect(top[0] - 1.3, top[1] - 1.2, 2.6, 1.6);
+    const a = up * Math.PI / 2 * 0.95, n = 6;
+    for (let k = 0; k < n; k++) {   // asta a strisce
+      const f0 = k / n, f1 = (k + 1) / n;
+      const p0 = agP(u + du * L * f0 * Math.cos(a), v, 4.6 + L * f0 * Math.sin(a) * 22), p1 = agP(u + du * L * f1 * Math.cos(a), v, 4.6 + L * f1 * Math.sin(a) * 22);
+      enLn(p0, p1, k % 2 ? '#e0453a' : '#f4f4f4', 1.1);
+    }
+    void base;
+  } };
+}
+// casotto del custode (cassa automatica): cemento, vetro sul davanti, tetto piano sporgente
+function pkBooth(u0, v0, u1, v1) {
+  return { group: [
+    { box: [u0, v0, u1, v1], h: 9, col: PK_CONC, doors: [{ face: '+v', a: u0 + 0.03, b: u1 - 0.03, z0: 3.5, z1: 7.5, color: '#9fd3e8' }, { face: '-u', a: v0 + 0.03, b: v1 - 0.03, z0: 3.5, z1: 7.5, color: '#9fd3e8' }, { face: '+u', a: v0 + 0.05, b: v1 - 0.05, z0: 0, z1: 7, color: '#6a7078' }, { face: '-v', a: u0 + 0.05, b: u1 - 0.05, z0: 4, z1: 7, color: '#9fd3e8' }] },
+    { box: [u0 - 0.02, v0 - 0.02, u1 + 0.02, v1 + 0.02], z: 9, h: 1.4, col: hflat('#2f62c9', '#244ea3', '#3a70d8') },
+  ] };
+}
+// colonnina per pagare: grigia con lo schermo e la fessura
+function pkPay(u, v) {
+  return { box: [u - 0.035, v - 0.025, u + 0.035, v + 0.025], h: 7, col: hflat('#5b6470', '#48505a', '#6c7580'),
+    doors: [{ face: '+v', a: u - 0.022, b: u + 0.022, z0: 3.6, z1: 5.8, color: '#7fd0f0' }, { face: '-u', a: v - 0.015, b: v + 0.015, z0: 3.6, z1: 5.8, color: '#7fd0f0' }, { face: '+u', a: v - 0.015, b: v + 0.015, z0: 1, z1: 2.4, color: '#f2c230' }, { face: '-v', a: u - 0.02, b: u + 0.02, z0: 1, z1: 2.4, color: '#f2c230' }] };
+}
+// colonnina di ricarica verde (posti per le auto elettriche)
+function pkCharger(u, v) {
+  return { box: [u - 0.022, v - 0.018, u + 0.022, v + 0.018], h: 6, col: hflat('#3fa34d', '#2f7f3a', '#5cc06a'),
+    doors: [{ face: '+v', a: u - 0.014, b: u + 0.014, z0: 3.4, z1: 5, color: '#e8f8ff' }, { face: '+u', a: v - 0.01, b: v + 0.01, z0: 3.4, z1: 5, color: '#e8f8ff' }, { face: '-u', a: v - 0.01, b: v + 0.01, z0: 3.4, z1: 5, color: '#e8f8ff' }, { face: '-v', a: u - 0.014, b: u + 0.014, z0: 3.4, z1: 5, color: '#e8f8ff' }] };
+}
+// auto finte nelle icone e nelle anteprime (i posti i)
+function pkFakeCars(P, list) {
+  return list.map(i => { const q = lotSpotPose(P, i); return agVehicle('car', q[0], q[1], true, CAR_COLORS[(i * 5 + 2) % CAR_COLORS.length]); });
+}
+
+// Parcheggio medio 4x2: due file di posti, corsia a senso unico, cancelli con la sbarra, siepi, alberi, lampioni
+function drawParkingMid(c, ax, ay, base, r, b) { withRotRect(4, 2, () => {
+  agSet(c, ax, ay, base, r);
+  const P = PARK.parkingMid, G = (bx, col) => groundRect(c, ax, ay, base, bx, r, col), Ln = (pts, col = '#eeeeee', w = 0.6) => groundLine(c, ax, ay, base, r, pts, col, w);
+  G([0.02, 0.02, 3.98, 1.98], PK_KERB);
+  G([0.05, 0.05, 3.95, 1.95], PK_GRASS);
+  G([0.44, 0.1, 3.56, 0.58], PK_ASPH);              // fila dietro
+  G([0.2, 0.56, 3.8, 1.6], PK_ASPH);                // corsia e fila davanti
+  G([0.26, 1.58, 0.74, 2.0], PK_ASPH); G([3.26, 1.58, 3.74, 2.0], PK_ASPH);   // cancelli
+  G([1.37, 1.6, 1.63, 2.0], PK_PAVE);               // passaggio a piedi verso la strada
+  if (DETAIL) {
+    const A = P.spots.slice(0, 12), B = P.spots.slice(12);
+    for (const u of [...new Set(A.flatMap(x => [x - 0.11, x + 0.11]).map(x => Math.round(x * 100) / 100))]) Ln([[u, 0.12], [u, 0.56]]);
+    for (const u of [...new Set(B.flatMap(x => [x - 0.11, x + 0.11]).map(x => Math.round(x * 100) / 100))]) Ln([[u, 1.16], [u, 1.58]]);
+    G([3.17, 0.13, 3.39, 0.55], '#3f8a55'); for (const x of [3.17, 3.39]) Ln([[x, 0.12], [x, 0.56]], '#d8f0dc');   // posto per le auto elettriche
+    G([0.94, 1.17, 1.14, 1.57], '#3b63b8'); Ln([[0.94, 1.16], [0.94, 1.58]]); Ln([[1.14, 1.16], [1.14, 1.58]]);       // posto per i disabili
+    groundPoly(c, ax, ay, base, r, ellipsePts(1.04, 1.4, 0.05, 0.05, 10), '#f4f4f4');
+    for (let k = 0; k < 4; k++) G([1.41, 0.62 + k * 0.13, 1.59, 0.68 + k * 0.13], '#f2f2f2');              // strisce pedonali sulla corsia
+    pkArrow(c, ax, ay, base, r, 0.9, P.aisle, 1, 0); pkArrow(c, ax, ay, base, r, 2.3, P.aisle, 1, 0); pkArrow(c, ax, ay, base, r, 3.15, P.aisle, 1, 0);
+    pkArrow(c, ax, ay, base, r, 0.5, 1.32, 0, -1, 0.2); pkArrow(c, ax, ay, base, r, 3.5, 1.32, 0, 1, 0.2);
+    Ln([[0.74, 1.985], [1.37, 1.985]], '#f2c230', 0.5); Ln([[1.63, 1.985], [3.26, 1.985]], '#f2c230', 0.5);
+  }
+  const cars = b && parkOf(b) ? lotCarParts(b) : pkFakeCars(P, [1, 3, 4, 7, 9, 12, 15, 16, 19]);
+  drawParts2(c, ax, ay, base, r, [
+    hedge(0.44, 0.04, 3.1, 0.1), hedge(3.44, 0.04, 3.56, 0.1),
+    partTree(c, ax, ay, base, 0.22, 0.3, 3 + (b ? b.ax : 0)), partTree(c, ax, ay, base, 3.78, 0.3, 7 + (b ? b.ay : 0)),
+    hedge(0.08, 0.62, 0.17, 1.55), hedge(3.83, 0.62, 3.92, 1.55),
+    pkCharger(3.2, 0.13), pkCharger(3.36, 0.13),
+    pkBooth(0.8, 1.66, 1.0, 1.86), pkBarrier(b, 0.77, 1.9, -1, 0.5, P.gates.in),
+    pkBarrier(b, 3.23, 1.9, 1, 0.5, P.gates.out),
+    hedge(1.06, 1.66, 1.33, 1.74), hedge(1.82, 1.66, 2.34, 1.74), hedge(2.56, 1.66, 3.2, 1.74),
+    pkSign(1.31, 1.88, 13), pkPay(1.7, 1.8), parkBin(1.72, 1.92), parkLamp(2.45, 1.82), parkLamp(0.13, 1.82), parkLamp(3.87, 1.82),
+    ...cars,
+  ]);
+}); }
+
+// Parcheggio a più piani 3x3: piano terra col cancello che entra sotto i piani, tre piani aperti (si vedono le auto dentro),
+// tetto con i posti all'aperto, torre delle scale e dell'ascensore con la P blu
+const PKT = { body: [0.1, 0.1, 2.9, 2.4], floorH: 10, floors: 4, tower: [2.32, 2.44, 2.88, 2.88], towerH: 62 };
+const PKT_ROOF = (() => {   // posti sul tetto: [u, v, muso v]
+  const out = [];
+  for (const u of [0.35, 0.58, 0.81, 1.04, 1.27, 1.5, 1.73, 1.96, 2.19, 2.42, 2.65]) out.push([u, 0.44, -1], [u, 2.04, 1]);
+  return out;
+})();
+// sagome delle auto dietro le aperture di un piano (occ = quanto è pieno, seme per i colori)
+function pktCars(face, B, z0, occ, seed) {
+  if (!DETAIL || !sbSeen(face)) return;
+  const [a, b] = agFaceSpan(face, B);
+  for (let t = a + 0.12, k = 0; t < b - 0.12; t += 0.23, k++) {
+    if (hash(k, seed, 17) > occ) continue;
+    const col = CAR_COLORS[Math.floor(hash(k, seed, 23) * CAR_COLORS.length)], w = 0.085;
+    trRect(face, B, t - w, t + w, z0 + 0.4, z0 + 3.0, shadeC(col, -0.25));        // fiancata in ombra (dentro è buio)
+    trRect(face, B, t - w * 0.7, t + w * 0.7, z0 + 3.0, z0 + 4.6, '#20262e');      // vetri
+    trRect(face, B, t - w * 0.7, t + w * 0.7, z0 + 4.6, z0 + 5.0, shadeC(col, -0.1));
+    trRect(face, B, t - w, t - w + 0.02, z0 + 1.8, z0 + 2.4, '#ff5a4a'); trRect(face, B, t + w - 0.02, t + w, z0 + 1.8, z0 + 2.4, '#ff5a4a');
+  }
+}
+function pktP(face, B, t0, t1, z0, z1) {   // P bianca su fondo blu dipinta su una faccia
+  if (!sbSeen(face)) return;
+  const w = t1 - t0, H = z1 - z0, flip = agFacePt(face, B, t1, z0)[0] < agFacePt(face, B, t0, z0)[0];   // la lettera si legge da sinistra a destra sullo schermo
+  const R = (a0, a1, b0, b1, col) => trRect(face, B, t0 + w * (flip ? 1 - a1 : a0), t0 + w * (flip ? 1 - a0 : a1), z0 + H * b0, z0 + H * b1, col);
+  R(0, 1, 0, 1, '#f4f4f4'); R(0.08, 0.92, 0.08, 0.92, '#2f62c9');
+  R(0.3, 0.44, 0.2, 0.8, '#fff'); R(0.3, 0.7, 0.68, 0.8, '#fff'); R(0.58, 0.7, 0.46, 0.8, '#fff'); R(0.3, 0.7, 0.46, 0.57, '#fff');
+}
+function drawParkingTower(c, ax, ay, base, r, b) { withRotSize(3, () => {
+  agSet(c, ax, ay, base, r);
+  const P = PARK.parkingTower, G = (bx, col) => groundRect(c, ax, ay, base, bx, r, col), FH = PKT.floorH, B = PKT.body;
+  const L = b && b._lot, cap = P.spots.length, occ = L ? L.cars.filter(c => c.state !== 'in' && c.state !== 'out').length / cap : b ? 0 : 0.62;   // auto finte solo nelle icone
+  G([0.02, 0.02, 2.98, 2.98], PK_KERB);
+  G([0.85, 2.4, 2.98, 2.98], PK_PAVE);
+  G([0.15, 1.5, 0.85, 2.4], '#2b2e33');             // dentro il cancello: buio
+  G([0.15, 2.4, 0.85, 3.0], PK_ASPH);
+  if (DETAIL) {
+    for (let k = 0; k < 6; k++) G([0.16 + k * 0.115, 2.4, 0.21 + k * 0.115, 2.46], k % 2 ? '#2b2b2b' : '#f2c230');   // strisce gialle e nere all'entrata
+    pkArrow(c, ax, ay, base, r, 0.33, 2.72, 0, -1, 0.2); pkArrow(c, ax, ay, base, r, 0.67, 2.72, 0, 1, 0.2);
+    groundLine(c, ax, ay, base, r, [[0.5, 2.48], [0.5, 2.98]], '#f2c230', 0.5);
+    groundLine(c, ax, ay, base, r, [[0.85, 2.985], [2.98, 2.985]], '#f2c230', 0.5);
+  }
+  const openings = (faces, list) => faces.flatMap(f => list.map(z => ({ face: f, a: (f[1] === 'v' ? B[0] : B[1]) + 0.04, b: (f[1] === 'v' ? B[2] : B[3]) - 0.04, z0: z + 2.6, z1: z + 8.4, color: '#2a2e35' })));
+  const columns = (BX, faces, z0, z1) => { if (!DETAIL) return; for (const f of faces) { if (!sbSeen(f)) continue; const [a, bb] = agFaceSpan(f, BX); for (let t = a + 0.02; t <= bb - 0.02 + 1e-6; t += (bb - a - 0.04) / Math.max(1, Math.round((bb - a) / 0.47))) trRect(f, BX, t - 0.025, t + 0.025, z0, z1, '#bdbab1'); } };
+  const rails = (BX, faces, z) => { if (!DETAIL) return; for (const f of faces) { if (!sbSeen(f)) continue; const [a, bb] = agFaceSpan(f, BX); aline(R_C, agFacePt(f, BX, a, z), agFacePt(f, BX, bb, z), '#d8d5cc', 0.6); } };
+  const roofCars = [];
+  PKT_ROOF.forEach(([u, v, n], k) => {   // sul tetto: i posti dispari dell'elenco (spot = 2k + 1)
+    const car = L ? L.cars.find(o => o.spot === 2 * k + 1 && o.state !== 'in' && o.state !== 'out') : (!b && hash(k, 3, 7) < occ ? { color: CAR_COLORS[(k * 7) % CAR_COLORS.length], model: k % 4 } : null);
+    if (!car) return;
+    roofCars.push({ box: [u - LOT.cw, v - LOT.cl, u + LOT.cw, v + LOT.cl], z: FH * PKT.floors, h: 8, draw(bx) {
+      const mx = SB_X + (bx[0] + bx[2]) / 2, my = SB_Y + (bx[1] + bx[3]) / 2, f = rotVec(0, n, SB_R);
+      drawVehicle(R_C, { kind: 'car', color: car.color, model: car.model, pos: { mx, my, h: SB_B + FH * PKT.floors / STEP }, pts: [[mx, my], [mx + f[0], my + f[1]]], seg: 0 });
+    } });
+  });
+  const ZR = FH * PKT.floors, roofLamp = (u, v) => ({ box: [u - 0.025, v - 0.025, u + 0.025, v + 0.025], z: ZR, h: 13, draw() {
+    const g = R_C, a = agP(u, v, ZR), p = agP(u, v, ZR + 11);
+    enLn(a, p, '#5b6168', 0.8); g.fillStyle = '#5b6168'; g.fillRect(p[0] - 1.6, p[1] - 0.6, 3.2, 0.9); g.fillStyle = '#fff4c0'; g.fillRect(p[0] - 1.3, p[1] + 0.2, 2.6, 0.5);
+  } });
+  const fronts = ['+v', '+u', '-v', '-u'];
+  drawParts2(c, ax, ay, base, r, [
+    // piano terra: a destra del cancello e dietro
+    { box: [0.85, B[1], B[2], B[3]], h: FH, col: PK_CONC, doors: openings(['+v', '+u', '-v'], [0]).map(d => d.face === '+v' ? Object.assign(d, { b: PKT.tower[0] - 0.06 }) : d).concat([{ face: '-u', a: 1.55, b: 2.35, z0: 0, z1: 0.8, color: '#f2c230' }]),
+      after() { columns([0.85, B[1], B[2], B[3]], ['+v', '+u', '-v'], 2.6, 8.4); pktCars('+u', [0.85, B[1], B[2], B[3]], 2.6, occ, 11); pktCars('-v', [0.85, B[1], B[2], B[3]], 2.6, occ, 12); pktCars('+v', [0.85, B[1], PKT.tower[0] - 0.06, B[3]], 2.6, occ, 13); rails([0.85, B[1], B[2], B[3]], ['+v', '+u', '-v'], 5.6); } },
+    { box: [B[0], B[1], 0.85, 1.5], h: FH, col: PK_CONC, doors: [{ face: '+v', a: 0.2, b: 0.8, z0: 0, z1: 8.6, color: '#3a3e45' }, { face: '-u', a: 0.2, b: 1.45, z0: 2.6, z1: 8.4, color: '#2a2e35' }, { face: '-v', a: 0.14, b: 0.81, z0: 2.6, z1: 8.4, color: '#2a2e35' }],
+      after() { if (DETAIL && sbSeen('+v')) { pktP('+v', [B[0], B[1], 0.85, 1.5], 0.42, 0.58, 4, 7.4); trRect('+v', [B[0], B[1], 0.85, 1.5], 0.2, 0.8, 0, 0.6, '#f2c230'); } } },
+    { box: [B[0], 1.5, 0.15, B[3]], h: FH, col: PK_CONC, doors: [{ face: '-u', a: 1.56, b: 2.34, z0: 2.6, z1: 8.4, color: '#2a2e35' }] },
+    // tre piani sopra, aperti, e il tetto con i posti
+    { box: B, z: FH, h: FH * (PKT.floors - 1), col: PK_CONC, doors: openings(fronts, [0, FH, 2 * FH]).map(d => d.face === '+v' ? Object.assign(d, { b: B[2] - 0.04 }) : d),
+      after(bx, top) {
+        const zs = [1, 2, 3].map(k => k * FH);
+        columns(B, fronts, FH + 2.6, FH * PKT.floors);
+        zs.forEach((z, k) => { for (const f of fronts) pktCars(f, B, z + 2.6, Math.min(1, occ * (1.15 - k * 0.12)), 20 + k * 4 + fronts.indexOf(f)); rails(B, fronts, z + 5.6); });
+        if (DETAIL && sbSeen('+v')) { trRect('+v', B, 0.15, 0.85, FH, FH + 0.8, '#f2c230'); for (let k = 0; k < 7; k++) trRect('+v', B, 0.15 + k * 0.1, 0.2 + k * 0.1, FH, FH + 0.8, '#2b2b2b'); pktP('+v', B, 0.36, 0.64, FH + 1.6, FH + 8.2); }   // trave gialla e nera (altezza massima) e la P appesa sopra l'entrata
+        agFlatRoof(B, top, '#5d6168', '#e2dfd6');
+        if (!DETAIL) return;
+        const T = top + 0.2 / STEP, ln = (u0, v0, u1, v1, col = '#eeeeee', w = 0.6) => aline(R_C, sbP(u0, v0, T), sbP(u1, v1, T), col, w);
+        for (const u of [0.235, 0.465, 0.695, 0.925, 1.155, 1.385, 1.615, 1.845, 2.075, 2.305, 2.535, 2.765]) { ln(u, 0.2, u, 0.68); ln(u, 1.8, u, 2.3); }
+        sbFill(R_C, [[1.05, 1.02], [1.95, 1.02], [1.95, 1.48], [1.05, 1.48]].map(([u, v]) => sbP(u, v, T)), '#2a2e35');   // rampa che scende
+        for (const [u0, v0, u1, v1] of [[1.05, 1.02, 1.95, 1.02], [1.05, 1.48, 1.95, 1.48]]) ln(u0, v0, u1, v1, '#f2c230', 1);
+        for (const u of [1.25, 1.5, 1.75]) { ln(u - 0.06, 1.17, u, 1.25, '#f2c230', 0.7); ln(u, 1.25, u - 0.06, 1.33, '#f2c230', 0.7); }
+      } },
+    // torre delle scale e dell'ascensore
+    { box: PKT.tower, h: PKT.towerH, col: hflat('#e4e1d8', '#c4c1b7', '#f0ede4'), doors: [
+      { face: '+v', a: 2.5, b: 2.7, z0: 0, z1: 8.5, color: '#9fd3e8' }, { face: '+v', a: 2.42, b: 2.78, z0: 11, z1: 48, color: '#a9d6ea' },
+      { face: '+u', a: 2.5, b: 2.82, z0: 4, z1: 48, color: '#a9d6ea' }, { face: '-u', a: 2.5, b: 2.82, z0: 4, z1: 48, color: '#a9d6ea' }, { face: '-v', a: 2.42, b: 2.78, z0: 43, z1: 49, color: '#a9d6ea' }],
+      after(bx, top) {
+        agFlatRoof(PKT.tower, top, '#9aa1a9', '#f0ede4');
+        if (!DETAIL) return;
+        for (const f of fronts) { const [a, bb] = agFaceSpan(f, PKT.tower); for (let z = 14; z < 48; z += FH) if (sbSeen(f)) trRect(f, PKT.tower, a + 0.06, bb - 0.06, z, z + 0.6, '#d8d5cc'); pktP(f, PKT.tower, a + 0.1, bb - 0.1, 51.5, 59.5); }
+      } },
+    // davanti: sbarra, colonnina dei biglietti, aiuole, alberi, panchina, bici
+    pkBarrier(b, 0.88, 2.62, -1, 0.68, P.gates.in), pkPay(0.09, 2.66),
+    hedge(0.9, 2.85, 1.25, 2.93), partTree(c, ax, ay, base, 1.48, 2.7, 5 + (b ? b.ax : 0)), parkBin(1.86, 2.88),
+    bench(2.1, 2.6, true), pbBikes(1.95, 2.25, 2.86),
+    roofLamp(0.18, 0.18), roofLamp(2.82, 0.18), roofLamp(0.18, 2.32), roofLamp(2.82, 2.32),
+    ...roofCars,
+    ...(b && b._lot ? lotCarParts(b) : []),
+  ]);
+}); }

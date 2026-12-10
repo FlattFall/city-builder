@@ -329,13 +329,25 @@ function drawDoorOpen(c, q, d, P, o) {
 //   b._lot = { cars: [{ id, spot, color, model, people, state, path, s, t }], peds: [...], res: { posto: veicolo }, door }
 const PARK = {
   supermarket: { spots: [0.21, 0.43, 0.65, 1.35, 1.79], sv: 1.65, edge: 2, door: [1.0, 1.38], walk: 1.415 },
-  parking: { spots: [0.17, 0.39, 0.61, 0.83, 1.17, 1.39, 1.61, 1.83], sv: 0.5, edge: 1 },   // Parcheggio 2x1 (parking.js): le auto delle case vicine
+  parking: { spots: [0.17, 0.39, 0.61, 0.83, 1.17, 1.39, 1.61, 1.83], sv: 0.5, edge: 1, radius: 7 },   // Parcheggio 2x1 (parking.js): le auto delle case vicine
+  // Parcheggio medio 4x2 (parking.js): si entra dal cancello a sinistra (u 0.5), corsia a senso unico verso +u, si esce a
+  // destra (u 3.5). Fila A dietro (muso verso -v), fila B davanti (muso verso la strada), passaggio a piedi a u 1.5.
+  parkingMid: (() => {
+    const A = [0.86, 1.08, 1.3, 1.52, 1.74, 1.96, 2.18, 2.4, 2.62, 2.84, 3.06, 3.28], B = [1.04, 1.26, 1.74, 1.96, 2.18, 2.4, 2.62, 2.84, 3.06];
+    return { gates: { in: 0.5, out: 3.5 }, aisle: 0.86, walkU: 1.5, edge: 2, radius: 8, sv: 0.36,
+      spots: [...A, ...B], spotV: [...A.map(() => 0.36), ...B.map(() => 1.38)], spotN: [...A.map(() => -1), ...B.map(() => 1)] };
+  })(),
+  // Parcheggio a più piani 3x3 (parking.js): un solo cancello (u 0.5) che entra sotto i piani; le auto dentro non si
+  // vedono (si vedono dalle aperture e sul tetto); la gente esce dalla torre delle scale (door)
+  parkingTower: { gates: { in: 0.5, out: 0.5 }, tower: { inside: 1.75, door: [2.6, 2.9] }, edge: 3, radius: 10, sv: 1.75, spots: Array(48).fill(0.5) },
 };
 // case con il posto auto nel giardino (parking.js): per aspetto, stessi numeri del disegno (city.js)
 const HOME_PARK = {
   houseMid: { 0: { spots: [1.62], sv: 1.55, edge: 2 }, 1: { spots: [1.7], sv: 1.55, edge: 2 } },
   condoPop: { 0: { spots: [0.46, 0.78, 1.1, 1.42, 1.74], sv: 2.69, edge: 3 } },
 };
+// posto i: [u, v, muso u, muso v] (coordinate del parcheggio)
+function lotSpotPose(P, i) { return P.spotV ? [P.spots[i], P.spotV[i], 0, P.spotN[i]] : [P.spots[i], P.sv, 0, -1]; }
 function parkOf(b) { return PARK[b.kind] || (HOME_PARK[b.kind] && HOME_PARK[b.kind][b.look | 0]) || null; }
 const LOT = { carSpeed: 0.8, revSpeed: 0.55, R: 0.3, RF: 0.5, pedSpeed: 0.4, split: 0.3, cl: 0.2, cw: 0.095 };   // split = quanto prima del bordo il veicolo vero lascia l'auto al parcheggio
 const LOT_BLDS = new Set();
@@ -352,6 +364,14 @@ function lotFrontTiles(b, free) {
   const P = parkOf(b), out = [], seen = new Set();
   if (!P) return out;
   const L = b._lot;
+  if (P.gates) {   // parcheggio col cancello: free = dove si entra (se c'è un posto), senza = tutti e due i cancelli
+    if (free && L && !P.spots.some((u, i) => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])))) return out;
+    for (const u of free ? [P.gates.in] : [P.gates.in, P.gates.out]) {
+      const w = lotW(b, u, P.edge + 0.5), x = Math.floor(w[0]), y = Math.floor(w[1]), k = x + ',' + y;
+      if (!seen.has(k) && inMap(x, y) && roadAt(x, y)) { seen.add(k); out.push([x, y]); }
+    }
+    return out;
+  }
   P.spots.forEach((u, i) => {
     if (free && L && (L.cars.some(c => c.spot === i) || (L.res[i] && vehicles.includes(L.res[i])))) return;
     const w = lotW(b, u, P.edge + 0.5), x = Math.floor(w[0]), y = Math.floor(w[1]), k = x + ',' + y;
@@ -411,6 +431,7 @@ const lotWorldPt = (b, p, sp, flag) => { const w = lotW(b, p[0], p[1]); return [
 function lotReserve(b, route, pts) {
   const P = parkOf(b);
   if (!P || route.length < 2 || pts.length < 3) return null;
+  if (P.gates) return gateReserve(b, route, pts);   // parcheggio medio e a più piani (parking.js)
   const L = lotOf(b);
   const free = P.spots.map((u, i) => i).filter(i => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])));
   if (!free.length) return null;
@@ -483,6 +504,7 @@ function lotPedAt(p) {
 function lotClear(b, pts) { const e = game.map[b.ay][b.ax].elev; return pts.every(([u, v, r]) => { const w = lotW(b, u, v); return spotFree([w[0], w[1], e], r); }); }
 // L'auto riparte: strada fino a casa (o fuori mappa se la casa non c'è più), retromarcia fino alla corsia
 function lotStartOut(b, L, car) {
+  if (parkOf(b).gates) return gateStartOut(b, L, car);   // parking.js
   const P = parkOf(b), r = car.back, us = P.spots[car.spot];
   const to = r && game.buildings.get(r.to), home = r && game.buildings.get(r.home);
   const starts = lotFrontTiles(b), goals = to ? (!car.trip && typeof homeParkGoal === 'function' && homeParkGoal(to) || { goals: accessTiles(to) }).goals : entryTiles();   // verso casa: fino a dove si parcheggia (parking.js)
@@ -528,6 +550,7 @@ function lotsUpdate(dt) {
       const mine = L.peds.some(p => p.car === car.id);
       if (car.state === 'in') {
         const rem = car.path.len - car.s;
+        if (P.gates && gateBlocked(L, car, dt)) { busy = true; continue; }   // un'altra auto davanti nella corsia: aspetta
         car.s += LOT.carSpeed * Math.max(0.3, Math.min(1, rem * 3 + 0.15)) * dt;
         if (car.s >= car.path.len) { car.state = 'stop'; car.t = 0; }
       } else if (car.state === 'stop') {   // fermo: scendono
@@ -543,6 +566,7 @@ function lotsUpdate(dt) {
       } else if (car.state === 'ready') {   // tutti a bordo: parte appena la strada è libera
         if ((car.t += dt) > 0.5) { car.t = 0; const r = lotStartOut(b, L, car); if (r === 'gone') car.gone = true; }
       } else if (car.state === 'out') {
+        if (P.gates && gateBlocked(L, car, dt)) { busy = true; continue; }
         car.s += LOT.revSpeed * Math.max(0.35, Math.min(1, car.s * 4 + 0.3)) * dt;
         if (car.s >= car.path.len) { lotHandOff(b, car); car.gone = true; }
       }
@@ -553,6 +577,21 @@ function lotsUpdate(dt) {
     else if (!L.cars.length && !Object.keys(L.res).some(i => vehicles.includes(L.res[i]))) { L.res = {}; LOT_BLDS.delete(b); }
   }
 }
+// auto dei parcheggi col cancello che si muovono (medio e a più piani), come ostacoli per i veicoli veri (vGridBuild)
+function lotGhosts() {
+  const out = [];
+  for (const b of LOT_BLDS) {
+    const L = b._lot, P = L && parkOf(b);
+    if (!P || !P.gates) continue;
+    const e = game.map[b.ay][b.ax].elev;
+    for (const c of L.cars) {
+      if (c.state !== 'in' && c.state !== 'out') continue;
+      const q = lotPose(c.path, c.s), w = lotW(b, q[0], q[1]), f = rotVec(q[2], q[3], b.rot || 0);
+      out.push({ kind: 'car', ghost: true, seg: 0, s: 0, pts: [[w[0], w[1], e, 1, 0], [w[0] + f[0] * 0.1, w[1] + f[1] * 0.1, e, 1, 0]], sp: { mx: w[0], my: w[1], h: e } });
+    }
+  }
+  return out;
+}
 // c'è qualcosa che si muove nel parcheggio? (allora l'edificio si disegna dal vivo)
 function lotLive(b) { const L = b._lot; return !!L && (L.peds.length > 0 || L.door > 0 || L.cars.some(c => c.state === 'in' || c.state === 'out')); }
 function lotSig(b) { const L = b._lot; return L ? L.cars.map(c => c.spot + c.color + c.model).join(',') : ''; }
@@ -560,8 +599,11 @@ function lotSig(b) { const L = b._lot; return L ? L.cars.map(c => c.spot + c.col
 function lotCarParts(b) {
   const L = b._lot, out = [];
   if (!L) return out;
+  const P = parkOf(b);
   for (const car of L.cars) {
-    const q = car.state === 'in' || car.state === 'out' ? lotPose(car.path, car.s) : [parkOf(b).spots[car.spot], parkOf(b).sv, 0, -1];
+    const moving = car.state === 'in' || car.state === 'out';
+    if (!moving && P.tower) continue;   // nel parcheggio a più piani le auto ferme stanno dentro (si vedono dalle aperture e sul tetto)
+    const q = moving ? lotPose(car.path, car.s) : lotSpotPose(P, car.spot);
     const hx = Math.abs(q[2]) * LOT.cl + Math.abs(q[3]) * LOT.cw, hy = Math.abs(q[3]) * LOT.cl + Math.abs(q[2]) * LOT.cw;
     out.push({ box: [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy], h: 8, draw(bx) {
       const mx = SB_X + (bx[0] + bx[2]) / 2, my = SB_Y + (bx[1] + bx[3]) / 2, f = rotVec(q[2], q[3], SB_R);

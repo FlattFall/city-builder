@@ -30,6 +30,7 @@ function vGridBuild() {
     let l = vGrid.get(k); if (!l) vGrid.set(k, l = []);
     l.push(v);
   }
+  if (typeof lotGhosts === 'function') for (const g of lotGhosts()) { const k = vCell(g.sp.mx, g.sp.my); let l = vGrid.get(k); if (!l) vGrid.set(k, l = []); l.push(g); }   // auto che si muovono dentro i parcheggi col cancello (anim.js): i veicoli veri le aspettano
 }
 function nearVehicles(mx, my) {
   if (!vGrid) return vehicles;

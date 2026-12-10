@@ -2,7 +2,7 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
   'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
@@ -18,6 +18,7 @@ const UNLOCKS = [
   { id: 'railTunnel', sector: 'Trasporti', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
   { id: 'tram', sector: 'Trasporti', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
   { id: 'airport', sector: 'Trasporti', tools: ['airport'], cost: 40000, desc: 'Aeroporto con la pista: aerei passeggeri e cargo che decollano e atterrano.' },
+  { id: 'parkingTower', sector: 'Strade', tools: ['parkingTower'], cost: 8000, desc: 'Parcheggio a più piani: 48 posti, le case fino a 10 tile lasciano qui la macchina.' },
   { id: 'bus', sector: 'Strade', tools: ['busStop', 'busDepot'], cost: 3000, desc: 'Fermate e deposito dei bus: la gente va a lavorare anche lontano da casa.' },
   { id: 'highSchool', sector: 'Istruzione', tools: ['highSchool'], cost: 6000, desc: 'Scuola superiore: le case vicine sono più felici.' },
   { id: 'university', sector: 'Istruzione', tools: ['university'], cost: 15000, needs: ['highSchool'], desc: 'Università: la usa tutta la città entro 24 tile e chi arriva con il bus.' },

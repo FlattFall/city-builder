@@ -789,6 +789,8 @@ TOOL_TEXT.es = {
   university: { label: 'Universidad (3x3)', desc: 'Los estudiantes llegan de todas las casas a menos de 24 casillas (o en autobús): una ciudad más feliz. 400 plazas, 8 profesores.' },
   garden: { label: 'Jardín (1x1)', desc: 'Un rincón verde con un árbol, parterres y un banco: las casas a menos de 4 casillas están más felices (+4). Sin trabajadores ni calle.' },
   park: { label: 'Parque (2x2)', desc: 'Césped, estanque con patos, árboles y bancos: las casas a menos de 8 casillas están más felices (+7). Sin trabajadores ni calle.' },
+  parkingMid: { label: 'Aparcamiento mediano (4x2)', desc: `21 plazas en dos filas, con entradas y barrera: se entra por la izquierda y se sale por la derecha. Quien vive a menos de ${PARK.parkingMid.radius} casillas deja aquí el coche. Necesita la calle delante de las entradas.` },
+  parkingTower: { label: 'Aparcamiento de varias plantas (3x3)', desc: `48 plazas en cuatro plantas y en la azotea: quien vive a menos de ${PARK.parkingTower.radius} casillas deja aquí el coche y baja por la escalera. Necesita la calle delante de la entrada.` },
   parking: { label: 'Aparcamiento (2x1)', desc: `Ocho plazas: quien vive a menos de ${STREET.lotRadius} casillas deja aquí el coche en vez de en la calle junto a la acera. Necesita la calle delante.` },
   pitch: { label: 'Campo de fútbol (3x2)', desc: 'Un campito de barrio con porterías pequeñas y una valla alrededor: los chavales de las casas cercanas juegan allí. Las casas a menos de 10 casillas están más felices (+5, se suma al parque). Sin trabajadores ni calle.' },
   bigPark: { label: 'Parque grande (3x3)', desc: 'Lago con islote, quiosco, columpios y muchos árboles: las casas a menos de 12 casillas están más felices (+10). Sin trabajadores ni calle.' },
@@ -988,6 +990,9 @@ Object.assign(DICT.es, {
 // campetto da calcio (pitch.js)
 Object.assign(DICT.es, {
   "Parcheggio": "Aparcamiento",
+  "Parcheggio medio": "Aparcamiento mediano",
+  "Parcheggio a più piani": "Aparcamiento de varias plantas",
+  "Parcheggio a più piani: 48 posti, le case fino a 10 tile lasciano qui la macchina.": "Aparcamiento de varias plantas: 48 plazas, las casas a menos de 10 casillas dejan aquí el coche.",
   "Posti occupati: {n} su {t}.": "Plazas ocupadas: {n} de {t}.",
   "Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.": "Las {n} casas a menos de {r} casillas dejan aquí el coche en vez de en la calle.",
   "Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.": "Quien vuelve a casa en coche lo deja <b>junto a la acera</b>, medio subido, para que los demás coches pasen; las villas con entrada y el bloque con patio lo meten en su plaza. Con un <b>Aparcamiento</b> (8 plazas) a menos de {r} casillas las casas dejan allí el coche y la calle queda libre.",
