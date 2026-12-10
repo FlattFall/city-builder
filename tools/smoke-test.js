@@ -2156,7 +2156,8 @@ function check(cond, msg) {
     receive(b, g, 40); b.planes.forEach(p => { p.active = true; });   // la merce dei furgoni aspetta l'aereo (outbox)
     const seen = new Set(); const m0 = game.money;
     for (let i = 0; i < 6000; i++) { b.workers = 12; b.waiting = Math.max(b.waiting || 0, 50); simUpdate(0.1); for (const p of b.planes) { const q = AIR_RUN.get(p.id); if (q) seen.add(q.state); } if (b.planes.every(p => p.flights >= 1 && AIR_RUN.get(p.id).state === 'parked')) break; }
-    r.states = ['push', 'taxiOut', 'roll', 'climb', 'away', 'approach', 'landroll', 'taxiIn', 'parked'].every(s => seen.has(s));
+    // con un aeroporto solo l'aereo fa il giro sopra la città (non esce mai dalla mappa: niente 'away')
+    r.states = ['push', 'taxiOut', 'roll', 'climb', 'cruise', 'approach', 'landroll', 'taxiIn', 'parked'].every(s => seen.has(s)) && !seen.has('away');
     r.flights = b.planes.every(p => p.flights >= 1);
     r.cargoSold = (b.outbox[g] || 0) === 0;
     r.money = game.money > m0;
@@ -2204,15 +2205,16 @@ function check(cond, msg) {
     const seen = new Set(), at = new Set(); let bridge = false;
     for (let i = 0; i < 9000; i++) {
       A.workers = 12; B.workers = 12; A.waiting = Math.max(A.waiting || 0, 50); B.waiting = Math.max(B.waiting || 0, 50); simUpdate(0.1);
-      for (const p of A.planes) { const q = AIR_RUN.get(p.id); seen.add(q.state); if (q.state === 'parked' && q.at === B.id) { at.add(p.type); if (p.type === 'pax' && q.stand < AIR.gates) bridge = true; } }
+      for (const p of A.planes) { const q = AIR_RUN.get(p.id); seen.add(q.state); if (q.world) window.__apOut = Math.max(window.__apOut || 0, -q.wu, -q.wv, q.wu - game.map.length, q.wv - game.map.length); if (q.state === 'parked' && q.at === B.id) { at.add(p.type); if (p.type === 'pax' && q.stand < AIR.gates) bridge = true; } }
       if (at.size === 2 && A.planes.every(p => { const q = AIR_RUN.get(p.id); return q.state === 'parked' && q.at === A.id; })) break;
     }
     r.cruise = seen.has('cruise');
     r.visited = at.size === 2;
     r.gate = bridge;
     r.home = A.planes.every(p => AIR_RUN.get(p.id).at === A.id);
+    r.inside = !(window.__apOut > 0);   // non esce mai dalla mappa
     r.cargo = (B.store[g] || 0) === 30;
-    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Verso: ' + buildingName(B)); })();
+    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Destinazione:') && t.includes('✓ ' + buildingName(B)) && t.includes('Giro sopra la città'); })();
     return r;
   });
   check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));

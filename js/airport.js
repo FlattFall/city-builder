@@ -2,8 +2,8 @@
 // Aeroporto 10x7 con la pista, il piazzale con 4 piazzole, il terminal con 3 porte d'imbarco (pontili), la torre di
 // controllo e l'hangar cargo. Gli aerei si comprano nel pannello (passeggeri o cargo) e partono solo quando si mettono
 // "in viaggio": spinta indietro dalla piazzola, rullaggio, decollo sulla pista e volo. La destinazione si sceglie nel
-// pannello: "fuori città" (l'aereo esce dalla mappa e torna) oppure un altro aeroporto della città (10/12, richiesta
-// dell'utente): l'aereo vola sopra la mappa, atterra là, si ferma a una piazzola libera, scarica, carica e torna.
+// pannello: un altro aeroporto della città (l'aereo vola sopra la mappa con le virate, atterra là, si ferma a una piazzola
+// libera, scarica, carica e torna) oppure il giro sopra la città. Non esce MAI dalla mappa (richiesta dell'utente del 10/12).
 // Un solo aereo alla volta si muove sulla pista e sul piazzale di un aeroporto (`b._tok`): niente aerei che si scontrano.
 //
 // Pianta (senza rotazione, il davanti +v è la pista):
@@ -86,19 +86,74 @@ function airEdgeDist(b, u, sign) {
 function airClimbZ(d) { return d <= 0 ? 0 : airSmin(AIR.climb * d * Math.min(1, d / 1.5 + 0.3), AIR.cruiseZ, 0.35); }
 function airGlideZ(left) { return left <= 0 ? 0 : airSmin(AIR.glide * left * Math.min(1, 0.55 + left / 4), AIR.cruiseZ, 0.35); }
 // curva del volo: Bézier dal punto di partenza (con la sua direzione) al punto d'inizio dell'avvicinamento
-function airCruisePath(P0, h0, z0, P1, h1, z1) {
-  const d = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), cl = Math.max(6, d / 3);
-  const C0 = [P0[0] + h0[0] * cl, P0[1] + h0[1] * cl], C1 = [P1[0] - h1[0] * cl, P1[1] - h1[1] * cl];
-  const pts = [], S = [0];
-  for (let i = 0; i <= 96; i++) {
-    const t = i / 96, a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), e = t ** 3;
-    pts.push([a * P0[0] + b * C0[0] + c * C1[0] + e * P1[0], a * P0[1] + b * C0[1] + c * C1[1] + e * P1[1]]);
-    if (i) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+// ---- percorso del volo sopra la mappa (10/12 sera, l'utente: "deve partire dall'aeroporto 1 e arrivare all'aeroporto 2,
+// tutto dentro la mappa, come un furgone che fa un viaggio, e virare bene") ----
+// Percorsi di Dubins: archi di raggio R e tratti dritti, il più corto tra i 6 tipi (LSL, RSR, LSR, RSL, RLR, LRL), con la
+// direzione che non salta mai (virate vere). Si scelgono il tipo e il raggio che restano DENTRO la mappa.
+const AIR_TURN = [4.5, 3.5, 2.6];   // raggi di virata provati (tile), dal più largo
+const airMod = a => { const t = 2 * Math.PI, m = ((a % t) + t) % t; return m > t - 1e-7 ? 0 : m; };   // quasi 2π = 0 (niente giri interi per errore)
+function airDubinsWords(x0, y0, t0, x1, y1, t1, R) {
+  const dx = x1 - x0, dy = y1 - y0, D = Math.hypot(dx, dy), d = D / R, th = Math.atan2(dy, dx);
+  const a = airMod(t0 - th), b = airMod(t1 - th), sa = Math.sin(a), sb = Math.sin(b), ca = Math.cos(a), cb = Math.cos(b), cab = Math.cos(a - b);
+  const out = [];
+  let p2, tmp, t, p, q;
+  p2 = 2 + d * d - 2 * cab + 2 * d * (sa - sb);
+  if (p2 >= 0) { tmp = Math.atan2(cb - ca, d + sa - sb); out.push(['LSL', airMod(-a + tmp), Math.sqrt(p2), airMod(b - tmp)]); }
+  p2 = 2 + d * d - 2 * cab + 2 * d * (sb - sa);
+  if (p2 >= 0) { tmp = Math.atan2(ca - cb, d - sa + sb); out.push(['RSR', airMod(a - tmp), Math.sqrt(p2), airMod(-b + tmp)]); }
+  p2 = -2 + d * d + 2 * cab + 2 * d * (sa + sb);
+  if (p2 >= 0) { p = Math.sqrt(p2); tmp = Math.atan2(-ca - cb, d + sa + sb) - Math.atan2(-2, p); out.push(['LSR', airMod(-a + tmp), p, airMod(-airMod(b) + tmp)]); }
+  p2 = d * d - 2 + 2 * cab - 2 * d * (sa + sb);
+  if (p2 >= 0) { p = Math.sqrt(p2); tmp = Math.atan2(ca + cb, d - sa - sb) - Math.atan2(2, p); out.push(['RSL', airMod(a - tmp), p, airMod(b - tmp)]); }
+  tmp = (6 - d * d + 2 * cab + 2 * d * (sa - sb)) / 8;
+  if (Math.abs(tmp) <= 1) { p = airMod(2 * Math.PI - Math.acos(tmp)); t = airMod(a - Math.atan2(ca - cb, d - sa + sb) + p / 2); out.push(['RLR', t, p, airMod(a - b - t + p)]); }
+  tmp = (6 - d * d + 2 * cab + 2 * d * (-sa + sb)) / 8;
+  if (Math.abs(tmp) <= 1) { p = airMod(2 * Math.PI - Math.acos(tmp)); t = airMod(-a - Math.atan2(ca - cb, d + sa - sb) + p / 2); out.push(['LRL', t, p, airMod(b - a - t + p)]); }
+  return out;
+}
+// punti del percorso ogni `step` tile (archi esatti, niente errori che si accumulano)
+function airDubinsPts(x, y, th, word, R, step) {
+  const pts = [[x, y]];
+  for (let k = 0; k < 3; k++) {
+    const m = word[0][k], L = word[k + 1] * R, n = Math.max(1, Math.ceil(L / step));
+    const x0 = x, y0 = y, t0 = th;
+    for (let i = 1; i <= n; i++) {
+      const sl = L * i / n;
+      if (m === 'S') { x = x0 + Math.cos(t0) * sl; y = y0 + Math.sin(t0) * sl; th = t0; }
+      else if (m === 'L') { th = t0 + sl / R; x = x0 + R * (Math.sin(th) - Math.sin(t0)); y = y0 - R * (Math.cos(th) - Math.cos(t0)); }
+      else { th = t0 - sl / R; x = x0 - R * (Math.sin(th) - Math.sin(t0)); y = y0 + R * (Math.cos(th) - Math.cos(t0)); }
+      const l = pts[pts.length - 1];
+      if (Math.hypot(x - l[0], y - l[1]) > 0.02) pts.push([x, y]); else if (k === 2 && i === n) pts[pts.length - 1] = [x, y];   // niente punti doppi (direzione a caso)
+    }
   }
+  return pts;
+}
+// quanto del percorso sta fuori dalla mappa (con il margine dell'apertura alare)
+function airOutside(pts) {
+  const N = game.map.length, m = 1.2;
+  let o = 0;
+  for (const [x, y] of pts) o += Math.max(0, m - x) + Math.max(0, x - (N - m)) + Math.max(0, m - y) + Math.max(0, y - (N - m));
+  return o;
+}
+// tratto da una posa all'altra: il più corto che resta dentro la mappa (se nessuno ci riesce, quello che esce di meno)
+function airLegPts(A, B) {
+  let best = null;
+  for (const R of AIR_TURN) for (const w of airDubinsWords(A[0], A[1], A[2], B[0], B[1], B[2], R)) {
+    const len = (w[1] + w[2] + w[3]) * R, pts = airDubinsPts(A[0], A[1], A[2], w, R, 0.3);
+    const score = len + 400 * airOutside(pts) + (R < AIR_TURN[0] ? 2 : 0);   // a parità meglio le virate larghe
+    if (!best || score < best.score) best = { score, pts };
+  }
+  return best ? best.pts : [[A[0], A[1]], [B[0], B[1]]];
+}
+// poses = [[x, y, direzione], ...]: il percorso passa da tutte, con le virate
+function airCruisePath(poses, z0, z1, zc) {
+  let pts = [];
+  for (let i = 1; i < poses.length; i++) { const leg = airLegPts(poses[i - 1], poses[i]); pts = pts.concat(i > 1 ? leg.slice(1) : leg); }
+  const S = [0];
+  for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const L = S[S.length - 1];
   // quota: sale come nel decollo, resta in alto, scende come nell'avvicinamento (angoli arrotondati)
-  let zc = Math.max(z0, z1) + 1.2;
-  if ((zc - z0) / AIR.climb + (zc - z1) / AIR.glide > L) zc = (L + z0 / AIR.climb + z1 / AIR.glide) / (1 / AIR.climb + 1 / AIR.glide);
+  if ((zc - z0) / AIR.climb + (zc - z1) / AIR.glide > L) zc = Math.max(z0, z1, (L + z0 / AIR.climb + z1 / AIR.glide) / (1 / AIR.climb + 1 / AIR.glide));
   return { pts, S, len: L, z0, z1, zc };
 }
 const airSmin = (a, b, k = 0.05) => { const m = Math.min(a, b); return m - k * Math.log(Math.exp((m - a) / k) + Math.exp((m - b) / k)); };
@@ -108,7 +163,10 @@ function airCruiseZ(P, s) {
 }
 function airCruiseAt(P, s) {
   const p = airPathAt(P, s), z = airCruiseZ(P, s), dz = (airCruiseZ(P, Math.min(P.len, s + 0.2)) - airCruiseZ(P, Math.max(0, s - 0.2))) / 0.4;
-  return { u: p.u, v: p.v, z, yaw: p.yaw, pitch: dz > 0 ? Math.atan(dz) : Math.atan(dz) / 3 };
+  // inclinazione in virata: curvatura media su 2 tile (entra e esce dalla virata piano), l'ala di dentro scende
+  const ya = airPathAt(P, Math.max(0, s - 1)).yaw, yb = airPathAt(P, Math.min(P.len, s + 1)).yaw;
+  const k = (airMod(yb - ya + Math.PI) - Math.PI) / 2;
+  return { u: p.u, v: p.v, z, yaw: p.yaw, pitch: dz > 0 ? Math.atan(dz) : Math.atan(dz) / 3, roll: -Math.max(-0.55, Math.min(0.55, k * 1.9)) };
 }
 
 // ---------- simulazione ----------
@@ -139,12 +197,19 @@ function airVisitStand(T, type, pid) {
   const s = order.find(i => !used.has(i));
   return s == null ? null : s;
 }
-// destinazione scelta nel pannello (null = fuori città)
+// destinazione scelta nel pannello: un altro aeroporto (se non è scelto, il più vicino) oppure 'giro' = giro sopra la
+// città e ritorno (anche quando c'è un aeroporto solo). L'aereo non esce mai dalla mappa (null = giro).
+function airOthers(b) {
+  return [...game.buildings.values()].filter(d => d.kind === 'airport' && d !== b)
+    .sort((x, y) => Math.hypot(x.ax - b.ax, x.ay - b.ay) - Math.hypot(y.ax - b.ax, y.ay - b.ay));
+}
 function airDest(b, p) {
-  if (!p.dest) return null;
-  const d = game.buildings.get(p.dest);
-  if (!d || d.kind !== 'airport' || d === b) { p.dest = null; return null; }
-  return d;
+  if (p.dest === 'giro') return null;
+  const d = p.dest != null ? game.buildings.get(p.dest) : null;
+  if (d && d.kind === 'airport' && d !== b) return d;
+  const o = airOthers(b)[0];
+  p.dest = o ? o.id : null;
+  return o || null;
 }
 function airportUpdate(b, dt) {
   if (!b.planes) b.planes = [];
@@ -172,7 +237,7 @@ function airPlaneUpdate(home, p, r, dt) {
       if (load < AIR.minLoad && !(to && r.wait > AIR.patience)) { r.msg = p.type === 'pax' ? 'pax' : 'cargo'; break; }
       r.msg = null; r.wait = 0;
       airBoard(A, p, T, to);
-      r.to = to ? to.id : null;
+      r.to = to ? to.id : A.id; r.giro = !to;   // giro: torna qui
       A._tok = p.id;
       const us = AIR.stands[r.stand];
       airLeg(r, [[us, airStandV(p.type)], [us, AIR.taxiV], [us + 0.7, AIR.taxiV]], 0.7, AIR.push, true);
@@ -190,7 +255,7 @@ function airPlaneUpdate(home, p, r, dt) {
       break;
     case 'roll':   // corsa di decollo
       r.spd += AIR.acc * dt; r.u += r.spd * dt; r.v = AIR.rwV; r.yaw = 0;
-      if (r.u >= AIR.liftU) { r.state = 'climb'; r.outU = r.u + airEdgeDist(A, r.u, 1) + 4; }   // vola fino al bordo della mappa
+      if (r.u >= AIR.liftU) r.state = 'climb';
       break;
     case 'climb': {
       r.spd = Math.min(AIR.vAir, r.spd + 0.6 * dt); r.u += r.spd * dt;
@@ -198,41 +263,30 @@ function airPlaneUpdate(home, p, r, dt) {
       r.zt = airClimbZ(d);
       r.pitch = Math.atan((airClimbZ(d + 0.1) - airClimbZ(d - 0.1)) / 0.2) * Math.min(1, d / 1.2);
       if (A._tok === p.id && d > 2.5) A._tok = null;   // la pista è libera
-      if (r.to == null && r.u >= (r.outU || AIR.outU)) { r.state = 'away'; r.t = T.away; p.flights = (p.flights || 0) + 1; }
-      else if (r.to != null && r.u >= AIR.cruiseU) {
-        const to = game.buildings.get(r.to);
-        if (!to) { r.to = home.id; }
+      if (r.u >= AIR.W + 0.3) {   // fuori dalla pista: da qui il volo segue il percorso sopra la mappa
         const P0 = airToWorld(A, r.u, r.v), h0 = airDirWorld(A, 1, 0);
-        airStartCruise(r, P0, h0, r.zt + airBase(A) * AIR_LZ(), game.buildings.get(r.to) || home);
+        const to = game.buildings.get(r.to) || home;
+        airStartCruise(r, P0, h0, r.zt + airBase(A) * AIR_LZ(), to, r.giro);
         p.flights = (p.flights || 0) + 1;
       }
       break;
     }
-    case 'away':   // fuori città (non si vede)
-      r.t -= dt;
-      if (r.t <= 0) r.state = 'inbound';
-      break;
-    case 'inbound':   // torna da fuori città: aspetta che pista e piazzale siano liberi
-      if (!home._tok) {   // arriva dal bordo della mappa
-        home._tok = p.id; r.stand = p.stand;
-        airStartApproach(r, home, AIR.touchU - airEdgeDist(home, AIR.touchU, -1) - 4, AIR.vApp);
-      }
-      break;
     case 'cruise': {   // sopra la mappa verso l'altro aeroporto (coordinate del mondo)
       const tgt = r.cruise.len - r.cs < 14 ? AIR.vApp : AIR.vCruise;   // rallenta prima dell'avvicinamento
       r.spd += (tgt - r.spd) * Math.min(1, dt * 0.6);
       r.cs = Math.min(r.cruise.len, r.cs + r.spd * dt);
       const q = airCruiseAt(r.cruise, r.cs);
-      r.wu = q.u; r.wv = q.v; r.wz = q.z; r.yaw = q.yaw; r.pitch = q.pitch;
+      r.wu = q.u; r.wv = q.v; r.wz = q.z; r.yaw = q.yaw; r.pitch = q.pitch; r.roll = q.roll;
       if (r.cs >= r.cruise.len - 1e-4) airTryLand(r, home, p, true);
       break;
     }
     case 'hold': {   // giro d'attesa sopra il punto d'inizio dell'avvicinamento
       r.spd += (AIR.vApp - r.spd) * Math.min(1, dt * 0.6);
       const o = r.orb, w = r.spd / o.R;
-      o.th += w * dt;
-      r.wu = o.c[0] + o.R * Math.cos(o.th); r.wv = o.c[1] + o.R * Math.sin(o.th); r.yaw = o.th + Math.PI / 2; r.pitch = 0;
-      if (o.th - o.th0 >= Math.PI * 2) { o.th = o.th0; o.n++; airTryLand(r, home, p, false); }
+      o.th += o.dir * w * dt;
+      r.wu = o.c[0] + o.R * Math.cos(o.th); r.wv = o.c[1] + o.R * Math.sin(o.th); r.yaw = o.th + o.dir * Math.PI / 2; r.pitch = 0;
+      r.roll += (-o.dir * Math.min(0.55, 1.9 / o.R) - r.roll) * Math.min(1, dt * 2);
+      if (Math.abs(o.th - o.th0) >= Math.PI * 2) { o.th = o.th0; o.n++; airTryLand(r, home, p, false); }
       break;
     }
     case 'approach': {
@@ -258,7 +312,7 @@ function airPlaneUpdate(home, p, r, dt) {
       if (airFollow(r, dt)) {
         r.state = 'parked'; r.t = AIR.turn; r.yaw = -Math.PI / 2; r.wait = 0; r.res = null;
         if (A._tok === p.id) A._tok = null;
-        airUnload(A, p);
+        if (r.giro) { r.giro = false; p.last = 0; } else airUnload(A, p);   // dal giro torna vuoto (venduto alla partenza)
       }
       break;
   }
@@ -267,11 +321,24 @@ function airStartApproach(r, T, u0, spd) {
   r.at = T.id; r.world = false; r.state = 'approach';
   r.u = u0; r.appU = u0; r.v = AIR.rwV; r.yaw = 0; r.spd = spd; r.zt = airGlideZ(AIR.touchU - u0);
 }
-function airStartCruise(r, P0, h0, z0, T) {
-  const P1 = airToWorld(T, AIR.appU2, AIR.rwV), h1 = airDirWorld(T, 1, 0), z1 = airGlideZ(AIR.touchU - AIR.appU2) + airBase(T) * AIR_LZ();
-  r.cruise = airCruisePath(P0, h0, z0, P1, h1, z1);
-  r.cs = 0; r.to = T.id; r.at = null; r.world = true; r.state = 'cruise';
-  r.wu = P0[0]; r.wv = P0[1]; r.wz = z0;
+// tile di avvicinamento dritto prima della soglia (meno se dietro la pista c'è poco spazio prima del bordo)
+function airFinal(T) { return Math.max(3, Math.min(8, airEdgeDist(T, AIR.touchU, -1) - AIR_TURN[0] - 1.5)); }
+function airStartCruise(r, P0, h0, z0, T, giro) {
+  const F = airFinal(T), P1 = airToWorld(T, AIR.touchU - F, AIR.rwV), h1 = airDirWorld(T, 1, 0);
+  const z1 = airGlideZ(F) + airBase(T) * AIR_LZ(), t0 = Math.atan2(h0[1], h0[0]), t1 = Math.atan2(h1[1], h1[0]);
+  const poses = [[P0[0], P0[1], t0]];
+  if (giro) {   // giro sopra la città: va fino al centro della mappa (al massimo 60 tile), ci gira intorno e torna
+    const N = game.map.length, C = [N / 2, N / 2], dx = C[0] - P0[0], dy = C[1] - P0[1], d = Math.hypot(dx, dy) || 1;
+    const L = Math.min(60, Math.max(14, d)), W = [P0[0] + dx / d * L, P0[1] + dy / d * L];
+    const m = AIR_TURN[0] + 2;
+    W[0] = Math.max(m, Math.min(N - m, W[0])); W[1] = Math.max(m, Math.min(N - m, W[1]));
+    poses.push([W[0], W[1], Math.atan2(dy, dx) + Math.PI / 2]);   // passa di traverso: il giro è una curva larga
+  }
+  poses.push([P1[0], P1[1], t1]);
+  r.cruise = airCruisePath(poses, z0, z1, Math.max(z0, z1) + AIR.cruiseZ - 0.6);
+  r.final = F;
+  r.cs = 0; r.to = T.id; r.at = null; r.world = true; r.state = 'cruise'; r.roll = 0;
+  r.wu = P0[0]; r.wv = P0[1]; r.wz = z0; r.yaw = t0;   // direzione del mondo già dal primo fotogramma
 }
 // alla fine del volo: se pista e piazzola sono libere si atterra, altrimenti un giro d'attesa (dopo qualche giro si torna)
 function airTryLand(r, home, p, first) {
@@ -280,13 +347,15 @@ function airTryLand(r, home, p, first) {
   const stand = T === home ? p.stand : airVisitStand(T, p.type, p.id);
   if (!T._tok && stand != null) {
     T._tok = p.id; r.stand = stand; r.res = T.id;
-    airStartApproach(r, T, AIR.appU2, r.spd);
+    airStartApproach(r, T, AIR.touchU - (r.final || airFinal(T)), r.spd); r.roll = 0;
     return;
   }
   if (first) {   // primo giro: cerchio che parte e torna nel punto d'inizio dell'avvicinamento
-    const h1 = airDirWorld(T, 1, 0), P1 = [r.wu, r.wv], R = AIR.holdR;
-    const c = [P1[0] - h1[1] * R, P1[1] + h1[0] * R], th0 = Math.atan2(P1[1] - c[1], P1[0] - c[0]);
-    r.orb = { c, R, th: th0, th0, n: 0 }; r.state = 'hold'; r.wz = r.cruise ? r.cruise.z1 : r.wz;
+    // il cerchio va dalla parte con più spazio dentro la mappa
+    const h1 = airDirWorld(T, 1, 0), P1 = [r.wu, r.wv], R = AIR.holdR, N = game.map.length;
+    const side = sg => { const c = [P1[0] - sg * h1[1] * R, P1[1] + sg * h1[0] * R]; return Math.min(c[0], c[1], N - c[0], N - c[1]); };
+    const dir = side(1) >= side(-1) ? 1 : -1, c = [P1[0] - dir * h1[1] * R, P1[1] + dir * h1[0] * R], th0 = Math.atan2(P1[1] - c[1], P1[0] - c[0]);
+    r.orb = { c, R, th: th0, th0, n: 0, dir }; r.state = 'hold'; r.wz = r.cruise ? r.cruise.z1 : r.wz; r.roll = r.roll || 0;
     return;
   }
   if (r.orb.n >= AIR.holdMax && T !== home) {   // niente posto: torna a casa
@@ -395,7 +464,7 @@ function airPlaneText(b, p) {
     return b._tok && b._tok !== p.id ? TR('al gate: aspetta la pista') : TR('al gate');
   }
   if (r.state === 'away') return TR('in volo (torna tra {s} s)', { s: Math.ceil(r.t) });
-  if (r.state === 'cruise') return TR('in volo verso {n}', { n: where(r.to) });
+  if (r.state === 'cruise') return r.giro ? TR('giro sopra la città') : TR('in volo verso {n}', { n: where(r.to) });
   return TR(AIR_STATE[r.state]);
 }
 
@@ -470,7 +539,9 @@ function airModel(type) {
 // trasformazione modello -> mondo: pose = { u, v, zt, yaw, pitch } (aeroporto senza rotazione, o mondo con SB_R = 0)
 function airXf(pose) {
   const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw), cp = Math.cos(pose.pitch || 0), sp = Math.sin(pose.pitch || 0);
-  return ([x, y, z]) => {
+  const cr = Math.cos(pose.roll || 0), sr = Math.sin(pose.roll || 0);   // inclinazione in virata (attorno all'asse della fusoliera)
+  return ([x, y0, z0]) => {
+    const y = y0 * cr - z0 * sr, z = y0 * sr + z0 * cr;
     const x1 = x * cp - z * sp, z1 = x * sp + z * cp;
     const lu = pose.u + x1 * cy - y * sy, lv = pose.v + x1 * sy + y * cy;
     const [a, b] = rotUV(lu, lv, SB_R);
@@ -598,21 +669,24 @@ function drawAirTraffic(c) {
   }
   for (const r of AIR_RUN.values()) if (r.world && r.p && (r.state === 'cruise' || r.state === 'hold')) {
     airFast = true; animSeen = true;
-    list.push({ d: r.wu + r.wv, p: r.p, pose: { u: r.wu, v: r.wv, zt: r.wz, yaw: r.yaw, pitch: r.pitch || 0, moving: true } });
+    list.push({ d: r.wu + r.wv, p: r.p, pose: { u: r.wu, v: r.wv, zt: r.wz, yaw: r.yaw, pitch: r.pitch || 0, roll: r.roll || 0, moving: true } });
   }
   if (!list.length) return;
   list.sort((a, b) => a.d - b.d);
   for (const { b, p, pose } of list) {
     if (!b) {   // coordinate del mondo: rotazione 0, origine nel tile (0, 0), quota 0
+      // ombra a terra sotto l'aereo (alla quota del terreno sotto di lui), poi l'aereo
+      const N = game.map.length, tx = Math.max(0, Math.min(N - 1, Math.floor(pose.u))), ty = Math.max(0, Math.min(N - 1, Math.floor(pose.v)));
+      const g = game.map[ty][tx].elev || 0;
+      agSet(c, 0, 0, g, 0);
+      drawPlaneShadow(c, p.type, Object.assign({}, pose, { zt: Math.max(0, pose.zt - g * AIR_LZ()) }));
       agSet(c, 0, 0, 0, 0);
       drawPlane(c, p.type, pose, { lights: true, seed: p.num });
       continue;
     }
     withRotRect(AIR.W, AIR.H, () => {
       agSet(c, b.ax, b.ay, airBase(b), b.rot || 0);
-      const r = AIR_RUN.get(p.id), outside = r && r.to == null;
-      const oU = (r && r.outU) || AIR.outU, aU = (r && r.appU) || AIR.approachU;   // sparisce solo oltre il bordo della mappa
-      const fade = !outside ? 1 : pose.u > oU - 6 ? Math.max(0, (oU - pose.u) / 6) : pose.u < aU + 5 ? Math.max(0, (pose.u - aU) / 5) : 1;
+      const fade = 1;   // gli aerei non escono più dalla mappa: niente dissolvenza
       if (far && airInside(pose) && (pose.zt || 0) < 0.3) drawPlaneShadow(c, p.type, pose);
       c.save(); c.globalAlpha *= fade; drawPlane(c, p.type, pose, { lights: !!pose.moving, seed: p.num, open: pose.parked && p.type === 'pax' && pose.stand < AIR.gates ? -1 : null }); c.restore();
     });
@@ -865,19 +939,25 @@ function airportSection(box, b) {
     row.appendChild(name);
     const go = E('button', 'pbuy', p.active ? TR('⏸ Ferma') : TR('▶ Metti in viaggio'));
     go.onclick = () => { p.active = !p.active; game.dirty = true; renderPanel(); };
-    // destinazione: fuori città o un altro aeroporto (un clic passa alla prossima)
-    const d = airDest(b, p);
-    const dest = E('button', 'pbuy', TR('Verso: {n}', { n: d ? buildingName(d) : TR('fuori città') }));
-    dest.title = TR('Fuori città: l\'aereo esce dalla mappa (biglietti, merce venduta). Un altro aeroporto: vola sopra la città, là scarica e carica, poi torna.');
-    dest.onclick = () => {
-      const ids = [null, ...others.map(o => o.id)], i = ids.indexOf(p.dest || null);
-      p.dest = ids[(i + 1) % ids.length]; game.dirty = true; renderPanel();
+    // destinazione: gli altri aeroporti (con la distanza) o il giro sopra la città; quella scelta ha la ✓
+    const d = airDest(b, p), dests = E('div', null);
+    dests.style.flex = '1 1 100%'; dests.style.margin = '2px 0 4px';
+    dests.appendChild(E('span', 'psr-label', TR('Destinazione:') + ' '));
+    const pick = (label, val, on, title) => {
+      const bt = E('button', 'pbuy', (on ? '✓ ' : '') + label);
+      if (on) { bt.style.outline = '2px solid #6fd46f'; bt.style.fontWeight = 'bold'; }
+      if (title) bt.title = title;
+      bt.onclick = () => { p.dest = val; game.dirty = true; renderPanel(); requestDraw(); };
+      dests.appendChild(bt);
     };
-    if (!others.length) { dest.disabled = true; dest.title = TR('Costruisci un altro aeroporto per volare da un aeroporto all\'altro.'); }
+    for (const o of airOthers(b)) pick(TR('{n} ({t} tile)', { n: buildingName(o), t: Math.round(Math.hypot(o.ax - b.ax, o.ay - b.ay)) }), o.id, d === o,
+      TR('Vola sopra la mappa fino a questo aeroporto, scarica e carica, poi torna.'));
+    pick(TR('Giro sopra la città'), 'giro', !d, TR('Vola sopra la città e torna qui: biglietti venduti e merce venduta alla partenza.'));
+    row.appendChild(dests);
     const sell = E('button', 'pbuy', TR('Vendi'));
     sell.title = TR('Vendi l\'aereo (metà prezzo): solo quando è al gate');
     sell.onclick = () => { if (airportSell(b, p)) { updateHud(); renderPanel(); } else toast(TR('Puoi vendere un aereo solo quando è al gate.')); };
-    row.append(go, dest, sell);
+    row.append(go, sell);
     box.appendChild(row);
   }
   if (b.planes.length < AIR.max) for (const type of ['pax', 'cargo']) {
@@ -885,6 +965,6 @@ function airportSection(box, b) {
     btn.onclick = () => { if (airportBuy(b, type)) { updateHud(); renderPanel(); requestDraw(); } };
     box.appendChild(btn);
   }
-  box.appendChild(E('div', 'pnote', TR('Passeggeri: biglietti da {t} € a persona (fino a {p} per volo). Cargo: manda qui la merce con i furgoni, l\'aereo la vende fuori città (fino a {q} per volo). Ogni volo costa {a} € (passeggeri) o {b} € (cargo).', { t: PLANES.pax.ticket, p: PLANES.pax.cap, q: PLANES.cargo.cap, a: PLANES.pax.flight, b: PLANES.cargo.flight })));
+  box.appendChild(E('div', 'pnote', TR('Passeggeri: biglietti da {t} € a persona (fino a {p} per volo). Cargo: manda qui la merce con i furgoni, l\'aereo la porta all\'altro aeroporto o, con il giro sopra la città, la vende (fino a {q} per volo). Ogni volo costa {a} € (passeggeri) o {b} € (cargo).', { t: PLANES.pax.ticket, p: PLANES.pax.cap, q: PLANES.cargo.cap, a: PLANES.pax.flight, b: PLANES.cargo.flight })));
   box.appendChild(E('div', 'pnote', TR('Tra due aeroporti: la merce arriva nel deposito dell\'altro aeroporto, che la manda con i furgoni alle sue destinazioni (scheda Spedizioni).')));
 }
