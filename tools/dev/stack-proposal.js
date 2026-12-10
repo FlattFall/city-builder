@@ -93,7 +93,7 @@ const VW = 1400, VH = 900;
     const RAMPS = [];
     for (let k = 0; k < 4; k++) {
       RAMPS.push({ ...rot(right0(), k), kind: 'right', k });
-      RAMPS.push({ ...rot(left0(k % 2 ? 6 : 4), k), kind: 'left', k, level: k % 2 ? 6 : 4 });
+      RAMPS.push({ ...rot(left0(k % 2 ? 6 : 4), k), kind: 'left', k, level: k % 2 ? 6 : 4, elevated: true });
     }
     window.__ramps = RAMPS;
 
@@ -205,7 +205,7 @@ const VW = 1400, VH = 900;
     const groundRoad = (x, y) => Math.abs(y - CV) < 1.3 || Math.abs(x - CU) < 1.3;
     const pillars = [];
     for (const r of RAMPS) {
-      if (r.kind !== 'left') continue;
+      if (!r.elevated) continue;
       let last = -9;
       for (const p of r.pts) {
         if (p.z < WALL_Z + 0.2 || p.s - last < 2.2) continue;
