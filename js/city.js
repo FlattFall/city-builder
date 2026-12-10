@@ -402,7 +402,7 @@ function partTree(c, ax, ay, base, u, v, seed) {
   // riquadro grande quanto la chioma (prima era piccolo: un gazebo o un palazzo vicino si ordinava male e
   // copriva l'albero che gli stava davanti) e senza lo spostamento a caso che drawTree dà agli alberi del bosco
   const T = 0.18;
-  return { box: [u - T, v - T, u + T, v + T], h: 16, draw(b) {
+  return { box: [u - T, v - T, u + T, v + T], walk: [u - 0.05, v - 0.05, u + 0.05, v + 0.05], h: 16, draw(b) {   // walk = il tronco (anim.js: sotto la chioma si passa)
     const p = iso(ax, ay, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, base);
     const sx = seed, sy = seed * 3 + 1;
     const ox = Math.round((hash(sx, sy, 5) - 0.5) * 10), oy = Math.round((hash(sx, sy, 9) - 0.5) * 4);
@@ -1297,7 +1297,7 @@ const condoLux1 = condo3((c, ax, ay, base, r) => {   // grattacielo di lusso al 
   // zoccolo: vetrata alta su tutti i lati, fascia di pietra in cima; porta d'entrata su ogni lato (si vede sempre una porta)
   const lobby = ALL.flatMap(f => { const [a, b] = agFaceSpan(f, PB), m = (a + b) / 2; return [
     { face: f, a: a + 0.06, b: b - 0.06, z0: 0.8, z1: 10.5, color: DARK },
-    { face: f, a: m - 0.13, b: m + 0.13, z0: 0, z1: 7.5, color: '#a9d6ec' },
+    { face: f, a: m - 0.13, b: m + 0.13, z0: 0, z1: 7.5, color: '#a9d6ec', slide: true },
     { face: f, a, b, z0: 11, z1: 14, color: '#e6dfd2' }]; });
   const mull = (B, zs, h, step) => () => { if (!DETAIL) return;
     for (const f of ALL) { if (!sbSeen(f)) continue; const [a, b] = agFaceSpan(f, B);

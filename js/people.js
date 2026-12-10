@@ -57,7 +57,9 @@ function rebuildPedOrigins() {
 // Percorso a piedi: BFS sulle strade (con le rampe: roadLinked) fino a un edificio vicino a caso
 // weight(edificio) = quanto è probabile come meta (di base pedTarget); minDist = tile minimi di cammino
 function planWalk(o, weight = pedTarget, minDist = 2) {
-  const N = game.size, start = o.doors[Math.floor(Math.random() * o.doors.length)];
+  // da una casa si esce dalla porta (anim.js): il giro dalla porta al marciapiede decide da quale strada si parte
+  const out = typeof homeWalkOut === 'function' && isHome(o.b) ? homeWalkOut(o.b) : null;
+  const N = game.size, start = out ? out.road : o.doors[Math.floor(Math.random() * o.doors.length)];
   const k0 = start.y * N + start.x, par = new Map([[k0, -1]]), dist = new Map([[k0, 0]]);
   const queue = [k0], goals = [];
   while (queue.length) {
@@ -83,7 +85,7 @@ function planWalk(o, weight = pedTarget, minDist = 2) {
   const tiles = [];
   for (let k = goal.k; k !== -1; k = par.get(k)) { const x = k % N; tiles.push([x, (k - x) / N]); }
   tiles.reverse();
-  return { tiles, from: [start.bx, start.by], to: [goal.bx, goal.by], dest: goal.nb };
+  return { tiles, from: [start.bx, start.by], to: [goal.bx, goal.by], dest: goal.nb, src: o.b, out };
 }
 // punti sul marciapiede di destra (come routePoints ma più in fuori), con l'uscita dalla porta
 // dell'edificio di partenza e l'entrata in quello di arrivo
@@ -95,8 +97,13 @@ function pedPoints(walk) {
   const P = (mx, my) => pts.push([mx, my, surfaceHeight(mx, my), 1, 0]);
   const dStart = dirOf(from, tiles[0]), dEnd = dirOf(tiles[n - 1], to);
   const S = DIRS[dStart], E = DIRS[dEnd];
-  P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
-  P(tiles[0][0] + 0.5 - S.dx * o, tiles[0][1] + 0.5 - S.dy * o);                  // marciapiede dal lato della porta
+  if (walk.out) {   // esce dalla porta di casa e gira intorno ai muri fino al marciapiede (anim.js)
+    for (const q of walk.out.pts) P(q[0], q[1]);
+    pts.lotOut = { b: walk.src.id, n: walk.out.pts.length - 1, door: walk.out.door };
+  } else {
+    P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
+    P(tiles[0][0] + 0.5 - S.dx * o, tiles[0][1] + 0.5 - S.dy * o);                  // marciapiede dal lato della porta
+  }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i];
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dStart;
@@ -107,6 +114,12 @@ function pedPoints(walk) {
     if (i < n - 1) { const m = MID_UV[dOut]; P(x + m[0] + ro[0] * o, y + m[1] + ro[1] * o); }
   }
   const [lx, ly] = tiles[n - 1];
+  const inn = typeof homeWalkIn === 'function' && walk.dest && isHome(walk.dest) ? homeWalkIn(walk.dest, lx, ly) : null;
+  if (inn) {   // arriva a una casa: dal marciapiede fino alla porta, che si apre (anim.js)
+    pts.lotIn = { b: walk.dest.id, from: pts.length, door: inn.door };
+    for (let i = inn.pts.length - 1; i >= 0; i--) P(inn.pts[i][0], inn.pts[i][1]);
+    return pts;
+  }
   P(lx + 0.5 + E.dx * o, ly + 0.5 + E.dy * o);                                    // marciapiede dal lato dell'arrivo
   P(to[0] + 0.5 - E.dx * 0.25, to[1] + 0.5 - E.dy * 0.25);                         // dentro la porta
   return pts;
@@ -118,7 +131,7 @@ const PED_DOGS = ['#c8955a', '#2b2b30', '#f2ead8', '#8a5a32'];
 const PED_PACKS = ['#e0453a', '#3f6fd9', '#f2c230', '#43a85a', '#a05ad9', '#ff8a3d'];
 function newPed(pts) {
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  return { kind: 'ped', pts, seg: 0, s: 0, speed: PEDS.speed * (0.85 + Math.random() * 0.3),
+  return { kind: 'ped', pts, seg: 0, s: 0, speed: PEDS.speed * (0.85 + Math.random() * 0.3), lotOut: pts.lotOut || null, lotIn: pts.lotIn || null,
     shirt: pick(PED_SHIRTS), pants: pick(PED_PANTS), skin: pick(PED_SKIN), hair: pick(PED_HAIR),
     step: Math.random() * 6, bag: Math.random() < 0.25,
     // 08/12 passanti più curati: pettinatura, vestito o pantaloni, giacca, maniche corte, scarpe, a volte il cane
@@ -139,6 +152,7 @@ function spawnPed() {
 }
 function pedsUpdate(dt) {
   if ((pedOriginsTimer -= dt) <= 0) { pedOriginsTimer = 3; rebuildPedOrigins(); }
+  if (typeof doorsUpdate === 'function') doorsUpdate(dt);   // porte che si aprono e si chiudono (anim.js)
   const want = Math.min(PEDS.max, Math.floor((game.population || 0) * PEDS.perResident));
   if ((pedTimer -= dt) <= 0) { pedTimer = PEDS.every; if (peds.length < want) spawnPed(); }
   if (!peds.length) return;
@@ -150,6 +164,7 @@ function pedsUpdate(dt) {
       continue;
     }
     if (p.board && !vehicles.includes(p.board)) continue;   // il bus non c'è più
+    if ((p.lotOut || p.lotIn) && pedDoorStep(p)) { keep.push(p); continue; }   // aspetta che la porta si apra (anim.js)
     p.step += dt * p.speed * 14;
     if (!moveVehicle(p, dt)) { keep.push(p); continue; }
     // arrivato a una fermata servita: aspetta lì (al massimo BUS.maxWait persone), fermo, girato verso la strada

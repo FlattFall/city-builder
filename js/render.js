@@ -965,6 +965,14 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   const toEdge = { '+v': [0.43, B, 0.57, 1], '+u': [B, 0.43, 1, 0.57], '-v': [0.43, 0, 0.57, A], '-u': [0, 0.43, A, 0.57] }[doorFace];
   poly(c, [P(toEdge[0], toEdge[1], 0), P(toEdge[2], toEdge[1], 0), P(toEdge[2], toEdge[3], 0), P(toEdge[0], toEdge[3], 0)], '#c9bfa8');
   const bush = { l: '#4a9a3c', r: '#3a7f30', t: '#5aae48', plain: true };
+  // porte e passanti (anim.js): dove sta la porta; chi cammina dietro la casa si disegna prima dei muri
+  if (DOOR_COLLECT) {
+    const D = { '+v': [0.44, B, 0.56, B, 0, 1], '-u': [A, 0.44, A, 0.56, -1, 0], '-v': [0.44, A, 0.56, A, 0, -1], '+u': [B, 0.44, B, 0.56, 1, 0] }[doorFace];
+    DOOR_COLLECT.doors.push({ x0: x + D[0], y0: y + D[1], x1: x + D[2], y1: y + D[3], n: [D[4], D[5]], zb: base, z1: 7.2, color: s.door || '#6b4424' });
+    DOOR_COLLECT.boxes.push([x + A, y + A, x + B, y + B]);
+  }
+  const lot = LOT_CUR && !LOT_CUR.used && LOT_CUR.b.ax === x && LOT_CUR.b.ay === y ? LOT_CUR : null;
+  if (lot) { lot.used = true; for (const p of lot.out) if (p.pos.mx - x < A || p.pos.my - y < A) drawPed(c, p); }
   // corpo della casa (senza coperchio: sopra c'è il tetto)
   const top = box(c, x, y, base, A, A, B, B, H, { l: s.l, r: s.r });
   if (DETAIL) for (const face of ['+v', '+u']) {   // 09/12 come le case del centro: zoccolo di pietra, cantonali chiari, fascia sotto la gronda
@@ -982,7 +990,11 @@ function drawHouse(c, x, y, base, variant, rot, level) {
     const floors = tall ? [4, 12] : [4];
     if (face === doorFace) {
       const q = onFace(face, 0.44, 0.56, 0, 7.2, s.door || '#6b4424');
-      if (DETAIL) drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 7.2 }, lerp);
+      if (DETAIL) {
+        const st = lot ? lotDoorState(x + (face === '+v' ? 0.5 : B), y + (face === '+v' ? B : 0.5)) : null;
+        drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 7.2 }, lerp, st && { open: st.open, inside: st.inside, ax: x, ay: y,
+          A: face === '+v' ? [0.44, B] : [B, 0.44], B: face === '+v' ? [0.56, B] : [B, 0.56], n: face === '+v' ? [0, 1] : [1, 0], z0: base, z1: base + 7.2 / STEP });
+      }
       const fl = hash(x, y, 31) > 0.4;                                            // fioriere sotto le finestre
       windowOn(face, 0.28, 3.6, fl); windowOn(face, 0.72, 3.6, fl);
       if (tall) { windowOn(face, 0.3, 12); windowOn(face, 0.7, 12); }
@@ -1003,6 +1015,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
     aline(c, p, [p[0], p[1] - 3.2], '#4a4f57', 1, 0.7);
     c.fillStyle = s.mail || '#c94a3a'; c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 1.6); c.fillStyle = shadeC(s.mail || '#c94a3a', 0.3); c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 0.5);
   }
+  if (lot) for (const p of lot.out) if (!(p.pos.mx - x < A || p.pos.my - y < A)) drawPed(c, p);   // passanti davanti alla casa
 }
 
 // Palazzina (3 piani) e condominio (6 piani): case cresciute di livello. Finestre su tutti e due i lati che si
@@ -1134,11 +1147,14 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   // facce: +u, -u, +v, -v (si vede solo se, girata, guarda verso lo schermo)
   const onU = d.face[1] === 'u', sg = d.face[0] === '-' ? -1 : 1;
   const n = rotVec(onU ? sg : 0, onU ? 0 : sg, r);
-  if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const fu = sg > 0 ? bx[2] : bx[0], fv = sg > 0 ? bx[3] : bx[1];
   const pa = onU ? [fu, d.a] : [d.a, fv];
   const pb = onU ? [fu, d.b] : [d.b, fv];
   const A = rotUV(pa[0], pa[1], r), B = rotUV(pb[0], pb[1], r);
+  const realDoor = d.door === true && d.color !== '#9fd3e8' && d.z1 - (d.z0 || 0) >= 6;
+  // porte delle case (anim.js): dove sono, anche quelle sui lati che non si vedono (da lì la gente esce dietro la casa)
+  if (DOOR_COLLECT && (realDoor || d.slide) && !(d.z0 > 2)) DOOR_COLLECT.doors.push({ x0: ax + A[0], y0: ay + A[1], x1: ax + B[0], y1: ay + B[1], n, zb: base, z1: d.z1, th: d.z0 || 0, color: d.color });
+  if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
   if (DETAIL && (d.win || d.paint)) {   // finestre e dettagli delle case: senza il bordo di poly (sulle finestre piccole le allargava)
@@ -1151,7 +1167,25 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   if (d.cross) { line(c, q[0], q[2], '#f2f5f8'); line(c, q[1], q[3], '#f2f5f8'); }
   if (!DETAIL) return;
   const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
-  if (d.door === true && d.color !== '#9fd3e8' && d.z1 - (d.z0 || 0) >= 6) { drawHouseDoor(c, q, d, lerp); return; }
+  if (realDoor) {   // porta vera; se qualcuno sta uscendo o entrando è aperta (anim.js)
+    const st = LOT_CUR ? lotDoorState(ax + (A[0] + B[0]) / 2, ay + (A[1] + B[1]) / 2) : null;
+    drawHouseDoor(c, q, d, lerp, st && { open: st.open, inside: st.inside, ax, ay, A, B, n, z0, z1 });
+    return;
+  }
+  if (d.slide) {   // porta di vetro scorrevole (grattacielo): due ante che si aprono dal centro quando passa qualcuno (anim.js)
+    const P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+    const st = LOT_CUR ? lotDoorState(ax + (A[0] + B[0]) / 2, ay + (A[1] + B[1]) / 2) : null, o = st ? st.open * 0.44 : 0;
+    if (o > 0.01) {
+      sbFill(c, [P(0.5 - o, 0), P(0.5 + o, 0), P(0.5 + o, 0.94), P(0.5 - o, 0.94)], '#22303a');
+      sbFill(c, [P(0.5 - o, 0), P(0.5 + o, 0), P(0.5 + o, 0.25), P(0.5 - o, 0.25)], 'rgba(160,150,120,0.35)');
+      if (st.inside.length) { c.save(); c.beginPath(); c.moveTo(...P(0.5 - o, -0.08)); c.lineTo(...P(0.5 + o, -0.08)); c.lineTo(...P(0.5 + o, 0.94)); c.lineTo(...P(0.5 - o, 0.94)); c.closePath(); c.clip(); for (const p of st.inside) drawPed(c, p); c.restore(); }
+      animSeen = true;
+    }
+    for (const f of [0.5 - o, 0.5 + o]) aline(c, P(f, 0), P(f, 0.94), '#eef6fa', 0.9, 0.5);
+    aline(c, P(0, 0.94), P(1, 0.94), '#eef6fa', 0.8, 0.5);
+    for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], '#000000', 0.35);
+    return;
+  }
   if (d.color === '#9fd3e8') {                       // vetrate: divisori, riflesso in alto
     const n = Math.max(1, Math.round(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / 5));
     for (let k = 1; k < n; k++) aline(c, lerp(q[0], q[1], k / n), lerp(q[3], q[2], k / n), '#e8f4fa', 0.8);
@@ -1194,13 +1228,18 @@ function drawHouseWindow(c, q, d, lerp) {
   }
 }
 // Porta: telaio chiaro, due pannelli, vetrino in alto, maniglia dorata, gradino e lampada accanto
-function drawHouseDoor(c, q, d, lerp) {
+// open (anim.js) = la porta si sta aprendo o chiudendo: vano buio, chi è ancora dentro si vede solo attraverso il
+// vano, anta girata in fuori sui cardini del lato più lontano (così chi esce le passa davanti)
+function drawHouseDoor(c, q, d, lerp, open) {
   const P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
   const pane = (a0, a1, z0, z1, col) => sbFill(c, [P(a0, z0), P(a1, z0), P(a1, z1), P(a0, z1)], col);
-  pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
-  aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
-  pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
-  const kn = P(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+  if (open && open.open > 0.01) drawDoorOpen(c, q, d, P, open);
+  else {
+    pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
+    aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
+    pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
+    const kn = P(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+  }
   for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
   const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
   sbFill(c, [g0, g1, [g1[0], g1[1] + 1.4], [g0[0], g0[1] + 1.4]], '#b9b4aa');
@@ -1289,7 +1328,7 @@ function cacheRoom(map, used, max, px) {
 }
 function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
 function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', s, FINE ? 1 : 0].join('|');
+  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', s, FINE ? 1 : 0].join('|');
 }
 function bcacheRender(b, x, y, s, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
@@ -1337,6 +1376,7 @@ function drawBuildingCached(c, x, y, b) {
   const T = c.getTransform(), s = T.a;
   if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
   if (b.kind === 'airport' && airportMoving(b)) return false;   // un aereo si muove dentro l'aeroporto: dal vivo
+  if (b._lot && lotLive(b)) return false;                       // auto o persone che si muovono nel parcheggio (anim.js)
   const base = game.map[b.ay][b.ax].elev;
   const sig = bcacheSig(b, s) + '|' + base;
   let e = BCACHE.get(b.id);
@@ -1362,8 +1402,16 @@ function drawBuildingCached(c, x, y, b) {
   return true;
 }
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
+// lot (anim.js): qualcuno esce o entra dalla porta di questa casa, o un'auto si muove nel parcheggio: l'edificio si
+// disegna dal vivo (non dalla memoria), con la porta aperta e i passanti in ordine con i suoi pezzi
+let DOOR_COLLECT = null, LOT_CUR = null;
 function drawBuildingOn(c, x, y, b) {
-  if (!b.fire) { if (!drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
+  const lot = DETAIL && typeof lotBegin === 'function' ? lotBegin(x, y, b) : null;
+  if (lot) { LOT_CUR = lot; try { drawBuildingOn1(c, x, y, b, true); lotEnd(c, lot); } finally { LOT_CUR = null; } }
+  else drawBuildingOn1(c, x, y, b, false);
+}
+function drawBuildingOn1(c, x, y, b, live) {
+  if (!b.fire) { if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
   c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
   drawBuildingOn0(c, x, y, b);
@@ -1404,7 +1452,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'clothingFactory') drawClothingFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingStore') drawClothingStore(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'factory') drawFactory(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'supermarket') drawSupermarket(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'supermarket') drawSupermarket(c, b.ax, b.ay, base, b.rot || 0, game.buildings.get(b.id) === b ? b : null);
   else if (b.kind === 'dairy') drawDairy(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'slaughterhouse') drawSlaughterhouse(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'forestry') drawForestry(c, b.ax, b.ay, base, b.rot || 0);

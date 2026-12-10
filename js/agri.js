@@ -837,7 +837,8 @@ function drawBakery(c, x, y, base, r) {
 // parcheggio con le auto, marciapiede con frutta, fiori e carrelli, bussola di vetro con la pensilina, tende a
 // righe, vetrine con gli scaffali, insegna sul tetto; tetto con parapetto, condizionatore e lucernari;
 // dietro la banchina di carico con il furgone (richiesta dell'utente del 07/12, prova approvata)
-function drawSupermarket(c, ax, ay, base, r) {
+// b = l'edificio vero: allora nel parcheggio ci sono le auto di chi è venuto a fare la spesa (anim.js)
+function drawSupermarket(c, ax, ay, base, r, b) {
   agSet(c, ax, ay, base, r);
   const P = (u, v, z) => sbP(u, v, base + (z || 0) / STEP);
   const fwd = rotVec(0, 1, r), side = rotVec(1, 0, r);
@@ -919,7 +920,12 @@ function drawSupermarket(c, ax, ay, base, r) {
     { group: [
       { box: [0.82, FV, 1.18, FV + 0.14], h: 11, col: { l: '#bfe3f2', r: '#9fc8da', t: '#e6e6e6', plain: true }, doors: [
         { face: '+v', a: 0.88, b: 1.12, z1: 8, color: GLASS }, { face: '+u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS }, { face: '-u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS },
-      ], after() { if (DETAIL && sbSeen('+v')) aline(c, P(1.0, FV + 0.14, 0), P(1.0, FV + 0.14, 8), '#ffffff', 0.9); } },
+      ], after() {   // porte scorrevoli: si aprono dal centro quando arriva qualcuno
+        if (!DETAIL || !sbSeen('+v')) return;
+        const o = (b && b._lot ? b._lot.door : 0) * 0.105, v = FV + 0.14;
+        if (o > 0.004) { sbFill(c, [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 7.6), P(1 - o, v, 7.6)], '#2a3a44'); sbFill(c, [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 2), P(1 - o, v, 2)], 'rgba(170,160,130,0.4)'); }
+        for (const u of [1 - o, 1 + o]) aline(c, P(u, v, 0), P(u, v, 8), '#ffffff', 0.9);
+      } },
       { box: [0.76, FV, 1.24, FV + 0.2], h: 1.4, z: 11, col: { l: RED, r: '#a82c26', t: '#e8574e', plain: true } },
     ] },
     sbAwning(0.18, 0.76, FV, 11, [RED, '#f4f1e6'], 0.1),
@@ -931,8 +937,8 @@ function drawSupermarket(c, ax, ay, base, r) {
     } },
     agPlanter(0.08, 1.33), agPlanter(1.92, 1.33),
     cart(1.34, 1.34), cart(1.4, 1.34), cart(1.46, 1.34),
-    agLamp(0.72, 1.89, 16),
-    agVehicle('car', 0.21, 1.66, true, '#3f6fd9'), agVehicle('car', 1.79, 1.66, true, '#5fae4c'),
+    agLamp(0.8, 1.47, 16),
+    ...(b ? lotCarParts(b) : [agVehicle('car', 0.21, 1.66, true, '#3f6fd9'), agVehicle('car', 1.79, 1.66, true, '#5fae4c')]),
     { box: [1.35, 0.04, 1.85, 0.24], h: 11, draw(b) {
       const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
       drawVehicle(c, { kind: 'van', pos: { mx, my, h: base }, pts: [[mx, my], [mx + side[0], my + side[1]]], seg: 0 });

@@ -58,6 +58,14 @@ function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (r
     flat.push({ box: [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))], group: p.group, ...zr });
   }
   const items = flat.map((p, i) => { const b = rb(p.box); return { p, b, i, depth: b[2] + b[3] }; });
+  // cose del giardino (anim.js): chi esce di casa ci gira intorno (fontane, panchine, siepi, auto, il tronco degli alberi)
+  if (DOOR_COLLECT && !one) for (const p of parts) for (const q of (p.group || [p])) {
+    if ((q.z || 0) >= 3 || (!q.draw && !(q.h >= 2))) continue;
+    const b = rb(q.walk || q.box);
+    DOOR_COLLECT.soft.push([ax + b[0], ay + b[1], ax + b[2], ay + b[3]]);
+  }
+  // passanti che escono o entrano dalla porta (anim.js): pezzi come gli altri, così muri, alberi e siepi davanti li coprono
+  if (LOT_CUR && !LOT_CUR.used && !one && LOT_CUR.b.ax === ax && LOT_CUR.b.ay === ay) lotParts(c, LOT_CUR, items, ax, ay);
   for (const it of sortParts(items)) {
     if (!it.p.group) { drawPart2(c, ax, ay, base, r, it.p, it.b); continue; }
     const subs = it.p.group.map(q => { const b = rb(q.box); return { q, b, z: q.z || 0, depth: b[2] + b[3] }; })
@@ -69,6 +77,7 @@ function drawPart2(c, ax, ay, base, r, p, b) {
   const z0 = base + (p.z || 0) / STEP;
   let top;
   if (p.draw) { p.draw(b, z0); return; }   // pezzo disegnato a mano (es. un veicolo parcheggiato)
+  if (DOOR_COLLECT && p.h >= 5 && (p.z || 0) < 2) DOOR_COLLECT.boxes.push([ax + b[0], ay + b[1], ax + b[2], ay + b[3], p.h]);   // muri (anim.js)
   if (p.cyl) top = cyl(c, ax, ay, z0, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(b[2] - b[0], b[3] - b[1]) / 2, p.h, p.col);
   else top = box(c, ax, ay, z0, b[0], b[1], b[2], b[3], p.h, p.col);
   let chim = null;

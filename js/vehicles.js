@@ -563,6 +563,7 @@ function simUpdate0(dt) {
   if (moveInTimer <= 0) { moveInTimer = MOVE_IN_EVERY; spawnResident(); }
   economyUpdate(dt);
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
+  if (typeof lotsUpdate === 'function') lotsUpdate(dt);   // parcheggio del supermercato (anim.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
   if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
@@ -707,9 +708,15 @@ function vehiclesByTile() {
   m.foot = foot;
   let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
+  if (typeof LOT_PEDS !== 'undefined') LOT_PEDS.clear();
   for (const v of all) {
     let p = vehiclePos(v);
     v._f = null; v._slope = 0;
+    if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
+      v._strip = null;
+      const lb = pedLotOf(v, p);
+      if (lb) { v.pos = p; const l = LOT_PEDS.get(lb.id); if (l) l.push(v); else LOT_PEDS.set(lb.id, [v]); continue; }
+    }
     if (v.bm && zoomLevel() >= 1) {   // bus che entra, aspetta o esce dal golfo della fermata (transport-bld.js)
       const s = game.buildings.get(v.bm.s), q = s ? busBayPose(v) : null;
       if (q && q.l >= 0.08 && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
@@ -720,9 +727,10 @@ function vehiclesByTile() {
       const A = VEH_AXLE[v.kind] || 0.2, fr = vehPathH(v, A), bk = vehPathH(v, -A);
       if (fr != null && bk != null && Math.abs(fr - bk) > 1e-3) { v._slope = Math.max(-1.2, Math.min(1.2, (fr - bk) / (2 * A))); p = { ...p, h: (fr + bk) / 2 }; }
     }
-    if (v.pts && v.pts[v.seg] && v.pts[v.seg][5]) {   // sulla rampa dello svincolo: muso lungo la curva
-      const a = v.pts[Math.max(0, v.seg - 1)], b = v.pts[Math.min(v.seg + 2, v.pts.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (L > 1e-3) v._f = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    if (v.pts && v.pts[v.seg] && v.pts[v.seg][5]) {   // sulla rampa dello svincolo o in manovra nel parcheggio: muso lungo la curva
+      const rev = v.pts[v.seg][5] === 2;   // 2 = retromarcia (anim.js): il muso guarda al contrario di dove va
+      const a = v.pts[rev ? v.seg : Math.max(0, v.seg - 1)], b = v.pts[Math.min(v.seg + (rev ? 1 : 2), v.pts.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L > 1e-3) v._f = rev ? [(a[0] - b[0]) / L, (a[1] - b[1]) / L] : [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     }
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
@@ -735,14 +743,17 @@ function vehiclesByTile() {
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
     const x0 = cl(Math.floor(Math.min(...xs) - sx)), x1 = cl(Math.floor(Math.max(...xs) + sx - 0.001));
     const y0 = cl(Math.floor(Math.min(...ys) - sy)), y1 = cl(Math.floor(Math.max(...ys) + sy - 0.001));
-    const tx = x1, ty = y1;
+    let tx = x1, ty = y1, own = false;
+    // manovra dentro il parcheggio del supermercato (anim.js): si disegna con il tile di strada davanti, dopo l'edificio
+    if (v.lotTile && game.map[ty][tx].building && game.map[ty][tx].building._lot) { tx = v.lotTile[0]; ty = v.lotTile[1]; own = true; }
+    if (v.kind === 'ped' && v._strip && (v.lotOut || v.lotIn)) { tx = v._strip[0]; ty = v._strip[1]; own = true; }   // ultimi passi del lotto di casa (anim.js)
     // dentro un tunnel non si vedono
     const inT = p.layer && bridgeAt(Math.floor(p.mx), Math.floor(p.my));
     if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) continue;
     const k = nodeKey(tx, ty, p.layer);   // quelli sul ponte si disegnano dopo l'impalcato
     if (!m.has(k)) m.set(k, []);
     m.get(k).push(v);
-    if (!p.layer) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+    if (!p.layer && !own) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
       const fk = yy * game.size + xx;
       if (fk !== k && (!foot.has(fk) || foot.get(fk) < k)) foot.set(fk, k);   // se più veicoli: aspetta l'ultimo
     }
@@ -756,8 +767,8 @@ function vehiclesByTile() {
 // girato nella direzione in cui sta andando. Finché l'immagine non c'è, le scatoline di prima.
 function vehicleDir(v) {
   if (v.kind === 'railcar') return v.rdir;
-  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
-  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)], sg = a[5] === 2 ? -1 : 1;   // in retromarcia il muso è dall'altra parte
+  const dx = (b[0] - a[0]) * sg, dy = (b[1] - a[1]) * sg;
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 1 : 3;
   return dy >= 0 ? 2 : 0;
 }

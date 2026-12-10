@@ -2225,6 +2225,49 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(cl).every(v => v === true), 'svincolo a quadrifoglio: si mette con un clic, 8 svolte sulle rampe, le auto arrivano, salvato, demolito: ' + JSON.stringify(cl));
+  // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
+  // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
+  const anim1 = await page.evaluate(() => {
+    clearVehicles(); __newGame(15, 128); unlockAll(); game.money = 1e7;
+    const fm = [FIRE.minPop, HEALTH.minPop]; FIRE.minPop = 1e9; HEALTH.minPop = 1e9;
+    for (let y = 30; y < 60; y++) for (let x = 20; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = 24; x < 70; x++) useTool('road', x, 40);
+    const r = {};
+    // case con la porta verso la strada (rotazione 0) e con la porta dietro (rotazione 2)
+    game.rotation = 0; game.lookNext = { houseTown: 0 }; useTool('houseTown', 30, 39); game.lookNext.houseTown = 1; useTool('houseTown', 33, 39);
+    game.rotation = 2; useTool('house', 36, 39);
+    const A = game.map[39][30].building, B = game.map[39][33].building, C = game.map[39][36].building;
+    for (const h of [A, B, C]) h.residents = 3;
+    const dA = homeDoors(A), dC = homeDoors(C);
+    r.doors = dA.doors.length === 1 && dA.doors[0].vis && dC.doors.length === 1 && !dC.doors[0].vis && homeWalks(A).length > 0 && homeWalks(C).length > 0;
+    const walk = (from, to) => { for (let k = 0; k < 30; k++) { const w = planWalk({ b: from, doors: pedDoors(from) }, b => (b === to ? 1 : 0), 1); if (w) { const p = newPed(pedPoints(w)); peds.push(p); return p; } } return null; };
+    const p1 = walk(A, B), p2 = walk(C, A);
+    r.walks = !!p1 && !!p2 && !!p1.lotOut && !!p1.lotIn && !!p2.lotOut;
+    let opened = 0, closed = false, behind = false, inLot = false;
+    for (let i = 0; i < 400 && peds.length; i++) {
+      simUpdate(0.1); vehiclesByTile();
+      if (A._doorsOpen) opened = Math.max(opened, ...Object.values(A._doorsOpen).map(s => s.open)); else if (opened > 0.9) closed = true;
+      if (LOT_PEDS.size) inLot = true;
+    }
+    r.opened = opened > 0.95; r.closed = closed && !B._doorsOpen; r.inLot = inLot; r.arrived = peds.length === 0;
+    // supermercato: l'auto parcheggia, la gente va alle porte, poi riparte
+    game.rotation = 0; useTool('supermarket', 50, 38); useTool('houseTown', 66, 39);
+    const mk = game.map[38][50].building, H = game.map[39][66].building; H.residents = 4; mk.workers = 4;
+    const bm = [TRIPS.backMin, TRIPS.backMax]; TRIPS.backMin = 3; TRIPS.backMax = 4;
+    r.sent = spawnCommute(H, mk, H, false, 2) === true;
+    const seen = new Set(); let pedsIn = 0, door = 0, home = false;
+    const v0 = vehicles[vehicles.length - 1]; if (v0) { const a0 = v0.arrive; }
+    for (let i = 0; i < 900; i++) {
+      simUpdate(0.1);
+      const L = mk._lot; if (L) { for (const c of L.cars) seen.add(c.state); pedsIn = Math.max(pedsIn, L.peds.length); door = Math.max(door, L.door); }
+      if (seen.has('out') && L && !L.cars.length && !vehicles.length) { home = true; break; }
+    }
+    r.parked = seen.has('in') && seen.has('parked'); r.people = pedsIn >= 2 && door > 0.9; r.back = seen.has('return') && seen.has('out'); r.home = home;
+    TRIPS.backMin = bm[0]; TRIPS.backMax = bm[1]; FIRE.minPop = fm[0]; HEALTH.minPop = fm[1];
+    return r;
+  });
+  check(Object.values(anim1).every(v => v === true), 'animazioni: porte delle case che si aprono e si chiudono, auto che parcheggia al supermercato e riparte: ' + JSON.stringify(anim1));
   // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
   const ap2 = await page.evaluate(() => {
     clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;
