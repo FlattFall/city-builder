@@ -61,8 +61,8 @@ function segHitsRect(a, b, R) {
 // angoli degli ostacoli allargati; siepi e staccionate, lunghe e sottili, di meno: i cancelli sono stretti). Se le cose del giardino chiudono ogni passaggio si tolgono prima siepi e
 // staccionate (lunghe e sottili), poi tutte: restano i muri.
 const LOTW = { pad: 0.07, hit: 0.045, thinPad: 0.045, thinHit: 0.02 };   // un passante è largo: a meno di così da una fioriera sembrava camminarci sopra
-function lotPath(hd, door, road) {
-  const lot = hd.lot, n = door.n, S = DIRS[road.d];
+function lotPath(hd, door, road, target) {   // target = punto d'arrivo dentro il lotto (l'auto nel vialetto, parking.js) al posto del marciapiede
+  const lot = hd.lot, n = door.n, S = target ? null : DIRS[road.d];
   const O = hd.obst || [door.cx - door.hw, door.cy - door.hw, door.cx + door.hw, door.cy + door.hw];
   const mg = g => Math.max(0.026, Math.min(0.1, g / 2));
   const Op = [O[0] - mg(O[0] - lot[0]), O[1] - mg(O[1] - lot[1]), O[2] + mg(lot[2] - O[2]), O[3] + mg(lot[3] - O[3])];
@@ -75,7 +75,7 @@ function lotPath(hd, door, road) {
   const p2 = [n[0] > 0 ? Math.max(p1[0], Op[2]) : n[0] < 0 ? Math.min(p1[0], Op[0]) : p1[0], n[1] > 0 ? Math.max(p1[1], Op[3]) : n[1] < 0 ? Math.min(p1[1], Op[1]) : p1[1]];
   if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) > 0.02) { pts.push(p2); p1 = p2; }
   // marciapiede: 0,12 dentro il tile di strada dal bordo verso la casa
-  const T0 = [road.x + 0.5 - S.dx * 0.38, road.y + 0.5 - S.dy * 0.38];
+  const T0 = target || [road.x + 0.5 - S.dx * 0.38, road.y + 0.5 - S.dy * 0.38];
   const len = l => { let s = 0; for (let i = 1; i < l.length; i++) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); return s; };
   const inR = (p, R, e) => p[0] > R[0] - e && p[0] < R[2] + e && p[1] > R[1] - e && p[1] < R[3] + e;
   // le cose proprio sulla porta (gradini, zerbini, pilastri del portico: i primi passi ci passano dentro) non contano;
@@ -115,7 +115,7 @@ function lotPath(hd, door, road) {
   };
   const tryT = T => {
     for (const soft of [softAll, softAll.filter(R => !thin(R)), []]) {
-      if (inR(T, O, 0)) return null;
+      if (inR(T, O, 0)) return target ? [] : null;
       const ch = solve(soft.filter(R => !inR(T, R, LOTW.hit)), T);
       if (ch) return ch;
     }
@@ -123,6 +123,7 @@ function lotPath(hd, door, road) {
   };
   let T = T0, ch = tryT(T0);
   if (!ch) return null;
+  if (target) { pts.push(...ch, T); return { pts, len: len(pts) }; }
   // l'ultimo tratto esce dritto dal lotto se si può (stessa posizione lungo la strada dell'ultimo punto)
   const last = ch.length ? ch[ch.length - 1] : p1;
   const T2 = S.dx ? [T0[0], Math.max(road.y + 0.12, Math.min(road.y + 0.88, last[1]))] : [Math.max(road.x + 0.12, Math.min(road.x + 0.88, last[0])), T0[1]];
@@ -179,6 +180,7 @@ function pedDoorStep(p) {
   if (p.lotOut) {
     const L = p.lotOut, b = game.buildings.get(L.b);
     if (!b || p.seg >= L.n) p.lotOut = null;
+    else if (L.door < 0) { /* parcheggio: nessuna porta */ }
     else if (p.seg === 0 || (p.seg === 1 && p.s < 0.1)) {
       const s = doorWant(b, L.door);
       if (p.seg === 0 && p.s === 0 && s.open < 0.92) return true;
@@ -187,6 +189,7 @@ function pedDoorStep(p) {
   if (p.lotIn) {
     const L = p.lotIn, b = game.buildings.get(L.b), last = p.pts.length - 2;   // ultimo tratto: dalla soglia a dentro
     if (!b) p.lotIn = null;
+    else if (L.door < 0) { /* parcheggio: nessuna porta */ }
     else if (p.seg === last - 1) {
       const A = p.pts[p.seg], B = p.pts[p.seg + 1];
       if (Math.hypot(B[0] - A[0], B[1] - A[1]) - p.s < 0.3) doorWant(b, L.door);
@@ -324,13 +327,38 @@ function drawDoorOpen(c, q, d, P, o) {
 // di strada; se si disegna PRIMA tutta la manovra la fa l'auto del parcheggio (che così passa sopra la strada).
 // Coordinate del parcheggio = quelle del disegno senza rotazione (u, v da 0 a 2; la strada sta oltre v = 2).
 //   b._lot = { cars: [{ id, spot, color, model, people, state, path, s, t }], peds: [...], res: { posto: veicolo }, door }
-const PARK = { supermarket: { spots: [0.21, 0.43, 0.65, 1.35, 1.79], sv: 1.65, edge: 2, door: [1.0, 1.38], walk: 1.415 } };
-const LOT = { carSpeed: 0.8, revSpeed: 0.55, R: 0.3, RF: 0.5, pedSpeed: 0.4, split: 1.7, cl: 0.2, cw: 0.095 };
+const PARK = {
+  supermarket: { spots: [0.21, 0.43, 0.65, 1.35, 1.79], sv: 1.65, edge: 2, door: [1.0, 1.38], walk: 1.415 },
+  parking: { spots: [0.17, 0.39, 0.61, 0.83, 1.17, 1.39, 1.61, 1.83], sv: 0.5, edge: 1 },   // Parcheggio 2x1 (parking.js): le auto delle case vicine
+};
+// case con il posto auto nel giardino (parking.js): per aspetto, stessi numeri del disegno (city.js)
+const HOME_PARK = {
+  houseMid: { 0: { spots: [1.62], sv: 1.55, edge: 2 }, 1: { spots: [1.7], sv: 1.55, edge: 2 } },
+  condoPop: { 0: { spots: [0.46, 0.78, 1.1, 1.42, 1.74], sv: 2.69, edge: 3 } },
+};
+function parkOf(b) { return PARK[b.kind] || (HOME_PARK[b.kind] && HOME_PARK[b.kind][b.look | 0]) || null; }
+const LOT = { carSpeed: 0.8, revSpeed: 0.55, R: 0.3, RF: 0.5, pedSpeed: 0.4, split: 0.3, cl: 0.2, cw: 0.095 };   // split = quanto prima del bordo il veicolo vero lascia l'auto al parcheggio
 const LOT_BLDS = new Set();
 function lotOf(b) { if (!b._lot) b._lot = { cars: [], peds: [], res: {}, door: 0, seq: 1 }; LOT_BLDS.add(b); return b._lot; }
 const lotInv = b => (4 - ((b.rot || 0) & 3)) % 4;
-function lotW(b, u, v) { let p; withRotSize(2, () => { p = rotUV(u, v, b.rot || 0); }); return [b.ax + p[0], b.ay + p[1]]; }
-function lotL(b, x, y) { let p; withRotSize(2, () => { p = rotUV(x - b.ax, y - b.ay, lotInv(b)); }); return p; }
+const lotRot = (b, fn) => withRotRect(BUILDINGS[b.kind].w, BUILDINGS[b.kind].h, fn);   // riquadro senza rotazione dell'edificio (2x2 il supermercato, 2x1 il parcheggio, 3x3 il condominio)
+function lotW(b, u, v) { let p; lotRot(b, () => { p = rotUV(u, v, b.rot || 0); }); return [b.ax + p[0], b.ay + p[1]]; }
+function lotL(b, x, y) {   // dal mondo alle coordinate del parcheggio (il contrario di lotW, anche per i rettangoli)
+  const W = BUILDINGS[b.kind].w, H = BUILDINGS[b.kind].h, dx = x - b.ax, dy = y - b.ay;
+  switch ((b.rot || 0) & 3) { case 0: return [dx, dy]; case 1: return [dy, H - dx]; case 2: return [W - dx, H - dy]; default: return [W - dy, dx]; }
+}
+// tile di strada davanti ai posti (da lì si entra e si esce); free = solo davanti ai posti liberi
+function lotFrontTiles(b, free) {
+  const P = parkOf(b), out = [], seen = new Set();
+  if (!P) return out;
+  const L = b._lot;
+  P.spots.forEach((u, i) => {
+    if (free && L && (L.cars.some(c => c.spot === i) || (L.res[i] && vehicles.includes(L.res[i])))) return;
+    const w = lotW(b, u, P.edge + 0.5), x = Math.floor(w[0]), y = Math.floor(w[1]), k = x + ',' + y;
+    if (!seen.has(k) && inMap(x, y) && roadAt(x, y)) { seen.add(k); out.push([x, y]); }
+  });
+  return out;
+}
 function lotFront(b) { const f = rotVec(0, 1, b.rot || 0); return f[0] + f[1] > 0; }   // la strada davanti al parcheggio si disegna dopo l'edificio
 // punti [u, v, hu, hv] (posizione e muso) -> percorso con le lunghezze
 function lotPathOf(pts) {
@@ -366,12 +394,12 @@ function lotApproach(P, e, h, us) {
       const L = Math.hypot(x - prev[0], y - prev[1]) || 1; pts.push([x, y, (x - prev[0]) / L, (y - prev[1]) / L]); prev = [x, y];
     }
   }
-  pts.push([us, LOT.split, 0, -1], [us, P.sv, 0, -1]);
+  pts.push([us, Math.max(P.sv, P.edge - LOT.split), 0, -1], [us, P.sv, 0, -1]);
   return pts;
 }
 // Manovra d'uscita in retromarcia: dal posto fino alla corsia, con il muso che alla fine guarda nel senso t (+1 = verso +u)
 function lotReverse(P, us, t) {
-  const vq = P.edge + 0.5 + 0.18 * t, R = LOT.R, pts = [[us, P.sv, 0, -1], [us, LOT.split, 0, -1], [us, vq - R, 0, -1]];
+  const vq = P.edge + 0.5 + 0.18 * t, R = LOT.R, pts = [[us, P.sv, 0, -1], [us, Math.max(P.sv, P.edge - LOT.split), 0, -1], [us, vq - R, 0, -1]];
   for (let k = 1; k <= 8; k++) { const a = k / 8 * Math.PI / 2; pts.push([us - t * R + t * R * Math.cos(a), vq - R + R * Math.sin(a), t * Math.sin(a), -Math.cos(a)]); }
   return pts;
 }
@@ -381,23 +409,32 @@ const lotWorldPt = (b, p, sp, flag) => { const w = lotW(b, p[0], p[1]); return [
 // fino al parcheggio. pts = punti del percorso (li cambia). Restituisce la prenotazione o null (allora l'auto
 // arriva davanti e sparisce come prima).
 function lotReserve(b, route, pts) {
-  const P = PARK[b.kind];
+  const P = parkOf(b);
   if (!P || route.length < 2 || pts.length < 3) return null;
   const L = lotOf(b);
   const free = P.spots.map((u, i) => i).filter(i => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])));
   if (!free.length) return null;
   const ew = pts[pts.length - 2], cw = pts[pts.length - 1], dl = Math.hypot(cw[0] - ew[0], cw[1] - ew[1]) || 1;
-  const e = lotL(b, ew[0], ew[1]), h = rotVec((cw[0] - ew[0]) / dl, (cw[1] - ew[1]) / dl, lotInv(b));
+  let e = lotL(b, ew[0], ew[1]), drop = 1;
+  const h = rotVec((cw[0] - ew[0]) / dl, (cw[1] - ew[1]) / dl, lotInv(b));
   if (e[1] < P.edge - 0.01) return null;   // l'ultimo tile non è la strada davanti al parcheggio
   // il posto: lungo la strada uno abbastanza avanti per girarci (a caso), di fronte il più vicino
   let cand = free.map(i => ({ i, path: lotApproach(P, e, h, P.spots[i]) })).filter(o => o.path);
+  // nessun posto abbastanza avanti (il vialetto di una villa sta subito dopo il bordo del tile): la manovra parte un
+  // tile prima, se lì la strada arriva dritta
+  const n = route.length;
+  if (!cand.length && Math.abs(h[0]) > 0.7 && n >= 3 && pts.length >= 5 && route[n - 1][0] - route[n - 2][0] === route[n - 2][0] - route[n - 3][0] && route[n - 1][1] - route[n - 2][1] === route[n - 2][1] - route[n - 3][1] && !route[n - 2][2]) {
+    const e2 = pts[pts.length - 4];
+    e = lotL(b, e2[0], e2[1]); drop = 3;
+    cand = free.map(i => ({ i, path: lotApproach(P, e, h, P.spots[i]) })).filter(o => o.path);
+  }
   if (!cand.length) return null;
   const pick = Math.abs(h[0]) > 0.7 ? cand[Math.floor(Math.random() * cand.length)] : cand.sort((x, y) => Math.abs(P.spots[x.i] - e[0]) - Math.abs(P.spots[y.i] - e[0]))[0];
   const M = pick.path;
   let cut = 0;                                           // fin dove arriva il veicolo vero
   if (lotFront(b)) { cut = M.length - 2; }               // fino a quando tocca ancora la strada (LOT.split), il resto lo fa il parcheggio
-  pts.pop();                                             // si arriva dal bordo del tile, non dal suo centro
-  for (let i = 1; i <= cut; i++) pts.push(lotWorldPt(b, M[i], 0.5, 1));
+  for (let i = 0; i < drop; i++) pts.pop();              // si arriva dal bordo del tile, non dal suo centro
+  for (let i = 1; i <= cut; i++) pts.push(lotWorldPt(b, M[i], i === 1 && drop === 3 ? 0.85 : 0.5, 1));   // il tratto dritto prima della curva più svelto
   // finché il veicolo vero è dentro il parcheggio si disegna con il tile di strada davanti (dopo l'edificio)
   const tw = lotW(b, P.spots[pick.i], P.edge + 0.5);
   return { b: b.id, spot: pick.i, rest: M.slice(cut), tile: cut ? [Math.floor(tw[0]), Math.floor(tw[1])] : null };
@@ -405,7 +442,7 @@ function lotReserve(b, route, pts) {
 // L'auto è arrivata dove finisce il veicolo vero: da qui la muove il parcheggio fino al posto
 function lotCarIn(res, v) {
   const b = game.buildings.get(res.b);
-  if (!b || !PARK[b.kind]) return null;
+  if (!b || !parkOf(b)) return null;
   const L = lotOf(b);
   delete L.res[res.spot];
   if (L.cars.some(c => c.spot === res.spot)) return null;
@@ -427,7 +464,7 @@ function lotCallBack(b, L, car) {
 }
 // passante del parcheggio: dall'auto alle porte (o al contrario, con la borsa della spesa)
 function lotPed(b, car, k, out) {
-  const P = PARK[b.kind], us = P.spots[car.spot], sd = k % 2 ? 1 : -1, cu = us + sd * 0.112, dv = P.door[1];
+  const P = parkOf(b), us = P.spots[car.spot], sd = k % 2 ? 1 : -1, cu = us + sd * 0.112, dv = P.door[1];
   const pts = [[cu, P.sv + 0.03 - 0.06 * (k >> 1)], [cu, P.walk], [P.door[0] + Math.sign(cu - P.door[0]) * 0.05, P.walk], [P.door[0], dv + 0.01], [P.door[0], dv - 0.09]];
   if (out) pts.reverse();
   let s = 0; const path = pts.map((p, i) => { if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return [p[0], p[1], s]; });
@@ -446,9 +483,9 @@ function lotPedAt(p) {
 function lotClear(b, pts) { const e = game.map[b.ay][b.ax].elev; return pts.every(([u, v, r]) => { const w = lotW(b, u, v); return spotFree([w[0], w[1], e], r); }); }
 // L'auto riparte: strada fino a casa (o fuori mappa se la casa non c'è più), retromarcia fino alla corsia
 function lotStartOut(b, L, car) {
-  const P = PARK[b.kind], r = car.back, us = P.spots[car.spot];
+  const P = parkOf(b), r = car.back, us = P.spots[car.spot];
   const to = r && game.buildings.get(r.to), home = r && game.buildings.get(r.home);
-  const starts = accessTiles(b), goals = to ? accessTiles(to) : entryTiles();
+  const starts = lotFrontTiles(b), goals = to ? (!car.trip && typeof homeParkGoal === 'function' && homeParkGoal(to) || { goals: accessTiles(to) }).goals : entryTiles();   // verso casa: fino a dove si parcheggia (parking.js)
   const route = starts.length && goals.length ? findRoute(starts, goals) : null;
   if (!route || route.length < 2) return (car.tries = (car.tries || 0) + 1) > 6 ? 'gone' : false;
   const rp = routePoints(route, false, !to), p0 = lotL(b, rp[0][0], rp[0][1]), p1 = lotL(b, rp[1][0], rp[1][1]);
@@ -467,20 +504,22 @@ function lotHandOff(b, car) {
   if (o.out) {   // la casa non c'è più: se ne va fuori dalla mappa
     const pts = routePoints(o.route, false, true);
     spawnVehicle({ kind: 'car', people: car.people, tiles: o.route, pts: [...o.pre, ...pts.slice(o.skip)], ptOff: o.pre.length - o.skip, speed: CAR_SPEED, color: car.color, model: car.model, lotTile: o.tile, arrive() {}, cancel() {} });
-  } else spawnCommute(b, o.to, o.home || o.to, true, car.people, opt);
+  } else if (car.trip) { opt.park = true; if (!spawnCommute(b, o.to, o.home || b, false, car.people, opt)) spawnVehicle({ kind: 'car', people: car.people, tiles: o.route, pts: [...o.pre, ...routePoints(o.route, false).slice(o.skip)], ptOff: o.pre.length - o.skip, speed: CAR_SPEED, color: car.color, model: car.model, lotTile: o.tile, arrive() {}, cancel() {} }); }
+  else spawnCommute(b, o.to, o.home || o.to, true, car.people, opt);
 }
 function lotsUpdate(dt) {
   for (const b of LOT_BLDS) {
     const L = b._lot;
     if (!L || game.buildings.get(b.id) !== b) { LOT_BLDS.delete(b); continue; }
-    const P = PARK[b.kind];
+    const P = parkOf(b);
+    if (!P) { LOT_BLDS.delete(b); continue; }
     let doorWanted = false, busy = false;
     for (const p of L.peds) {
       if (p.wait > 0) { p.wait -= dt; if (!p.out) continue; }
       if (p.wait > 0) { doorWanted = true; continue; }   // chi esce: prima si aprono le porte
       p.s += p.speed * dt; p.step += dt * p.speed * 14;
       const q = lotPedAt(p);
-      if (Math.hypot(q[0] - P.door[0], q[1] - P.door[1]) < 0.3) doorWanted = true;
+      if (P.door && Math.hypot(q[0] - P.door[0], q[1] - P.door[1]) < 0.3) doorWanted = true;
       if (p.s >= p.len) p.done = true;
     }
     if (L.peds.some(p => p.done)) L.peds = L.peds.filter(p => !p.done);
@@ -492,9 +531,13 @@ function lotsUpdate(dt) {
         car.s += LOT.carSpeed * Math.max(0.3, Math.min(1, rem * 3 + 0.15)) * dt;
         if (car.s >= car.path.len) { car.state = 'stop'; car.t = 0; }
       } else if (car.state === 'stop') {   // fermo: scendono
-        if ((car.t += dt) > 0.5) { car.state = 'parked'; for (let k = 0; k < car.people; k++) L.peds.push(lotPed(b, car, k, false)); }
+        if ((car.t += dt) > 0.5) {
+          car.state = 'parked';
+          if (P.door) for (let k = 0; k < car.people; k++) L.peds.push(lotPed(b, car, k, false));
+          else if (typeof homeLotArrived === 'function') homeLotArrived(b, car);   // auto di casa: la gente va a piedi fino alla porta (parking.js)
+        }
       } else if (car.state === 'parked') {
-        if (car.back && !mine) lotCallBack(b, L, car);   // richiamata mentre stavano ancora entrando
+        if (car.back && !mine && P.door) lotCallBack(b, L, car);   // richiamata mentre stavano ancora entrando
       } else if (car.state === 'return') {
         if (!mine && (car.t += dt) > 0.6) { car.state = 'ready'; car.t = 9; }
       } else if (car.state === 'ready') {   // tutti a bordo: parte appena la strada è libera
@@ -518,7 +561,7 @@ function lotCarParts(b) {
   const L = b._lot, out = [];
   if (!L) return out;
   for (const car of L.cars) {
-    const q = car.state === 'in' || car.state === 'out' ? lotPose(car.path, car.s) : [PARK[b.kind].spots[car.spot], PARK[b.kind].sv, 0, -1];
+    const q = car.state === 'in' || car.state === 'out' ? lotPose(car.path, car.s) : [parkOf(b).spots[car.spot], parkOf(b).sv, 0, -1];
     const hx = Math.abs(q[2]) * LOT.cl + Math.abs(q[3]) * LOT.cw, hy = Math.abs(q[3]) * LOT.cl + Math.abs(q[2]) * LOT.cw;
     out.push({ box: [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy], h: 8, draw(bx) {
       const mx = SB_X + (bx[0] + bx[2]) / 2, my = SB_Y + (bx[1] + bx[3]) / 2, f = rotVec(q[2], q[3], SB_R);

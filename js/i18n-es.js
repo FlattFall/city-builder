@@ -789,6 +789,7 @@ TOOL_TEXT.es = {
   university: { label: 'Universidad (3x3)', desc: 'Los estudiantes llegan de todas las casas a menos de 24 casillas (o en autobús): una ciudad más feliz. 400 plazas, 8 profesores.' },
   garden: { label: 'Jardín (1x1)', desc: 'Un rincón verde con un árbol, parterres y un banco: las casas a menos de 4 casillas están más felices (+4). Sin trabajadores ni calle.' },
   park: { label: 'Parque (2x2)', desc: 'Césped, estanque con patos, árboles y bancos: las casas a menos de 8 casillas están más felices (+7). Sin trabajadores ni calle.' },
+  parking: { label: 'Aparcamiento (2x1)', desc: `Ocho plazas: quien vive a menos de ${STREET.lotRadius} casillas deja aquí el coche en vez de en la calle junto a la acera. Necesita la calle delante.` },
   pitch: { label: 'Campo de fútbol (3x2)', desc: 'Un campito de barrio con porterías pequeñas y una valla alrededor: los chavales de las casas cercanas juegan allí. Las casas a menos de 10 casillas están más felices (+5, se suma al parque). Sin trabajadores ni calle.' },
   bigPark: { label: 'Parque grande (3x3)', desc: 'Lago con islote, quiosco, columpios y muchos árboles: las casas a menos de 12 casillas están más felices (+10). Sin trabajadores ni calle.' },
   busDepot: { label: 'Cochera de autobuses (3x4)', desc: 'De aquí salen los autobuses hacia todas las paradas que alcanza por calle. 3 conductores.' },
@@ -986,6 +987,11 @@ Object.assign(DICT.es, {
 });
 // campetto da calcio (pitch.js)
 Object.assign(DICT.es, {
+  "Parcheggio": "Aparcamiento",
+  "Posti occupati: {n} su {t}.": "Plazas ocupadas: {n} de {t}.",
+  "Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.": "Las {n} casas a menos de {r} casillas dejan aquí el coche en vez de en la calle.",
+  "Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.": "Quien vuelve a casa en coche lo deja <b>junto a la acera</b>, medio subido, para que los demás coches pasen; las villas con entrada y el bloque con patio lo meten en su plaza. Con un <b>Aparcamiento</b> (8 plazas) a menos de {r} casillas las casas dejan allí el coche y la calle queda libre.",
+  "Serve la strada davanti; non servono lavoratori. Quando è pieno le altre auto restano lungo il marciapiede.": "Necesita la calle delante; no hacen falta trabajadores. Cuando está lleno los demás coches se quedan junto a la acera.",
   "Campetto da calcio": "Campo de fútbol",
   "Campetto da calcio vicino": "Campo de fútbol cerca",
   "In campo ci sono {n} ragazzi che giocano.": "Hay {n} chavales jugando en el campo.",

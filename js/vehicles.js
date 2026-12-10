@@ -411,25 +411,33 @@ function spawnResident() {
   const entries = entryTiles();
   for (let tries = 0; tries < Math.min(5, houses.length); tries++) {
     const b = houses[(houseCursor++) % houses.length];
-    const route = findRoute(entries, accessTiles(b));
+    // la famiglia arriva con la sua auto e la lascia nel posto di casa, in un Parcheggio vicino o in strada (parking.js)
+    const hp = typeof homeParkGoal === 'function' ? homeParkGoal(b) : null;
+    let route = findRoute(entries, hp ? hp.goals : accessTiles(b));
+    if (!route && hp && hp.type !== 'street') route = findRoute(entries, accessTiles(b));
     if (!route) { b.unreachable = true; continue; }
     b.unreachable = false;
+    const plan = hp ? homeParkPlan(b, hp, route) : null;
+    if (plan) route = plan.route;
     const pts = routePoints(route, true);
-    if (!spotFree(pts[0])) return;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
+    if (!spotFree(pts[0])) return;
+    const lotTile = plan ? plan.apply(pts) : null;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
     // una famiglia per auto: da 1 a 4 persone, più spesso 2-3 (richiesta dell'utente: prima 1-2, troppe auto)
     const n = Math.min(houseCap(b) - b.residents - b.incoming, FAMILY_SIZES[Math.floor(Math.random() * FAMILY_SIZES.length)]);
     b.incoming += n;
-    spawnVehicle({
-      kind: 'car', arrival: true, target: b.id, people: n, tiles: route, pts, ptOff: 1,
+    const nv = spawnVehicle({
+      kind: 'car', arrival: true, target: b.id, people: n, tiles: route, pts, ptOff: 1, lotTile2: lotTile,
       speed: CAR_SPEED, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
       arrive() {
         const h = game.buildings.get(b.id);
         if (!h) return;
         h.incoming -= n; h.residents += n; game.population += n;
+        if (plan) plan.arrived(this, n);
         updateHud();
       },
       cancel() { const h = game.buildings.get(b.id); if (h) h.incoming -= n; },
     });
+    if (plan) plan.reserve(nv);
     return;
   }
 }
@@ -564,6 +572,7 @@ function simUpdate0(dt) {
   economyUpdate(dt);
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
   if (typeof lotsUpdate === 'function') lotsUpdate(dt);   // parcheggio del supermercato (anim.js)
+  if (typeof parkingUpdate === 'function') parkingUpdate(dt);   // auto di casa: chi scende, chi parte (parking.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
   if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
@@ -617,6 +626,7 @@ function onBridgeRemoved(b) {
 
 // Una strada demolita: i veicoli che dovevano passarci spariscono (ci riproveranno)
 function onRoadRemoved(x, y) {
+  if (typeof parkingOnRoadRemoved === 'function') parkingOnRoadRemoved(x, y);
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
   const k = nodeKey(x, y, 0);
@@ -708,9 +718,12 @@ function vehiclesByTile() {
   m.foot = foot;
   let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
+  const parkedOn = typeof parkedDrawList === 'function' && zoomLevel() >= 1 && pk().list.length > 0;
+  if (parkedOn) all = all.concat(parkedDrawList());   // auto parcheggiate in strada (parking.js)
   if (typeof LOT_PEDS !== 'undefined') LOT_PEDS.clear();
   for (const v of all) {
     let p = vehiclePos(v);
+    if (parkedOn && v.kind === 'ped') p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
     v._f = null; v._slope = 0;
     if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
       v._strip = null;
@@ -721,7 +734,7 @@ function vehiclesByTile() {
       const s = game.buildings.get(v.bm.s), q = s ? busBayPose(v) : null;
       if (q && q.l >= 0.08 && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
       if (q) { p = { ...p, mx: q.mx, my: q.my }; v._f = q.f; }   // veicolo vero spostato verso il golfo, col muso girato
-    } else if (v.kind !== 'ship' && v.kind !== 'ped' && v.kind !== 'railcar' && v.pts) {
+    } else if (v.kind !== 'ship' && v.kind !== 'ped' && v.kind !== 'railcar' && v.pts && !v.parked) {
       // in salita e in discesa (09/12, l'utente: il bus sulle rampe era storto): quota del centro = media tra le ruote
       // davanti e dietro, il veicolo si inclina lungo la marcia (vehKit con VEH_POSE.slope)
       const A = VEH_AXLE[v.kind] || 0.2, fr = vehPathH(v, A), bk = vehPathH(v, -A);
@@ -745,7 +758,10 @@ function vehiclesByTile() {
     const y0 = cl(Math.floor(Math.min(...ys) - sy)), y1 = cl(Math.floor(Math.max(...ys) + sy - 0.001));
     let tx = x1, ty = y1, own = false;
     // manovra dentro il parcheggio del supermercato (anim.js): si disegna con il tile di strada davanti, dopo l'edificio
-    if (v.lotTile && game.map[ty][tx].building && game.map[ty][tx].building._lot) { tx = v.lotTile[0]; ty = v.lotTile[1]; own = true; }
+    if ((v.lotTile || v.lotTile2) && game.map[ty][tx].building && game.map[ty][tx].building._lot) {
+      const dq = q => q ? Math.abs(q[0] + 0.5 - p.mx) + Math.abs(q[1] + 0.5 - p.my) : 1e9, lt = dq(v.lotTile2) < dq(v.lotTile) ? v.lotTile2 : v.lotTile;   // partenza (supermercato) o arrivo (posto di casa)
+      tx = lt[0]; ty = lt[1]; own = true;
+    }
     if (v.kind === 'ped' && v._strip && (v.lotOut || v.lotIn)) { tx = v._strip[0]; ty = v._strip[1]; own = true; }   // ultimi passi del lotto di casa (anim.js)
     // dentro un tunnel non si vedono
     const inT = p.layer && bridgeAt(Math.floor(p.mx), Math.floor(p.my));
@@ -779,6 +795,7 @@ function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
+  if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
   VEH_POSE = (v._f || v._slope) ? { f: v._f, slope: v._slope || 0 } : null;   // muso girato (golfo) e inclinazione (rampe)
   try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
 }

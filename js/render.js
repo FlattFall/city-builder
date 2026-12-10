@@ -1418,7 +1418,14 @@ function drawBuildingOn1(c, x, y, b, live) {
   c.restore();
   if (last) drawBurning(c, b);
 }
+// BLD_CUR = l'edificio vero che si sta disegnando (null per icone e anteprime): i disegni delle case ci leggono le
+// auto parcheggiate nel vialetto (ownCarParts, parking.js)
 function drawBuildingOn0(c, x, y, b) {
+  const old = BLD_CUR;
+  BLD_CUR = game.buildings.get(b.id) === b ? b : null;
+  try { drawBuildingOn00(c, x, y, b); } finally { BLD_CUR = old; }
+}
+function drawBuildingOn00(c, x, y, b) {
   const def = BUILDINGS[b.kind];
   if (b.kind === 'house') {
     const t = game.map[y][x];
@@ -1480,6 +1487,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'park') drawPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
+  else if (b.kind === 'parking') drawParking(c, b.ax, b.ay, base, b.rot || 0, BLD_CUR);
   else if (b.kind === 'pitch') drawPitch(c, b.ax, b.ay, base, b.rot || 0, pitchLook(b), b.players | 0);
   else if (b.kind === 'bigPark') drawBigPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
   else if (b.kind === 'livestock') drawLivestock(c, b.ax, b.ay, base, b.rot || 0, b.animal || 'cowFarm', b.level || 0);

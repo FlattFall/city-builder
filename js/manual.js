@@ -102,6 +102,8 @@ const MANUAL = [
   { id: 'homes', title: 'Case, abitanti e lavoro', icon: 'house', build(b) {
     b.appendChild(item('house'));
     b.appendChild(mEl('p', null, TR("Gli abitanti arrivano dai bordi della mappa lungo la strada principale. Una casa si riempie solo se è accanto a una strada collegata alla principale. Se demolisci una casa, chi ci abita cerca un'altra casa libera o se ne va dalla mappa.")));
+    b.appendChild(mEl('p', null, TR("Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.", { r: STREET.lotRadius })));
+    b.appendChild(item('parking'));
     b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. In alto vedi quanti <b>Disoccupati</b> ci sono: se sono tanti puoi aprire nuove attività.', { n: JOB_RADIUS })));
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',

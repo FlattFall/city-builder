@@ -93,7 +93,7 @@ function pedPoints(walk) {
   const { tiles, from, to } = walk;
   const dirOf = (a, b) => DIRS.findIndex(D => D.dx === b[0] - a[0] && D.dy === b[1] - a[1]);
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
-  const n = tiles.length, pts = [], o = PEDS.side;
+  const n = tiles.length, pts = [], oa = PEDS.side, o = oa * (walk.side || 1);   // side -1 = sul marciapiede di sinistra (dall'auto di casa alla porta senza attraversare, parking.js)
   const P = (mx, my) => pts.push([mx, my, surfaceHeight(mx, my), 1, 0]);
   const dStart = dirOf(from, tiles[0]), dEnd = dirOf(tiles[n - 1], to);
   const S = DIRS[dStart], E = DIRS[dEnd];
@@ -102,7 +102,7 @@ function pedPoints(walk) {
     pts.lotOut = { b: walk.src.id, n: walk.out.pts.length - 1, door: walk.out.door };
   } else {
     P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
-    P(tiles[0][0] + 0.5 - S.dx * o, tiles[0][1] + 0.5 - S.dy * o);                  // marciapiede dal lato della porta
+    P(tiles[0][0] + 0.5 - S.dx * oa, tiles[0][1] + 0.5 - S.dy * oa);                // marciapiede dal lato della porta
   }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i];
@@ -120,7 +120,7 @@ function pedPoints(walk) {
     for (let i = inn.pts.length - 1; i >= 0; i--) P(inn.pts[i][0], inn.pts[i][1]);
     return pts;
   }
-  P(lx + 0.5 + E.dx * o, ly + 0.5 + E.dy * o);                                    // marciapiede dal lato dell'arrivo
+  P(lx + 0.5 + E.dx * oa, ly + 0.5 + E.dy * oa);                                  // marciapiede dal lato dell'arrivo
   P(to[0] + 0.5 - E.dx * 0.25, to[1] + 0.5 - E.dy * 0.25);                         // dentro la porta
   return pts;
 }
@@ -167,6 +167,7 @@ function pedsUpdate(dt) {
     if ((p.lotOut || p.lotIn) && pedDoorStep(p)) { keep.push(p); continue; }   // aspetta che la porta si apra (anim.js)
     p.step += dt * p.speed * 14;
     if (!moveVehicle(p, dt)) { keep.push(p); continue; }
+    if (p.onEnd) p.onEnd();   // arrivato all'auto di casa: si parte (parking.js)
     // arrivato a una fermata servita: aspetta lì (al massimo BUS.maxWait persone), fermo, girato verso la strada
     const s = p.stop != null && !p.board ? game.buildings.get(p.stop) : null;
     if (s && s.depot && peds.filter(q => q.waiting === s.id).length < BUS.maxWait) {

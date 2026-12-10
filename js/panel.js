@@ -80,6 +80,7 @@ function closePanel() {
 function panelIsOpen() { return !document.getElementById('panel').hidden; }
 
 function onBuildingRemoved(b) {
+  if (typeof parkingOnBuildingRemoved === 'function') parkingOnBuildingRemoved(b);
   if (game.selected === b.id) closePanel();
   for (const o of game.buildings.values()) if (o.split && o.dests) { o.dests = o.dests.filter(id => game.buildings.has(id)); cleanSplit(o); }
 }
@@ -515,6 +516,7 @@ function renderPanel() {
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
   if (SPORT[b.kind]) pitchSection(box, b);
+  if (b.kind === 'parking') parkingSection(box, b);   // parking.js
 
   if (isWarehouse(b)) {
     prod.appendChild(goodsList(() => b.store, TR('Vuoto.')));

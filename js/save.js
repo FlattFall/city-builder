@@ -164,6 +164,7 @@ function loadGame(id) {
   game.saveId = id;
   game.dirty = false;
   game.started = true;
+  if (typeof seedParkedCars === 'function') seedParkedCars();   // le auto delle case ai loro posti (non si salvano, parking.js)
   return true;
 }
 

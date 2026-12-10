@@ -2268,6 +2268,53 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(anim1).every(v => v === true), 'animazioni: porte delle case che si aprono e si chiudono, auto che parcheggia al supermercato e riparte: ' + JSON.stringify(anim1));
+  // auto di casa (10/12): chi torna a casa in auto la lascia lungo il marciapiede (metà sopra), nel posto auto della villa
+  // o nel Parcheggio vicino; la gente va a casa a piedi, poi torna all'auto e riparte
+  const pkc = await page.evaluate(() => {
+    const r = {}, keep = [tripsTick, spawnPed, spawnResident, FIRE.minPop, HEALTH.minPop];
+    const fresh = () => {
+      clearVehicles(); __newGame(15, 128); unlockAll(); game.money = 1e7; FIRE.minPop = 1e9; HEALTH.minPop = 1e9;
+      for (let y = 30; y < 60; y++) for (let x = 20; x < 70; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+      recount(); tripsTick = () => {}; spawnPed = () => {}; spawnResident = () => {};
+      for (let x = 22; x < 62; x++) useTool('road', x, 40);
+    };
+    const put = (kind, x, y, look) => { game.rotation = 0; if (look != null) game.lookNext = { [kind]: look }; useTool(kind, x, y); const b = game.map[y][x].building; if (b && isHome(b)) b.residents = 4; else if (b) b.workers = jobsOf(b); return b; };
+    const run = (n, stop) => { for (let i = 0; i < n; i++) { simUpdate(0.1); if (stop && stop()) return; } };
+    // lungo il marciapiede
+    fresh();
+    let mk = put('supermarket', 52, 38), H = put('houseTown', 30, 39, 0);
+    spawnCommute(mk, H, H, true, 2); run(600, () => !vehicles.length);
+    const sc = homeCarList(H)[0];
+    r.street = !!sc && sc.type === 'street' && sc.y === 40 && Math.abs(sc.x - 30) <= 3 && Math.abs(Math.abs(sc.my - 40.5) - (0.5 - STREET.kerb)) < 0.01;
+    let pm = 0; run(300, () => { pm = Math.max(pm, peds.length); return pm > 0 && !peds.length && !pk().busy.length; });
+    r.walkHome = pm >= 1 && !peds.length && homeParkGoal(H) === null;
+    r.drawn = vehiclesByTile() && parkedDrawList().length === 1;
+    r.call = homeCarTrip(H, mk, 2) === true;
+    let ped = false, drove = false; run(900, () => { if (peds.length) ped = true; if (vehicles.some(v => v.commute)) drove = true; return drove && !vehicles.length; });
+    r.leaves = ped && drove && homeCarList(H).length === 0 && !!mk._lot && mk._lot.cars.length === 1;
+    // villa con il posto auto
+    fresh();
+    mk = put('supermarket', 52, 38); const V = put('houseMid', 30, 38, 0);
+    spawnCommute(mk, V, V, true, 2); run(700, () => !vehicles.length && V._lot && V._lot.cars.some(c => c.state === 'parked'));
+    r.villa = homeCarList(V).length === 1 && homeCarList(V)[0].type === 'lot' && V._lot.cars.length === 1;
+    // Parcheggio: la casa accanto ci lascia l'auto e poi la riprende
+    fresh();
+    mk = put('supermarket', 52, 38); const P = put('parking', 33, 39), Hh = put('houseTown', 31, 39, 1);
+    r.lotGoal = !!P && (homeParkGoal(Hh) || {}).type === 'lot';
+    spawnCommute(mk, Hh, Hh, true, 2); run(900, () => !vehicles.length && P._lot && P._lot.cars.some(c => c.state === 'parked'));
+    r.lot = homeCarList(Hh).length === 1 && homeCarList(Hh)[0].type === 'lot' && !!P._lot && P._lot.cars.length === 1;
+    run(300, () => !peds.length && !pk().busy.length);
+    r.lotCall = homeCarTrip(Hh, mk, 2) === true;
+    drove = false; run(1200, () => { if (vehicles.some(v => v.commute)) drove = true; return drove && !vehicles.length; });
+    r.lotLeft = drove && homeCarList(Hh).length === 0 && P._lot.cars.length === 0;
+    // dopo un caricamento le auto sono al loro posto; strada tolta = auto via
+    seedParkedCars();
+    const c2 = homeCarList(Hh)[0];
+    r.seed = !!c2;
+    tripsTick = keep[0]; spawnPed = keep[1]; spawnResident = keep[2]; FIRE.minPop = keep[3]; HEALTH.minPop = keep[4];
+    return r;
+  });
+  check(Object.values(pkc).every(v => v === true), 'auto di casa: parcheggiata lungo il marciapiede, nel posto auto della villa e nel Parcheggio, la gente va a casa a piedi e riparte: ' + JSON.stringify(pkc));
   // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
   const ap2 = await page.evaluate(() => {
     clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;

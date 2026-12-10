@@ -92,6 +92,26 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
         [4.2, () => S.walk(h1, tw, { shirt: '#3fa34d', dress: null, dog: '#c8955a' })],
       ];
     }
+    if (SCENE === 'strada' || SCENE === 'vialetto' || SCENE === 'posteggio') {
+      // auto di casa (parking.js): strada = parcheggio lungo il marciapiede; vialetto = ville con il posto auto;
+      // posteggio = case con un Parcheggio vicino. Un supermercato lontano come meta dei viaggi.
+      line('road', x0 - 13, y0, x0 + 13, y0);
+      const mk = put('supermarket', 0, x0 + 9, y0 - 2, 0); mk.workers = 4;
+      const far = put('houseTown', 3, x0 - 11, y0 - 1, 0);
+      let H;
+      if (SCENE === 'vialetto') { H = [put('houseMid', 0, x0 - 3, y0 - 2, 0), put('houseMid', 1, x0 - 1, y0 - 2, 0), put('houseMid', 0, x0 + 1, y0 - 2, 0)]; S.cam = [x0 - 0.2, y0 - 1.0]; }
+      else if (SCENE === 'posteggio') { H = [0, 1, 2].map(i => put('houseTown', i, x0 - 3 + i, y0 - 1, 0)); S.lot = put('parking', 0, x0, y0 - 1, 0); S.cam = [x0 - 1.6, y0 - 1.2]; }
+      else { H = [0, 1, 2, 3, 0].map((l, i) => put('houseTown', l, x0 - 3 + i, y0 - 1, 0)); S.cam = [x0 - 1.4, y0 - 0.5]; }
+      for (const h of H) h.residents = 4;
+      far.residents = 4;
+      TRIPS.backMin = 7; TRIPS.backMax = 8;
+      const back = (from, h, n, col, model) => () => { const ok = spawnCommute(from, h, h, true, n); if (ok) { const v = vehicles[vehicles.length - 1]; v.color = col; v.model = model; } return ok || null; };
+      const trip = (h, n) => () => homeCarTrip(h, mk, n) || null;
+      S.acts = [[0.2, back(mk, H[1], 2, '#d94141', 0)], [1.6, back(far, H[2], 1, '#3f6fd9', 1)], [3.4, back(mk, H[0], 2, '#e8c23a', 2)],
+        [9.5, trip(H[1], 2)], [13, trip(H[2], 1)]].slice(0, +opt || 9);
+      S.note = () => pk().list.map(c => c.type + ':' + c.state + (c.call ? '(' + c.call.sent + '/' + c.call.here + ')' : '')).join(' ') + ' v' + vehicles.length + ' p' + peds.length;
+      S.tick = () => { const T = tripsState(); for (let i = T.back.length - 1; i >= 0; i--) { const r = T.back[i]; if (r.t > game.simT) continue; T.back.splice(i, 1); const fb = game.buildings.get(r.from), tb = game.buildings.get(r.to), hb = game.buildings.get(r.home); if (r.car != null && fb && lotCarLeave(fb, r)) continue; if (fb && tb && hb) spawnCommute(fb, tb, hb, true, r.people || 1); } };
+    }
     if (SCENE === 'parcheggio') {
       // supermercato con la strada davanti; case lontane ai due capi: le auto arrivano dai due sensi, parcheggiano,
       // la gente fa la spesa e riparte. OPT = quante auto

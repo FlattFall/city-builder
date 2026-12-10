@@ -790,6 +790,7 @@ TOOL_TEXT.en = {
   university: { label: 'University (3x3)', desc: 'Students come from every house within 24 tiles (or by bus): a happier city. 400 places, 8 professors.' },
   garden: { label: 'Garden (1x1)', desc: 'A green corner with a tree, flower beds and a bench: houses within 4 tiles are happier (+4). No workers or road needed.' },
   park: { label: 'Park (2x2)', desc: 'Lawn, a pond with ducks, trees and benches: houses within 8 tiles are happier (+7). No workers or road needed.' },
+  parking: { label: 'Car park (2x1)', desc: `Eight parking spaces: people living within ${STREET.lotRadius} tiles leave their car here instead of along the kerb in the street. Needs the road in front.` },
   pitch: { label: 'Football pitch (3x2)', desc: 'A neighbourhood pitch with small goals and a fence around it: kids from nearby houses play there. Houses within 10 tiles are happier (+5, adds up with a park). No workers or road needed.' },
   bigPark: { label: 'Large park (3x3)', desc: 'A lake with an islet, a gazebo, a playground and lots of trees: houses within 12 tiles are happier (+10). No workers or road needed.' },
   busDepot: { label: 'Bus depot (3x4)', desc: 'Buses leave from here for every stop it reaches by road. 3 drivers.' },
@@ -988,6 +989,11 @@ Object.assign(DICT.en, {
 });
 // campetto da calcio (pitch.js)
 Object.assign(DICT.en, {
+  "Parcheggio": "Car park",
+  "Posti occupati: {n} su {t}.": "Spaces taken: {n} of {t}.",
+  "Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.": "The {n} homes within {r} tiles leave their car here instead of in the street.",
+  "Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.": "People who drive home leave the car <b>along the pavement</b>, half on it, so other cars can get past; villas with a driveway and the apartment block with a yard use their own parking space. With a <b>Car park</b> (8 spaces) within {r} tiles the houses leave the car there and the street stays clear.",
+  "Serve la strada davanti; non servono lavoratori. Quando è pieno le altre auto restano lungo il marciapiede.": "It needs the road in front; no workers needed. When it is full the other cars stay along the kerb.",
   "Campetto da calcio": "Football pitch",
   "Campetto da calcio vicino": "Football pitch nearby",
   "In campo ci sono {n} ragazzi che giocano.": "There are {n} kids playing on the pitch.",

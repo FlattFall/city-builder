@@ -449,26 +449,34 @@ function spawnCommute(from, to, home, back, people = 1, opt) {
   // auto in giro per i viaggi in proporzione agli abitanti (prima fino a 120 anche in un paese: quando qualcosa
   // rallentava ne partivano sempre di nuove e l'ingorgo cresceva, segnalazione dell'utente del 01/12)
   if (!opt && vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return false;
-  const starts = accessTiles(from), goals = accessTiles(to);
+  // chi torna a casa lascia l'auto nel posto di casa, in un Parcheggio vicino o in strada (parking.js)
+  const hp = back && typeof homeParkGoal === 'function' ? homeParkGoal(home) : null;
+  const starts = accessTiles(from), goals = hp ? hp.goals : accessTiles(to);
   if (!opt && (!starts.length || !goals.length)) return false;
-  const route = opt ? opt.route : findRoute(starts, goals);
+  let route = opt ? opt.route : findRoute(starts, goals);
+  if (!route && hp && hp.type !== 'street') route = findRoute(starts, accessTiles(to));
   if (!route || route.length < 2) return false;
+  const plan = hp ? homeParkPlan(home, hp, route) : null;
+  if (plan) route = plan.route;
   let pts = routePoints(route, false), ptOff = 0;
   if (opt) { pts = [...opt.pre, ...pts.slice(opt.skip || 0)]; ptOff = opt.pre.length - (opt.skip || 0); }
   else if (!spotFree(pts[0])) return false;   // davanti alla porta c'è già un'auto ferma: non si parte una sopra l'altra
+  const homeTile = plan ? plan.apply(pts) : null;
   // al supermercato si entra nel parcheggio e si parcheggia (anim.js): il percorso si allunga fino al posto
-  const park = !back && !opt && typeof lotReserve === 'function' ? lotReserve(to, route, pts) : null;
+  const park = !back && (!opt || opt.park) && typeof lotReserve === 'function' && PARK[to.kind] && PARK[to.kind].door ? lotReserve(to, route, pts) : null;
   const t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
   const v = spawnVehicle({ kind: 'car', commute: true, people, tiles: route, pts, ptOff, speed: CAR_SPEED,
-    color: opt ? opt.color : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], model: opt ? opt.model : undefined, lotTile: opt ? opt.lotTile : park ? park.tile : null,
+    color: opt ? opt.color : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], model: opt ? opt.model : undefined, lotTile: (opt && opt.lotTile) || (park ? park.tile : null), lotTile2: homeTile,
     arrive() {
       const h = game.buildings.get(hid);
       if (h && free > 0) { const r = Math.max(1, (game.simT - t0) / free); h.commute = h.commute == null ? r : h.commute * 0.7 + r * 0.3; }
       const car = park ? lotCarIn(park, this) : null;   // parcheggiata: al ritorno riparte la stessa auto
+      if (plan) plan.arrived(this, people);
       if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid, people, car });
     },
     cancel() {} });
   if (park) lotOf(to).res[park.spot] = v;   // posto prenotato finché l'auto è in viaggio
+  if (plan) plan.reserve(v);
   return true;
 }
 function noteTrip(mode, n = 1) { const S = tripsState(); S.cur[mode] += n; }
@@ -508,6 +516,7 @@ function tripsTick(dt) {
     // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)
     const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));
     noteTrip('car', p); i += p - 1;
+    if (typeof homeCarTrip === 'function' && homeCarTrip(h, dest, p)) continue;   // con l'auto di casa parcheggiata: prima ci si va a piedi (parking.js)
     spawnCommute(h, dest, h, false, p);
   }
 }
@@ -574,7 +583,7 @@ function drawStreetLamps(c, x, y, P) {
   let sides = alongU ? [0, 2] : [1, 3];
   sides = sides.filter(d => !links[d] && !(av && dv[d]));
   // niente lampione davanti al parcheggio del supermercato: le auto ci entrano e ci passerebbero attraverso (anim.js)
-  if (typeof PARK !== 'undefined') sides = sides.filter(d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nb = inMap(nx, ny) && game.map[ny][nx].building; return !(nb && PARK[nb.kind] && entrancesOf(nb).some(e => e.rx === x && e.ry === y)); });
+  if (typeof parkOf === 'function') sides = sides.filter(d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nb = inMap(nx, ny) && game.map[ny][nx].building; return !(nb && parkOf(nb) && lotFrontTiles(nb).some(e => e[0] === x && e[1] === y)); });
   if (!sides.length) return;
   const d = sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0];
   const inw = [-DIRS[d].dx, -DIRS[d].dy], M = MID_UV[d];

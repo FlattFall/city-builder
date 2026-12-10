@@ -1197,7 +1197,7 @@ function midHouse1(c, x, y, base, r) {   // villetta americana
     { box: [1.38, 0.42, 1.9, 1.1], h: 12, col: wall, roof: { rh: 6, back: s.back, roof: s.roof, gable: s.l }, doors: [ { face: '+v', a: 1.44, b: 1.84, z1: 9, color: '#f2f2ee' }, ...HW('+u', [0.6], 3, 8), ...HW('-v', [1.6], 3, 8)] },
     hFence(0.05, 1.92, 0.65, 1.95), hFence(0.85, 1.92, 1.35, 1.95), hFence(0.05, 0.05, 0.08, 1.92), hFence(0.05, 0.05, 1.95, 0.08),
     { box: [1.25, 1.82, 1.3, 1.87], h: 4.5, col: hflat('#3a5a8a', '#2c466c', '#4a6aa0') },
-    hBins(1.92 - 0.06, 1.0, false), hBBQ(0.15, 0.55), agVehicle('car', 1.62, 1.55, true, '#c94a3a'),
+    hBins(1.92 - 0.06, 1.0, false), hBBQ(0.15, 0.55), ...ownCarParts([agVehicle('car', 1.62, 1.55, true, '#c94a3a')]),
     partTree(c, x, y, base, 0.3, 1.75, x + 2), partTree(c, x, y, base, 1.75, 0.25, y + 3),
   ]);
 }
@@ -1214,7 +1214,7 @@ function midHouse2(c, x, y, base, r) {   // villa moderna con la piscina
     { box: [0.6, 0.2, 1.85, 0.95], h: 10, z: 11, col: dark, after() { hSolar(0.75, 0.3, 1.75, 0.8, 21.5); }, doors: [ { face: '+v', a: 0.7, b: 1.75, z0: 1.5, z1: 8.5, color: HG }, ...hFaces([0.3, 0.6], 2, 8.5, 0.2, [0.8, 1.3])] },
     { box: [0.4, 1.0, 0.6, 1.1], h: 0.8, z: 11, col: hflat('#4a4f57', '#3a3e45') },
     { box: [0.15, 1.1, 1.35, 1.14], h: 3, z: 11, col: hflat('rgba(0,0,0,0)', 'rgba(0,0,0,0)'), draw() { if (!DETAIL) return; for (const [a, b] of [[0.15, 1.35]]) { const p = [agP(a, 1.12, 11), agP(b, 1.12, 11), agP(b, 1.12, 14), agP(a, 1.12, 14)]; sbFill(R_C, p, 'rgba(200,230,245,0.35)'); aline(R_C, p[3], p[2], '#e8ecef', 1, 0.7); } } },   // parapetto di vetro della terrazza
-    agVehicle('car', 1.7, 1.55, true, '#2b2b30'),
+    ...ownCarParts([agVehicle('car', 1.7, 1.55, true, '#2b2b30')]),
     { box: [0.3, 1.5, 0.42, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') }, { box: [0.55, 1.5, 0.67, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') },
     partTree(c, x, y, base, 1.7, 1.35, x * 2), partTree(c, x, y, base, 0.2, 0.15, y * 2),
     hedge(1.42, 1.92, 1.95, 1.97, 3), hedge(0.03, 1.95, 1.42, 1.98, 3),
@@ -1273,7 +1273,7 @@ const condoPop1 = condo3((c, ax, ay, base, r) => {   // palazzo popolare: lungo,
     sandbox(2.15, 1.95, 2.5, 2.3), swingSet(c, ax, ay, base, 2.15, 2.7, 2.55),
     partTree(c, ax, ay, base, 2.75, 1.65, ax), partTree(c, ax, ay, base, 0.2, 1.55, ay),
     { box: [1.3, 1.45, 1.7, 1.62], h: 1, z: 8.5, col: hflat('#9a6a50', '#7d5540', '#b07a5e') },   // pensilina del portone
-    hBins(1.0, 1.56, true), ...[0.46, 0.78, 1.1, 1.42, 1.74].map(u => agVehicle('car', u, 2.69, true)),
+    hBins(1.0, 1.56, true), ...ownCarParts([0.46, 0.78, 1.1, 1.42, 1.74].map(u => agVehicle('car', u, 2.69, true))),
   ]);
 });
 const condoLux1 = condo3((c, ax, ay, base, r) => {   // grattacielo di lusso al centro della piazza
