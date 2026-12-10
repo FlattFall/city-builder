@@ -9,6 +9,7 @@ const TOOL_INFO = {
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
+  clover:    { label: 'Svincolo a quadrifoglio (per tile)', cost: CLOVER.tileCost, desc: "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra): si mettono da sole 4 rampe ad anello per girare a sinistra e 4 curve esterne per girare a destra. Si esce e si entra sempre a destra. Costa per ogni tile di prato sotto le rampe; le autostrade devono continuare dritte e in piano per una ventina di tile da ogni parte." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
   railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
@@ -88,7 +89,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'clover', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner'] },
@@ -395,6 +396,22 @@ function buildIcons() {
     }
   });
   ICONS.tunnel = tunnelIcon(false);
+  // svincolo a quadrifoglio: due autostrade che si incrociano e i 4 anelli negli angoli
+  ICONS.clover = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0);
+    for (const [cu, cv] of [[0.73, 0.73], [0.27, 0.73], [0.27, 0.27], [0.73, 0.27]]) {   // anelli
+      c.strokeStyle = HW_COLORS[0]; c.lineWidth = 2.2; c.beginPath();
+      for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; c.lineTo(...R(cu + Math.cos(a) * 0.17, cv + Math.sin(a) * 0.17)); }
+      c.stroke();
+    }
+    poly(c, [R(0, 0.42), R(1, 0.42), R(1, 0.58), R(0, 0.58)], HW_COLORS[0]);   // autostrada a terra
+    line(c, R(0.04, 0.5), R(0.96, 0.5), '#d8d8d0');
+    const up = 3.5, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
+    poly(c, [R(0.58, 0.42), R(0.58, 0.58), Q(0.58, 0.58), Q(0.58, 0.42)], DECK.r);   // cavalcavia
+    poly(c, [Q(0.42, 0), Q(0.58, 0), Q(0.58, 1), Q(0.42, 1)], HW_COLORS[0]);
+    line(c, Q(0.5, 0.04), Q(0.5, 0.96), '#d8d8d0');
+  });
   ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
@@ -663,6 +680,7 @@ function setTool(id, groupId) {
   if (id !== game.tool && (game.roadDrag || game.roadEnd) && typeof roadCancel === 'function') roadCancel();   // strada a metà: si lascia perdere
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   game.tool = id;
+  game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
   if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;

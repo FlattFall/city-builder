@@ -44,6 +44,7 @@ function serializeGame() {
     unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined })),
+    interchanges: (game.interchanges || []).length ? game.interchanges.map(o => ({ id: o.id, cu: o.cu, cv: o.cv, e: o.e, cost: o.cost })) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
   };
 }
@@ -105,6 +106,7 @@ function loadGame(id) {
       if (b.id >= game.nextBridgeId) game.nextBridgeId = b.id + 1;
     }
     rebuildBridgeIndex();
+    game.interchanges = d.interchanges || []; cloverLoaded();   // svincoli: si rifanno le rampe (interchange.js)
     for (const [x, y, farm] of d.fields) { game.map[y][x].field = true; game.map[y][x].farm = farm || null; }
     for (const i of d.pipes || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].pipe = true; }
     for (const bd of d.buildings) {

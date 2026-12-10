@@ -1012,3 +1012,24 @@ Object.assign(DICT.en, {
   "Qui non si può costruire": "You can't build here",
   "Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)": "Now move the mouse and click where the road ends (click the same spot = a single tile)",
 });
+
+// svincolo a quadrifoglio (interchange.js, 10/12)
+Object.assign(TOOL_TEXT.en, {
+  clover: { label: 'Cloverleaf interchange (per tile)', desc: 'Click where two dual motorways cross (one goes over the other): 4 loop ramps for left turns and 4 outer curves for right turns are placed on their own. You always exit and enter on the right. It costs per grass tile under the ramps; the motorways must go on straight and flat for about twenty tiles on each side.' },
+});
+Object.assign(DICT.en, {
+  "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Click where two dual motorways cross (one going over the other)',
+  "Qui c'è già uno svincolo": 'There is already an interchange here',
+  "L'autostrada deve continuare dritta e in piano per {n} tile da ogni parte dell'incrocio": 'The motorway must go on straight and flat for {n} tiles on each side of the crossing',
+  "C'è già uno svincolo": 'There is already an interchange',
+  'Sotto le rampe ci sono degli edifici: demoliscili prima': 'There are buildings under the ramps: demolish them first',
+  'Sotto le rampe ci sono delle strade: demoliscile prima': 'There are roads under the ramps: demolish them first',
+  'Sotto le rampe ci sono dei campi: demoliscili prima': 'There are fields under the ramps: demolish them first',
+  "Le rampe non possono andare sull'acqua": 'The ramps cannot go over water',
+  'Sotto le rampe passa un ponte o un tunnel': 'A bridge or tunnel passes under the ramps',
+  "Qui escono le rampe dello svincolo: l'autostrada non si cambia": "The interchange ramps leave from here: the motorway can't be changed",
+  "Qui c'è lo svincolo: demoliscilo prima": 'The interchange is here: demolish it first',
+  'Qui escono le rampe dello svincolo: demolisci prima lo svincolo': 'The interchange ramps leave from here: demolish the interchange first',
+  'Svincolo costruito ({m})': 'Interchange built ({m})',
+  "Per girare da un'autostrada a carreggiate all'altra c'è lo <b>svincolo a quadrifoglio</b>: un clic sull'incrocio e le rampe si mettono da sole.": 'To turn from one dual motorway onto another there is the <b>cloverleaf interchange</b>: one click on the crossing and the ramps are placed on their own.',
+});

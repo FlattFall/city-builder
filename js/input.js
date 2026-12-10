@@ -32,7 +32,7 @@ function paintTo(tile) {
       game.pickDeck = p.deck !== undefined ? p.deck : game.demolishCat === 'bridge';
       const what = demolishTarget(p.x, p.y);
       if (!lastTile) game.demolishCat = what;
-      else if (what !== game.demolishCat || what === 'bridge' || what === 'tunnel') { prev = p; continue; }
+      else if (what !== game.demolishCat || what === 'bridge' || what === 'tunnel' || what === 'interchange') { prev = p; continue; }
     }
     if (PATHS[game.tool] && PATHS[game.tool].oneway) {
       // il senso unico va nella direzione in cui si trascina; il primo tile si gira al secondo passo
@@ -108,6 +108,14 @@ canvas.addEventListener('mousedown', e => {
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
     pipeDown = tile; game.pipePlan = planPipe(tile, null);
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'clover') {
+    // svincolo a quadrifoglio (interchange.js): un clic sull'incrocio di due autostrade a carreggiate
+    const tile = pickTile(e.clientX, e.clientY);
+    const r = buildClover(planClover(tile));
+    if (r.ok) { updateHud(); toast(TR('Svincolo costruito ({m})', { m: money(r.cost) })); }
+    else if (r.msg) toast(r.msg);
+    game.cloverPlan = tile ? planClover(tile) : null; setPlanMsg(game.cloverPlan);
     requestDraw();
   } else if (e.button === 0 && isTunnelTool(game.tool)) {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
@@ -188,6 +196,7 @@ addEventListener('mousemove', e => {
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
   if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
+  if (game.tool === 'clover') { const h = game.hover, k = h ? h.x + ',' + h.y : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = h ? planClover(h) : null; setPlanMsg(game.cloverPlan); } }
   if (bridgeStart) setPlanMsg(game.bridgePlan);
   if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());
   updateInfo();

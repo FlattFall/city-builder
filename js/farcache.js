@@ -48,6 +48,7 @@ function tileSig(t, x, y) {
     const br = game.bridges.get(t.bridge.id);
     h = Math.imul(h ^ (t.bridge.id * 7919 + t.bridge.i), 37) + (br ? strCode(br.path) + (br.e[t.bridge.i] | 0) * 13 : 0) | 0;
   }
+  if (t.ramp) h = Math.imul(h ^ 0x7a3, 43) + t.ramp | 0;   // rampe dello svincolo
   if (t.type === T.FOREST && game.treeCuts && game.treeCuts.size) h = Math.imul(h, 41) + treeCutSig(x, y) | 0;
   return h | 0;
 }

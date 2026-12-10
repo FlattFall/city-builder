@@ -1,0 +1,357 @@
+// Svincolo a quadrifoglio (10/12, l'utente ha visto la prova tools/dev/clover-proposal.js e ha detto "mettilo nella
+// versione di test"). Si mette con UN clic sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra
+// con il cavalcavia che il gioco fa da solo). Pezzi fissi, a filo dei tile, come SimCity 4: 4 anelli a terra per
+// le svolte a sinistra e 4 curve esterne (diagonali a 45 gradi) per quelle a destra. Si esce e si entra sempre a
+// destra, come in autostrada.
+// game.interchanges = [{ id, cu, cv, e }]: (cu, cv) = punto in mezzo dei 4 tile dell'incrocio (angolo dei tile),
+// e = quota del prato dello svincolo. La forma si ricalcola sempre dagli stessi numeri (cloverGeo), così nei
+// salvataggi bastano il centro e la quota.
+// Traffico: ogni svolta è una catena di nodi "rampa" (livello L >= 2 in nodeKey/nodeOf, vehicles.js): dal tile
+// d'autostrada prima dell'uscita si passa al primo nodo, poi uno dopo l'altro fino al tile d'autostrada dopo
+// l'immissione. Ogni nodo ha i suoi due punti (in mezzo al tile e sul bordo), come i tile normali in routePoints.
+
+const CLOVER = {
+  R: 4,          // raggio degli anelli (centro a 5,5 tile dal centro dello svincolo)
+  OUT: 11.5,     // distanza dall'autostrada del tratto dritto delle curve esterne
+  RO: 3,         // raggio della curva esterna
+  RD: 3,         // raggio delle curvette delle diagonali
+  START: 20,     // le curve esterne escono 20 tile prima dell'incrocio
+  HALF: 0.42,    // mezza larghezza della rampa
+  speed: 1.3,    // velocità sulle rampe (autostrada 2.2)
+  tileCost: 120, // per tile di prato occupato
+};
+
+let RAMP = { nodes: [], from: new Map(), draw: new Map(), ver: 0 };
+
+// ---------- forma: rettilinei, curve e spostamenti laterali (coordinate relative al centro) ----------
+function clTurtle(x, y, a) {
+  const pts = [{ x, y, a }], ST = 0.05;
+  const T = {
+    straight(L) {
+      if (L <= 1e-6) return T;
+      const n = Math.max(1, Math.ceil(L / ST)), ca = Math.cos(a), sa = Math.sin(a);
+      for (let k = 1; k <= n; k++) pts.push({ x: x + ca * L * k / n, y: y + sa * L * k / n, a });
+      x += ca * L; y += sa * L; return T;
+    },
+    turn(deg, R) {   // deg > 0 = a destra
+      const s = Math.sign(deg), cx = x - Math.sin(a) * R * s, cy = y + Math.cos(a) * R * s, th0 = a - s * Math.PI / 2, d = deg * Math.PI / 180;
+      const n = Math.ceil(Math.abs(d) * R / ST);
+      for (let k = 1; k <= n; k++) { const th = th0 + d * k / n; pts.push({ x: cx + Math.cos(th) * R, y: cy + Math.sin(th) * R, a: a + d * k / n }); }
+      x = cx + Math.cos(th0 + d) * R; y = cy + Math.sin(th0 + d) * R; a += d; return T;
+    },
+    scurve(lat, L) {   // spostamento di lato (lat > 0 = a destra) in L tile, morbido
+      const ca = Math.cos(a), sa = Math.sin(a), rx = -sa, ry = ca, n = Math.ceil(L / ST);
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, s = t * t * (3 - 2 * t);
+        pts.push({ x: x + ca * L * t + rx * lat * s, y: y + sa * L * t + ry * lat * s, a: a + Math.atan(lat * 6 * t * (1 - t) / L) });
+      }
+      x += ca * L + rx * lat; y += sa * L + ry * lat; return T;
+    },
+    get x() { return x; }, get y() { return y; }, pts,
+  };
+  return T;
+}
+// svolta a sinistra (da chi va verso +u a chi va verso -v): esce a destra, anello di 270 gradi, entra a destra
+function clLoop() { return clTurtle(4, 0.7, 0).scurve(0.8, 1.5).turn(270, CLOVER.R).scurve(-0.8, 1.5).pts; }
+// svolta a destra (da +u a +v): esce presto, diagonale a 45 gradi lontano dall'anello, curva, entra a destra
+function clOuter() {
+  const { RD, OUT, RO } = CLOVER, lat = OUT - 1.5 - 2 * RD * (1 - Math.SQRT1_2);
+  const p = clTurtle(-CLOVER.START, 0.7, 0).scurve(0.8, 1.5).turn(45, RD).straight(lat * Math.SQRT2).turn(-45, RD);
+  p.straight(-1.5 - RO - p.x).turn(90, RO).scurve(-0.8, 1.5);
+  return p.pts;
+}
+const clDir = a => { const dx = Math.round(Math.cos(a)), dy = Math.round(Math.sin(a)); return DIRS.findIndex(D => D.dx === dx && D.dy === dy); };
+
+// Una svolta nel mondo: punti, tile attraversati (nodi), tile d'autostrada prima (M) e dopo (T)
+function cloverMove(pts, kind) {
+  let s = 0; pts[0].s = 0;
+  for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); pts[i].s = s; }
+  const runs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const tx = Math.floor((pts[i].x + pts[i + 1].x) / 2), ty = Math.floor((pts[i].y + pts[i + 1].y) / 2), last = runs[runs.length - 1];
+    if (last && last.x === tx && last.y === ty) { last.i1 = i + 1; continue; }
+    if (last && Math.abs(last.x - tx) + Math.abs(last.y - ty) > 1) {   // passa da un angolo: il tile in mezzo più vicino
+      const p = pts[i], a = [last.x, ty], b = [tx, last.y];
+      const m = Math.hypot(a[0] + 0.5 - p.x, a[1] + 0.5 - p.y) < Math.hypot(b[0] + 0.5 - p.x, b[1] + 0.5 - p.y) ? a : b;
+      runs.push({ x: m[0], y: m[1], i0: i, i1: i });
+    }
+    runs.push({ x: tx, y: ty, i0: i, i1: i + 1 });
+  }
+  const din = clDir(pts[0].a), dout = clDir(pts[pts.length - 1].a), f = runs[0], l = runs[runs.length - 1];
+  return {
+    kind, pts, runs, din, dout,
+    M: [f.x - DIRS[din].dx, f.y - DIRS[din].dy], T: [l.x + DIRS[dout].dx, l.y + DIRS[dout].dy],
+  };
+}
+
+// Forma completa di uno svincolo (con la memoria: non cambia mai)
+function cloverGeo(ix) {
+  if (ix._geo) return ix._geo;
+  const mvs = [];
+  for (let k = 0; k < 4; k++) for (const [kind, f] of [['loop', clLoop], ['outer', clOuter]]) {
+    const pts = f().map(q => {
+      let x = q.x, y = q.y; for (let i = 0; i < k; i++) [x, y] = [-y, x];
+      return { x: x + ix.cu, y: y + ix.cv, a: q.a + k * Math.PI / 2 };
+    });
+    mvs.push(cloverMove(pts, kind));
+  }
+  // tile coperti dall'asfalto (per svolta: primo e ultimo punto che lo toccano, per disegnarlo)
+  const cover = new Map();   // chiave tile -> Map(svolta -> [i0, i1])
+  const N = game.size;
+  mvs.forEach((mv, m) => {
+    mv.pts.forEach((p, i) => {
+      for (const o of [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45]) {
+        const x = Math.floor(p.x - Math.sin(p.a) * o), y = Math.floor(p.y + Math.cos(p.a) * o);
+        if (x < 0 || y < 0 || x >= N || y >= N) continue;
+        const k = y * N + x;
+        if (!cover.has(k)) cover.set(k, new Map());
+        const r = cover.get(k).get(m);
+        if (r) { r[0] = Math.min(r[0], i); r[1] = Math.max(r[1], i); } else cover.get(k).set(m, [i, i]);
+      }
+    });
+  });
+  ix._geo = { mvs, cover };
+  return ix._geo;
+}
+
+// Bordi liberi della rampa (righe bianche e guardrail): non sull'autostrada e non sopra un'altra rampa.
+// Si calcolano una volta quando lo svincolo è a posto (l'autostrada non cambia: non si demolisce con lo svincolo)
+function cloverEdges(ix) {
+  const g = cloverGeo(ix);
+  if (g.edges) return g.edges;
+  const grid = new Map(), gk = (x, y) => Math.floor(x * 2) + ',' + Math.floor(y * 2);
+  g.mvs.forEach((mv, m) => mv.pts.forEach(p => { const k = gk(p.x, p.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([p.x, p.y, m]); }));
+  const free = (x, y, m) => {
+    const tx = Math.floor(x), ty = Math.floor(y);
+    if (!inMap(tx, ty) || game.map[ty][tx].path) return false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = grid.get((Math.floor(x * 2) + i) + ',' + (Math.floor(y * 2) + j)); if (!l) continue;
+      for (const [qx, qy, o] of l) if (o !== m && Math.hypot(qx - x, qy - y) < CLOVER.HALF - 0.03) return false;
+    }
+    return true;
+  };
+  const H = CLOVER.HALF;
+  g.edges = g.mvs.map((mv, m) => mv.pts.map(p => {
+    const at = o => [p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o];
+    return [free(...at(-H - 0.02), m), free(...at(H + 0.02), m), free(...at(-H + 0.11), m), free(...at(H - 0.11), m)];   // guardrail sx, dx, riga sx, dx
+  }));
+  return g.edges;
+}
+
+// ---------- dove si può mettere ----------
+const isMw = (x, y, d) => inMap(x, y) && game.map[y][x].path === 'motorway' && game.map[y][x].dir === d;
+// centro dello svincolo vicino al tile (x, y): incrocio di due autostrade a carreggiate, una sopra l'altra
+function findCloverCenter(x, y) {
+  let best = null, bd = 1e9;
+  for (let cv = y - 4; cv <= y + 5; cv++) for (let cu = x - 4; cu <= x + 5; cu++) {
+    if (!inMap(cu - 1, cv - 1) || !inMap(cu, cv)) continue;
+    // in un tile dell'incrocio c'è un'autostrada a terra e sopra il ponte dell'altra
+    const t = game.map[cv - 1][cu - 1], over = bridgeOver(t);
+    if (t.path !== 'motorway' || !over || bridgePath(over) !== 'motorway') continue;
+    // autostrada lungo x: riga cv-1 verso -x, riga cv verso +x; lungo y: colonna cu-1 verso +y, colonna cu verso -y
+    let ok = true;
+    for (const o of [-7, 6]) {
+      if (!isMw(cu + o, cv - 1, 3) || !isMw(cu + o, cv, 1)) ok = false;
+      if (!isMw(cu - 1, cv + o, 2) || !isMw(cu, cv + o, 0)) ok = false;
+    }
+    if (!ok) continue;
+    const d = Math.hypot(cu - 0.5 - x, cv - 0.5 - y);
+    if (d < bd) { bd = d; best = { cu, cv }; }
+  }
+  return best;
+}
+
+// Piano dello svincolo per il clic su (tile.x, tile.y): { ok, msg, ix, bad (tile rossi), cost, tiles (prato) }
+function planClover(tile) {
+  if (!tile) return null;
+  const c = findCloverCenter(tile.x, tile.y);
+  if (!c) return { ok: false, msg: TR("Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)") };
+  if ((game.interchanges || []).some(o => o.cu === c.cu && o.cv === c.cv)) return { ok: false, msg: TR("Qui c'è già uno svincolo"), ix: null };
+  const e = game.map[c.cv - 1][c.cu + 6].elev;
+  const ix = { cu: c.cu, cv: c.cv, e }, g = cloverGeo(ix), bad = [], N = game.size;
+  let msg = null;
+  // l'autostrada deve continuare dritta e in piano dove escono ed entrano le rampe
+  for (const mv of g.mvs) {
+    const f = mv.runs[0], l = mv.runs[mv.runs.length - 1];
+    for (const [x, y, d, end] of [[...mv.M, mv.din, 0], [f.x, f.y, mv.din, 1], [l.x, l.y, mv.dout, 1], [...mv.T, mv.dout, 0]]) {
+      const t = inMap(x, y) && game.map[y][x];
+      const good = t && isMw(x, y, d) && t.elev === e && (!end || (!t.bridge && !bridgesAtHead(x, y).length)) && !(t.ramp && t.ramp !== ix.id);
+      if (!good) { bad.push([x, y]); msg = msg || TR("L'autostrada deve continuare dritta e in piano per {n} tile da ogni parte dell'incrocio", { n: CLOVER.START + 1 }); }
+    }
+  }
+  // prato libero sotto le rampe
+  const land = [];
+  let lev = 0, trees = 0;
+  for (const k of g.cover.keys()) {
+    const x = k % N, y = (k - x) / N, t = game.map[y][x];
+    if (t.path === 'motorway') continue;
+    let why = null;
+    if (t.ramp) why = TR("C'è già uno svincolo");
+    else if (t.building) why = TR('Sotto le rampe ci sono degli edifici: demoliscili prima');
+    else if (t.path) why = TR('Sotto le rampe ci sono delle strade: demoliscile prima');
+    else if (t.field) why = TR('Sotto le rampe ci sono dei campi: demoliscili prima');
+    else if (t.type === T.WATER) why = TR("Le rampe non possono andare sull'acqua");
+    else if (t.bridge) why = TR('Sotto le rampe passa un ponte o un tunnel');
+    if (why) { bad.push([x, y]); msg = msg || why; continue; }
+    land.push(k); lev += Math.abs(t.elev - e); if (t.type === T.FOREST) trees++;
+  }
+  const cost = land.length * CLOVER.tileCost + lev * COSTS.terrain + trees * COSTS.clearForest;
+  if (!msg && game.money < cost) msg = TR('Fondi insufficienti');
+  return { ok: !msg, msg, ix, bad, cost, land };
+}
+
+function buildClover(plan) {
+  if (!plan) return { ok: false };
+  if (!plan.ok) return { ok: false, msg: plan.msg };
+  if (!spend(plan.cost)) return { ok: false, msg: TR('Fondi insufficienti') };
+  game.interchanges = game.interchanges || [];
+  const ix = plan.ix;
+  ix.id = (game.interchanges.reduce((m, o) => Math.max(m, o.id), 0)) + 1;
+  ix.cost = plan.cost;
+  for (const k of plan.land) {   // prato in piano alla quota dell'autostrada, niente alberi
+    const x = k % game.size, y = (k - x) / game.size, t = game.map[y][x];
+    if (t.elev !== ix.e) setElevation(x, y, ix.e);
+    if (t.type === T.FOREST || t.type === T.SAND || t.type === T.ROCK || t.type === T.SNOW) t.type = T.GRASS;
+  }
+  game.interchanges.push(ix);
+  markClover(ix, ix.id);
+  rampRebuild();
+  game.terrVer = (game.terrVer || 0) + 1;
+  game.dirty = true;
+  return { ok: true, cost: plan.cost };
+}
+function markClover(ix, id) {
+  const N = game.size;
+  for (const k of cloverGeo(ix).cover.keys()) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].ramp = id; else delete game.map[y][x].ramp; }
+}
+function interchangeAt(x, y) { const t = inMap(x, y) && game.map[y][x]; return t && t.ramp ? (game.interchanges || []).find(o => o.id === t.ramp) : null; }
+// demolito: le auto sulle rampe spariscono (ci riproveranno), il prato resta
+function removeInterchange(ix) {
+  const keys = new Set(RAMP.nodes.filter(n => n.ix === ix).map(n => nodeKey(n.x, n.y, n.L)));
+  const gone = vehicles.filter(v => v.keys && [...keys].some(k => v.keys.has(k)));
+  // anche quelli che passeranno di lì con un altro numero di nodo dopo il ricalcolo: tutti quelli sulle rampe
+  for (const v of vehicles) if (!gone.includes(v) && v.tiles && v.tiles.some(t => t[2] >= 2)) gone.push(v);
+  vehicles = vehicles.filter(v => !gone.includes(v));
+  for (const v of gone) v.cancel && v.cancel();
+  markClover(ix, 0);
+  game.interchanges = game.interchanges.filter(o => o !== ix);
+  for (const o of game.interchanges) markClover(o, o.id);   // tile in comune (non dovrebbero esserci)
+  rampRebuild();
+  game.dirty = true;
+}
+const CLOVER_REFUND = 0.5;   // demolito: si riprende metà di quello che era costato
+function cloverRefund(ix) { return Math.floor((ix.cost || cloverGeo(ix).cover.size * CLOVER.tileCost) * CLOVER_REFUND); }
+
+// ---------- rete delle rampe (vehicles.js la usa in driveNeighbors / nodeOf / routePoints) ----------
+function rampRebuild() {
+  const nodes = [], from = new Map(), draw = new Map();
+  for (const ix of game.interchanges || []) {
+    const g = cloverGeo(ix);
+    g.mvs.forEach((mv, m) => {
+      const first = nodes.length;
+      mv.runs.forEach((r, j) => {
+        const mid = mv.pts[Math.round((r.i0 + r.i1) / 2)], ex = mv.pts[j === mv.runs.length - 1 ? mv.pts.length - 1 : r.i1];
+        nodes.push({ ix, m, x: r.x, y: r.y, L: nodes.length + 2,
+          mid: [mid.x, mid.y, ix.e], exit: [ex.x, ex.y, ix.e], next: null });
+      });
+      for (let j = first; j < nodes.length; j++) nodes[j].next = j < nodes.length - 1 ? [nodes[j + 1].x, nodes[j + 1].y, nodes[j + 1].L] : [mv.T[0], mv.T[1], 0];
+      const k = nodeKey(mv.M[0], mv.M[1], 0);
+      if (!from.has(k)) from.set(k, []);
+      from.get(k).push([nodes[first].x, nodes[first].y, nodes[first].L]);
+    });
+    for (const [k, list] of g.cover) {
+      if (!draw.has(k)) draw.set(k, []);
+      for (const [m, r] of list) draw.get(k).push({ ix, m, i0: r[0], i1: r[1] });
+    }
+  }
+  RAMP = { nodes, from, draw, ver: RAMP.ver + 1 };
+}
+// rampe ricostruite dopo il caricamento (i tile segnati non si salvano)
+function cloverLoaded() {
+  game.interchanges = (game.interchanges || []).map(o => ({ id: o.id, cu: o.cu, cv: o.cv, e: o.e, cost: o.cost }));
+  for (const ix of game.interchanges) markClover(ix, ix.id);
+  rampRebuild();
+}
+
+// ---------- disegno ----------
+// Rampe che passano sul tile (x, y): asfalto ritagliato sul rombo del tile, righe bianche, guardrail.
+// Chiamata da drawTile dopo il terreno (prato) o dopo l'autostrada (dove la rampa esce e entra).
+function drawRampTile(c, x, y, detail) {
+  const list = RAMP.draw.get(y * game.size + x);
+  if (!list) return;
+  const H = CLOVER.HALF;
+  for (const it of list) {
+    const ix = it.ix, mv = cloverGeo(ix).mvs[it.m], P = mv.pts, E = detail ? cloverEdges(ix)[it.m] : null, z = ix.e;
+    const W = (u, v) => iso(0, 0, u, v, z);
+    const off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
+    const i0 = Math.max(0, it.i0 - 2), i1 = Math.min(P.length - 1, it.i1 + 2);
+    c.save();
+    // rombo del tile allargato di poco: il bordo (1 px) del prato dei tile disegnati dopo copriva l'asfalto e si
+    // vedevano righe verdi a ogni giunta; così ogni tile ripassa anche il filo del vicino
+    const cx = iso(0, 0, x + 0.5, y + 0.5, z);
+    c.beginPath(); for (const [u, v] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) { const q = W(u, v), dx = q[0] - cx[0], dy = q[1] - cx[1], l = Math.hypot(dx, dy); c.lineTo(q[0] + dx / l * 1.6, q[1] + dy / l * 1.6); }
+    c.closePath(); c.clip();
+    c.fillStyle = HW_COLORS[0]; c.beginPath();
+    for (let i = i0; i <= i1; i++) c.lineTo(...off(P[i], -H));
+    for (let i = i1; i >= i0; i--) c.lineTo(...off(P[i], H));
+    c.closePath(); c.fill();
+    if (detail) {   // righe bianche dei bordi dove la rampa è sul prato
+      for (const [o, f] of [[-H + 0.11, 2], [H - 0.11, 3]]) {
+        c.strokeStyle = '#e9e9e2'; c.globalAlpha = 0.85; c.lineWidth = 0.7; c.beginPath();
+        let on = false;
+        for (let i = i0; i <= i1; i++) { if (E[i][f]) { const q = off(P[i], o); on ? c.lineTo(...q) : c.moveTo(...q); on = true; } else on = false; }
+        c.stroke(); c.globalAlpha = 1;
+      }
+    }
+    c.restore();
+  }
+  // guardrail (alti un po': si disegnano senza ritaglio, solo i pezzi che stanno in questo tile)
+  for (const it of list) {
+    const ix = it.ix, mv = cloverGeo(ix).mvs[it.m], P = mv.pts, E = cloverEdges(ix)[it.m], z = ix.e;
+    const W = (u, v) => iso(0, 0, u, v, z);
+    for (const [sgn, f] of [[-1, 0], [1, 1]]) {
+      const o = sgn * (H + 0.02);
+      for (let i = Math.max(0, it.i0 - 1); i < Math.min(P.length - 1, it.i1 + 1); i += 2) {
+        const p = P[i], q = P[Math.min(P.length - 1, i + 2)];
+        if (!E[i][f] || !E[Math.min(P.length - 1, i + 2)][f]) continue;
+        const ax = p.x - Math.sin(p.a) * o, ay = p.y + Math.cos(p.a) * o, bx = q.x - Math.sin(q.a) * o, by = q.y + Math.cos(q.a) * o;
+        if (Math.floor((ax + bx) / 2) !== x || Math.floor((ay + by) / 2) !== y) continue;
+        const A = W(ax, ay), B = W(bx, by);
+        if (!detail) { aline(c, [A[0], A[1] - 1.5], [B[0], B[1] - 1.5], '#b9bec4', 1, 1); continue; }
+        aline(c, A, B, '#3d3d44', 0.6, 0.6);
+        if (i % 6 === 0) { c.fillStyle = '#3d4249'; c.fillRect(A[0] - 0.4, A[1] - 3, 0.8, 3); }
+        aline(c, [A[0], A[1] - 2.6], [B[0], B[1] - 2.6], '#c9ced4', 1, 1);
+        aline(c, [A[0], A[1] - 3.1], [B[0], B[1] - 3.1], '#eef1f4', 0.8, 0.4);
+      }
+    }
+  }
+}
+// il guardrail dell'autostrada sparisce dove accanto c'è una rampa (uscita e immissione)
+function rampBeside(x, y, e) {
+  const nx = x + DIRS[e].dx, ny = y + DIRS[e].dy;
+  return inMap(nx, ny) && !!game.map[ny][nx].ramp && !game.map[ny][nx].path && !!game.map[y][x].ramp;
+}
+
+// Anteprima con lo strumento in mano: rampe trasparenti, tile rossi dove non si può
+function drawCloverPlan(c, plan) {
+  if (!plan || !plan.ix) return;
+  const g = cloverGeo(plan.ix), z = plan.ix.e, H = CLOVER.HALF;
+  const W = (u, v) => iso(0, 0, u, v, z);
+  c.save(); c.globalAlpha = plan.ok ? 0.75 : 0.45;
+  for (const mv of g.mvs) {
+    const P = mv.pts, off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
+    c.fillStyle = plan.ok ? '#4a4a54' : '#6a4a4a'; c.beginPath();
+    for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], -H));
+    for (let i = P.length - 1; i >= 0; i -= 2) c.lineTo(...off(P[i], H));
+    c.closePath(); c.fill();
+    c.globalAlpha = 1; c.strokeStyle = plan.ok ? '#8ef07a' : '#ff8a6a'; c.lineWidth = 1.4;
+    for (const o of [-H, H]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], o)); c.stroke(); }
+    c.globalAlpha = plan.ok ? 0.75 : 0.45;
+  }
+  c.globalAlpha = 0.6;
+  for (const [x, y] of plan.bad || []) {
+    const t = inMap(x, y) && game.map[y][x]; if (!t) continue;
+    poly(c, [iso(x, y, 0, 0, t.elev), iso(x, y, 1, 0, t.elev), iso(x, y, 1, 1, t.elev), iso(x, y, 0, 1, t.elev)], '#e0402a');
+  }
+  c.restore();
+}

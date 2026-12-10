@@ -89,7 +89,8 @@ const MANUAL = [
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {
     b.appendChild(mEl('p', null, TR('Le auto e i furgoni si muovono solo sulle strade collegate. Trascina con il mouse per costruire. Le strade salgono da sole sulle colline con le rampe (un livello alla volta, in linea retta).')));
-    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel']) b.appendChild(item(id));
+    for (const id of ['road', 'dirt', 'oneway', 'avenue', 'motorway', 'tunnel', 'clover']) b.appendChild(item(id));
+    b.appendChild(mEl('p', null, TR("Per girare da un'autostrada a carreggiate all'altra c'è lo <b>svincolo a quadrifoglio</b>: un clic sull'incrocio e le rampe si mettono da sole.")));
     b.appendChild(mEl('p', null, TR('Le strade si trascinano sempre in linea retta: per una curva lascia il tasto e riparti nell\'altra direzione. Mentre trascini vedi l\'anteprima di tutta la strada e il costo. I <b>ponti</b> si fanno da soli: sopra l\'acqua, sopra i binari e dove l\'autostrada a carreggiate incrocia un\'altra strada (lì non ci sono incroci). Il ponte sale di un livello per tile: per passare sopra una strada servono un paio di tile prima e dopo.')));
     b.appendChild(mEl('div', 'man-tip', TR('Per trasformare una strada (es. in autostrada) inizia il trascinamento sopra una strada.')));
     b.appendChild(mEl('h4', null, TR('Traffico e incroci')));

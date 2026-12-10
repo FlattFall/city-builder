@@ -571,7 +571,7 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   const at = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);   // s avanti, o a destra
   if (motor) {   // guardrail sui lati liberi
     for (let e = 0; e < 4; e++) {
-      if (side[e]) continue;
+      if (side[e] || (!icon && rampBeside(x, y, e))) continue;   // dove esce o entra una rampa dello svincolo niente guardrail
       guardRail(c, P, e, detail && !icon, x, y);
     }
   } else sidewalks(c, P, side, detail, inJ ? null : div, icon ? -1 : busBaySide(x, y));   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
@@ -1571,13 +1571,13 @@ function tileCacheSig(x, y) {
     const X = x + i, Y = y + j;
     if (!inMap(X, Y)) { s += '#'; continue; }
     const t = game.map[Y][X];
-    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + ',';
+    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + (t.ramp ? 'R' : '') + ',';
   }
   return s;
 }
 function drawTileCached(c, x, y, detail) {
   const t = game.map[y][x];
-  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building) return false;
+  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building || t.ramp) return false;
   const T0 = c.getTransform(), s = T0.a;
   if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
   // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
@@ -1705,8 +1705,10 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
     else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
     if (detail && netOf(t.path) === 'road' && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    if (t.ramp) drawRampTile(c, x, y, detail);   // rampa dello svincolo che esce o entra (interchange.js)
     return;
   }
+  if (t.ramp) { drawRampTile(c, x, y, detail); return; }   // rampe dello svincolo sul prato (interchange.js)
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
 
   const sx = (x - y) * TW / 2;
@@ -2202,6 +2204,7 @@ function drawFrameInner(linePlan) {
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
+  if (game.tool === 'clover' && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo in anteprima (interchange.js)
   if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);

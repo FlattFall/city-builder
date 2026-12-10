@@ -1010,3 +1010,24 @@ Object.assign(DICT.es, {
   "Qui non si può costruire": "Aquí no se puede construir",
   "Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)": "Ahora mueve el ratón y haz clic donde termina la calle (clic en el mismo punto = una sola casilla)",
 });
+
+// svincolo a quadrifoglio (interchange.js, 10/12)
+Object.assign(TOOL_TEXT.es, {
+  clover: { label: 'Enlace en trébol (por casilla)', desc: 'Haz clic donde se cruzan dos autopistas de doble calzada (una pasa por encima de la otra): se ponen solas 4 rampas en bucle para girar a la izquierda y 4 curvas exteriores para girar a la derecha. Siempre se sale y se entra por la derecha. Cuesta por cada casilla de hierba bajo las rampas; las autopistas deben seguir rectas y llanas unas veinte casillas por cada lado.' },
+});
+Object.assign(DICT.es, {
+  "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Haz clic en el cruce de dos autopistas de doble calzada (una pasa por encima de la otra)',
+  "Qui c'è già uno svincolo": 'Aquí ya hay un enlace',
+  "L'autostrada deve continuare dritta e in piano per {n} tile da ogni parte dell'incrocio": 'La autopista debe seguir recta y llana {n} casillas por cada lado del cruce',
+  "C'è già uno svincolo": 'Ya hay un enlace',
+  'Sotto le rampe ci sono degli edifici: demoliscili prima': 'Bajo las rampas hay edificios: derríbalos antes',
+  'Sotto le rampe ci sono delle strade: demoliscile prima': 'Bajo las rampas hay calles: derríbalas antes',
+  'Sotto le rampe ci sono dei campi: demoliscili prima': 'Bajo las rampas hay campos: quítalos antes',
+  "Le rampe non possono andare sull'acqua": 'Las rampas no pueden ir sobre el agua',
+  'Sotto le rampe passa un ponte o un tunnel': 'Bajo las rampas pasa un puente o un túnel',
+  "Qui escono le rampe dello svincolo: l'autostrada non si cambia": 'Aquí salen las rampas del enlace: la autopista no se cambia',
+  "Qui c'è lo svincolo: demoliscilo prima": 'Aquí está el enlace: derríbalo antes',
+  'Qui escono le rampe dello svincolo: demolisci prima lo svincolo': 'Aquí salen las rampas del enlace: derriba antes el enlace',
+  'Svincolo costruito ({m})': 'Enlace construido ({m})',
+  "Per girare da un'autostrada a carreggiate all'altra c'è lo <b>svincolo a quadrifoglio</b>: un clic sull'incrocio e le rampe si mettono da sole.": 'Para pasar de una autopista de doble calzada a otra está el <b>enlace en trébol</b>: un clic en el cruce y las rampas se ponen solas.',
+});

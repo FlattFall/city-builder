@@ -2191,6 +2191,40 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(fc).every(v => v === true), 'pompieri chiamati a mano fuori dalla zona della caserma (solo col pulsante, arrivano dopo tutta la strada, spengono): ' + JSON.stringify(fc));
+  // svincolo a quadrifoglio (10/12): un clic sull'incrocio di due autostrade a carreggiate, le 8 svolte passano dalle
+  // rampe, le auto ci girano davvero, si salva, si demolisce
+  const cl = await page.evaluate(() => {
+    clearVehicles(); __newGame(14, 128); unlockAll(); game.money = 1e7;
+    for (let y = 8; y < 88; y++) for (let x = 8; x < 88; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 2; t.main = false; t.bridge = null; }
+    for (const b of [...game.bridges.values()]) game.bridges.delete(b.id);
+    recount(); game.tool = 'motorway';
+    buildRoadLine(planRoadLine('motorway', { x: 10, y: 45 }, { x: 85, y: 45 }));
+    buildRoadLine(planRoadLine('motorway', { x: 45, y: 10 }, { x: 45, y: 85 }));
+    game.tool = 'hand';
+    const r = { far: !planClover({ x: 20, y: 20 }).ok };
+    const m0 = game.money, b = buildClover(planClover({ x: 46, y: 45 }));
+    r.built = b.ok && game.money < m0 && game.interchanges.length === 1;
+    const L = { Ae: [[14, 45], [82, 45]], Aw: [[82, 44], [14, 44]], Bs: [[45, 14], [45, 82]], Bn: [[46, 82], [46, 14]] };
+    let turns = 0, arrived = 0, sent = 0;
+    for (const a in L) for (const c in L) {
+      if (a[0] === c[0]) continue;
+      const route = findRoute([L[a][0]], [L[c][1]]);
+      if (route && route.some(t => t[2] >= 2)) turns++;
+      if (route) { sent++; spawnVehicle({ kind: 'car', tiles: route, pts: routePoints(route, false), speed: CAR_SPEED, color: '#c33', arrive() { arrived++; } }); }
+    }
+    r.turns = turns === 8;
+    for (let i = 0; i < 1500 && arrived < sent; i++) simUpdate(0.1);
+    r.drive = arrived === 8;
+    const land = [...RAMP.draw.keys()].map(k => [k % game.size, (k / game.size) | 0]).find(([x, y]) => !game.map[y][x].path);
+    const mw = [...RAMP.draw.keys()].map(k => [k % game.size, (k / game.size) | 0]).find(([x, y]) => game.map[y][x].path === 'motorway' && game.map[y][x].ramp);
+    r.blocked = !!checkTool('house', ...land) && !!checkTool('road', ...mw) && !!checkTool('demolish', ...mw);
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.saved = game.interchanges.length === 1 && !!findRoute([L.Ae[0]], [L.Bn[1]]).some(t => t[2] >= 2);
+    const d = useTool('demolish', ...land);
+    r.demolish = d.ok && d.refund > 0 && game.interchanges.length === 0 && !game.map.some(row => row.some(t => t.ramp)) && !findRoute([L.Ae[0]], [L.Bn[1]]);
+    return r;
+  });
+  check(Object.values(cl).every(v => v === true), 'svincolo a quadrifoglio: si mette con un clic, 8 svolte sulle rampe, le auto arrivano, salvato, demolito: ' + JSON.stringify(cl));
   // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
   const ap2 = await page.evaluate(() => {
     clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;

@@ -10,7 +10,7 @@ const UNLOCKS = [
   // strade
   { id: 'oneway', sector: 'Strade', tools: ['oneway'], cost: 1500 },
   { id: 'avenue', sector: 'Strade', tools: ['avenue'], cost: 2500, desc: 'Viale a 2 corsie per senso: il doppio delle auto, semafori agli incroci tra viali.' },
-  { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
+  { id: 'motorway', sector: 'Strade', tools: ['motorway', 'clover'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
   { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000 },
   // treni (trains.js, richiesta dell'utente del 05/12)
   { id: 'rail', sector: 'Trasporti', tools: ['rail', 'trainStation', 'trainDepot'], cost: 5000, desc: 'Binari, stazioni e deposito: treni a vapore e diesel per le merci e la gente.' },

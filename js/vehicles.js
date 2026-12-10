@@ -67,7 +67,10 @@ function pairMoveOk(x, y, d, nx, ny) {
 // Restituisce [nx, ny, livello]
 function driveNeighbors(x, y, L) {
   const out = [];
+  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return nd ? [nd.next] : out; }   // rampa dello svincolo (interchange.js): avanti e basta
   const t = game.map[y][x];
+  const ramps = RAMP.from.size ? RAMP.from.get(nodeKey(x, y, L)) : null;   // da qui parte una rampa dello svincolo
+  if (ramps) out.push(...ramps);
   if (L === 1) {   // sul ponte: avanti o indietro lungo il ponte, alle teste si scende a terra
     const b = game.bridges.get(t.bridge.id), i = t.bridge.i;
     for (const j of [i - 1, i + 1]) {
@@ -134,9 +137,11 @@ function accessTiles(b) {
 
 // Ricerca in ampiezza sulla rete stradale: da uno dei tile di partenza a uno di arrivo
 // Chiave di un nodo della rete: tile + livello (sul ponte = +N*N)
-function nodeKey(x, y, L) { return (L ? game.size * game.size : 0) + y * game.size + x; }
+function nodeKey(x, y, L) { return L >= 2 ? 2 * game.size * game.size + L - 2 : (L ? game.size * game.size : 0) + y * game.size + x; }   // L >= 2 = nodo di una rampa (interchange.js)
 function nodeOf(k) {
-  const N = game.size, NN = N * N, L = k >= NN ? 1 : 0, kk = k % NN;
+  const N = game.size, NN = N * N;
+  if (k >= 2 * NN) { const nd = RAMP.nodes[k - 2 * NN]; return nd ? [nd.x, nd.y, nd.L] : [0, 0, 0]; }
+  const L = k >= NN ? 1 : 0, kk = k % NN;
   return [kk % N, (kk / N) | 0, L];
 }
 
@@ -145,6 +150,7 @@ function nodeOf(k) {
 // 1 / velocità della strada (autostrada 2.2 = conviene anche se più lunga, terra 0.7 = si evita se c'è
 // di meglio). Coda a priorità con un heap binario.
 function nodeSpeed(x, y, L) {
+  if (L >= 2) return CLOVER.speed;
   const t = game.map[y][x];
   if (L) { const b = game.bridges.get(t.bridge.id); return b && b.path ? PATHS[b.path].speed : BRIDGE.speed; }
   return (PATHS[t.path] && PATHS[t.path].speed) || 1;
@@ -219,6 +225,7 @@ function routePoints(tiles, fromOutside, toOutside) {
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
   const n = tiles.length, pts = [];
   const info = tiles.map(([x, y, L]) => {
+    if (L >= 2) return { L: 0, ramp: RAMP.nodes[L - 2], off: 0.2, speed: CLOVER.speed };   // rampa dello svincolo: punti suoi
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
     const P = PATHS[t.path];
@@ -234,6 +241,8 @@ function routePoints(tiles, fromOutside, toOutside) {
     // (segnalazione dell'utente del 01/12)
     const dHere = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : n > 1 ? dirOf(tiles[0], tiles[1]) : -1, td = game.map[tiles[i][1]][tiles[i][0]].dir ?? 1;
     if (dHere >= 0 && dHere % 2 !== td % 2) { info[i].off = 0.18; continue; }
+    // svincolo: prima dell'uscita e dopo l'immissione nella corsia di destra (le rampe escono e entrano a destra)
+    if ((i > 0 && info[i - 1].ramp) || (i > 1 && info[i - 2].ramp) || tiles.slice(i + 1, i + 7).some(q => q[2] >= 2)) { info[i].off = 0.2; continue; }
     let lane = keep;
     for (let j = i; j < Math.min(n - 1, i + 8); j++) {
       const a = j > 0 ? dirOf(tiles[j - 1], tiles[j]) : dirOf(tiles[j], tiles[j + 1]), b = dirOf(tiles[j], tiles[j + 1]);
@@ -253,6 +262,11 @@ function routePoints(tiles, fromOutside, toOutside) {
   }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i], I = info[i], J = info[i + 1];
+    if (I.ramp) {   // rampa: in mezzo al tile e sul bordo verso il prossimo (il 6° valore = sulla rampa, per girare il muso)
+      pts.push([...I.ramp.mid, I.speed, 0, 1]);
+      if (i < n - 1) pts.push([...I.ramp.exit, (I.speed + J.speed) / 2, 0, 1]);
+      continue;
+    }
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dFirst;
     const dOut = i < n - 1 ? dirOf(tiles[i], tiles[i + 1]) : dIn;
     const ri = right(dIn), ro = right(dOut);
@@ -705,6 +719,10 @@ function vehiclesByTile() {
       // davanti e dietro, il veicolo si inclina lungo la marcia (vehKit con VEH_POSE.slope)
       const A = VEH_AXLE[v.kind] || 0.2, fr = vehPathH(v, A), bk = vehPathH(v, -A);
       if (fr != null && bk != null && Math.abs(fr - bk) > 1e-3) { v._slope = Math.max(-1.2, Math.min(1.2, (fr - bk) / (2 * A))); p = { ...p, h: (fr + bk) / 2 }; }
+    }
+    if (v.pts && v.pts[v.seg] && v.pts[v.seg][5]) {   // sulla rampa dello svincolo: muso lungo la curva
+      const a = v.pts[Math.max(0, v.seg - 1)], b = v.pts[Math.min(v.seg + 2, v.pts.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L > 1e-3) v._f = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     }
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca

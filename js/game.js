@@ -460,6 +460,7 @@ function newGame(seed, size) {
   game.grid = null; game.elec = null; game.stats = null;
   game.taxRate = null; game.happy = null; game.crime = null;   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
+  game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
   game.speed = 1;   // velocità normale
   if (typeof refreshSpeed === 'function') refreshSpeed();
   if (typeof resetUnlocks === 'function') resetUnlocks();   // mappa nuova: si parte con poco (progress.js)
@@ -571,6 +572,9 @@ function checkTool(tool, x, y) {
   if (!inMap(x, y)) return { silent: true };
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
+  if (tool === 'clover') { const p = planClover({ x, y }); return p && p.ok ? null : { msg: p && p.msg }; }   // svincolo (interchange.js): si mette con un clic
+  if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe')   // sotto e accanto alle rampe dello svincolo non si costruisce
+    return { msg: t.path ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR("Qui c'è lo svincolo: demoliscilo prima") };
   if (PATHS[tool]) {
     // senso unico già fatto: ripassandoci sopra si cambia la direzione
     if (t.path === tool) return (PATHS[tool].oneway && t.dir !== game.pathDir && game.convertRoads !== false) ? null : { silent: true };
@@ -660,7 +664,8 @@ function checkTool(tool, x, y) {
     const what = demolishTarget(x, y);
     if (game.underground) return what === 'pipe' ? null : { silent: true };   // nel sottosuolo solo i tubi
     if (what === 'bridge') return bridgeOver(t).main ? { msg: TR('La strada principale non si può demolire') } : null;
-    if (what === 'tunnel') return null;
+    if (what === 'tunnel' || what === 'interchange') return null;
+    if (t.ramp && t.path && !t.building) return { msg: TR("Qui escono le rampe dello svincolo: demolisci prima lo svincolo") };
     if (!t.building && t.path && t.main) return { msg: TR('La strada principale non si può demolire') };
     if (t.building || t.path || t.field || t.type === T.FOREST) return null;
     return { silent: true };
@@ -675,6 +680,7 @@ function demolishTarget(x, y) {
   const t = game.map[y][x];
   if (game.underground) return t.pipe ? 'pipe' : null;   // vista del sottosuolo: la ruspa toglie SOLO i tubi (anche sotto gli edifici), niente in superficie
   if (bridgeOver(t) && game.pickDeck !== false) return 'bridge';
+  if (t.ramp && !t.path) return 'interchange';   // rampe dello svincolo (interchange.js): si toglie tutto lo svincolo
   if (t.building) return 'building';
   if (t.path) return 'path';
   if (t.field) return 'field';
@@ -704,6 +710,7 @@ function toolCost(tool, x, y) {
   if (BUILDINGS[tool]) return BUILDINGS[tool].cost;
   if (tool === 'demolish') {
     if (demolishTarget(x, y) === 'bridge') return COSTS.demolishPath * (bridgeOver(t).n - 1);
+    if (demolishTarget(x, y) === 'interchange') return 0;
     if (t.building) return 0;   // demolire un edificio non costa: anzi ridà il 75% (DEMOLISH_REFUND)
     if (t.path) return COSTS.demolishPath;
     if (t.bridge && t.type !== T.FOREST && !t.field) return COSTS.demolishPath * (bridgeAt(x, y).n - 1);
@@ -773,6 +780,10 @@ function useTool(tool, x, y) {
       t.pipe = false; game.pipes.delete(y * game.size + x);
       if (typeof elecChanged === 'function') elecChanged();
       return { ok: true };
+    }
+    if (demolishTarget(x, y) === 'interchange') {   // svincolo: si riprende metà di quello che era costato
+      const ix = interchangeAt(x, y);
+      if (ix) { const back = cloverRefund(ix); removeInterchange(ix); game.money += back; return { ok: true, refund: back }; }
     }
     if (demolishTarget(x, y) === 'bridge') removeBridge(bridgeOver(t));
     else if (t.building) {
