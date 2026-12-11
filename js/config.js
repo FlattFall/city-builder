@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.19.0';
+const GAME_VERSION = '0.19.1';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile

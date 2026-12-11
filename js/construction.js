@@ -3,7 +3,7 @@
 // L'edificio costruito dal giocatore (paintTo in input.js) riceve b.build = { t, d } (secondi di gioco, salvato con
 // l'edificio): finché c'è non lavora (updateJobs), nelle case non arriva nessuno (houseCap), niente icone di stato.
 // Disegno (drawBuildingOn in render.js -> drawConstruction), coordinate del mondo (niente rotazione):
-//   recinzione da cantiere, terra battuta, ruspa, operai, materiali; fondazione con i ferri; gru a torre nell'angolo
+//   recinzione da cantiere, terra battuta, ruspa, operai, materiali (niente percentuale sopra: l'utente non la voleva, si vede nel pannello); fondazione con i ferri; gru a torre nell'angolo
 //   dietro (sale all'inizio, il braccio gira, il carrello porta su i carichi); poi la struttura GREZZA sale dal basso
 //   (cemento grigio con il ponteggio e la rete verde, bordo fresco più scuro in cima) e dietro di lei sale l'edificio
 //   FINITO. Tutti e due hanno la forma vera dell'edificio: si disegna in una tela a parte (siteRise) e si taglia
@@ -124,17 +124,6 @@ function drawConstruction(c, x, y, b) {
     // chi guarda si confondeva con il fusto
     const sw = Math.sin(t * 0.21 + siteHash(b, 3) * 6), a = Math.PI / 4 + (Math.PI / 4 - 0.1) * Math.tanh(sw * 3) / Math.tanh(3);
     craneTop(c, P, cu, cv, mastH, L, a, t, Math.min(def.height, Math.max(4, zr - (W + H) * 4)), b);
-    c.restore();
-  }
-  // percentuale sopra il cantiere (piccola, solo da vicino)
-  if (DETAIL) {
-    const q = P(W / 2, H / 2, (crane ? mastH : Math.max(14, def.height)) + 12);
-    c.save(); c.globalAlpha *= siteA;
-    c.font = 'bold 5px sans-serif'; c.textAlign = 'center';
-    const s = Math.round(p * 100) + '%', w = c.measureText(s).width + 5;
-    c.fillStyle = 'rgba(30,30,34,0.75)'; c.fillRect(q[0] - w / 2, q[1] - 5.2, w, 7);
-    c.fillStyle = '#ffd21a'; c.fillRect(q[0] - w / 2, q[1] + 1.2, w * p, 0.8);
-    c.fillStyle = '#ffffff'; c.fillText(s, q[0], q[1]);
     c.restore();
   }
 }
