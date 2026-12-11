@@ -723,5 +723,9 @@ function onFarmPlaced(b) { enterFieldMode(b); }
 function initPanel() {
   document.getElementById('rotate-btn').addEventListener('click', e => { rotateTool(); e.target.blur(); });
   document.getElementById('look-btn').addEventListener('click', e => { cycleLook(); e.target.blur(); });
+  const lift = document.getElementById('lift-btns');   // strada alzata ▲ ▼ (roadline.js)
+  lift.querySelector('.lift-up').addEventListener('click', e => { changeRoadLift(1); e.target.blur(); });
+  lift.querySelector('.lift-down').addEventListener('click', e => { changeRoadLift(-1); e.target.blur(); });
+  for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend']) lift.addEventListener(ev, e => e.stopPropagation());
   document.getElementById('fieldbar-done').addEventListener('click', () => exitFieldMode());
 }

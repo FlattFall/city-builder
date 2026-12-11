@@ -583,8 +583,10 @@ function checkTool(tool, x, y) {
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
   if (tool === 'clover') { const p = planClover({ x, y }); return p && p.ok ? null : { msg: p && p.msg }; }   // svincolo (interchange.js): si mette con un clic
+  if (tool === 'cloverLoop') { const p = planLoop({ x, y }, loopSize()); return p && p.ok ? null : { msg: p && p.msg }; }   // anello (ramps.js)
+  if (tool === 'mwRamp') return null;   // uscita: due clic (ramps.js, input.js)
   if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe')   // sotto e accanto alle rampe dello svincolo non si costruisce
-    return { msg: t.path ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR("Qui c'è lo svincolo: demoliscilo prima") };
+    return { msg: t.path ? (t.path === 'motorway' ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR('Qui arriva una rampa: questa strada non si cambia')) : TR("Qui c'è lo svincolo: demoliscilo prima") };
   if (PATHS[tool]) {
     // senso unico già fatto: ripassandoci sopra si cambia la direzione
     if (t.path === tool) return (PATHS[tool].oneway && t.dir !== game.pathDir && game.convertRoads !== false) ? null : { silent: true };

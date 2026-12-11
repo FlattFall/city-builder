@@ -96,7 +96,7 @@ function planCost(plan, perTile) {
 
 // Prova a progettare un ponte da a a b (sulla stessa fila o colonna: si raddrizza da solo).
 // Restituisce { ok, msg, tiles, x0, y0, d, n, e, cost }
-function planBridge(a, b, path) {
+function planBridge(a, b, path, lift = 0) {   // lift = livelli sopra le teste che il ponte deve raggiungere (strada alzata con ▲)
   path = path || 'road';
   if (!b || (a.x === b.x && a.y === b.y)) return { ok: false, kind: 'bridge', tiles: [a], msg: TR("Ora clicca (o trascina) fino all'altra sponda") };
   let dx = b.x - a.x, dy = b.y - a.y;
@@ -125,7 +125,7 @@ function planBridge(a, b, path) {
     const top = Math.max(...cornerHeights(p.x, p.y));
     need[i] = t.building ? t.elev + buildingClear(t.building.kind) : top + (t.path ? BRIDGE.clearPath : 0);
   }
-  for (let D = Math.max(eA, eB); D <= MAX_ELEV + 10; D++) {
+  for (let D = Math.max(eA, eB) + lift; D <= MAX_ELEV + 10 + lift; D++) {
     const e = [];
     for (let k = 0; k < n; k++) e.push(Math.min(D, eA + k, eB + (n - 1 - k)));
     let ok = true;

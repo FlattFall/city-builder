@@ -1057,3 +1057,35 @@ Object.assign(DICT.es, {
   "In costruzione: {p}% (ancora circa {s} s)": "En construcción: {p}% (quedan unos {s} s)",
   "{name}: lavori finiti, è pronto.": "{name}: obras terminadas, está listo.",
 });
+
+// 0.20.0: salidas, bucles del enlace y carretera elevada (ramps.js, roadline.js)
+Object.assign(TOOL_TEXT.es, {
+  cloverLoop: { label: 'Bucle del enlace (por casilla)', desc: 'Haz clic en una esquina del cruce de dos autopistas de doble calzada (una pasa por encima de la otra): el bucle sale por la derecha de una, gira y entra por la derecha en la otra, para girar a la izquierda. Tamaño de 3x3 a 9x9 (tecla V o el botón). Si está demasiado cerca del paso elevado se aleja un poco solo.' },
+  mwRamp: { label: 'Salida / entrada (por casilla)', desc: 'Primer clic en la autopista de doble calzada donde sale la rampa (siempre por la derecha), segundo clic donde llega: otra autopista, una carretera o un prado (allí termina con una casilla de carretera para continuar). Al revés (primero la carretera, luego la autopista) es una entrada. La curva la dibuja el juego. Clic derecho: cancelar.' },
+});
+Object.assign(DICT.es, {
+  "C'è già uno svincolo": 'Ya hay un enlace',
+  "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Haz clic en una esquina del cruce de dos autopistas de doble calzada (una pasa por encima de la otra)',
+  "Dove esce o entra la rampa l'autostrada deve essere dritta, in piano e senza ponti": 'Donde sale o entra la rampa, la autopista debe ser recta, llana y sin puentes',
+  "Dove finisce la rampa c'è un edificio": 'Donde termina la rampa hay un edificio',
+  'Dove finisce la rampa il tile deve essere libero': 'La casilla donde termina la rampa debe estar libre',
+  "La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)": 'La rampa debe llegar a una carretera normal, una avenida o un prado (o a la autopista de doble calzada)',
+  "La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada": 'La carretera donde llega la rampa debe estar llana, a la altura de la autopista',
+  "Le autostrade devono continuare dritte e in piano vicino all'incrocio": 'Las autopistas deben seguir rectas y llanas cerca del cruce',
+  "Ora clicca sull'autostrada a carreggiate dove entra la rampa": 'Ahora haz clic en la autopista de doble calzada donde entra la rampa',
+  "Ora clicca dove arriva la rampa: un'altra autostrada, una strada o un prato": 'Ahora haz clic donde llega la rampa: otra autopista, una carretera o un prado',
+  "Uno dei due clic deve essere su un'autostrada a carreggiate": 'Uno de los dos clics debe estar en una autopista de doble calzada',
+  'Qui la rampa non ci sta': 'Aquí no cabe la rampa',
+  'Qui arriva una rampa: questa strada non si cambia': 'Aquí llega una rampa: esta carretera no se puede cambiar',
+  'Anello costruito ({m})': 'Bucle construido ({m})',
+  'Rampa costruita ({m})': 'Rampa construida ({m})',
+  'A terra': 'A ras de suelo',
+  'Ponte: +{n}': 'Puente: +{n}',
+  'Alza la strada (ponte)': 'Subir la carretera (puente)',
+  'Abbassa la strada': 'Bajar la carretera',
+  '{a} {b}: alza o abbassa la strada': '{a} {b}: sube o baja la carretera',
+  "clic sull'autostrada, poi clic dove arriva la rampa": 'clic en la autopista, luego clic donde llega la rampa',
+  '{k}: grandezza': '{k}: tamaño',
+  "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) la alzano: la linea parte con una rampa dalla prima testa, resta in alto come un ponte (anche sopra l'acqua e le altre strade) e scende all'ultima. Il ponte va sempre dritto.": 'Con una carretera seleccionada, los botones <b>▲ ▼</b> (teclas {u} y {d}) la elevan: la línea empieza con una rampa en el primer extremo, sigue arriba como un puente (también sobre el agua y otras carreteras) y baja en el último. El puente siempre va recto.',
+  "Gli svincoli dell'autostrada a carreggiate si possono fare a pezzi: <b>Uscita / entrata</b> (clic sull'autostrada, poi clic dove arriva la rampa: un'altra autostrada, una strada o un prato) e <b>Anello dello svincolo</b> (clic in un angolo dell'incrocio di due autostrade, grandezza da 3x3 a 9x9 con V). Oppure il quadrifoglio intero con un clic.": 'Los enlaces de la autopista de doble calzada se pueden hacer por piezas: <b>Salida / entrada</b> (clic en la autopista, luego clic donde llega la rampa: otra autopista, una carretera o un prado) y <b>Bucle del enlace</b> (clic en una esquina del cruce de dos autopistas, tamaño de 3x3 a 9x9 con V). O el trébol entero con un clic.',
+});

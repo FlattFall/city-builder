@@ -1304,11 +1304,11 @@ function check(cond, msg) {
     r.hw = b && b.path === 'highway' && game.map[c][c - 4].path === 'highway';
     game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
     r.saved = bridgeAt(c, c) && bridgeAt(c, c).path === 'highway';
-    r.tool = !['highway', 'hwBridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('bridge');   // ponti sull'acqua da soli, il Ponte resta per i cavalcavia, niente autostrada a una carreggiata
+    r.tool = !['highway', 'hwBridge', 'bridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('mwRamp');   // ponti da soli o con ▲ (niente più strumento Ponte, 11/12), niente autostrada a una carreggiata
     return r;
   });
   check(hb.found && hb.main && hb.speed, 'i ponti della strada principale sono due ponti autostrada a carreggiate (teste autostrada, auto veloci)');
-  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra resta il Ponte (cavalcavia)');
+  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra niente più Ponte (si alza la strada con ▲), ci sono le uscite');
 
   // 45. energia e petrolio: carbonaia -> centrale a carbone, solare, eolica, bollette;
   //     pozzo e piattaforma -> nave -> porto -> raffineria -> distributore
@@ -2255,6 +2255,38 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(cl).every(v => v === true), 'svincolo a quadrifoglio: si mette con un clic, 8 svolte sulle rampe, le auto arrivano, salvato, demolito: ' + JSON.stringify(cl));
+  // svincoli a pezzi e strada alzata (11/12): anello in un angolo dell'incrocio, uscita su un prato (finisce con una
+  // strada), entrata da quella strada, le auto ci passano, si salva; strada alzata con ▲ sopra l'acqua = un ponte
+  const rk = await page.evaluate(() => {
+    clearVehicles(); __newGame(14, 128); unlockAll(); game.money = 1e7;
+    for (let y = 8; y < 100; y++) for (let x = 8; x < 100; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 2; t.main = false; t.bridge = null; }
+    for (const b of [...game.bridges.values()]) game.bridges.delete(b.id);
+    rebuildBridgeIndex(); recount(); game.tool = 'motorway';
+    buildRoadLine(planRoadLine('motorway', { x: 10, y: 45 }, { x: 95, y: 45 }));
+    buildRoadLine(planRoadLine('motorway', { x: 45, y: 10 }, { x: 45, y: 85 }));
+    game.tool = 'hand';
+    const r = {};
+    r.loop = ['se', 'sw'].every((q, i) => buildRampKit(planLoop(q === 'se' ? { x: 50, y: 50 } : { x: 40, y: 50 }, i ? 7 : 3)).ok);
+    r.exit = buildRampKit(planRampTool({ x: 90, y: 44 }, { x: 80, y: 30 })).ok && game.map[30][80].path === 'road';
+    r.entry = buildRampKit(planRampTool({ x: 72, y: 30 }, { x: 64, y: 44 })).ok;
+    buildRoadLine(planRoadLine('road', { x: 80, y: 30 }, { x: 72, y: 30 }));
+    r.noMw = !planRampTool({ x: 20, y: 70 }, { x: 30, y: 80 }).ok;
+    const go = [[[14, 45], [46, 14]], [[45, 14], [92, 45]], [[93, 44], [76, 30]], [[76, 30], [14, 44]]];
+    let arrived = 0, sent = 0;
+    r.routes = go.every(([a, b]) => { const route = findRoute([a], [b]); if (!route || !route.some(t => t[2] >= 2)) return false; sent++; spawnVehicle({ kind: 'car', tiles: route, pts: routePoints(route, false), speed: CAR_SPEED, color: '#36c', arrive() { arrived++; } }); return true; });
+    for (let i = 0; i < 1500 && arrived < sent; i++) simUpdate(0.1);
+    r.drive = arrived === sent && sent === 4;
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.saved = game.interchanges.length === 4 && !!findRoute([[93, 44]], [[76, 30]]);
+    for (let y = 60; y < 80; y++) for (let x = 20; x < 24; x++) setElevation(x, y, 0);
+    setTool('road'); changeRoadLift(3);
+    const p = planRoadLine('road', { x: 14, y: 70 }, { x: 30, y: 70 }), b = buildRoadLine(p);
+    changeRoadLift(-9);
+    r.lift = p.ok && b.ok && !!bridgeAt(22, 70) && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]);
+    r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
+    return r;
+  });
+  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata) e strada alzata con ▲: ' + JSON.stringify(rk));
   // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
   // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
   const anim1 = await page.evaluate(() => {

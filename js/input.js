@@ -80,6 +80,7 @@ canvas.addEventListener('mousedown', e => {
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
   if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
+  if (e.button === 2 && game.rampStart) { game.rampStart = null; game.cloverPlan = null; game.cloverKey = null; setPlanMsg(null); requestDraw(); return; }   // annulla l'uscita
   if (e.button === 2 && pipeDown) { pipeDown = null; game.pipePlan = null; requestDraw(); return; }   // annulla il tubo
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
@@ -117,6 +118,31 @@ canvas.addEventListener('mousedown', e => {
     if (r.ok) { updateHud(); toast(TR('Svincolo costruito ({m})', { m: money(r.cost) })); }
     else if (r.msg) toast(r.msg);
     game.cloverPlan = tile ? planClover(tile) : null; setPlanMsg(game.cloverPlan);
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'cloverLoop') {
+    // anello dello svincolo (ramps.js): un clic in un angolo dell'incrocio
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    if (toolLocked('cloverLoop')) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
+    const r = buildRampKit(planLoop(tile, loopSize()));
+    if (r.ok) { updateHud(); toast(TR('Anello costruito ({m})', { m: money(r.cost) })); }
+    else if (r.msg) toast(r.msg);
+    game.cloverKey = null;
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'mwRamp') {
+    // uscita / entrata (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    if (toolLocked('mwRamp')) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
+    const s = game.rampStart;
+    if (!s) { game.rampStart = tile; game.cloverPlan = planRampTool(tile, null); setPlanMsg(game.cloverPlan); }
+    else if (s.x === tile.x && s.y === tile.y) { game.rampStart = null; game.cloverPlan = null; setPlanMsg(null); }
+    else {
+      const r = buildRampKit(planRampTool(s, tile));
+      if (r.ok) { game.rampStart = null; game.cloverPlan = null; updateHud(); toast(TR('Rampa costruita ({m})', { m: money(r.cost) })); }
+      else if (r.msg) toast(r.msg);
+    }
+    game.cloverKey = null;
     requestDraw();
   } else if (e.button === 0 && isTunnelTool(game.tool)) {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
@@ -198,6 +224,8 @@ addEventListener('mousemove', e => {
   if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
   if (game.tool === 'clover') { const h = game.hover, k = h ? h.x + ',' + h.y : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = h ? planClover(h) : null; setPlanMsg(game.cloverPlan); } }
+  if (game.tool === 'cloverLoop') { const h = game.hover, k = h ? h.x + ',' + h.y + ',' + loopSize() : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = h ? planLoop(h, loopSize()) : null; setPlanMsg(game.cloverPlan); } }
+  if (game.tool === 'mwRamp' && game.rampStart) { const h = game.hover, k = h ? h.x + ',' + h.y : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = planRampTool(game.rampStart, h); setPlanMsg(game.cloverPlan); } }
   if (bridgeStart) setPlanMsg(game.bridgePlan);
   if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());
   updateInfo();
@@ -297,6 +325,8 @@ addEventListener('keydown', e => {
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }
   else if (act === 'rotate') rotateTool();
   else if (act === 'look') cycleLook();
+  else if (act === 'liftUp') changeRoadLift(1);     // strada alzata (roadline.js)
+  else if (act === 'liftDown') changeRoadLift(-1);
 });
 addEventListener('keyup', e => keysHeld.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keysHeld.clear()); // la finestra perde il fuoco: niente tasti "incollati"

@@ -1750,7 +1750,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   if (!onlyTop && t.type !== T.WATER) {
     c.strokeStyle = 'rgba(20, 24, 30, 0.45)'; c.lineWidth = 1;
     for (const [d, ka, kb] of [[0, 0, 1], [3, 3, 0]]) {
-      if (t.path && (roadLinked(x, y, d) || bridgeFromHead(x, y, d))) continue;   // la strada continua (anche sul ponte): niente riga nera
+      if (t.path && (roadLinked(x, y, d) || bridgeFromHead(x, y, d) || rampArm(x, y, d))) continue;   // la strada continua (anche sul ponte): niente riga nera
       if (neighborCornerHeight(x, y, d, ka) < h[ka] || neighborCornerHeight(x, y, d, kb) < h[kb]) {
         const a = P(...CORNERS[ka]), b = P(...CORNERS[kb]);
         c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
@@ -1760,7 +1760,7 @@ function drawTile(c, x, y, detail, onlyTop) {
 
   if (t.path) {
     // collegato anche verso un ponte che parte da qui
-    const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d) || !!bridgeFromHead(x, y, d));
+    const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d) || !!bridgeFromHead(x, y, d) || rampArm(x, y, d));   // anche verso una rampa fatta a mano (ramps.js)
     if (t.rb) drawRoundabout(c, x, y, P);
     else if (t.path === 'road') drawRoad(c, P, links, x, y, detail);
     else if (t.path === 'oneway') drawOneway(c, P, links, t.dir, x, y, detail);
@@ -2269,7 +2269,8 @@ function drawFrameInner(linePlan) {
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
-  if (game.tool === 'clover' && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo in anteprima (interchange.js)
+  if ((game.tool === 'clover' || game.tool === 'cloverLoop' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)
+  if (game.tool === 'mwRamp') drawRampStart(ctx);   // tile del primo clic dell'uscita
   if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);

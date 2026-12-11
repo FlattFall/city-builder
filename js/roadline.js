@@ -6,7 +6,31 @@
 // incrociare l'altra allo stesso livello (autostrada a carreggiate con un'altra strada).
 // La linea si costruisce al rilascio del tasto (buildRoadLine).
 
-const ROADLINE = { maxHeadGap: 4 };   // tile al massimo tra la testa del ponte e l'ostacolo
+const ROADLINE = { maxHeadGap: 4, maxLift: 6 };   // tile al massimo tra la testa del ponte e l'ostacolo; livelli della strada alzata
+
+// ---- strada alzata con ▲ ▼ (11/12, richiesta dell'utente: niente più strumento Ponte) ----
+// game.roadLift = livelli sopra il terreno (0 = a terra). Vale per strade, viali, autostrade, binari e tram.
+function roadLiftable(tool) { return !!PATHS[tool] && tool !== 'dirt'; }
+function roadLiftFor(tool) { return roadLiftable(tool) ? (game.roadLift || 0) : 0; }
+function changeRoadLift(k) {
+  if (!roadLiftable(game.tool)) return false;
+  game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, (game.roadLift || 0) + k));
+  updateLiftButtons();
+  if (game.roadEnd) roadAskShow(game.roadEnd);   // finestrella aperta: costo e messaggio nuovi
+  else if (game.roadDrag) setPlanMsg(currentLinePlan());
+  requestDraw();
+  return true;
+}
+function updateLiftButtons() {
+  const box = document.getElementById('lift-btns');
+  if (!box) return;
+  box.hidden = !roadLiftable(game.tool);
+  const n = game.roadLift || 0;
+  box.querySelector('.lift-val').textContent = n ? TR('Ponte: +{n}', { n }) : TR('A terra');
+  box.classList.toggle('up', n > 0);
+  box.querySelector('.lift-up').title = TR('Alza la strada (ponte)') + ' (' + keyName(keyOf('liftUp')) + ')';
+  box.querySelector('.lift-down').title = TR('Abbassa la strada') + ' (' + keyName(keyOf('liftDown')) + ')';
+}
 
 // la strada `tool` deve passare sopra al tile (x, y)? (convert = la passata trasforma le strade che incontra)
 function lineNeedsBridge(tool, x, y, convert, d) {
@@ -63,6 +87,22 @@ function planRoadLine(tool, a, b) {
   }
   const inside = plan.rows.every(r => r.every(p => inMap(p.x, p.y)));
   if (!inside) return Object.assign(plan, { ok: false, msg: TR('Fuori dalla mappa') });
+  const bridgePath = tool === 'dirt' ? 'road' : tool;
+  // strada alzata (▲, 11/12 richiesta dell'utente): tutta la linea è un ponte che sale dalla prima testa, resta
+  // all'altezza scelta e scende all'ultima (anche sopra l'acqua)
+  const lift = roadLiftFor(tool);
+  if (lift > 0 && n >= 2) {
+    const plans = plan.rows.map(row => planBridge(row[0], row[n], bridgePath, lift));
+    if (plans.every(p => p.ok)) {
+      for (let i = 1; i < n; i++) for (const row of plan.rows) row[i].bridge = true;
+      plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: 0, to: n, plan: p, lift }));
+      plan.cost += plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
+    } else {
+      plan.ok = false; plan.msg = plans.find(p => !p.ok).msg;
+      for (let i = 1; i < n; i++) for (const row of plan.rows) row[i].bad = true;
+    }
+    return roadLineGroundCost(plan, tool, convert);
+  }
   // tratti da passare con il ponte (su tutte le file insieme)
   const need = [];
   for (let i = 0; i <= n; i++) need[i] = plan.rows.some(r => lineNeedsBridge(tool, r[i].x, r[i].y, convert, d));
@@ -72,7 +112,6 @@ function planRoadLine(tool, a, b) {
     let j = i; while (j + 1 <= n && need[j + 1]) j++;
     runs.push([i, j]); i = j;
   }
-  const bridgePath = tool === 'dirt' ? 'road' : tool;
   const spans = [];
   for (let r = 0; r < runs.length; r++) {
     let [s, e] = runs[r];
@@ -101,7 +140,10 @@ function planRoadLine(tool, a, b) {
     sp.plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: sp.from, to: sp.to, plan: p }));
     plan.cost += sp.plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
   }
-  // costo dei tile a terra (quelli che si possono fare)
+  return roadLineGroundCost(plan, tool, convert);
+}
+// costo dei tile a terra (quelli che si possono fare)
+function roadLineGroundCost(plan, tool, convert) {
   const keep = game.convertRoads; game.convertRoads = convert;
   for (const row of plan.rows) for (const p of row) {
     if (p.bridge || p.bad) continue;
@@ -200,7 +242,7 @@ function buildRoadLine(plan) {
   const bridgePath = plan.tool === 'dirt' ? 'road' : plan.tool;
   for (const br of plan.bridges) {
     const row = plan.rows[br.row];
-    const p = planBridge(row[br.from], row[br.to], bridgePath);
+    const p = planBridge(row[br.from], row[br.to], bridgePath, br.lift || 0);
     const r = buildBridge(p);
     if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
   }
@@ -232,7 +274,7 @@ function currentLinePlan() {
   if (!PATHS[tool]) return null;
   const a = game.roadDrag || game.hover, b = game.roadEnd || game.hover || game.roadDrag;   // con la conferma aperta la fine resta ferma
   if (!a || !b) return null;
-  const key = [tool, a.x, a.y, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0].join(',');
+  const key = [tool, a.x, a.y, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0, roadLiftFor(tool)].join(',');
   if (lineCache.key !== key) lineCache = { key, plan: planRoadLine(tool, a, b) };
   return lineCache.plan;
 }

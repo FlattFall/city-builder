@@ -1059,3 +1059,35 @@ Object.assign(DICT.en, {
   "In costruzione: {p}% (ancora circa {s} s)": "Under construction: {p}% (about {s} s left)",
   "{name}: lavori finiti, è pronto.": "{name}: work finished, it is ready.",
 });
+
+// 0.20.0: uscite, anelli dello svincolo e strada alzata (ramps.js, roadline.js)
+Object.assign(TOOL_TEXT.en, {
+  cloverLoop: { label: 'Interchange loop (per tile)', desc: 'Click in a corner where two dual motorways cross (one goes over the other): the loop leaves one on the right, turns around and joins the other on the right, for left turns. Size from 3x3 to 9x9 (V key or the button). If it is too close to the overpass it moves a bit further out on its own.' },
+  mwRamp: { label: 'Exit / entrance (per tile)', desc: 'First click on the dual motorway where the ramp leaves (always on the right), second click where it arrives: another motorway, a road or grass (there it ends with a road tile to continue). The other way round (road first, then motorway) it is an entrance. The game draws the curve. Right click: cancel.' },
+});
+Object.assign(DICT.en, {
+  "C'è già uno svincolo": 'There is already an interchange',
+  "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Click in a corner where two dual motorways cross (one going over the other)',
+  "Dove esce o entra la rampa l'autostrada deve essere dritta, in piano e senza ponti": 'Where the ramp leaves or joins, the motorway must be straight, flat and without bridges',
+  "Dove finisce la rampa c'è un edificio": 'There is a building where the ramp ends',
+  'Dove finisce la rampa il tile deve essere libero': 'The tile where the ramp ends must be free',
+  "La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)": 'The ramp must arrive on a normal road, an avenue or grass (or on the dual motorway)',
+  "La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada": 'The road where the ramp arrives must be flat, at the height of the motorway',
+  "Le autostrade devono continuare dritte e in piano vicino all'incrocio": 'The motorways must go on straight and flat near the crossing',
+  "Ora clicca sull'autostrada a carreggiate dove entra la rampa": 'Now click on the dual motorway where the ramp joins',
+  "Ora clicca dove arriva la rampa: un'altra autostrada, una strada o un prato": 'Now click where the ramp arrives: another motorway, a road or grass',
+  "Uno dei due clic deve essere su un'autostrada a carreggiate": 'One of the two clicks must be on a dual motorway',
+  'Qui la rampa non ci sta': "The ramp doesn't fit here",
+  'Qui arriva una rampa: questa strada non si cambia': "A ramp arrives here: this road can't be changed",
+  'Anello costruito ({m})': 'Loop built ({m})',
+  'Rampa costruita ({m})': 'Ramp built ({m})',
+  'A terra': 'On the ground',
+  'Ponte: +{n}': 'Bridge: +{n}',
+  'Alza la strada (ponte)': 'Raise the road (bridge)',
+  'Abbassa la strada': 'Lower the road',
+  '{a} {b}: alza o abbassa la strada': '{a} {b}: raise or lower the road',
+  "clic sull'autostrada, poi clic dove arriva la rampa": 'click on the motorway, then click where the ramp arrives',
+  '{k}: grandezza': '{k}: size',
+  "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) la alzano: la linea parte con una rampa dalla prima testa, resta in alto come un ponte (anche sopra l'acqua e le altre strade) e scende all'ultima. Il ponte va sempre dritto.": 'With a road selected the <b>▲ ▼</b> buttons ({u} and {d} keys) raise it: the line starts with a ramp from the first end, stays up as a bridge (also over water and other roads) and comes down at the last one. The bridge always goes straight.',
+  "Gli svincoli dell'autostrada a carreggiate si possono fare a pezzi: <b>Uscita / entrata</b> (clic sull'autostrada, poi clic dove arriva la rampa: un'altra autostrada, una strada o un prato) e <b>Anello dello svincolo</b> (clic in un angolo dell'incrocio di due autostrade, grandezza da 3x3 a 9x9 con V). Oppure il quadrifoglio intero con un clic.": 'Dual motorway interchanges can be built piece by piece: <b>Exit / entrance</b> (click on the motorway, then click where the ramp arrives: another motorway, a road or grass) and <b>Interchange loop</b> (click in a corner of the crossing of two motorways, size from 3x3 to 9x9 with V). Or the whole cloverleaf with one click.',
+});

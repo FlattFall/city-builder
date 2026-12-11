@@ -9,6 +9,8 @@ const TOOL_INFO = {
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
+  cloverLoop: { label: 'Anello dello svincolo (per tile)', cost: CLOVER.tileCost, desc: "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra): l'anello esce a destra da una, gira e entra a destra nell'altra, per girare a sinistra. Grandezza da 3x3 a 9x9 (tasto V o il pulsante). Se è troppo vicino al cavalcavia si sposta da solo un po' più in fuori." },
+  mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Primo clic sull'autostrada a carreggiate dove esce la rampa (sempre a destra), secondo clic dove arriva: un'altra autostrada, una strada o un prato (lì finisce con un tile di strada da continuare). Al contrario (prima la strada, poi l'autostrada) è un'entrata. La curva la disegna il gioco. Tasto destro: annulla." },
   clover:    { label: 'Svincolo a quadrifoglio (per tile)', cost: CLOVER.tileCost, desc: "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra): si mettono da sole 4 rampe ad anello per girare a sinistra e 4 curve esterne per girare a destra. Si esce e si entra sempre a destra. Costa per ogni tile di prato sotto le rampe; le autostrade devono continuare dritte e in piano per una ventina di tile da ogni parte." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
@@ -92,7 +94,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'clover', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'mwRamp', 'cloverLoop', 'clover', 'dirt'] },   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
@@ -415,6 +417,34 @@ function buildIcons() {
     poly(c, [Q(0.42, 0), Q(0.58, 0), Q(0.58, 1), Q(0.42, 1)], HW_COLORS[0]);
     line(c, Q(0.5, 0.04), Q(0.5, 0.96), '#d8d8d0');
   });
+  // anello dello svincolo: incrocio con il cavalcavia e un anello solo nell'angolo davanti
+  ICONS.cloverLoop = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0);
+    c.strokeStyle = HW_COLORS[0]; c.lineWidth = 3.2; c.beginPath();
+    for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2; c.lineTo(...R(0.71 + Math.cos(a) * 0.19, 0.71 + Math.sin(a) * 0.19)); }
+    c.stroke();
+    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath();
+    for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2; c.lineTo(...R(0.71 + Math.cos(a) * 0.19, 0.71 + Math.sin(a) * 0.19)); }
+    c.stroke();
+    poly(c, [R(0, 0.36), R(1, 0.36), R(1, 0.5), R(0, 0.5)], HW_COLORS[0]);   // autostrada a terra
+    line(c, R(0.04, 0.43), R(0.96, 0.43), '#d8d8d0');
+    const up = 3.5, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
+    poly(c, [R(0.5, 0.36), R(0.5, 0.5), Q(0.5, 0.5), Q(0.5, 0.36)], DECK.r);   // cavalcavia
+    poly(c, [Q(0.36, 0), Q(0.5, 0), Q(0.5, 1), Q(0.36, 1)], HW_COLORS[0]);
+    line(c, Q(0.43, 0.04), Q(0.43, 0.96), '#d8d8d0');
+  });
+  // uscita: autostrada dritta e una rampa che si stacca a destra e curva via
+  ICONS.mwRamp = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0);
+    poly(c, [R(0, 0.12), R(1, 0.12), R(1, 0.44), R(0, 0.44)], HW_COLORS[0]);
+    line(c, R(0.04, 0.28), R(0.96, 0.28), '#d8d8d0');
+    const pts = [];
+    for (let k = 0; k <= 30; k++) { const t = k / 30, u = 0.12 + 0.55 * t, v = 0.38 + 0.6 * t * t; pts.push(R(u, v)); }
+    c.strokeStyle = HW_COLORS[0]; c.lineWidth = 3.4; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
+    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
+  });
   ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
@@ -687,6 +717,7 @@ function setTool(id, groupId) {
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   game.tool = id;
   game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
+  if (id !== 'mwRamp') game.rampStart = null;     // uscita a metà (ramps.js): si lascia perdere
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
   if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;
@@ -705,14 +736,17 @@ function setTool(id, groupId) {
   if (isDir) game.pathDir = rotationDir();
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') + (roadLiftable(id) ? '  |  ' + TR('{a} {b}: alza o abbassa la strada', { a: keyName(keyOf('liftUp')), b: keyName(keyOf('liftDown')) }) : '')
+    : id === 'mwRamp' ? '  |  ' + TR("clic sull'autostrada, poi clic dove arriva la rampa") : id === 'cloverLoop' ? '  |  ' + TR('{k}: grandezza', { k: keyName(keyOf('look')) }) : rotatable ? '  |  ' + TR('R: ruota') : '';
   const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
   const pm = document.createElement('span'); pm.id = 'planmsg'; tn.appendChild(pm);
   document.getElementById('rotate-btn').hidden = !rotatable;
   const lb = document.getElementById('look-btn');
-  lb.hidden = !lk;
+  lb.hidden = !lk && id !== 'cloverLoop';
+  if (id === 'cloverLoop') lb.textContent = '⭕ ' + loopSize() + 'x' + loopSize() + ' (' + keyName(keyOf('look')) + ')';   // grandezza dell'anello (ramps.js)
+  updateLiftButtons();
   if (lk) lb.textContent = '🏠 ' + lk.name + ' ' + lk.n + '/' + lk.m + ' (' + keyName(keyOf('look')) + ')';   // il nome dell'aspetto sta nel pulsante
   canvas.style.cursor = id === 'hand' ? 'grab' : 'crosshair';
   requestDraw();
@@ -761,6 +795,7 @@ function lookInfo(tool) {
 }
 function cycleLook() {
   const tool = game.tool;
+  if (tool === 'cloverLoop') { cycleLoopSize(); return true; }   // anello dello svincolo: cambia la grandezza
   if (!(HOME_LOOKS[tool] > 1)) return false;
   game.lookNext[tool] = (nextLook(tool) + 1) % HOME_LOOKS[tool];
   setTool(tool, groupOf(tool).id);

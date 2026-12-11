@@ -21,7 +21,9 @@ const CLOVER = {
   tileCost: 120, // per tile di prato occupato
 };
 
-let RAMP = { nodes: [], from: new Map(), draw: new Map(), ver: 0 };
+let RAMP = { nodes: [], from: new Map(), draw: new Map(), arms: new Map(), ver: 0 };
+// la strada normale (x, y) ha un braccio verso d perché lì comincia o finisce una rampa (uscita fatta a mano)
+function rampArm(x, y, d) { const a = RAMP.arms.size && RAMP.arms.get(y * game.size + x); return !!(a && a[d]); }
 
 // ---------- forma: rettilinei, curve e spostamenti laterali (coordinate relative al centro) ----------
 function clTurtle(x, y, a) {
@@ -88,7 +90,8 @@ function cloverMove(pts, kind) {
 function cloverGeo(ix) {
   if (ix._geo) return ix._geo;
   const mvs = [];
-  for (let k = 0; k < 4; k++) for (const [kind, f] of [['loop', clLoop], ['outer', clOuter]]) {
+  if (ix.type === 'loop' || ix.type === 'ramp') mvs.push(...rampKitMoves(ix));   // pezzi messi a mano (ramps.js)
+  else for (let k = 0; k < 4; k++) for (const [kind, f] of [['loop', clLoop], ['outer', clOuter]]) {
     const pts = f().map(q => {
       let x = q.x, y = q.y; for (let i = 0; i < k; i++) [x, y] = [-y, x];
       return { x: x + ix.cu, y: y + ix.cv, a: q.a + k * Math.PI / 2 };
@@ -110,7 +113,9 @@ function cloverGeo(ix) {
       }
     });
   });
-  ix._geo = { mvs, cover };
+  const extra = [];   // strade normali dove comincia o finisce una rampa fatta a mano: segnate anche loro (non si cambiano)
+  for (const mv of mvs) { if (mv.roadIn && inMap(...mv.M)) extra.push(mv.M[1] * N + mv.M[0]); if (mv.roadOut && inMap(...mv.T)) extra.push(mv.T[1] * N + mv.T[0]); }
+  ix._geo = { mvs, cover, extra };
   return ix._geo;
 }
 
@@ -130,9 +135,8 @@ function cloverEdges(ix) {
     }
     return true;
   };
-  const H = CLOVER.HALF;
   g.edges = g.mvs.map((mv, m) => mv.pts.map(p => {
-    const at = o => [p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o];
+    const H = p.h || CLOVER.HALF, at = o => [p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o];
     return [free(...at(-H - 0.02), m), free(...at(H + 0.02), m), free(...at(-H + 0.11), m), free(...at(H - 0.11), m)];   // guardrail sx, dx, riga sx, dx
   }));
   return g.edges;
@@ -166,7 +170,7 @@ function planClover(tile) {
   if (!tile) return null;
   const c = findCloverCenter(tile.x, tile.y);
   if (!c) return { ok: false, msg: TR("Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)") };
-  if ((game.interchanges || []).some(o => o.cu === c.cu && o.cv === c.cv)) return { ok: false, msg: TR("Qui c'è già uno svincolo"), ix: null };
+  if ((game.interchanges || []).some(o => !o.type && o.cu === c.cu && o.cv === c.cv)) return { ok: false, msg: TR("Qui c'è già uno svincolo"), ix: null };
   const e = game.map[c.cv - 1][c.cu + 6].elev;
   const ix = { cu: c.cu, cv: c.cv, e }, g = cloverGeo(ix), bad = [], N = game.size;
   let msg = null;
@@ -222,7 +226,8 @@ function buildClover(plan) {
 }
 function markClover(ix, id) {
   const N = game.size;
-  for (const k of cloverGeo(ix).cover.keys()) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].ramp = id; else delete game.map[y][x].ramp; }
+  const g = cloverGeo(ix);
+  for (const k of [...g.cover.keys(), ...(g.extra || [])]) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].ramp = id; else delete game.map[y][x].ramp; }
 }
 function interchangeAt(x, y) { const t = inMap(x, y) && game.map[y][x]; return t && t.ramp ? (game.interchanges || []).find(o => o.id === t.ramp) : null; }
 // demolito: le auto sulle rampe spariscono (ci riproveranno), il prato resta
@@ -244,7 +249,8 @@ function cloverRefund(ix) { return Math.floor((ix.cost || cloverGeo(ix).cover.si
 
 // ---------- rete delle rampe (vehicles.js la usa in driveNeighbors / nodeOf / routePoints) ----------
 function rampRebuild() {
-  const nodes = [], from = new Map(), draw = new Map();
+  const nodes = [], from = new Map(), draw = new Map(), arms = new Map();
+  const arm = (x, y, d) => { const k = y * game.size + x; if (!arms.has(k)) arms.set(k, [false, false, false, false]); arms.get(k)[d] = true; };
   for (const ix of game.interchanges || []) {
     const g = cloverGeo(ix);
     g.mvs.forEach((mv, m) => {
@@ -255,6 +261,8 @@ function rampRebuild() {
           mid: [mid.x, mid.y, ix.e], exit: [ex.x, ex.y, ix.e], next: null });
       });
       for (let j = first; j < nodes.length; j++) nodes[j].next = j < nodes.length - 1 ? [nodes[j + 1].x, nodes[j + 1].y, nodes[j + 1].L] : [mv.T[0], mv.T[1], 0];
+      if (mv.roadIn) arm(mv.M[0], mv.M[1], mv.din);   // rampa che parte da una strada normale: lì la strada ha il braccio
+      if (mv.roadOut) arm(mv.T[0], mv.T[1], (mv.dout + 2) % 4);
       const k = nodeKey(mv.M[0], mv.M[1], 0);
       if (!from.has(k)) from.set(k, []);
       from.get(k).push([nodes[first].x, nodes[first].y, nodes[first].L]);
@@ -264,11 +272,13 @@ function rampRebuild() {
       for (const [m, r] of list) draw.get(k).push({ ix, m, i0: r[0], i1: r[1] });
     }
   }
-  RAMP = { nodes, from, draw, ver: RAMP.ver + 1 };
+  RAMP = { nodes, from, draw, arms, ver: RAMP.ver + 1 };
 }
+// dati da salvare di uno svincolo (senza la forma calcolata)
+function ixSave(o) { const r = {}; for (const k in o) if (k[0] !== '_') r[k] = o[k]; return r; }
 // rampe ricostruite dopo il caricamento (i tile segnati non si salvano)
 function cloverLoaded() {
-  game.interchanges = (game.interchanges || []).map(o => ({ id: o.id, cu: o.cu, cv: o.cv, e: o.e, cost: o.cost }));
+  game.interchanges = (game.interchanges || []).map(ixSave);
   for (const ix of game.interchanges) markClover(ix, ix.id);
   rampRebuild();
 }
@@ -292,14 +302,14 @@ function drawRampTile(c, x, y, detail) {
     c.beginPath(); for (const [u, v] of [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]) { const q = W(u, v), dx = q[0] - cx[0], dy = q[1] - cx[1], l = Math.hypot(dx, dy); c.lineTo(q[0] + dx / l * 1.6, q[1] + dy / l * 1.6); }
     c.closePath(); c.clip();
     c.fillStyle = HW_COLORS[0]; c.beginPath();
-    for (let i = i0; i <= i1; i++) c.lineTo(...off(P[i], -H));
-    for (let i = i1; i >= i0; i--) c.lineTo(...off(P[i], H));
+    for (let i = i0; i <= i1; i++) c.lineTo(...off(P[i], -(P[i].h || H)));
+    for (let i = i1; i >= i0; i--) c.lineTo(...off(P[i], P[i].h || H));
     c.closePath(); c.fill();
     if (detail) {   // righe bianche dei bordi dove la rampa è sul prato
-      for (const [o, f] of [[-H + 0.11, 2], [H - 0.11, 3]]) {
+      for (const [sg, f] of [[-1, 2], [1, 3]]) {
         c.strokeStyle = '#e9e9e2'; c.globalAlpha = 0.85; c.lineWidth = 0.7; c.beginPath();
         let on = false;
-        for (let i = i0; i <= i1; i++) { if (E[i][f]) { const q = off(P[i], o); on ? c.lineTo(...q) : c.moveTo(...q); on = true; } else on = false; }
+        for (let i = i0; i <= i1; i++) { if (E[i][f]) { const q = off(P[i], sg * ((P[i].h || H) - 0.11)); on ? c.lineTo(...q) : c.moveTo(...q); on = true; } else on = false; }
         c.stroke(); c.globalAlpha = 1;
       }
     }
@@ -310,9 +320,8 @@ function drawRampTile(c, x, y, detail) {
     const ix = it.ix, mv = cloverGeo(ix).mvs[it.m], P = mv.pts, E = cloverEdges(ix)[it.m], z = ix.e;
     const W = (u, v) => iso(0, 0, u, v, z);
     for (const [sgn, f] of [[-1, 0], [1, 1]]) {
-      const o = sgn * (H + 0.02);
       for (let i = Math.max(0, it.i0 - 1); i < Math.min(P.length - 1, it.i1 + 1); i += 2) {
-        const p = P[i], q = P[Math.min(P.length - 1, i + 2)];
+        const p = P[i], q = P[Math.min(P.length - 1, i + 2)], o = sgn * ((p.h || H) + 0.02);
         if (!E[i][f] || !E[Math.min(P.length - 1, i + 2)][f]) continue;
         const ax = p.x - Math.sin(p.a) * o, ay = p.y + Math.cos(p.a) * o, bx = q.x - Math.sin(q.a) * o, by = q.y + Math.cos(q.a) * o;
         if (Math.floor((ax + bx) / 2) !== x || Math.floor((ay + by) / 2) !== y) continue;
@@ -341,11 +350,17 @@ function drawCloverPlan(c, plan) {
   for (const mv of g.mvs) {
     const P = mv.pts, off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
     c.fillStyle = plan.ok ? '#4a4a54' : '#6a4a4a'; c.beginPath();
-    for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], -H));
-    for (let i = P.length - 1; i >= 0; i -= 2) c.lineTo(...off(P[i], H));
+    for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], -(P[i].h || H)));
+    for (let i = P.length - 1; i >= 0; i -= 2) c.lineTo(...off(P[i], P[i].h || H));
     c.closePath(); c.fill();
     c.globalAlpha = 1; c.strokeStyle = plan.ok ? '#8ef07a' : '#ff8a6a'; c.lineWidth = 1.4;
-    for (const o of [-H, H]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], o)); c.stroke(); }
+    for (const sg of [-1, 1]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], sg * (P[i].h || H))); c.stroke(); }
+    // freccia del senso di marcia a metà rampa
+    if (P.length > 8) {
+      const m = P[Math.floor(P.length / 2)], fw = [Math.cos(m.a), Math.sin(m.a)], sd = [-fw[1], fw[0]];
+      const A = W(m.x + fw[0] * 0.3, m.y + fw[1] * 0.3), B = W(m.x - fw[0] * 0.2 + sd[0] * 0.2, m.y - fw[1] * 0.2 + sd[1] * 0.2), C = W(m.x - fw[0] * 0.2 - sd[0] * 0.2, m.y - fw[1] * 0.2 - sd[1] * 0.2);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.fill();
+    }
     c.globalAlpha = plan.ok ? 0.75 : 0.45;
   }
   c.globalAlpha = 0.6;
