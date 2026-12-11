@@ -280,23 +280,61 @@ function currentLinePlan() {
 }
 
 // ---- anteprima ----
-// tutti i tile della linea come se fossero già fatti (la funzione draw disegna il fotogramma), poi si rimette a posto
+// tutti i tile della linea come se fossero già fatti (la funzione draw disegna il fotogramma), poi si rimette a posto.
+// I tile che cambiano sono "fantasma" (LINE_GHOST, 11/12 richiesta dell'utente: si deve capire che non è ancora
+// costruita): drawNode in render.js disegna prima il tile com'è davvero e sopra la strada nuova trasparente.
+let LINE_GHOST = null;   // tile -> { path, dir, had } com'era prima dell'anteprima
 function withLinePreview(plan, draw) {
-  const saved = [];
-  if (plan) for (const row of plan.rows) for (const p of row) {
-    if (p.bridge || p.bad || p.skip) continue;
-    const t = game.map[p.y][p.x];
+  const saved = [], ghost = new Map();
+  const put = (x, y, dir) => {
+    const t = game.map[y][x];
+    if (t.path === plan.tool && (dir == null || t.dir === dir)) return;   // già così: niente fantasma
     saved.push([t, t.path, t.dir, 'dir' in t]);
+    ghost.set(y * game.size + x, { path: t.path, dir: t.dir, had: 'dir' in t });
     t.path = plan.tool;
-    if (p.dir != null) t.dir = p.dir; else delete t.dir;
-  }
-  if (plan) for (const f of plan.fix || []) {
-    const t = game.map[f.y][f.x];
-    saved.push([t, t.path, t.dir, 'dir' in t]);
-    t.path = plan.tool; t.dir = f.dir;
-  }
+    if (dir != null) t.dir = dir; else delete t.dir;
+  };
+  if (plan) for (const row of plan.rows) for (const p of row) if (!(p.bridge || p.bad || p.skip)) put(p.x, p.y, p.dir);
+  if (plan) for (const f of plan.fix || []) put(f.x, f.y, f.dir);
+  LINE_GHOST = ghost.size ? ghost : null;
   try { draw(); } finally {
+    LINE_GHOST = null;
     for (let i = saved.length - 1; i >= 0; i--) { const [t, path, dir, had] = saved[i]; t.path = path; if (had) t.dir = dir; else delete t.dir; }
+  }
+}
+// tile della linea in anteprima: com'è adesso, poi la strada nuova trasparente sopra
+const GHOST_ROAD_ALPHA = 0.55;
+function drawGhostLineTile(c, x, y, detail, g) {
+  const t = game.map[y][x], np = t.path, nd = t.dir, had = 'dir' in t;
+  t.path = g.path; if (g.had) t.dir = g.dir; else delete t.dir;
+  try { drawTile(c, x, y, detail); } finally { t.path = np; if (had) t.dir = nd; else delete t.dir; }
+  const n0 = JUNC_DEFER ? JUNC_DEFER.length : 0;
+  c.globalAlpha = GHOST_ROAD_ALPHA;
+  drawTile(c, x, y, detail, true);
+  c.globalAlpha = 1;
+  if (JUNC_DEFER) for (let i = n0; i < JUNC_DEFER.length; i++) {   // lampioni e cartelli della strada nuova: trasparenti anche loro
+    const d = JUNC_DEFER[i].draw;
+    JUNC_DEFER[i].draw = () => { const a = c.globalAlpha; c.globalAlpha = GHOST_ROAD_ALPHA; try { d(); } finally { c.globalAlpha = a; } };
+  }
+}
+// strada alzata (▲) col mouse fermo su un tile: piano trasparente all'altezza scelta, con le righe fino a terra
+function drawLiftHint(c, plan) {
+  const lift = roadLiftFor(plan.tool), p = plan.rows[0] && plan.rows[0][0];
+  if (!lift || !p || plan.rows[0].length > 1 || !inMap(p.x, p.y)) return;
+  for (const row of plan.rows) {
+    const q = row[0], h = Math.max(...cornerHeights(q.x, q.y)), top = h + lift;
+    const P = (u, v, z) => iso(q.x, q.y, u, v, z);
+    c.save();
+    c.globalAlpha = 0.5; c.fillStyle = PATHS[plan.tool] && PATHS[plan.tool].motor ? HW_COLORS[0] : ROAD_COLOR;
+    c.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) c.lineTo(...P(u, v, top)); c.closePath(); c.fill();
+    c.globalAlpha = 1; c.strokeStyle = '#5dff7a'; c.lineWidth = 1.4; c.stroke();
+    c.setLineDash([2, 2]); c.lineWidth = 1;
+    for (const [u, v] of [[0, 1], [1, 1], [1, 0]]) { c.beginPath(); c.moveTo(...P(u, v, top)); c.lineTo(...P(u, v, h)); c.stroke(); }
+    c.setLineDash([]);
+    const m = P(0.5, 0.5, top);
+    c.font = 'bold 9px monospace'; c.textAlign = 'center'; c.fillStyle = '#5dff7a';
+    c.fillText('+' + lift, m[0], m[1] - 3);
+    c.restore();
   }
 }
 // contorno verde (si fa) o rosso (non si può) sopra ogni tile della linea

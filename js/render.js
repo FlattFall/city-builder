@@ -1872,7 +1872,7 @@ function drawTunnelPlanTile(c, x, y, plan, i) {
 function drawBridgePlanTile(c, x, y, plan, i) {
   if (plan.kind === 'tunnel') { drawTunnelPlanTile(c, x, y, plan, i); return; }
   if (plan.ok && i > 0 && i < plan.n) {
-    c.globalAlpha = 0.7;
+    c.globalAlpha = 0.5;   // fantasma: si capisce che non c'è ancora
     drawBridgeSpan(c, x, y, plan, i);
     c.globalAlpha = 1;
     return;
@@ -2193,7 +2193,9 @@ function drawFrameInner(linePlan) {
   };
   const drawNode = (x, y) => {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
-    if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
+    const lg = LINE_GHOST && LINE_GHOST.get(y * N + x);   // strada in anteprima: trasparente sopra il tile com'è (roadline.js)
+    if (lg) drawGhostLineTile(ctx, x, y, detail, lg);
+    else if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
@@ -2263,7 +2265,7 @@ function drawFrameInner(linePlan) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = GHOST_ALPHA; ctx.drawImage(ghostCanvas, 0, 0); ctx.restore();
     }
   }
-  if (linePlan) drawLineMarks(ctx, linePlan);   // contorni verdi/rossi della strada in anteprima
+  if (linePlan) { drawLineMarks(ctx, linePlan); drawLiftHint(ctx, linePlan); }   // contorni verdi/rossi della strada in anteprima, altezza col ▲
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
