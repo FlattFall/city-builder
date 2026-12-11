@@ -424,19 +424,19 @@ function tripCache(S) {
   return S.cache;
 }
 function nearestOf(list, h, maxD, pick = 3) {
-  const c = list.map(b => [distToBuilding(b, h.ax, h.ay), b]).filter(([d]) => d <= maxD).sort((a, b) => a[0] - b[0]).slice(0, pick);
+  const c = list.map(b => [distHome(b, h), b]).filter(([d]) => d <= maxD).sort((a, b) => a[0] - b[0]).slice(0, pick);
   return c.length ? c[Math.floor(Math.random() * c.length)][1] : null;
 }
 function pickTripDest(h, C) {
   const r = Math.random();
   if (r < 0.45 && (h.employed || 0) > 0) {   // al lavoro: un'azienda raggiungibile (vicina o con il bus)
-    const ok = C.jobs.filter(b => distToBuilding(b, h.ax, h.ay) <= jobRadiusOf(b.kind) || (typeof busLinked === 'function' && busLinked(h, b)));
+    const ok = C.jobs.filter(b => distHome(b, h) <= jobRadiusOf(b.kind) || (typeof busLinked === 'function' && busLinked(h, b)));
     if (ok.length) return ok[Math.floor(Math.random() * ok.length)];
   }
   if (r < 0.6 && h.edu) { const ks = Object.keys(h.edu), s = game.buildings.get(h.edu[ks[Math.floor(Math.random() * ks.length)]]); if (s) return s; }
   if (r < 0.85) { const s = nearestOf(C.shops, h, 40); if (s) return s; }
   // al parco, o a trovare qualcuno in un'altra casa (così anche una città piccola ha un po' di traffico)
-  return nearestOf(C.parks, h, 24) || (Math.random() < 0.5 && nearestOf(C.shops, h, 60)) || nearestOf(C.homes.filter(o => o !== h && distToBuilding(o, h.ax, h.ay) > TRIPS.walk), h, 40, 8);
+  return nearestOf(C.parks, h, 24) || (Math.random() < 0.5 && nearestOf(C.shops, h, 60)) || nearestOf(C.homes.filter(o => o !== h && distHome(o, h) > TRIPS.walk), h, 40, 8);
 }
 // tempo senza traffico del percorso (per sapere quanto si perde negli ingorghi)
 function freeTime(pts, speed) {
@@ -511,7 +511,7 @@ function tripsTick(dt) {
     if (!game.buildings.has(h.id)) continue;
     const dest = pickTripDest(h, C);
     if (!dest || !game.buildings.has(dest.id)) continue;
-    const d = distToBuilding(dest, h.ax, h.ay);
+    const d = distHome(dest, h);
     if (d <= TRIPS.walk) { noteTrip('walk'); continue; }
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
     // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)

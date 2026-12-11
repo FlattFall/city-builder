@@ -21,7 +21,7 @@ function updatePitches(all) {
   for (const p of all) {
     if (p.kind !== 'pitch') continue;
     let res = 0;
-    for (const h of all) if (isHome(h) && (h.residents || 0) > 0 && distToBuilding(p, h.ax, h.ay) <= S.radius) res += h.residents;
+    for (const h of all) if (isHome(h) && (h.residents || 0) > 0 && distHome(p, h) <= S.radius) res += h.residents;
     p.homesNear = res;
     p.players = res > 0 ? Math.min(S.maxPlayers, Math.max(2, 2 * Math.floor(res / (S.perPlayer * 2)))) : 0;
   }
@@ -29,14 +29,14 @@ function updatePitches(all) {
 // felicità: il campetto migliore entro il suo raggio
 function sportHappy(h, ctx) {
   let best = 0;
-  for (const p of ctx.sports || []) { const S = SPORT[p.kind]; if (S.happy > best && distToBuilding(p, h.ax, h.ay) <= S.radius) best = S.happy; }
+  for (const p of ctx.sports || []) { const S = SPORT[p.kind]; if (S.happy > best && distHome(p, h) <= S.radius) best = S.happy; }
   return best;
 }
 
 // pannello: case servite, ragazzi in campo, cambio del fondo
 function pitchSection(box, b) {
   const S = SPORT[b.kind];
-  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius).length;
+  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distHome(b, h) <= S.radius).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: n(), r: S.radius, h: S.happy })));
   box.appendChild(liveText('div', 'pnote', () => (b.players || 0) > 0 ? TR('In campo ci sono {n} ragazzi che giocano.', { n: b.players }) : TR('Nessuno gioca: costruisci delle case qui vicino.')));
   box.appendChild(el('div', 'pnote', TR('Si somma al parco: una casa può avere vicino tutti e due. Non servono lavoratori né strada.')));

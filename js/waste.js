@@ -572,9 +572,9 @@ function wasteCtx(all) {
 function wasteHappy(h, why, ctx) {
   const t = h.trash || 0, w = trashWarn(h);
   if (t >= w * 2) why.trash = WASTE.happyFull; else if (t >= w) why.trash = WASTE.happyDirty;
-  if (ctx.dumps.some(b => distToBuilding(b, h.ax, h.ay) <= WASTE.smell)) why.landfill = WASTE.happySmell;
-  else if (ctx.hills.some(b => distToBuilding(b, h.ax, h.ay) <= WASTE.hillRadius)) why.hill = WASTE.happyHill;
-  if (ctx.incin.some(b => distToBuilding(b, h.ax, h.ay) <= WASTE.smoke)) why.incin = WASTE.happySmoke;
+  if (ctx.dumps.some(b => distHome(b, h) <= WASTE.smell)) why.landfill = WASTE.happySmell;
+  else if (ctx.hills.some(b => distHome(b, h) <= WASTE.hillRadius)) why.hill = WASTE.happyHill;
+  if (ctx.incin.some(b => distHome(b, h) <= WASTE.smoke)) why.incin = WASTE.happySmoke;
 }
 
 // stato dei tre impianti (sopra l'edificio)

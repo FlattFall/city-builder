@@ -1210,6 +1210,7 @@ function check(cond, msg) {
       const N = game.size, c = N / 2;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, rb: null, elev: 2 });
       recount(); game.money = 1e7;
+      const leave0 = HAPPY.leave; HAPPY.leave = -1;   // qui niente corrente, acqua e servizi: la gente non deve andarsene (0.18.0)
       for (let x = 0; x < N; x++) { useTool('road', x, c); game.map[c][x].main = true; useTool('road', x, c - 3); }
       game.entries = [{ x: 0, y: c }, { x: N - 1, y: c }];
       oilAt = () => 1;   // petrolio ovunque per la prova
@@ -1251,6 +1252,7 @@ function check(cond, msg) {
         }
       }
       for (const g of Object.keys(stats().total.sold)) sold[g] = true;   // anche quello venduto al banco del panificio
+      HAPPY.leave = leave0;
       return Object.keys(GOODS).filter(g => GOODS[g].price && !sold[g]);
     }, mode);
     // con i negozi per primi le merci lavorate non si fanno (va bene); via magazzini le materie prime
@@ -1807,7 +1809,7 @@ function check(cond, msg) {
     for (let i = 0; i < 25; i++) simUpdate(0.1);
     const dark = game.map[c + 19][c + 20].building;
     dark.unreachable = false;
-    r.noPowerIcon = buildingStatus(dark) === 'noPower' && (h => { h.unreachable = false; return buildingStatus(h); })(game.map[c][c - 5].building) === null;
+    r.noPowerIcon = buildingStatus(dark) === 'noPower' && (h => { h.unreachable = false; return buildingStatus(h); })(game.map[c][c - 5].building) !== 'noPower';   // (può essere scontenta: niente negozi)
     r.paid = game.grid.importCost > 0 && game.grid.bills > 0;
     r.wires = game.elec.wires.length >= r.pylons - 1;
     r.industries = game.industries === 0;   // sottostazione e tralicci non sono industrie
@@ -2152,7 +2154,7 @@ function check(cond, msg) {
     const r = { placed: useTool('airport', x0, y0).ok };
     const b = game.map[y0][x0].building;
     r.buy = airportBuy(b, 'pax') && airportBuy(b, 'cargo') && b.planes.length === 2 && b.planes[1].stand === 3;
-    const g = Object.keys(GOODS).find(k => GOODS[k].price);
+    const g = Object.keys(GOODS).filter(k => GOODS[k].price).sort((p, q) => GOODS[q].price - GOODS[p].price)[0];   // merce cara: il volo cargo si ripaga (0.18.0)
     receive(b, g, 40); b.planes.forEach(p => { p.active = true; });   // la merce dei furgoni aspetta l'aereo (outbox)
     const seen = new Set(); const m0 = game.money;
     for (let i = 0; i < 6000; i++) { b.workers = 12; b.waiting = Math.max(b.waiting || 0, 50); simUpdate(0.1); for (const p of b.planes) { const q = AIR_RUN.get(p.id); if (q) seen.add(q.state); } if (b.planes.every(p => p.flights >= 1 && AIR_RUN.get(p.id).state === 'parked')) break; }

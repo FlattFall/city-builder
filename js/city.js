@@ -11,14 +11,24 @@
 // e la felicità del quartiere scende; con una stazione di polizia entro POLICE.radius i furti sono molto più
 // rari, l'auto della polizia (sirena blu e rossa) arriva e il ladro viene arrestato.
 const TAX = { min: 0.2, max: 0.9, step: 0.05 };
-const HAPPY = { base: 50, grace: 40, noArrive: 25, leave: 20, unhappy: 30, every: 2, leaveChance: 0.06, noise: 3 };
+const HAPPY = { base: 45, grace: 40, noArrive: 30, leave: 22, unhappy: 30, every: 2, leaveChance: 0.06, noise: 3,
+  noUtil: -15, jobsAt: 0.7, jobsMul: 25, police: 6, hall: 4, noHall: -5, bus: 3, others: 2, fewShops: -4, noPark: -6, taxMul: 80 };
+// Felicità più difficile (0.18.0, l'utente: "è molto semplice averla super alta, deve essere un po' una sfida"):
+// - acqua e corrente servono e basta (senza tolgono, con non danno punti);
+// - la SPESA conta solo se nei negozi vicini c'è roba per tutti: FOOD.need pezzi al minuto per abitante
+//   (supermercati e panifici con la vendita al banco, sRate in economy.js); più abitanti = più fattorie;
+// - quando la città cresce la gente si aspetta di più: sopra EXPECT abitanti scuola, parco, municipio, ospedale,
+//   pompieri... che mancano tolgono punti invece di non dare niente.
+const FOOD = { need: 0.08, good: 0.75, ok: 0.4, low: 0.15, happyGood: 8, happyOk: 2, happyLow: -6, happyNone: -12, minPop: 15 };
+const EXPECT = { school: 80, park: 150, hall: 250, shops: 400, highSchool: 350, university: 1200 };
+const FOOD_SHOPS = { supermarket: () => SHOPS.supermarket.radius, bakery: () => COUNTER.bakery.radius };
 const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
 // posto di polizia 1x1 (da subito, raggio più piccolo) e stazione 2x2 (da sbloccare): richiesta dell'utente del 09/12
 const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
 const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? POLICE.smallRadius : POLICE.radius;
-const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 80, stealPer: 2, stealMax: 1500, memory: 90, radius: 7, icon: 14 };
-const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Negozi vicini', safety: 'Sicurezza', crime: 'Furti recenti',
-  taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
+const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 60, stealPer: 0.5, stealMax: 400, memory: 90, radius: 7, icon: 14 };
+const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
+  food: 'Spesa nei negozi', taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
   school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
@@ -31,9 +41,9 @@ const PARKS = {
 // fermata dello stesso bus (busLinked). Ogni scuola ha `seats` posti, contati in abitanti delle case servite
 // (meno maestri = meno posti); le case più vicine prendono il posto per prime. Chi ci va: +`happy` felicità.
 const SCHOOLS = {
-  school:     { seats: 80,  radius: 10, happy: 6 },
-  highSchool: { seats: 150, radius: 14, happy: 5 },
-  university: { seats: 400, radius: 24, happy: 7 },
+  school:     { seats: 80,  radius: 10, happy: 4, miss: -8 },   // miss = senza posto quando la città è grande (EXPECT)
+  highSchool: { seats: 150, radius: 14, happy: 4, miss: -6 },
+  university: { seats: 400, radius: 24, happy: 5, miss: -6 },
 };
 
 // CASE CHE CRESCONO (richiesta dell'utente del 30/11): una casa piena dove la gente sta bene sale di livello
@@ -105,30 +115,36 @@ function policeFor(b) {
 
 // ---- felicità ----
 function houseHappiness(h, ctx) {
-  const why = {};
-  if (WATER.required) why.water = (h.watered || 0) >= 0.5 ? 8 : -12;
-  why.power = (h.powered || 0) >= 0.5 ? 8 : -12;
-  if (h.residents > 0) why.jobs = Math.round(((h.employed || 0) / h.residents - 0.5) * 20);
-  let shops = 0;
-  for (const s of ctx.shops) if (distToBuilding(s, h.ax, h.ay) <= SHOPS[s.kind].radius) shops |= 1 << Object.keys(SHOPS).indexOf(s.kind);
-  const kinds = shops ? shops.toString(2).split('1').length - 1 : 0;
-  why.shops = kinds ? 6 + 2 * Math.min(3, kinds - 1) : -10;
-  const cop = ctx.police.some(p => distToBuilding(p, h.ax, h.ay) <= policeRadius(p));
-  why.safety = cop ? 10 : game.population < CRIME.minPop ? 0 : -Math.min(18, 4 + Math.round(game.population / 50));
+  const why = {}, pop = game.population || 0;
+  if (WATER.required && (h.watered || 0) < 0.5) why.water = HAPPY.noUtil;
+  if ((h.powered || 0) < 0.5) why.power = HAPPY.noUtil;
+  if (h.residents > 0) why.jobs = Math.round(((h.employed || 0) / h.residents - HAPPY.jobsAt) * HAPPY.jobsMul);
+  // spesa: pezzi al minuto per abitante dei negozi di alimentari vicini, rispetto a quanti ne servono
+  let supply = 0, foodNear = false;
+  for (const s of ctx.food) if (distHome(s, h) <= FOOD_SHOPS[s.kind]()) { foodNear = true; supply += (s.sRate || 0) / Math.max(1, s.customers || 0); }
+  const fr = supply / FOOD.need;
+  if (foodNear) why.food = fr >= FOOD.good ? FOOD.happyGood : fr >= FOOD.ok ? FOOD.happyOk : fr >= FOOD.low ? FOOD.happyLow : FOOD.happyNone;
+  else if (pop >= FOOD.minPop) why.food = FOOD.happyNone;
+  // altri negozi (vestiti, mobili, benzina) che vendono davvero: un po' di varietà
+  let kinds = 0;
+  for (const k of ['clothingStore', 'furnitureStore', 'gasStation']) if (ctx.shops.some(s => s.kind === k && (s.sRate || 0) > 0 && distHome(s, h) <= SHOPS[k].radius)) kinds++;
+  if (kinds) why.shops = HAPPY.others * kinds; else if (pop >= EXPECT.shops) why.shops = HAPPY.fewShops;
+  const cop = ctx.police.some(p => distHome(p, h) <= policeRadius(p));
+  why.safety = cop ? HAPPY.police : pop < CRIME.minPop ? 0 : -Math.min(18, 4 + Math.round(pop / 50));
   if (h.crimeT > 0) why.crime = -Math.round(15 * h.crimeT / CRIME.memory);
-  why.taxes = Math.round((TAX_RATE - taxRate()) * 60);
-  if (ctx.noisy.some(n => distToBuilding(n, h.ax, h.ay) <= HAPPY.noise)) why.noise = -10;
-  if (ctx.hall) why.hall = 5;
-  if (game.bus && game.bus.near && game.bus.near.has(h.id)) why.bus = 4;
+  why.taxes = Math.round((TAX_RATE - taxRate()) * HAPPY.taxMul);
+  if (ctx.noisy.some(n => distHome(n, h) <= HAPPY.noise)) why.noise = -10;
+  if (ctx.hall) why.hall = HAPPY.hall; else if (pop >= EXPECT.hall) why.hall = HAPPY.noHall;
+  if (game.bus && game.bus.near && game.bus.near.has(h.id)) why.bus = HAPPY.bus;
   // viaggi in auto (traffic.js): commute = tempo vero / tempo senza traffico
   if (h.commute != null) why.commute = h.commute < 1.35 ? 3 : h.commute < 1.8 ? 0 : -Math.min(12, Math.round((h.commute - 1.8) * 8));
-  if (h.edu) for (const k in SCHOOLS) if (h.edu[k]) why[k] = SCHOOLS[k].happy;
+  for (const k in SCHOOLS) if (h.edu && h.edu[k]) why[k] = SCHOOLS[k].happy; else if (pop >= EXPECT[k]) why[k] = SCHOOLS[k].miss;
   let park = 0;
-  for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distToBuilding(p, h.ax, h.ay) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
-  if (park) why.parks = park;
+  for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distHome(p, h) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
+  if (park) why.parks = park; else if (pop >= EXPECT.park) why.parks = HAPPY.noPark;
   const sport = sportHappy(h, ctx);   // campetto da calcio (pitch.js): si somma al parco
   if (sport) why.sport = sport;
-  if (ctx.locali && ctx.locali.some(s => distToBuilding(s, h.ax, h.ay) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
+  if (ctx.locali && ctx.locali.some(s => distHome(s, h) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
   if (ctx.svc) servicesHappy(h, why, ctx.svc);
@@ -141,7 +157,7 @@ function houseHappiness(h, ctx) {
 function happyBlocksArrival(h) { return game.population >= HAPPY.grace && h.happy != null && h.happy < HAPPY.noArrive; }
 // ---- scuole ----
 function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }
-function schoolReach(s, h) { return distToBuilding(s, h.ax, h.ay) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
+function schoolReach(s, h) { return distHome(s, h) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
 function updateSchools(all) {
   const houses = all.filter(b => isHome(b));
   for (const h of houses) h.edu = null;
@@ -150,13 +166,13 @@ function updateSchools(all) {
     for (const s of schools) { s.pupils = 0; s.homes = 0; s.free = schoolSeats(s); }
     if (!schools.length) continue;
     // le case più vicine prima, ognuna alla scuola più vicina che ha ancora posto
-    const near = h => Math.min(...schools.map(s => distToBuilding(s, h.ax, h.ay)));
+    const near = h => Math.min(...schools.map(s => distHome(s, h)));
     const list = houses.filter(h => h.residents > 0).map(h => [near(h), h]).sort((a, b) => a[0] - b[0]);
     for (const [, h] of list) {
       let best = null, bd = Infinity;
       for (const s of schools) {
         if (s.free < h.residents || !schoolReach(s, h)) continue;
-        const d = distToBuilding(s, h.ax, h.ay);
+        const d = distHome(s, h);
         if (d < bd) { bd = d; best = s; }
       }
       if (!best) continue;
@@ -171,6 +187,7 @@ function updateHappiness() {
   updatePitches(all);   // ragazzi che giocano nei campetti (pitch.js)
   const ctx = {
     shops: all.filter(b => SHOPS[b.kind] && b.workers > 0),
+    food: all.filter(b => FOOD_SHOPS[b.kind] && b.workers > 0 && (b.kind !== 'bakery' || b.sRate != null)),
     police: all.filter(b => isPoliceSt(b) && b.workers > 0),
     noisy: all.filter(isNoisy),
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
@@ -253,11 +270,13 @@ function commitTheft(t, cop) {
     return;
   }
   // senza polizia: il ladro scappa con i soldi e il quartiere ha paura
-  const amount = Math.min(CRIME.stealMax, CRIME.stealMin + Math.round(game.population * CRIME.stealPer));
+  // (furti più piccoli dal 0.18.0: prima fino a 1500 € l'uno, più di quanto rendeva tutta la città; mai sotto zero)
+  const amount = Math.max(0, Math.min(CRIME.stealMax, CRIME.stealMin + Math.round(game.population * CRIME.stealPer), Math.floor(game.money)));
   game.money -= amount; C.stolen += amount;
-  if (typeof noteMoney === 'function') noteMoney('thefts', -amount);
+  if (amount && typeof noteMoney === 'function') noteMoney('thefts', -amount);
   for (const h of game.buildings.values()) if (isHome(h) && distToBuilding(h, t.ax, t.ay) <= CRIME.radius) h.crimeT = CRIME.memory;
-  toast(TR('Furto a {name}: rubati {m}. Una stazione di polizia vicina li fermerebbe.', { name: buildingLabel(t), m: money(amount) }));
+  toast(amount ? TR('Furto a {name}: rubati {m}. Una stazione di polizia vicina li fermerebbe.', { name: buildingLabel(t), m: money(amount) })
+    : TR('Furto a {name}: le casse sono vuote, ma il quartiere ha paura. Una stazione di polizia vicina fermerebbe i ladri.', { name: buildingLabel(t) }));
   updateHud();
 }
 // il ladro: omino vestito a righe con il sacco, esce dall'edificio e scappa veloce
@@ -348,7 +367,7 @@ function townHallSection(box, b) {
   box.appendChild(liveText('div', 'pnote', () => TR('Furti: {a} - ladri arrestati: {b} - soldi rubati: {m}', { a: C.thefts, b: C.caught, m: money(C.stolen) })));
 }
 function policeSection(box, b) {
-  const n = () => [...game.buildings.values()].filter(h => (isHome(h) || SHOPS[h.kind]) && distToBuilding(b, h.ax, h.ay) <= policeRadius(b)).length;
+  const n = () => [...game.buildings.values()].filter(h => (isHome(h) || SHOPS[h.kind]) && distHome(b, h) <= policeRadius(b)).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Protegge {n} case e negozi entro {r} tile.', { n: n(), r: policeRadius(b) })));
   const C = cityState();
   box.appendChild(liveText('div', 'pnote', () => TR('Ladri arrestati in città: {n}', { n: C.caught })));
@@ -364,7 +383,7 @@ function schoolSection(box, b) {
 // parco: quante case rende più felici
 function parkSection(box, b) {
   const P = PARKS[b.kind];
-  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= P.radius).length;
+  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distHome(b, h) <= P.radius).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: n(), r: P.radius, h: P.happy })));
   box.appendChild(el('div', 'pnote', TR('Se una casa ha vicino più parchi, conta il migliore. Non servono lavoratori né strada.')));
   // cinque aspetti diversi: si parte da uno a caso, il pulsante passa al prossimo (richiesta dell'utente)

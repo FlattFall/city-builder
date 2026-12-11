@@ -465,7 +465,7 @@ function sellToCustomers(b, S, ok) {
   b.sold = b.sold || 0; b.taxes = b.taxes || 0;
   let customers = 0;
   for (const h of game.buildings.values())
-    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += (h.residents || 0) * luxBuy(h);   // i ricchi comprano il doppio
+    if (isHome(h) && distHome(b, h) <= S.radius) customers += (h.residents || 0) * luxBuy(h);   // i ricchi comprano il doppio
   b.customers = customers;
   let buys = Math.ceil(customers * S.buyRate * (typeof happyBuy === 'function' ? happyBuy() : 1));   // gente felice compra di più (city.js)
   const goods = Object.keys(b.store).filter(g => !ok || ok(g));
@@ -479,7 +479,22 @@ function sellToCustomers(b, S, ok) {
     game.money += tax; b.taxes += tax; b.sold++; buys--; noteSold(g, 1); noteMoney('taxes', tax);
   }
   b.cursor = i;
+  // pezzi venduti al minuto per abitante servito (media mobile): la felicità "Spesa" guarda se basta (city.js)
+  const sold = b.sold - (b._soldPrev || 0); b._soldPrev = b.sold;
+  const perMin = sold * 60 / (S.tick || 10);
+  b.sRate = b.sRate == null ? perMin : b.sRate * 0.85 + perMin * 0.15;
   updateHud();
+}
+// imposte sul lavoro: chi lavora paga, in proporzione alla barra delle tasse
+function incomeTaxTick(dt) {
+  const g = game.grid = game.grid || { billTimer: GRID.billEvery, bills: 0 };
+  g.incomeT = (g.incomeT == null ? INCOME_TAX.every : g.incomeT) - dt;
+  if (g.incomeT > 0) return;
+  g.incomeT += INCOME_TAX.every;
+  let w = 0; for (const h of game.buildings.values()) if (isHome(h)) w += h.employed || 0;
+  const pay = Math.round(w * INCOME_TAX.perWorker * taxRate() / TAX_RATE);
+  g.lastIncome = pay;
+  if (pay) { game.money += pay; noteMoney('income', pay); updateHud(); }
 }
 
 // Centrali: producono energia per la rete (la centrale a carbone solo se ha carbone da bruciare)
@@ -694,6 +709,7 @@ function updateGrid(gen, dt) {
 }
 
 function economyUpdate(dt) {
+  incomeTaxTick(dt);
   let gen = 0;
   for (const b of game.buildings.values()) {
     if (b.retry > 0) b.retry -= dt;

@@ -194,7 +194,7 @@ function homeParkGoal(h) {
   let best = null, bd = 1e9;
   for (const l of parkingLots()) {
     if (!game.buildings.has(l.id)) continue;
-    const d = distToBuilding(l, h.ax, h.ay);
+    const d = distHome(l, h);
     if (d <= lotRadiusOf(l) && d < bd) { const g = lotFrontTiles(l, true); if (g.length) { bd = d; best = { type: 'lot', b: l, goals: g }; } }
   }
   return best || { type: 'street', goals: accessTiles(h) };
@@ -470,7 +470,7 @@ function seedParkedCars() {
       return true;
     };
     if (parkOf(h)) while (n < want && put(h)) n++;
-    for (const l of parkingLots()) { if (n >= want) break; if (distToBuilding(l, h.ax, h.ay) <= lotRadiusOf(l)) while (n < want && put(l)) n++; }
+    for (const l of parkingLots()) { if (n >= want) break; if (distHome(l, h) <= lotRadiusOf(l)) while (n < want && put(l)) n++; }
     if (n >= want) continue;
     // in strada: i tile accanto alla casa e qualcuno più in là lungo la via
     const seen = new Set(), tiles = [];
@@ -565,7 +565,7 @@ function drawParking(c, ax, ay, base, r, b) { withRotRect(2, 1, () => {
 }); }
 function parkingSection(box, b) {
   const used = () => (b._lot ? b._lot.cars.length : 0), tot = parkOf(b).spots.length, rad = lotRadiusOf(b);
-  const homes = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= rad).length;
+  const homes = () => [...game.buildings.values()].filter(h => isHome(h) && distHome(b, h) <= rad).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Posti occupati: {n} su {t}.', { n: used(), t: tot })));
   box.appendChild(liveText('div', 'pnote', () => TR('Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.', { n: homes(), r: rad })));
   box.appendChild(el('div', 'pnote', TR('Serve la strada davanti; non servono lavoratori. Quando è pieno le altre auto restano lungo il marciapiede.')));

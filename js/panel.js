@@ -610,6 +610,10 @@ function renderPanel() {
     box.appendChild(barWithLabels(() => sumOf(b.store), cap, () => TR('Scaffali: {a} / {b}', { a: sumOf(b.store), b: cap })));
     box.appendChild(liveText('div', 'pnote', () => TR('Clienti (abitanti entro {r} tile): {n}', { r: S.radius, n: b.customers || 0 })));
     box.appendChild(liveText('div', 'pnote', () => TR('Venduti: {n} - tasse incassate: {m}', { n: b.sold, m: money(b.taxes) })));
+    if (b.kind === 'supermarket') box.appendChild(liveText('div', 'pnote', () => {   // spesa: quanto copre di quello che serve ai clienti (felicità, city.js)
+      const need = (b.customers || 0) * FOOD.need, have = b.sRate || 0;
+      return need ? TR('Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).', { a: Math.round(have * 10) / 10, b: Math.round(need * 10) / 10, p: Math.min(999, Math.round(have / need * 100)) }) : '';
+    }));
     const row = el('div', 'prow pwrapicons', TR('Vende:') + ' ');
     for (const g of Object.keys(GOODS).filter(g => shopOf(g) === b.kind)) row.appendChild(goodImg(g));
     box.appendChild(row);

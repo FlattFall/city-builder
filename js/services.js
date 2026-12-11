@@ -410,9 +410,10 @@ function drawCemetery34(c, ax, ay, base, r) {
 // muore anche in ospedale o di vecchiaia. Per ogni morto il cimitero (con personale e posto) manda il carro
 // funebre, che lo porta al cimitero (c.buried). Senza cimitero la città è meno felice.
 const FIRE = { minPop: 30, every: 45, perResident: 0.002, max: 0.5, stationCut: 0.5, radius: 22, fight: 7, spreadEvery: 30,
-  spreadChance: 0.3, trucks: 2, truckSpeed: 2.0, happyNear: 4, happyOwn: -25, happyBurning: -8, burnRadius: 4, damage: 150 };
+  spreadChance: 0.3, trucks: 2, truckSpeed: 2.0, happyNear: 2, happyNone: -6, happyOwn: -25, happyBurning: -8, burnRadius: 4, damage: 150,
+  burnOut: 300, repair: 0.25 };   // senza pompieri dopo burnOut s il fuoco si spegne da solo e si paga la riparazione (parte del costo)
 const HEALTH = { minPop: 20, every: 30, perResident: 0.0035, max: 0.6, radius: 26, wait: 80, dieInHospital: 0.08,
-  oldAge: 0.0008, ambSpeed: 2.0, happy: 6, noHospital: -4, pickup: 3, ambulances: 3 };
+  oldAge: 0.0008, ambSpeed: 2.0, happy: 3, noHospital: -8, pickup: 3, ambulances: 3 };
 const CEMETERY = { cap: 300, minPop: 120, noCemetery: -6, hearseSpeed: 1.1, pickup: 3 };
 // edifici dei servizi, grandi e piccoli (04/12, richiesta dell'utente: presidio dei pompieri e clinica 1x1 per
 // l'inizio, caserma 3x3 e ospedale per dopo): type = fuoco/salute, radius = tile coperti, out = veicoli fuori insieme
@@ -599,14 +600,23 @@ function fireTick(dt) {
     b.fire.t += dt; burning.push(b);
     if (b._fighting > 0) b._fighting -= dt;
   }
+  // nessuno arriva: dopo FIRE.burnOut s il fuoco si spegne da solo, l'edificio torna a lavorare ma la riparazione costa
+  // (0.18.0: prima bruciava per sempre e restava fermo se la caserma non aveva pompieri)
+  for (const b of burning) if (!b._truck && b.fire.t >= FIRE.burnOut) {
+    const cost = Math.min(Math.max(0, Math.floor(game.money)), Math.round(buildingCost(b) * FIRE.repair));
+    b.fire = null; svcState().put++;
+    if (cost) { game.money -= cost; noteMoney('fires', -cost); }
+    toast(TR('L\'incendio a {name} si è spento da solo: la riparazione costa {m}. Con i vigili del fuoco vicini non succede.', { name: buildingLabel(b), m: money(cost) }));
+    game.dirty = true; requestDraw(); updateHud();
+  }
   // pompieri costruiti dopo, o camion che non è arrivato: si riprova
-  for (const b of burning) if (!b._truck && (b._retry = (b._retry || 0) - dt) <= 0) { b._retry = 3; sendFireTruck(b); }   // si riprova ogni 3 s
+  for (const b of burning) if (b.fire && !b._truck && (b._retry = (b._retry || 0) - dt) <= 0) { b._retry = 3; sendFireTruck(b); }   // si riprova ogni 3 s
   // senza pompieri il fuoco passa agli edifici attaccati (poco a poco)
   if ((S.spreadT -= dt) <= 0) {
     S.spreadT = FIRE.spreadEvery * (0.7 + Math.random() * 0.6);
     for (const b of burning) {
       // con i pompieri in arrivo si ferma, ma se li si è chiamati da lontano il fuoco si allarga finché non arrivano
-      if ((b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
+      if (!b.fire || (b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
       const near = [...game.buildings.values()].filter(o => o !== b && !o.fire && canBurn(o) && distToBuilding(o, b.ax, b.ay) <= 1 && distToBuilding(b, o.ax, o.ay) <= 1);
       if (near.length) igniteBuilding(near[Math.floor(Math.random() * near.length)]);
     }
@@ -674,8 +684,9 @@ function personDies(home, place) {
 // felicità: pezzi in più (chiamata da houseHappiness)
 function servicesHappy(h, why, ctx) {
   if (h.fire) why.fire = FIRE.happyOwn;
-  else if (ctx.burning.some(b => distToBuilding(b, h.ax, h.ay) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
+  else if (ctx.burning.some(b => distHome(b, h) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
   if (ctx.fireSt.some(s => svcDist(s, h) <= svcRadius(s))) why.fireSafety = FIRE.happyNear;
+  else if (game.population >= FIRE.minPop) why.fireSafety = FIRE.happyNone;   // senza pompieri vicini (0.18.0)
   if (ctx.hospitals.some(s => svcDist(s, h) <= svcRadius(s))) why.health = HEALTH.happy;
   else if (game.population >= HEALTH.minPop * 3) why.health = HEALTH.noHospital;
   if (game.population >= CEMETERY.minPop && !ctx.cemetery) why.cemetery = CEMETERY.noCemetery;

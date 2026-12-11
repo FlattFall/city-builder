@@ -19,12 +19,12 @@ const AIR = {
   W: 10, H: 7, stands: [1.4, 3.6, 5.8, 8.2], gates: 3, noseV: 1.95, taxiV: 4.85, rwV: 5.98, conn: 1.1, exitU: 8.9, lineU: 2.0,
   liftU: 7.0, touchU: 2.6, outU: 46, approachU: -34, cruiseU: 13, cruiseZ: 2.6, appU2: -15,
   taxi: 1.2, push: 0.45, acc: 1.7, vAir: 6, climb: 0.15, glide: 0.12, vApp: 4.6, vTouch: 3.4, brake: 1.3, vCruise: 7.5,
-  turn: 12, minLoad: 10, paxRate: 0.004, maxWait: 400, max: 4, cargoMul: 1.2, freight: 3, legCost: 0.6, holdR: 3, holdMax: 3, patience: 60,
+  turn: 12, minLoad: 10, paxRate: 0.0015, maxWait: 400, max: 4, cargoMul: 0.8, freight: 3, legCost: 0.6, holdR: 3, holdMax: 3, patience: 60,
 };
 // tipi di aereo: L = lunghezza, span = apertura alare, r = raggio della fusoliera (tutto in tile);
 // doors = porte sulla fusoliera (tratti in unità del modello, da 0.6 a -0.5 è la parte dritta)
 const PLANES = {
-  pax:   { name: 'Aereo passeggeri', cost: 20000, cap: 90, ticket: 18, flight: 300, away: 70, L: 1.6, span: 1.6, r: 0.075, zc: 0.12,
+  pax:   { name: 'Aereo passeggeri', cost: 20000, cap: 90, ticket: 8, flight: 300, away: 70, L: 1.6, span: 1.6, r: 0.075, zc: 0.12,
            body: '#f2f4f6', belly: '#cfd5dc', livery: '#2a5ca8', wing: '#d6dbe1', engines: 2, windows: true, doors: [[0.58, 0.5], [-0.4, -0.47]] },
   cargo: { name: 'Aereo cargo', cost: 25000, cap: 60, flight: 400, away: 90, L: 1.85, span: 1.8, r: 0.09, zc: 0.135,
            body: '#efefea', belly: '#c6c8c2', livery: '#e2761f', wing: '#d0d3d6', engines: 4, windows: false, doors: [[0.62, 0.42]] },
@@ -234,7 +234,9 @@ function airPlaneUpdate(home, p, r, dt) {
       const to = visiting ? home : airDest(home, p);
       const load = p.type === 'pax' ? Math.floor(A.waiting || 0) : sumOf(A.outbox);
       // fuori città si parte solo con un carico; verso un altro aeroporto (e per tornare) dopo un po' si parte lo stesso
-      if (load < AIR.minLoad && !(to && r.wait > AIR.patience)) { r.msg = p.type === 'pax' ? 'pax' : 'cargo'; break; }
+      // giro sopra la città: si parte solo quando il volo si ripaga (0.18.0: prima partivano con 10 persone e ci si perdeva)
+      const need = to ? AIR.minLoad : p.type === 'pax' ? Math.max(AIR.minLoad, Math.ceil(PLANES.pax.flight / PLANES.pax.ticket) + 5) : Math.max(AIR.minLoad, Math.round(PLANES.cargo.cap / 2));
+      if (load < need && !(to && r.wait > AIR.patience)) { r.msg = p.type === 'pax' ? 'pax' : 'cargo'; break; }
       r.msg = null; r.wait = 0;
       airBoard(A, p, T, to);
       r.to = to ? to.id : A.id; r.giro = !to;   // giro: torna qui

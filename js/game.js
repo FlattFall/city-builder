@@ -303,6 +303,15 @@ function distToBuilding(b, x, y) {
   return Math.max(dx, dy);
 }
 
+// distanza tra un edificio e una casa misurata tra i tile più vicini (prima dal tile d'angolo dietro della casa:
+// i condomini 3x3 e le case 2x2 restavano fuori dal raggio di lavoro, negozi, polizia, parchi... dalla parte davanti)
+function distHome(b, h) {
+  const d = dimsOf(b), e = dimsOf(h);
+  const dx = Math.max(b.ax - (h.ax + e.w - 1), 0, h.ax - (b.ax + d.w - 1));
+  const dy = Math.max(b.ay - (h.ay + e.h - 1), 0, h.ay - (b.ay + d.h - 1));
+  return Math.max(dx, dy);
+}
+
 // Fattoria a cui assegnare un campo in (x, y): quella in modalità campi, altrimenti la più vicina
 function farmForField(x, y) {
   const fm = game.fieldMode && game.buildings.get(game.fieldMode);
@@ -539,7 +548,7 @@ function updateJobs() {
     b.workers = 0;
     for (const h of houses) {
       if (b.workers >= need) break;
-      if (distToBuilding(b, h.ax, h.ay) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
+      if (distHome(b, h) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
       const take = Math.min((h.residents || 0) - h.employed, need - b.workers);
       if (take <= 0) continue;
       h.employed += take; b.workers += take; total += take;

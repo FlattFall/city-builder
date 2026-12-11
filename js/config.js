@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.17.0';
+const GAME_VERSION = '0.18.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -343,11 +343,15 @@ const POWER = {
 // Rete elettrica (una sola per tutta la mappa): consumo = abitanti + attività; le case pagano la
 // bolletta, le attività con la corrente lavorano più in fretta (boost)
 const GRID = { perResident: 1, perBusiness: 4, bill: 0.4, billEvery: 20, boost: 0.25 };
+// Imposte sul lavoro (0.18.0, dopo le partite di prova: gli abitanti non rendevano quasi niente): ogni `every` s
+// ogni abitante che lavora paga `perWorker` € con le tasse al 50%; con la barra delle tasse del municipio cambia
+// in proporzione (al 90% quasi il doppio, al 20% meno della metà).
+const INCOME_TAX = { every: 20, perWorker: 1 };
 // Corrente (richiesta dell'utente): BASSA tensione nei cavi sotto tutte le strade e sui pali di legno
 // (case, attività e centrali attaccate a una strada o vicino a un palo); ALTA tensione sui tralicci.
 // La sottostazione (con lavoratori) collega le due. Un traliccio sul bordo della mappa porta fuori:
 // la corrente che manca si compra (importPrice), quella in più si vende (exportPrice), ogni billEvery s.
-const ELEC = { pylonRange: 7, linkRange: 3, poleRange: 5, poleReach: 2, importPrice: 0.3, exportPrice: 0.15, pylonSpacing: 5, poleSpacing: 4 };
+const ELEC = { pylonRange: 7, linkRange: 3, poleRange: 5, poleReach: 2, importPrice: 0.2, exportPrice: 0.2, pylonSpacing: 5, poleSpacing: 4 };
 // Due magazzini: alimenti (cibo e animali) e merci (legno, mobili, fibre, tessuti, vestiti)
 const WAREHOUSE_CATS = {
   warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat'],
