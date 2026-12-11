@@ -341,29 +341,64 @@ function rampBeside(x, y, e) {
   return inMap(nx, ny) && !!game.map[ny][nx].ramp && !game.map[ny][nx].path && !!game.map[y][x].ramp;
 }
 
-// Anteprima con lo strumento in mano: rampe trasparenti, tile rossi dove non si può
+// Anteprima con lo strumento in mano (11/12, l'utente: "come la versione fantasma"): le rampe vere (asfalto, righe
+// bianche, guardrail) disegnate su una tela a parte e messe sopra la città trasparenti, come la strada in anteprima
+// (roadline.js); bordo sottile verde (si può) o rosso (no), tile rossi dove non si può, freccia del senso di marcia
+let RAMP_GHOST = null;
 function drawCloverPlan(c, plan) {
   if (!plan || !plan.ix) return;
-  const g = cloverGeo(plan.ix), z = plan.ix.e, H = CLOVER.HALF;
+  const g = cloverGeo(plan.ix), z = plan.ix.e, H = CLOVER.HALF, E = cloverEdges(plan.ix);
   const W = (u, v) => iso(0, 0, u, v, z);
-  c.save(); c.globalAlpha = plan.ok ? 0.75 : 0.45;
+  const cv = c.canvas;
+  if (!RAMP_GHOST) RAMP_GHOST = document.createElement('canvas');
+  if (RAMP_GHOST.width !== cv.width || RAMP_GHOST.height !== cv.height) { RAMP_GHOST.width = cv.width; RAMP_GHOST.height = cv.height; }
+  const gc = RAMP_GHOST.getContext('2d');
+  gc.setTransform(1, 0, 0, 1, 0, 0); gc.clearRect(0, 0, cv.width, cv.height);
+  gc.setTransform(c.getTransform());
+  if (plan.newRoad) {   // dove la rampa finisce sul prato: il pezzo di strada che verrà messo
+    const [x, y] = plan.newRoad;
+    poly(gc, [iso(x, y, 0, 0, z), iso(x, y, 1, 0, z), iso(x, y, 1, 1, z), iso(x, y, 0, 1, z)], ROAD_COLOR);
+  }
+  g.mvs.forEach((mv, m) => {
+    const P = mv.pts, Em = E[m], off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
+    gc.fillStyle = HW_COLORS[0]; gc.beginPath();
+    for (let i = 0; i < P.length; i++) gc.lineTo(...off(P[i], -(P[i].h || H)));
+    for (let i = P.length - 1; i >= 0; i--) gc.lineTo(...off(P[i], P[i].h || H));
+    gc.closePath(); gc.fill();
+    for (const [sg, f] of [[-1, 2], [1, 3]]) {   // righe bianche dei bordi
+      gc.strokeStyle = '#e9e9e2'; gc.lineWidth = 0.7; gc.beginPath();
+      let on = false;
+      for (let i = 0; i < P.length; i++) { if (Em[i][f]) { const q = off(P[i], sg * ((P[i].h || H) - 0.11)); on ? gc.lineTo(...q) : gc.moveTo(...q); on = true; } else on = false; }
+      gc.stroke();
+    }
+    for (const [sg, f] of [[-1, 0], [1, 1]]) {   // guardrail
+      for (let i = 0; i < P.length - 1; i += 2) {
+        const j = Math.min(P.length - 1, i + 2), p = P[i], q = P[j], o = sg * ((p.h || H) + 0.02);
+        if (!Em[i][f] || !Em[j][f]) continue;
+        const A = W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o), B = W(q.x - Math.sin(q.a) * o, q.y + Math.cos(q.a) * o);
+        aline(gc, A, B, '#3d3d44', 0.6, 0.6);
+        if (i % 6 === 0) { gc.fillStyle = '#3d4249'; gc.fillRect(A[0] - 0.4, A[1] - 3, 0.8, 3); }
+        aline(gc, [A[0], A[1] - 2.6], [B[0], B[1] - 2.6], '#c9ced4', 1, 1);
+      }
+    }
+  });
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = plan.ok ? GHOST_ROAD_ALPHA : 0.35;
+  c.drawImage(RAMP_GHOST, 0, 0);
+  c.restore();
+  c.save();
   for (const mv of g.mvs) {
     const P = mv.pts, off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
-    c.fillStyle = plan.ok ? '#4a4a54' : '#6a4a4a'; c.beginPath();
-    for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], -(P[i].h || H)));
-    for (let i = P.length - 1; i >= 0; i -= 2) c.lineTo(...off(P[i], P[i].h || H));
-    c.closePath(); c.fill();
-    c.globalAlpha = 1; c.strokeStyle = plan.ok ? '#8ef07a' : '#ff8a6a'; c.lineWidth = 1.4;
-    for (const sg of [-1, 1]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], sg * (P[i].h || H))); c.stroke(); }
-    // freccia del senso di marcia a metà rampa
-    if (P.length > 8) {
-      const m = P[Math.floor(P.length / 2)], fw = [Math.cos(m.a), Math.sin(m.a)], sd = [-fw[1], fw[0]];
-      const A = W(m.x + fw[0] * 0.3, m.y + fw[1] * 0.3), B = W(m.x - fw[0] * 0.2 + sd[0] * 0.2, m.y - fw[1] * 0.2 + sd[1] * 0.2), C = W(m.x - fw[0] * 0.2 - sd[0] * 0.2, m.y - fw[1] * 0.2 - sd[1] * 0.2);
-      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.fill();
+    c.globalAlpha = 0.9; c.strokeStyle = plan.ok ? '#5dff7a' : '#ff5d5d'; c.lineWidth = 1;
+    for (const sg of [-1, 1]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], sg * ((P[i].h || H) + 0.04))); c.stroke(); }
+    if (P.length > 8) {   // freccia del senso di marcia a metà rampa
+      const mm = P[Math.floor(P.length / 2)], fw = [Math.cos(mm.a), Math.sin(mm.a)], sd = [-fw[1], fw[0]];
+      const A = W(mm.x + fw[0] * 0.3, mm.y + fw[1] * 0.3), B = W(mm.x - fw[0] * 0.2 + sd[0] * 0.2, mm.y - fw[1] * 0.2 + sd[1] * 0.2), C = W(mm.x - fw[0] * 0.2 - sd[0] * 0.2, mm.y - fw[1] * 0.2 - sd[1] * 0.2);
+      c.globalAlpha = 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.fill();
     }
-    c.globalAlpha = plan.ok ? 0.75 : 0.45;
   }
-  c.globalAlpha = 0.6;
+  c.globalAlpha = 0.5;
   for (const [x, y] of plan.bad || []) {
     const t = inMap(x, y) && game.map[y][x]; if (!t) continue;
     poly(c, [iso(x, y, 0, 0, t.elev), iso(x, y, 1, 0, t.elev), iso(x, y, 1, 1, t.elev), iso(x, y, 0, 1, t.elev)], '#e0402a');
