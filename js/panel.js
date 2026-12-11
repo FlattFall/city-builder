@@ -159,6 +159,12 @@ function statusSection(box, b) {
   const help = el('div', 'pnote phelp');
   let open = false;
   const upd = () => {
+    if (b.build) {   // cantiere (construction.js)
+      row.className = 'pstatus warn'; img.hidden = true; fix.hidden = true; help.hidden = true;
+      const t = TR('In costruzione: {p}% (ancora circa {s} s)', { p: Math.floor(buildProgress(b) * 100), s: Math.max(1, Math.ceil(b.build.d - b.build.t)) });
+      if (txt.textContent !== t) txt.textContent = t;
+      return;
+    }
     const st = buildingStatus(b);
     row.className = 'pstatus ' + (st ? 'warn' : 'ok');
     img.hidden = !st; if (st) img.src = statusIcon(st);

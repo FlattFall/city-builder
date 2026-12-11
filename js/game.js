@@ -546,6 +546,7 @@ function updateJobs() {
     const need = jobsOf(b);
     if (!need) continue;
     b.workers = 0;
+    if (b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
     for (const h of houses) {
       if (b.workers >= need) break;
       if (distHome(b, h) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus

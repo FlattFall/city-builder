@@ -710,6 +710,7 @@ function updateGrid(gen, dt) {
 
 function economyUpdate(dt) {
   incomeTaxTick(dt);
+  if (typeof constructionTick === 'function') constructionTick(dt);
   let gen = 0;
   for (const b of game.buildings.values()) {
     if (b.retry > 0) b.retry -= dt;
@@ -749,6 +750,7 @@ function powerStatus(b) {
   return null;
 }
 function buildingStatus(b) {
+  if (b.build) return null;   // cantiere: niente icone (construction.js)
   if (b.fire) return 'fire';   // brucia (services.js)
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)

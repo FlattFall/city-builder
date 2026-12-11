@@ -17,7 +17,8 @@ function pipePath(t) { return !!t.path && netOf(t.path) === 'road'; }
 function hasPipe(t) { return pipePath(t) || !!t.pipe; }   // strada (tubo sotto) o tubo messo a mano
 function isWaterUser(b) { const d = BUILDINGS[b.kind]; return !d.infra && !d.water && !POWER[b.kind] && b.kind !== 'waterWell' && b.kind !== 'waterPlant'; }
 function waterDemand(b) { return isHome(b) ? (b.residents || 0) * WATER.perResident : WATER.perBusiness; }
-function houseCap(h) { const full = typeof houseLevelCap === 'function' ? houseLevelCap(h) : HOUSE_CAPACITY; return !WATER.required || (h.watered || 0) >= 0.5 ? full : Math.max(WATER.dryHouse, full / 2); }
+function houseCap(h) { if (h.build) return 0;   // casa in costruzione: nessuno ci abita ancora
+  const full = typeof houseLevelCap === 'function' ? houseLevelCap(h) : HOUSE_CAPACITY; return !WATER.required || (h.watered || 0) >= 0.5 ? full : Math.max(WATER.dryHouse, full / 2); }
 function waterFactor(b) { return WATER.required && isWaterUser(b) && (b.watered || 0) < 0.5 ? WATER.drySpeed : 1; }
 
 function buildWaterNets() {
@@ -64,7 +65,7 @@ function updateWater(dt) {
     } else if (b.kind === 'waterPlant') {
       b.pumped = Math.round(WATER.plant * staffOf(b) * upBoost(b));
       n.supply += b.pumped;
-    } else if (b.kind === 'sewage') { n.sewer += WATER.sewage; n.outlets.push(b); }
+    } else if (b.kind === 'sewage') { if (!b.build) { n.sewer += WATER.sewage; n.outlets.push(b); } }
     else if (isWaterUser(b)) n.demand += waterDemand(b);
   }
   let supply = 0, demand = 0, covered = 0;

@@ -1055,4 +1055,7 @@ Object.assign(DICT.en, {
   "Quando la città cresce la gente si aspetta di più: da {s} abitanti vuole un posto alla scuola elementare, da {p} un parco vicino, da {h} il municipio, da {hs} la scuola superiore, da {o} anche altri negozi (vestiti, mobili, benzina) e da {u} l'università. Se mancano la felicità scende. Anche ospedale e vigili del fuoco lontani tolgono punti.": "As the city grows people expect more: from {s} residents they want a place at a primary school, from {p} a park nearby, from {h} the town hall, from {hs} the high school, from {o} other shops too (clothes, furniture, fuel) and from {u} the university. If these are missing happiness drops. A hospital or fire station too far away also costs points.",
   "Chi lavora paga le <b>imposte sul lavoro</b>: {w} ogni {t} secondi per ogni abitante con un lavoro, con le tasse al {c}%. La barra del municipio cambia anche queste: più gente lavora, più la città incassa.": "Workers pay <b>income tax</b>: {w} every {t} seconds for each resident with a job, with taxes at {c}%. The town hall slider changes this too: the more people work, the more the city earns.",
   "Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).": "Groceries: sells {a} items per minute, customers want {b} ({p}%).",
+  // cantiere
+  "In costruzione: {p}% (ancora circa {s} s)": "Under construction: {p}% (about {s} s left)",
+  "{name}: lavori finiti, è pronto.": "{name}: work finished, it is ready.",
 });

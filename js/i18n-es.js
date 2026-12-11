@@ -1053,4 +1053,7 @@ Object.assign(DICT.es, {
   "Quando la città cresce la gente si aspetta di più: da {s} abitanti vuole un posto alla scuola elementare, da {p} un parco vicino, da {h} il municipio, da {hs} la scuola superiore, da {o} anche altri negozi (vestiti, mobili, benzina) e da {u} l'università. Se mancano la felicità scende. Anche ospedale e vigili del fuoco lontani tolgono punti.": "Cuando la ciudad crece la gente espera más: desde {s} habitantes quiere una plaza en la escuela primaria, desde {p} un parque cerca, desde {h} el ayuntamiento, desde {hs} el instituto, desde {o} también otras tiendas (ropa, muebles, gasolina) y desde {u} la universidad. Si faltan, la felicidad baja. Un hospital o unos bomberos lejanos también restan puntos.",
   "Chi lavora paga le <b>imposte sul lavoro</b>: {w} ogni {t} secondi per ogni abitante con un lavoro, con le tasse al {c}%. La barra del municipio cambia anche queste: più gente lavora, più la città incassa.": "Quien trabaja paga el <b>impuesto sobre el trabajo</b>: {w} cada {t} segundos por cada habitante con trabajo, con los impuestos al {c}%. La barra del ayuntamiento también lo cambia: cuanta más gente trabaja, más ingresa la ciudad.",
   "Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).": "Compra: vende {a} piezas por minuto, los clientes quieren {b} ({p}%).",
+  // cantiere
+  "In costruzione: {p}% (ancora circa {s} s)": "En construcción: {p}% (quedan unos {s} s)",
+  "{name}: lavori finiti, è pronto.": "{name}: obras terminadas, está listo.",
 });

@@ -1406,6 +1406,13 @@ function drawBuildingCached(c, x, y, b) {
 // disegna dal vivo (non dalla memoria), con la porta aperta e i passanti in ordine con i suoi pezzi
 let DOOR_COLLECT = null, LOT_CUR = null;
 function drawBuildingOn(c, x, y, b) {
+  if (b.build && typeof drawConstruction === 'function') { drawConstruction(c, x, y, b); return; }   // cantiere (construction.js)
+  if (b._puff != null && typeof drawConstructionPuff === 'function') {   // appena finito: dal vivo con la polvere
+    const D = dimsOf(b);
+    drawBuildingOn1(c, x, y, b, true);
+    if (x === b.ax + D.w - 1 && y === b.ay + D.h - 1) drawConstructionPuff(c, b);
+    return;
+  }
   const lot = DETAIL && typeof lotBegin === 'function' ? lotBegin(x, y, b) : null;
   if (lot) { LOT_CUR = lot; try { drawBuildingOn1(c, x, y, b, true); lotEnd(c, lot); } finally { LOT_CUR = null; } }
   else drawBuildingOn1(c, x, y, b, false);

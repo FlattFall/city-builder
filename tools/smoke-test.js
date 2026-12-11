@@ -15,6 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
+  await page.addInitScript(() => { window.__noConstruct = true; });   // niente cantieri nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -27,7 +28,7 @@ function check(cond, msg) {
   // i test più vecchi provano tutti gli strumenti: le mappe nuove hanno tutto sbloccato
   // (i progressi si provano alla fine con la newGame vera, __newGame)
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
+    ACCIDENT.maxChance = 0; WATER.required = false; if (typeof CONSTRUCT !== 'undefined') CONSTRUCT.on = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
     window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });
   await page.screenshot({ path: SHOTS + '/1-start.png' });
 
@@ -1431,7 +1432,7 @@ function check(cond, msg) {
   // aspetta che il gioco sia partito (con 300 ms fissi a volte non lo era ancora: il caricamento dura ~250 ms)
   await page.waitForFunction(() => typeof LANG !== 'undefined' && LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa', null, { timeout: 4000 }).catch(() => {});
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
+    ACCIDENT.maxChance = 0; WATER.required = false; if (typeof CONSTRUCT !== 'undefined') CONSTRUCT.on = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
   const kept = await page.evaluate(() => LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa');
   await page.evaluate(() => setLanguage('it'));
   const back = await page.evaluate(() => GOODS.wheat.name === 'Grano' && TOOL_GROUPS[1].label === 'Strade' && document.getElementById('m-new').textContent === 'Nuova mappa');
@@ -2144,6 +2145,33 @@ function check(cond, msg) {
     return r;
   });
   check(pv.random && pv.preview && pv.cycle && pv.saved, 'parchi: cinque aspetti (l\'anteprima mostra quello che si costruisce), Cambia aspetto, salvati: ' + JSON.stringify(pv));
+
+  // cantiere (11/12): l'edificio messo dal giocatore parte come cantiere, non lavora, poi diventa quello vero
+  const cs = await page.evaluate(() => {
+    clearVehicles(); newGame(21, 128); game.money = 1e7; CONSTRUCT.on = true;
+    const x0 = 50, y0 = 50;
+    for (let y = y0 - 2; y < y0 + 6; y++) for (let x = x0 - 2; x < x0 + 8; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = x0 - 1; x < x0 + 7; x++) useTool('road', x, y0 - 1);
+    game.rotation = 0;
+    const put = (tool, x, y) => { game.tool = tool; lastTile = null; paintTo({ x, y }); lastTile = null; return game.map[y][x].building; };
+    const h = put('house', x0, y0), sm = put('supermarket', x0 + 2, y0);
+    const r = { site: !!(h && h.build && sm && sm.build) };
+    for (let i = 0; i < 30; i++) simUpdate(0.1);
+    r.idle = houseCap(h) === 0 && buildingStatus(sm) === null;   // (i lavoratori: qui updateJobs è avvolta da una prova di prima che li dà a tutti)
+    if (!r.idle) r.why = [houseCap(h), buildingStatus(sm), !!h.build, !!sm.build];
+    game.selected = sm.id; renderPanel(); r.panel = document.getElementById('panel').textContent.includes('In costruzione'); closePanel(); game.selected = null;
+    requestDraw(); drawFrame(); r.drawn = true;
+    game.saveId = null; saveGame(); loadGame(game.saveId);
+    const sm2 = [...game.buildings.values()].find(b => b.kind === 'supermarket'), h2 = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === x0);
+    r.saved = !!(sm2 && sm2.build && sm2.build.t > 2);
+    for (let i = 0; i < 260; i++) simUpdate(0.1);
+    r.done = !sm2.build && !h2.build && houseCap(h2) > 0;
+    requestDraw(); drawFrame();
+    CONSTRUCT.on = false;
+    return r;
+  });
+  check(cs.site && cs.idle && cs.panel && cs.drawn && cs.saved && cs.done, 'cantiere: l\'edificio parte come cantiere, non lavora, si salva e poi diventa quello vero: ' + JSON.stringify(cs));
 
   // aeroporto (09/12): aereo passeggeri e cargo comprati e messi in viaggio fanno il giro completo, merce venduta, salvati
   const ap = await page.evaluate(() => {
