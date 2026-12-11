@@ -12,7 +12,7 @@
 // (mai attraverso), fino al marciapiede. I passanti lo fanno all'uscita (p.lotOut) e all'arrivo (p.lotIn).
 // Finché sono nel lotto li disegna la casa (LOT_PEDS -> lotBegin -> LOT_CUR): quelli dentro il vano della porta
 // insieme alla porta aperta, gli altri come pezzi di drawParts2, così muri, alberi e siepi li coprono se stanno davanti.
-const DOOR = { open: 0.32, close: 0.45, hold: 0.3, angle: 1.7, inside: 0.1, out: 0.1, step: 0.07 };
+const DOOR = { open: 0.32, close: 0.45, hold: 0.3, angle: 1.45, inside: 0.1, out: 0.1, step: 0.07 };
 const LOT_PEDS = new Map();        // id della casa -> passanti nel suo lotto (rifatta a ogni fotogramma da vehiclesByTile)
 const DOOR_BLDS = new Set();       // case con una porta che si muove
 let HD_CTX = null;
@@ -288,29 +288,33 @@ function lotDoorState(wx, wy) {
   return null;
 }
 // Porta aperta (da drawHouseDoor): q = vano sullo schermo, P(fa, fz) = punto sul vano, o = { open, inside, ax, ay, A, B, n, z0, z1 }
+// 11/12 (l'utente: "c'è un marco bianco sulle porte, la porta sta sotto e non fa l'animazione bene"): prima l'anta girava
+// IN FUORI e restava sotto la cornice, il gradino, le fioriere e tutto quello che la casa disegna dopo. Ora si apre
+// IN DENTRO come le porte vere: cardini sul lato più VICINO allo schermo, l'anta ruota dentro la casa e si vede
+// attraverso il vano (ritagliata sul vano) che si stringe verso i cardini e sparisce dietro il muro (con i cardini sul
+// lato lontano copriva tutto il vano anche aperta e non si capiva), poi chi è ancora dentro, poi la cornice sopra.
 function drawDoorOpen(c, q, d, P, o) {
-  sbFill(c, q, '#241a12');                                                       // dentro è buio...
-  sbFill(c, [P(0, 0), P(1, 0), P(1, 0.3), P(0, 0.3)], 'rgba(150,110,60,0.35)');  // ...con un po' di luce sul pavimento
-  sbFill(c, [P(0.08, 0.3), P(0.92, 0.3), P(0.92, 0.92), P(0.08, 0.92)], 'rgba(90,66,40,0.35)');
-  if (o.inside.length) {                                                         // chi è ancora dentro si vede solo attraverso il vano
-    c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1] + 0.6); c.lineTo(q[1][0], q[1][1] + 0.6); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); c.closePath(); c.clip();
-    for (const p of o.inside) drawPed(c, p);
-    c.restore();
-  }
-  // anta: cardini sul lato più lontano dallo schermo, gira in fuori
-  const far = o.A[0] + o.A[1] <= o.B[0] + o.B[1], H = far ? o.A : o.B, N = far ? o.B : o.A;
-  const al = [N[0] - H[0], N[1] - H[1]], w = Math.hypot(al[0], al[1]), th = o.open * DOOR.angle, cs = Math.cos(th), sn = Math.sin(th);
-  const E = [H[0] + al[0] * cs + o.n[0] * w * sn, H[1] + al[1] * cs + o.n[1] * w * sn];
+  const clipQ = () => { c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1] + 0.4); c.lineTo(q[1][0], q[1][1] + 0.4); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); c.closePath(); c.clip(); };
+  sbFill(c, q, '#2a1e14');                                                       // dentro è buio...
+  sbFill(c, [P(0, 0), P(1, 0), P(1, 0.22), P(0, 0.22)], 'rgba(170,128,72,0.45)'); // ...con la luce sul pavimento dell'ingresso
+  sbFill(c, [P(0.55, 0.22), P(1, 0.22), P(1, 0.95), P(0.55, 0.95)], 'rgba(120,90,58,0.35)');   // muro dell'ingresso in fondo
+  clipQ();
+  // anta: cardini sul lato più vicino, gira verso -n (dentro la casa)
+  const far = o.A[0] + o.A[1] <= o.B[0] + o.B[1], H = far ? o.B : o.A, N = far ? o.A : o.B;
+  const al = [N[0] - H[0], N[1] - H[1]], w = Math.hypot(al[0], al[1]), th = (o.open * o.open * (3 - 2 * o.open)) * DOOR.angle, cs = Math.cos(th), sn = Math.sin(th);
+  const E = [H[0] + al[0] * cs - o.n[0] * w * sn, H[1] + al[1] * cs - o.n[1] * w * sn];
   const W = (pt, z) => iso(o.ax, o.ay, pt[0], pt[1], z);
   const L = [W(H, o.z0), W(E, o.z0), W(E, o.z1), W(H, o.z1)];
   const Q = (fa, fz) => { const a = [L[0][0] + (L[1][0] - L[0][0]) * fa, L[0][1] + (L[1][1] - L[0][1]) * fa], b = [L[3][0] + (L[2][0] - L[3][0]) * fa, L[3][1] + (L[2][1] - L[3][1]) * fa]; return [a[0] + (b[0] - a[0]) * fz, a[1] + (b[1] - a[1]) * fz]; };
-  const col = shadeC(d.color, -0.06 - 0.12 * o.open);
+  const col = shadeC(d.color, -0.05 - 0.45 * sn);                                // girandosi prende meno luce
   sbFill(c, L, col);
   for (const [z0, z1] of [[0.1, 0.42], [0.5, 0.72]]) sbFill(c, [Q(0.18, z0), Q(0.82, z0), Q(0.82, z1), Q(0.18, z1)], shadeC(col, -0.14));
-  sbFill(c, [Q(0.2, 0.8), Q(0.8, 0.8), Q(0.8, 0.93), Q(0.2, 0.93)], '#bfe3f2');
-  aline(c, L[1], L[2], shadeC(d.color, 0.3), 0.9, 0.6);                          // spigolo dell'anta
-  aline(c, L[0], L[1], '#000000', 0.3, 0.4); aline(c, L[3], L[2], '#000000', 0.25, 0.4);
-  const kn = Q(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+  sbFill(c, [Q(0.2, 0.8), Q(0.8, 0.8), Q(0.8, 0.93), Q(0.2, 0.93)], shadeC('#bfe3f2', -0.35 * sn));
+  aline(c, L[1], L[2], shadeC(d.color, 0.3), 0.8, 0.3);                          // spessore dell'anta (lato libero)
+  aline(c, L[3], L[2], '#000000', 0.3, 0.3);
+  const kn = Q(0.82, 0.46); c.fillStyle = '#d9b93e'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+  for (const p of o.inside) drawPed(c, p);                                       // chi è ancora dentro, davanti all'anta
+  c.restore();
   animSeen = true;
 }
 

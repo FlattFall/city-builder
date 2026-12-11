@@ -1238,7 +1238,7 @@ function drawHouseDoor(c, q, d, lerp, open) {
     pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
     aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
     pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
-    const kn = P(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
+    const kn = P(q[0][1] <= q[1][1] ? 0.2 : 0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte lontana: i cardini stanno su quella vicina (anim.js)
   }
   for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
   const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
