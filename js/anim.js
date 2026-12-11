@@ -12,7 +12,7 @@
 // (mai attraverso), fino al marciapiede. I passanti lo fanno all'uscita (p.lotOut) e all'arrivo (p.lotIn).
 // Finché sono nel lotto li disegna la casa (LOT_PEDS -> lotBegin -> LOT_CUR): quelli dentro il vano della porta
 // insieme alla porta aperta, gli altri come pezzi di drawParts2, così muri, alberi e siepi li coprono se stanno davanti.
-const DOOR = { open: 0.32, close: 0.45, hold: 0.3, angle: 1.45, inside: 0.1, out: 0.1, step: 0.07 };
+const DOOR = { open: 0.45, close: 0.55, hold: 0.35, angle: 1.5, thick: 0.014, inside: 0.1, out: 0.1, step: 0.07 };
 const LOT_PEDS = new Map();        // id della casa -> passanti nel suo lotto (rifatta a ogni fotogramma da vehiclesByTile)
 const DOOR_BLDS = new Set();       // case con una porta che si muove
 let HD_CTX = null;
@@ -32,7 +32,7 @@ function homeDoors(b) {
   hd.boxes = got.boxes;
   for (const d of got.doors) {
     const cx = (d.x0 + d.x1) / 2, cy = (d.y0 + d.y1) / 2;
-    hd.doors.push({ cx, cy, hw: Math.hypot(d.x1 - d.x0, d.y1 - d.y0) / 2, n: d.n, zb: d.zb, z1: d.z1, th: d.th || 0, color: d.color, vis: (d.n[0] === 0 && d.n[1] === 1) || (d.n[0] === 1 && d.n[1] === 0) });
+    hd.doors.push({ cx, cy, hw: Math.hypot(d.x1 - d.x0, d.y1 - d.y0) / 2, n: d.n, zb: d.zb, z1: d.z1, th: d.th || 0, color: d.color, slide: !!d.slide, vis: (d.n[0] === 0 && d.n[1] === 1) || (d.n[0] === 1 && d.n[1] === 0) });
   }
   // ostacolo = il riquadro di tutti i muri grandi (casa e garage insieme): intorno si cammina
   const big = hd.boxes.filter(r => (r[2] - r[0]) * (r[3] - r[1]) >= 0.1 && (r[4] || 9) >= 8);
@@ -251,7 +251,7 @@ function lotBegin(x, y, b) {
   return lot;
 }
 // passanti rimasti da disegnare (case senza drawParts2): sopra l'edificio
-function lotEnd(c, lot) { if (!lot.used) for (const p of lot.out) drawPed(c, p); }
+function lotEnd(c, lot) { if (!lot.used) { drawDoorLeaves(c, lot); for (const p of lot.out) drawPed(c, p); } }
 // i passanti nel lotto come pezzi di drawParts2 (riquadro piccolo: non deve toccare i muri, se no l'ordine sbaglia)
 function lotParts(c, lot, items, ax, ay) {
   lot.used = true;
@@ -276,6 +276,7 @@ function lotParts(c, lot, items, ax, ay) {
     }
     items.push({ p: { z, h: 8, draw() { drawPed(c, p); } }, b, i: items.length, depth: b[2] + b[3] });
   }
+  doorLeafItems(c, lot, items, ax, ay);
 }
 // stato della porta che sta in (wx, wy) nell'edificio che si sta disegnando (null = chiusa)
 function lotDoorState(wx, wy) {
@@ -287,35 +288,90 @@ function lotDoorState(wx, wy) {
   }
   return null;
 }
-// Porta aperta (da drawHouseDoor): q = vano sullo schermo, P(fa, fz) = punto sul vano, o = { open, inside, ax, ay, A, B, n, z0, z1 }
-// 11/12 (l'utente: "c'è un marco bianco sulle porte, la porta sta sotto e non fa l'animazione bene"): prima l'anta girava
-// IN FUORI e restava sotto la cornice, il gradino, le fioriere e tutto quello che la casa disegna dopo. Ora si apre
-// IN DENTRO come le porte vere: cardini sul lato più VICINO allo schermo, l'anta ruota dentro la casa e si vede
-// attraverso il vano (ritagliata sul vano) che si stringe verso i cardini e sparisce dietro il muro (con i cardini sul
-// lato lontano copriva tutto il vano anche aperta e non si capiva), poi chi è ancora dentro, poi la cornice sopra.
+// Porta aperta (da drawHouseDoor): q = vano sullo schermo, P(fa, fz) = punto sul vano, o = { open, inside, ... }
+// 11/12 (l'utente: "c'è un marco bianco sulle porte, la porta sta sotto e non fa l'animazione bene"; una prima versione
+// con l'anta che girava in dentro non si vedeva: chi esce la copre tutta, "è venuto male"). Adesso:
+//  - qui, sul muro, si disegna solo il VANO: buio, pavimento chiaro, lo spessore del muro sul lato lontano, chi è ancora
+//    dentro ritagliato sul vano; la cornice (drawHouseDoor) ci passa sopra;
+//  - l'ANTA gira IN FUORI ed è un pezzo a parte (doorLeafItems in lotParts, drawDoorLeaves per la casetta), disegnato in
+//    ordine con gli altri pezzi DOPO il muro: sta sopra cornice, gradino e fioriere, e chi esce le passa davanti
+//    (cardini sul lato più lontano dallo schermo). È una lastra con lo spessore, i pannelli, il vetrino e la maniglia.
 function drawDoorOpen(c, q, d, P, o) {
-  const clipQ = () => { c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1] + 0.4); c.lineTo(q[1][0], q[1][1] + 0.4); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); c.closePath(); c.clip(); };
-  sbFill(c, q, '#2a1e14');                                                       // dentro è buio...
-  sbFill(c, [P(0, 0), P(1, 0), P(1, 0.22), P(0, 0.22)], 'rgba(170,128,72,0.45)'); // ...con la luce sul pavimento dell'ingresso
-  sbFill(c, [P(0.55, 0.22), P(1, 0.22), P(1, 0.95), P(0.55, 0.95)], 'rgba(120,90,58,0.35)');   // muro dell'ingresso in fondo
-  clipQ();
-  // anta: cardini sul lato più vicino, gira verso -n (dentro la casa)
-  const far = o.A[0] + o.A[1] <= o.B[0] + o.B[1], H = far ? o.B : o.A, N = far ? o.A : o.B;
-  const al = [N[0] - H[0], N[1] - H[1]], w = Math.hypot(al[0], al[1]), th = (o.open * o.open * (3 - 2 * o.open)) * DOOR.angle, cs = Math.cos(th), sn = Math.sin(th);
-  const E = [H[0] + al[0] * cs - o.n[0] * w * sn, H[1] + al[1] * cs - o.n[1] * w * sn];
-  const W = (pt, z) => iso(o.ax, o.ay, pt[0], pt[1], z);
-  const L = [W(H, o.z0), W(E, o.z0), W(E, o.z1), W(H, o.z1)];
-  const Q = (fa, fz) => { const a = [L[0][0] + (L[1][0] - L[0][0]) * fa, L[0][1] + (L[1][1] - L[0][1]) * fa], b = [L[3][0] + (L[2][0] - L[3][0]) * fa, L[3][1] + (L[2][1] - L[3][1]) * fa]; return [a[0] + (b[0] - a[0]) * fz, a[1] + (b[1] - a[1]) * fz]; };
-  const col = shadeC(d.color, -0.05 - 0.45 * sn);                                // girandosi prende meno luce
-  sbFill(c, L, col);
-  for (const [z0, z1] of [[0.1, 0.42], [0.5, 0.72]]) sbFill(c, [Q(0.18, z0), Q(0.82, z0), Q(0.82, z1), Q(0.18, z1)], shadeC(col, -0.14));
-  sbFill(c, [Q(0.2, 0.8), Q(0.8, 0.8), Q(0.8, 0.93), Q(0.2, 0.93)], shadeC('#bfe3f2', -0.35 * sn));
-  aline(c, L[1], L[2], shadeC(d.color, 0.3), 0.8, 0.3);                          // spessore dell'anta (lato libero)
-  aline(c, L[3], L[2], '#000000', 0.3, 0.3);
-  const kn = Q(0.82, 0.46); c.fillStyle = '#d9b93e'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);
-  for (const p of o.inside) drawPed(c, p);                                       // chi è ancora dentro, davanti all'anta
+  const farB = q[1][1] < q[0][1], R = (a0, a1) => farB ? [1 - a1, 1 - a0] : [a0, a1];   // a = 0 sul lato lontano
+  const band = (a0, a1, z0, z1, col) => { const [x0, x1] = R(a0, a1); sbFill(c, [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)], col); };
+  const k = Math.min(1, o.open * 3);                                             // il buio compare appena l'anta si stacca
+  c.save(); c.globalAlpha = k;
+  sbFill(c, q, '#1f1610');                                                       // dentro è buio...
+  band(0.16, 1, 0, 0.2, '#8a6a44'); band(0.16, 1, 0.2, 0.24, '#3a2a1c');          // ...pavimento dell'ingresso e battiscopa
+  band(0.16, 1, 0.24, 1, 'rgba(96,72,48,0.55)');                                 // parete in fondo
+  band(0.55, 1, 0.24, 1, 'rgba(0,0,0,0.25)');
+  band(0, 0.16, 0, 1, '#cfc6b4'); band(0, 0.16, 0, 0.06, '#a39a88');             // spessore del muro (stipite che si vede)
   c.restore();
+  if (o.inside.length) {                                                         // chi è ancora dentro si vede solo attraverso il vano
+    c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1] + 0.6); c.lineTo(q[1][0], q[1][1] + 0.6); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); c.closePath(); c.clip();
+    for (const p of o.inside) drawPed(c, p);
+    c.restore();
+  }
   animSeen = true;
+}
+// L'anta di una porta aperta (d = porta di homeDoors, open 0..1): cardini H sul capo più lontano, capo libero E
+function doorLeafGeom(d, open) {
+  const t = [-d.n[1], d.n[0]], hw = d.hw * 0.9;   // un po' più stretta del vano: appena si muove la cornice resta tutta in vista
+  let H = [d.cx - t[0] * hw, d.cy - t[1] * hw], N = [d.cx + t[0] * hw, d.cy + t[1] * hw];
+  if (H[0] + H[1] > N[0] + N[1]) [H, N] = [N, H];
+  const w = hw * 2, al = [(N[0] - H[0]) / w, (N[1] - H[1]) / w];
+  const e = open * open * (3 - 2 * open), th = e * DOOR.angle, cs = Math.cos(th), sn = Math.sin(th);   // parte e si ferma piano
+  const dir = [al[0] * cs + d.n[0] * sn, al[1] * cs + d.n[1] * sn], nrm = [d.n[0] * cs - al[0] * sn, d.n[1] * cs - al[1] * sn];
+  return { H, E: [H[0] + dir[0] * w, H[1] + dir[1] * w], dir, nrm, sn };
+}
+function drawDoorLeaf(c, d, open) {
+  const g = doorLeafGeom(d, open), T = DOOR.thick, z0 = d.zb + d.th / STEP, z1 = d.zb + (d.z1 - (d.z1 - d.th) * 0.04) / STEP;
+  const W = (p, z) => iso(0, 0, p[0], p[1], z);
+  const Ho = g.H, Eo = g.E, Ei = [Eo[0] - g.nrm[0] * T, Eo[1] - g.nrm[1] * T], Hi = [Ho[0] - g.nrm[0] * T, Ho[1] - g.nrm[1] * T];
+  const lit = n => -0.2 * Math.max(0, n[0]) / (Math.abs(n[0]) + Math.abs(n[1]) || 1);   // facce verso +u più scure, come i muri
+  // ombra a terra
+  const sh = [W(Ho, z0), W(Eo, z0)]; sbFill(c, [sh[0], sh[1], [sh[1][0] + 1.6, sh[1][1] + 0.5], [sh[0][0] + 0.4, sh[0][1] + 0.2]], 'rgba(0,0,0,0.2)');
+  const faces = [[Ho, Eo, g.nrm, 1], [Eo, Ei, g.dir, 0], [Ei, Hi, [-g.nrm[0], -g.nrm[1]], 2], [Hi, Ho, [-g.dir[0], -g.dir[1]], 0]];
+  for (const [A, B, n, big] of faces) {
+    if (n[0] + n[1] <= 1e-6) continue;
+    const L = [W(A, z0), W(B, z0), W(B, z1), W(A, z1)], col = shadeC(d.color, lit(n));
+    if (!big) { sbFill(c, L, shadeC(d.color, 0.22 + lit(n))); continue; }           // spessore dell'anta: legno chiaro
+    // fa = 0 ai cardini, 1 al capo libero (la faccia di dentro è percorsa al contrario)
+    const Q = (fa, fz) => { const f = big === 1 ? fa : 1 - fa, a = [L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f], b = [L[3][0] + (L[2][0] - L[3][0]) * f, L[3][1] + (L[2][1] - L[3][1]) * f]; return [a[0] + (b[0] - a[0]) * fz, a[1] + (b[1] - a[1]) * fz]; };
+    sbFill(c, L, col);
+    for (const [a, b2] of [[0.1, 0.42], [0.5, 0.72]]) {
+      sbFill(c, [Q(0.18, a), Q(0.82, a), Q(0.82, b2), Q(0.18, b2)], shadeC(col, -0.14));
+      aline(c, Q(0.18, b2), Q(0.82, b2), shadeC(d.color, 0.25), 0.6, 0.4);
+    }
+    sbFill(c, [Q(0.2, 0.8), Q(0.8, 0.8), Q(0.8, 0.93), Q(0.2, 0.93)], '#bfe3f2');
+    const kn = Q(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.45, kn[1] - 0.45, 0.9, 0.9);
+    for (let i = 0; i < 4; i++) aline(c, L[i], L[(i + 1) % 4], '#000000', 0.3, 0.3);
+  }
+  sbFill(c, [W(Ho, z1), W(Eo, z1), W(Ei, z1), W(Hi, z1)], shadeC(d.color, 0.3));     // testa dell'anta
+  animSeen = true;
+}
+// le ante aperte dell'edificio che si sta disegnando: [porta, quanto è aperta]
+function doorLeaves(lot) {
+  const m = lot.b._doorsOpen, out = [];
+  if (m) for (const k in m) { const d = lot.hd.doors[k]; if (d && d.vis && !d.slide && m[k].open > 0.01) out.push([d, m[k].open]); }
+  return out;
+}
+// casetta (senza drawParts2): le ante dopo la casa, prima di chi cammina davanti
+function drawDoorLeaves(c, lot) { for (const [d, o] of doorLeaves(lot)) drawDoorLeaf(c, d, o); }
+// le ante come pezzi di drawParts2 (riquadro appena fuori dal muro: il muro si disegna prima, chi esce dopo)
+function doorLeafItems(c, lot, items, ax, ay) {
+  for (const [d, o] of doorLeaves(lot)) {
+    const g = doorLeafGeom(d, o), e = 0.003, k = 0.002;
+    const b = [Math.min(g.H[0], g.E[0]) - ax - e, Math.min(g.H[1], g.E[1]) - ay - e, Math.max(g.H[0], g.E[0]) - ax + e, Math.max(g.H[1], g.E[1]) - ay + e];
+    if (d.n[1] > 0) b[1] = Math.max(b[1], d.cy - ay + k); else if (d.n[0] > 0) b[0] = Math.max(b[0], d.cx - ax + k);
+    if (b[2] - b[0] < 0.004) b[2] = b[0] + 0.004;
+    if (b[3] - b[1] < 0.004) b[3] = b[1] + 0.004;
+    // i pezzi che contengono il muro dietro la porta (anche un gruppo col portico: il suo riquadro è più grande del muro
+    // e l'anta finiva disegnata prima, sotto il muro): l'anta sempre dopo
+    const px = d.cx - ax - d.n[0] * 0.03, py = d.cy - ay - d.n[1] * 0.03;
+    const after = new Set(items.filter(it => it.b[0] <= px && it.b[2] >= px && it.b[1] <= py && it.b[3] >= py));
+    items.push({ p: { z: 0, h: d.z1, draw() { drawDoorLeaf(c, d, o); } }, b, i: items.length, depth: b[2] + b[3], after });
+  }
 }
 
 // =====================================================================================================

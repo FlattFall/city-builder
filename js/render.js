@@ -1015,7 +1015,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
     aline(c, p, [p[0], p[1] - 3.2], '#4a4f57', 1, 0.7);
     c.fillStyle = s.mail || '#c94a3a'; c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 1.6); c.fillStyle = shadeC(s.mail || '#c94a3a', 0.3); c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 0.5);
   }
-  if (lot) for (const p of lot.out) if (!(p.pos.mx - x < A || p.pos.my - y < A)) drawPed(c, p);   // passanti davanti alla casa
+  if (lot) { drawDoorLeaves(c, lot); for (const p of lot.out) if (!(p.pos.mx - x < A || p.pos.my - y < A)) drawPed(c, p); }   // anta aperta, poi i passanti davanti alla casa
 }
 
 // Palazzina (3 piani) e condominio (6 piani): case cresciute di livello. Finestre su tutti e due i lati che si
@@ -1153,7 +1153,7 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   const A = rotUV(pa[0], pa[1], r), B = rotUV(pb[0], pb[1], r);
   const realDoor = d.door === true && d.color !== '#9fd3e8' && d.z1 - (d.z0 || 0) >= 6;
   // porte delle case (anim.js): dove sono, anche quelle sui lati che non si vedono (da lì la gente esce dietro la casa)
-  if (DOOR_COLLECT && (realDoor || d.slide) && !(d.z0 > 2)) DOOR_COLLECT.doors.push({ x0: ax + A[0], y0: ay + A[1], x1: ax + B[0], y1: ay + B[1], n, zb: base, z1: d.z1, th: d.z0 || 0, color: d.color });
+  if (DOOR_COLLECT && (realDoor || d.slide) && !(d.z0 > 2)) DOOR_COLLECT.doors.push({ x0: ax + A[0], y0: ay + A[1], x1: ax + B[0], y1: ay + B[1], n, zb: base, z1: d.z1, th: d.z0 || 0, color: d.color, slide: !!d.slide });
   if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
@@ -1238,7 +1238,7 @@ function drawHouseDoor(c, q, d, lerp, open) {
     pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
     aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
     pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
-    const kn = P(q[0][1] <= q[1][1] ? 0.2 : 0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte lontana: i cardini stanno su quella vicina (anim.js)
+    const kn = P(q[0][1] <= q[1][1] ? 0.8 : 0.2, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte vicina: i cardini stanno su quella lontana (anim.js)
   }
   for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
   const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
@@ -1255,6 +1255,8 @@ function drawHouseDoor(c, q, d, lerp, open) {
 // Pezzi che si sovrappongono a terra (camini e insegne dentro un edificio) restano nell'ordine
 // di prima: il più piccolo prima, così l'edificio copre la parte bassa e sporge solo la cima.
 function partBefore(A, B) {
+  if (B.after && B.after.has(A)) return true;     // l'anta di una porta aperta va dopo il muro della sua porta (anim.js)
+  if (A.after && A.after.has(B)) return false;
   const a = A.b, b = B.b, e = 1e-6;
   const aBehind = a[2] <= b[0] + e || a[3] <= b[1] + e;
   const bBehind = b[2] <= a[0] + e || b[3] <= a[1] + e;
