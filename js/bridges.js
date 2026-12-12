@@ -33,6 +33,7 @@ function rebuildBridgeIndex() {
   };
   for (const b of game.bridges.values()) {
     add(b.x0, b.y0, b.d, b);
+    if (b.open) continue;   // ponte che finisce per aria (strada alzata): ha una testa sola
     const [x1, y1] = bridgeTile(b, b.n);
     add(x1, y1, (b.d + 2) % 4, b);
   }
@@ -90,13 +91,111 @@ function linePlan(kind, a, d, n) {
   return plan;
 }
 function planCost(plan, perTile) {
-  const heads = [plan.tiles[0], plan.tiles[plan.n]];
+  const heads = plan.open ? [plan.tiles[0]] : [plan.tiles[0], plan.tiles[plan.n]];
   return (plan.n - 1) * perTile + heads.filter(p => !game.map[p.y][p.x].path).length * PATHS[plan.path || 'road'].cost;
 }
 
 // Prova a progettare un ponte da a a b (sulla stessa fila o colonna: si raddrizza da solo).
 // Restituisce { ok, msg, tiles, x0, y0, d, n, e, cost }
-function planBridge(a, b, path) {
+// Ponte che finisce PER ARIA (12/12, l'utente: "devo poter creare un ponte senza ancora la rampa di discesa; se voglio
+// la rampa di discesa premo di nuovo sul ponte e abbasso il livello"). Una testa a terra in a, poi sale di un livello
+// per tile fino a lift livelli sopra la testa e resta lì fino a b (l'ultimo tile dell'impalcato). È un ponte normale
+// con b.open: la seconda testa (tile n) non c'è, i tile dell'impalcato sono 1..n-1 e e[n-1] è la quota della punta.
+// Si continua con planBridgeExt (più avanti, più in alto o più in basso, o fino a terra: allora diventa un ponte normale).
+function planOpenBridge(a, b, path, lift) {
+  path = path || 'road';
+  let dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+  const m = Math.abs(dx + dy), d = DIRS.findIndex(D => D.dx === Math.sign(dx) && D.dy === Math.sign(dy));
+  const plan = linePlan('bridge', a, d, m);
+  plan.path = path; plan.open = true; plan.n = m + 1;
+  const net = PATHS[path].net, fail = msg => Object.assign(plan, { msg });
+  const [vx, vy] = [a.x + DIRS[d].dx * (m + 1), a.y + DIRS[d].dy * (m + 1)];
+  if (plan.tiles.some(p => !inMap(p.x, p.y)) || !inMap(vx, vy)) return fail(TR('Fuori dalla mappa'));
+  const A = headInfo(plan.tiles[0], d, net);
+  if (A.msg) return fail(A.msg);
+  const e = [];
+  for (let k = 0; k <= m; k++) e.push(A.e + Math.min(k, lift));
+  const bad = bridgeDeckBad(plan.tiles, 1, m, e);
+  if (bad) return fail(bad);
+  return Object.assign(plan, { e, ok: true, msg: '', cost: planCost(plan, bridgeTileCost(path)) });
+}
+// i tile dell'impalcato da i0 a i1 (indici in tiles e in e) sono liberi e il ponte ci passa sopra? messaggio o null
+function bridgeDeckBad(tiles, i0, i1, e) {
+  for (let i = i0; i <= i1; i++) {
+    const p = tiles[i], t = game.map[p.y][p.x];
+    if (t.bridge) return TR("C'è già un ponte o un tunnel");
+    if (t.building && BUILDINGS[t.building.kind].w > 1) return TR("Sotto il ponte c'è un edificio grande");
+    if (t.ramp && !t.path) return TR('Sotto il ponte passa una rampa');
+    const top = Math.max(...cornerHeights(p.x, p.y));
+    const need = t.building ? t.elev + buildingClear(t.building.kind) : top + (t.path ? BRIDGE.clearPath : 0);
+    if (Math.min(e[i - 1], e[i]) < need) return TR('Qui sotto il terreno (o quello che c\'è) è più alto del ponte: alza il livello con ▲');
+  }
+  return null;
+}
+// ponte che finisce per aria sul tile (x, y), dello stesso tipo di strada
+function openBridgeAt(x, y, path) {
+  const t = inMap(x, y) && game.map[y][x], b = t && t.bridge && game.bridges.get(t.bridge.id);
+  return b && b.open && !isTunnel(b) && bridgePath(b) === (path || 'road') ? b : null;
+}
+// quanti livelli sopra la prima testa sta la punta
+function openBridgeLift(b) { return b.e[b.n - 1] - b.e[0]; }
+// Continua il ponte b dalla punta fino al tile di indice m (lungo il ponte, dalla prima testa): con lift > 0 arriva a
+// lift livelli sopra la prima testa (un livello per tile, su o giù) e resta per aria; con lift 0 scende fino a terra
+// e il tile m diventa la seconda testa. Il piano è fatto come quello di un ponte che parte dall'ultimo tile che c'è
+// (tiles[0], non si ridisegna: skip0), così l'anteprima lo disegna con le stesse funzioni.
+function planBridgeExt(b, m, lift) {
+  const path = bridgePath(b), net = PATHS[path].net, n0 = b.n, land = !(lift > 0);
+  const plan = { ok: false, kind: 'bridge', ext: b.id, d: b.d, path, skip0: true, open: !land, land, m, tiles: [], n: 0, e: [], newE: [] };
+  [plan.x0, plan.y0] = bridgeTile(b, n0 - 1);
+  for (let i = n0 - 1; i <= Math.max(m, n0 - 1); i++) { const [x, y] = bridgeTile(b, i); plan.tiles.push({ x, y }); }
+  const fail = msg => Object.assign(plan, { msg });
+  if (m < n0) return fail(land ? TR('Trascina in avanti dalla punta del ponte: scende a terra dove lasci') : TR('Trascina in avanti dalla punta del ponte (▼ per scendere, ▲ per salire)'));
+  const [vx, vy] = bridgeTile(b, m + 1);
+  if (plan.tiles.some(p => !inMap(p.x, p.y)) || (!land && !inMap(vx, vy))) return fail(TR('Fuori dalla mappa'));
+  const K = m - n0 + 1, h = b.e[n0 - 1], e = [];
+  if (land) {
+    const Hd = headInfo(plan.tiles[K], (b.d + 2) % 4, net);
+    if (Hd.msg) return fail(Hd.msg);
+    const cnt = K - 1;
+    if (Math.abs(h - Hd.e) > cnt) return fail(TR('Per arrivare a terra da qui servono almeno {n} tile: allunga la discesa', { n: Math.abs(h - Hd.e) + 1 }));
+    for (let j = 1; j <= cnt; j++) e.push(Math.max(Hd.e - (cnt - j), Math.min(Hd.e + (cnt - j), h)));
+  } else {
+    const H = b.e[0] + lift; let cur = h;
+    for (let j = 1; j <= K; j++) { cur += Math.sign(H - cur); e.push(cur); }
+  }
+  plan.e = [h, ...e]; plan.newE = e; plan.n = land ? K : K + 1;
+  const decks = land ? K - 1 : K;
+  const bad = decks > 0 ? bridgeDeckBad(plan.tiles, 1, decks, plan.e) : null;
+  if (bad) return fail(bad);
+  const ht = land ? game.map[plan.tiles[K].y][plan.tiles[K].x] : null;
+  plan.cost = decks * bridgeTileCost(path) + (ht && !ht.path ? PATHS[path].cost : 0);
+  return Object.assign(plan, { ok: true, msg: '' });
+}
+function buildBridgeExt(plan) {
+  const b = plan && game.bridges.get(plan.ext);
+  if (!plan || !plan.ok || !b || !b.open) return { ok: false, msg: plan && plan.msg };
+  if (!spend(plan.cost)) return { ok: false, msg: TR('Fondi insufficienti') };
+  const n0 = b.n, K = plan.m - n0 + 1, decks = plan.land ? K - 1 : K;
+  for (let i = 1; i <= decks; i++) {
+    const p = plan.tiles[i], t = game.map[p.y][p.x];
+    if (t.type === T.FOREST) t.type = T.GRASS;
+    t.bridge = { id: b.id, i: n0 - 1 + i };
+  }
+  b.e.push(...plan.newE);
+  if (plan.land) {   // arrivato a terra: la seconda testa, come un ponte normale
+    const p = plan.tiles[K], t = game.map[p.y][p.x];
+    if (t.field) { t.field = false; t.farm = null; game.fields--; }
+    if (!t.path) { if (t.type === T.FOREST) t.type = T.GRASS; setPath(p.x, p.y, b.path || 'road'); if (PATHS[b.path || 'road'].net === 'road') game.roads++; else game.rails++; }
+    b.n = plan.m; delete b.open;
+  } else b.n = plan.m + 1;
+  rebuildBridgeIndex();
+  updateRoundabouts();
+  game.pathVer = (game.pathVer || 0) + 1; game.elecVer = (game.elecVer || 0) + 1;
+  return { ok: true, bridge: b };
+}
+
+function planBridge(a, b, path, lift = 0) {   // lift = livelli sopra le teste che il ponte deve raggiungere (strada alzata con ▲)
   path = path || 'road';
   if (!b || (a.x === b.x && a.y === b.y)) return { ok: false, kind: 'bridge', tiles: [a], msg: TR("Ora clicca (o trascina) fino all'altra sponda") };
   let dx = b.x - a.x, dy = b.y - a.y;
@@ -125,7 +224,7 @@ function planBridge(a, b, path) {
     const top = Math.max(...cornerHeights(p.x, p.y));
     need[i] = t.building ? t.elev + buildingClear(t.building.kind) : top + (t.path ? BRIDGE.clearPath : 0);
   }
-  for (let D = Math.max(eA, eB); D <= MAX_ELEV + 10; D++) {
+  for (let D = Math.max(eA, eB) + lift; D <= MAX_ELEV + 10 + lift; D++) {
     const e = [];
     for (let k = 0; k < n; k++) e.push(Math.min(D, eA + k, eB + (n - 1 - k)));
     let ok = true;
@@ -184,11 +283,13 @@ function buildBridge(plan, opts) {
   if (!plan || !plan.ok) return { ok: false, msg: plan && plan.msg };
   if (!opts.free && !spend(plan.cost)) return { ok: false, msg: TR('Fondi insufficienti') };
   const b = { id: game.nextBridgeId++, kind: plan.kind || 'bridge', x0: plan.x0, y0: plan.y0, d: plan.d, n: plan.n, e: plan.e.slice() };
+  if (plan.open) b.open = true;
+  const heads = plan.open ? [0] : [0, b.n];
   if (opts.main) b.main = true;
   if (opts.main) b.path = opts.path || MAIN_PATH; else if (plan.path && plan.path !== 'road') b.path = plan.path;
   // binari: se una testa è già elettrificata (o è la via del tram) il ponte è uguale
-  if (b.path && PATHS[b.path].net !== 'road') for (const i of [0, b.n]) { const p = plan.tiles[i], q = game.map[p.y][p.x].path; if (q && PATHS[q].net === PATHS[b.path].net && PATHS[q].wire) b.path = q; }
-  for (const i of [0, b.n]) {   // le teste diventano strada se non lo sono già
+  if (b.path && PATHS[b.path].net !== 'road') for (const i of heads) { const p = plan.tiles[i], q = game.map[p.y][p.x].path; if (q && PATHS[q].net === PATHS[b.path].net && PATHS[q].wire) b.path = q; }
+  for (const i of heads) {   // le teste diventano strada se non lo sono già
     const p = plan.tiles[i], t = game.map[p.y][p.x];
     if (t.field) { t.field = false; t.farm = null; game.fields--; }
     if (!t.path) { if (t.type === T.FOREST) t.type = T.GRASS; setPath(p.x, p.y, b.path || 'road'); if (PATHS[b.path || 'road'].net === 'road') game.roads++; else game.rails++; if (opts.main) t.main = true; }

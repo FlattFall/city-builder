@@ -223,7 +223,7 @@ function roadLinked0(x, y, d) {
 function topHeightPx(x, y, withBuildings) {
   const t = game.map[y][x];
   const tb = t.building;
-  const b = withBuildings && tb ? (tb.kind === 'house' && tb.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(tb.hlevel === 3 ? 3 : 6) : tb.kind === 'condoLux' && tb.look === 1 ? 60 : tb.kind === 'house' && tb.look ? 34 : BUILDINGS[tb.kind].height) : 0;
+  const b = withBuildings && tb ? (tb.kind === 'house' && tb.hlevel >= 3 && typeof apartmentHeightPx === 'function' ? apartmentHeightPx(tb.hlevel === 3 ? 3 : 6) : tb.kind === 'condoLux' && tb.look === 1 ? 60 : (tb.kind === 'house' && tb.look) || tb.kind === 'houseTown' ? 34 : BUILDINGS[tb.kind].height) : 0;
   const over = withBuildings && bridgeOver(t);
   const deck = over ? Math.max(...over.e) * STEP + 3 : 0;
   return Math.max(Math.max(...cornerHeights(x, y)) * STEP + b, deck);
@@ -303,6 +303,15 @@ function distToBuilding(b, x, y) {
   return Math.max(dx, dy);
 }
 
+// distanza tra un edificio e una casa misurata tra i tile più vicini (prima dal tile d'angolo dietro della casa:
+// i condomini 3x3 e le case 2x2 restavano fuori dal raggio di lavoro, negozi, polizia, parchi... dalla parte davanti)
+function distHome(b, h) {
+  const d = dimsOf(b), e = dimsOf(h);
+  const dx = Math.max(b.ax - (h.ax + e.w - 1), 0, h.ax - (b.ax + d.w - 1));
+  const dy = Math.max(b.ay - (h.ay + e.h - 1), 0, h.ay - (b.ay + d.h - 1));
+  return Math.max(dx, dy);
+}
+
 // Fattoria a cui assegnare un campo in (x, y): quella in modalità campi, altrimenti la più vicina
 function farmForField(x, y) {
   const fm = game.fieldMode && game.buildings.get(game.fieldMode);
@@ -372,7 +381,7 @@ function newBuilding(kind, x, y) {
     const n = HOME_LOOKS[kind];
     game.lookNext[kind] = (b.look + 1 + Math.floor(Math.random() * (n - 1))) % n;
   }
-  if (kind === 'busDepot' || kind === 'fireStation') b.big = true;   // 3x4 / 3x3; senza `big` (salvataggi di prima) restano 2x2   // 3x4 (02/12); i depositi senza `big` dei salvataggi di prima restano 2x2
+  if (BIGGER.has(kind)) b.big = true;   // 3x4 / 3x3; senza `big` (salvataggi di prima) restano 2x2   // 3x4 (02/12); i depositi senza `big` dei salvataggi di prima restano 2x2
   if (kind === 'farm') { b.crop = 'wheat'; b.growth = 0; b.fields = 0; }
   if (kind === 'livestock') { b.animal = defaultAnimal(x, y); b.growth = 0; }
   return initEconomy(b);
@@ -396,8 +405,11 @@ function rotUV(u, v, r) {
 function withRotSize(S, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = S; ROT_H = null; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
 function withRotRect(W, H, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = W; ROT_H = H; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
 // Dimensioni dell'impronta di un edificio (o di uno strumento con la rotazione r): i rettangolari girati di 90° scambiano w e h
+// edifici ingranditi: quelli dei salvataggi di prima (`small`) restano com'erano (2x2, l'ospedale 3x3)
+const BIGGER = new Set(['busDepot', 'fireStation', 'coalPlant', 'hospital']);
+const smallDim = b => b.kind === 'hospital' ? 3 : 2;
 function dimsOf(kind, r) {
-  if (typeof kind === 'object') { if (kind.small) return { w: 2, h: 2 }; r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
+  if (typeof kind === 'object') { if (kind.small) { const s = smallDim(kind); return { w: s, h: s }; } r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
   const d = BUILDINGS[kind];
   return (r & 1) && d.w !== d.h ? { w: d.h, h: d.w } : { w: d.w, h: d.h };
 }
@@ -410,9 +422,9 @@ function entranceOf(b) { return entrancesOf(b)[0] || null; }
 function entrancesOf(b) {
   const def = BUILDINGS[b.kind];
   if (def.w === 1 || def.anySide) return [];   // senza entrata: va bene una strada su qualsiasi lato
-  const out = [], S = b.small ? 2 : def.w, H = b.small ? 2 : def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
+  const out = [], S = b.small ? smallDim(b) : def.w, H = b.small ? smallDim(b) : def.h;   // 3x3 e 3x4: entrata al centro del lato davanti
   withRotRect(S, H, () => {
-    for (const u of def.wide ? [0.5, 1.5] : S === 3 || S === 4 ? [1.5] : [0.5]) {
+    for (const u of def.ents || (def.wide ? [0.5, 1.5] : S === 3 || S === 4 ? [1.5] : [0.5])) {
       const inn = rotUV(u, H - 0.5, b.rot || 0), o = rotUV(u, H + 0.5, b.rot || 0);
       const x = b.ax + Math.floor(inn[0]), y = b.ay + Math.floor(inn[1]);
       const rx = b.ax + Math.floor(o[0]), ry = b.ay + Math.floor(o[1]);
@@ -451,11 +463,13 @@ function spend(cost) {
 function newGame(seed, size) {
   game.seed = seed;
   game.size = size || MAP_SIZES[0].size;
+  game.terrainGen = TERRAIN_GEN;
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
   game.grid = null; game.elec = null; game.stats = null;
   game.taxRate = null; game.happy = null; game.crime = null;   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
+  game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
   game.speed = 1;   // velocità normale
   if (typeof refreshSpeed === 'function') refreshSpeed();
   if (typeof resetUnlocks === 'function') resetUnlocks();   // mappa nuova: si parte con poco (progress.js)
@@ -532,9 +546,10 @@ function updateJobs() {
     const need = jobsOf(b);
     if (!need) continue;
     b.workers = 0;
+    if (b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
     for (const h of houses) {
       if (b.workers >= need) break;
-      if (distToBuilding(b, h.ax, h.ay) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
+      if (distHome(b, h) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
       const take = Math.min((h.residents || 0) - h.employed, need - b.workers);
       if (take <= 0) continue;
       h.employed += take; b.workers += take; total += take;
@@ -567,6 +582,9 @@ function checkTool(tool, x, y) {
   if (!inMap(x, y)) return { silent: true };
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
+  if (tool === 'mwRamp' || tool === 'roadCurve') return null;   // uscita e curva: due clic (ramps.js, input.js)
+  if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe')   // sotto e accanto alle rampe dello svincolo non si costruisce
+    return { msg: t.path ? (t.path === 'motorway' ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR('Qui arriva una rampa: questa strada non si cambia')) : TR("Qui c'è lo svincolo: demoliscilo prima") };
   if (PATHS[tool]) {
     // senso unico già fatto: ripassandoci sopra si cambia la direzione
     if (t.path === tool) return (PATHS[tool].oneway && t.dir !== game.pathDir && game.convertRoads !== false) ? null : { silent: true };
@@ -656,7 +674,8 @@ function checkTool(tool, x, y) {
     const what = demolishTarget(x, y);
     if (game.underground) return what === 'pipe' ? null : { silent: true };   // nel sottosuolo solo i tubi
     if (what === 'bridge') return bridgeOver(t).main ? { msg: TR('La strada principale non si può demolire') } : null;
-    if (what === 'tunnel') return null;
+    if (what === 'tunnel' || what === 'interchange') return null;
+    if (t.ramp && t.path && !t.building) return { msg: TR("Qui escono le rampe dello svincolo: demolisci prima lo svincolo") };
     if (!t.building && t.path && t.main) return { msg: TR('La strada principale non si può demolire') };
     if (t.building || t.path || t.field || t.type === T.FOREST) return null;
     return { silent: true };
@@ -671,6 +690,7 @@ function demolishTarget(x, y) {
   const t = game.map[y][x];
   if (game.underground) return t.pipe ? 'pipe' : null;   // vista del sottosuolo: la ruspa toglie SOLO i tubi (anche sotto gli edifici), niente in superficie
   if (bridgeOver(t) && game.pickDeck !== false) return 'bridge';
+  if (t.ramp && !t.path) return 'interchange';   // rampe dello svincolo (interchange.js): si toglie tutto lo svincolo
   if (t.building) return 'building';
   if (t.path) return 'path';
   if (t.field) return 'field';
@@ -700,6 +720,7 @@ function toolCost(tool, x, y) {
   if (BUILDINGS[tool]) return BUILDINGS[tool].cost;
   if (tool === 'demolish') {
     if (demolishTarget(x, y) === 'bridge') return COSTS.demolishPath * (bridgeOver(t).n - 1);
+    if (demolishTarget(x, y) === 'interchange') return 0;
     if (t.building) return 0;   // demolire un edificio non costa: anzi ridà il 75% (DEMOLISH_REFUND)
     if (t.path) return COSTS.demolishPath;
     if (t.bridge && t.type !== T.FOREST && !t.field) return COSTS.demolishPath * (bridgeAt(x, y).n - 1);
@@ -753,8 +774,11 @@ function useTool(tool, x, y) {
     if (isHome(b)) game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
-    if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);
-    if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);   // si apre la finestra per comporre il primo treno (trains.js)
+    if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);   // un pezzo di tubo già messo accanto (water.js)
+    if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);
+    if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
+    if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)
+    if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
   } else if (tool === 'raise' || tool === 'lower' || tool === 'level') {
     const target = tool === 'raise' ? t.elev + 1 : tool === 'lower' ? t.elev - 1 : game.levelTarget;
     noteTerrainUndo(x, y, toolCost(tool, x, y));
@@ -766,6 +790,10 @@ function useTool(tool, x, y) {
       t.pipe = false; game.pipes.delete(y * game.size + x);
       if (typeof elecChanged === 'function') elecChanged();
       return { ok: true };
+    }
+    if (demolishTarget(x, y) === 'interchange') {   // svincolo: si riprende metà di quello che era costato
+      const ix = interchangeAt(x, y);
+      if (ix) { let back = 0; for (const o of interchangeGroup(ix)) { back += cloverRefund(o); removeInterchange(o); } game.money += back; return { ok: true, refund: back }; }
     }
     if (demolishTarget(x, y) === 'bridge') removeBridge(bridgeOver(t));
     else if (t.building) {
@@ -812,6 +840,7 @@ function removeBuilding(b) {
   if (typeof removeVehiclesFor === 'function') removeVehiclesFor(b.id, b);
   if (typeof onBuildingRemoved === 'function') onBuildingRemoved(b);
   if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
+  if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
 }
 
 // Cambia la quota di un tile: sotto il livello del mare diventa acqua, l'acqua alzata diventa sabbia
@@ -839,11 +868,13 @@ function undoTerrain() {
     Object.assign(t, o);
   }
   game.money += st.cost;
+  game.terrVer = (game.terrVer || 0) + 1;
   recount();
   return true;
 }
 function setElevation(x, y, e) {
   const t = game.map[y][x];
+  game.terrVer = (game.terrVer || 0) + 1;   // per la profondità dell'acqua (waterDepth in render.js)
   e = Math.max(0, Math.min(MAX_ELEV, e));
   if (e === 0) {
     if (t.field) { t.field = false; t.farm = null; game.fields--; }

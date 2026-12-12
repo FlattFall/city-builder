@@ -30,6 +30,7 @@ function vGridBuild() {
     let l = vGrid.get(k); if (!l) vGrid.set(k, l = []);
     l.push(v);
   }
+  if (typeof lotGhosts === 'function') for (const g of lotGhosts()) { const k = vCell(g.sp.mx, g.sp.my); let l = vGrid.get(k); if (!l) vGrid.set(k, l = []); l.push(g); }   // auto che si muovono dentro i parcheggi col cancello (anim.js): i veicoli veri le aspettano
 }
 function nearVehicles(mx, my) {
   if (!vGrid) return vehicles;
@@ -119,8 +120,9 @@ function junctionAt(x, y) { const jd = game.junc; return jd && jd.map === game.m
 
 // dove si trova il veicolo lungo il percorso: tile attuale, prossimo tile e quanto manca al bordo
 function vehStep(v) {
-  const o = v.ptOff || 0, j = v.seg - o;
-  if (j >= 0 && j % 2 === 0) return { cur: v.tiles[j / 2], next: v.tiles[j / 2 + 1], i: j / 2 };
+  // i punti in più prima e dopo il percorso (manovre nel parcheggio, anim.js) valgono come il primo e l'ultimo tile
+  const o = v.ptOff || 0, j = Math.max(0, Math.min(2 * (v.tiles.length - 1), v.seg - o));
+  if (j % 2 === 0) return { cur: v.tiles[j / 2], next: v.tiles[j / 2 + 1], i: j / 2 };
   const i = (j + 1) / 2;
   return { cur: v.tiles[i], next: null, i };
 }
@@ -422,19 +424,19 @@ function tripCache(S) {
   return S.cache;
 }
 function nearestOf(list, h, maxD, pick = 3) {
-  const c = list.map(b => [distToBuilding(b, h.ax, h.ay), b]).filter(([d]) => d <= maxD).sort((a, b) => a[0] - b[0]).slice(0, pick);
+  const c = list.map(b => [distHome(b, h), b]).filter(([d]) => d <= maxD).sort((a, b) => a[0] - b[0]).slice(0, pick);
   return c.length ? c[Math.floor(Math.random() * c.length)][1] : null;
 }
 function pickTripDest(h, C) {
   const r = Math.random();
   if (r < 0.45 && (h.employed || 0) > 0) {   // al lavoro: un'azienda raggiungibile (vicina o con il bus)
-    const ok = C.jobs.filter(b => distToBuilding(b, h.ax, h.ay) <= jobRadiusOf(b.kind) || (typeof busLinked === 'function' && busLinked(h, b)));
+    const ok = C.jobs.filter(b => distHome(b, h) <= jobRadiusOf(b.kind) || (typeof busLinked === 'function' && busLinked(h, b)));
     if (ok.length) return ok[Math.floor(Math.random() * ok.length)];
   }
   if (r < 0.6 && h.edu) { const ks = Object.keys(h.edu), s = game.buildings.get(h.edu[ks[Math.floor(Math.random() * ks.length)]]); if (s) return s; }
   if (r < 0.85) { const s = nearestOf(C.shops, h, 40); if (s) return s; }
   // al parco, o a trovare qualcuno in un'altra casa (così anche una città piccola ha un po' di traffico)
-  return nearestOf(C.parks, h, 24) || (Math.random() < 0.5 && nearestOf(C.shops, h, 60)) || nearestOf(C.homes.filter(o => o !== h && distToBuilding(o, h.ax, h.ay) > TRIPS.walk), h, 40, 8);
+  return nearestOf(C.parks, h, 24) || (Math.random() < 0.5 && nearestOf(C.shops, h, 60)) || nearestOf(C.homes.filter(o => o !== h && distHome(o, h) > TRIPS.walk), h, 40, 8);
 }
 // tempo senza traffico del percorso (per sapere quanto si perde negli ingorghi)
 function freeTime(pts, speed) {
@@ -442,25 +444,40 @@ function freeTime(pts, speed) {
   for (let i = 1; i < pts.length; i++) t += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) / (speed * ((pts[i][3] || 1) + (pts[i - 1][3] || 1)) / 2);
   return t;
 }
-function spawnCommute(from, to, home, back, people = 1) {
+// opt (anim.js) = auto che esce dal parcheggio del supermercato: { route, pre (punti della retromarcia prima del
+// percorso), skip, color, model }: parte comunque, dal punto dove si trova
+function spawnCommute(from, to, home, back, people = 1, opt) {
   // auto in giro per i viaggi in proporzione agli abitanti (prima fino a 120 anche in un paese: quando qualcosa
   // rallentava ne partivano sempre di nuove e l'ingorgo cresceva, segnalazione dell'utente del 01/12)
-  if (vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return false;
-  const starts = accessTiles(from), goals = accessTiles(to);
-  if (!starts.length || !goals.length) return false;
-  const route = findRoute(starts, goals);
+  if (!opt && vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return false;
+  // chi torna a casa lascia l'auto nel posto di casa, in un Parcheggio vicino o in strada (parking.js)
+  const hp = back && typeof homeParkGoal === 'function' ? homeParkGoal(home) : null;
+  const starts = accessTiles(from), goals = hp ? hp.goals : accessTiles(to);
+  if (!opt && (!starts.length || !goals.length)) return false;
+  let route = opt ? opt.route : findRoute(starts, goals);
+  if (!route && hp && hp.type !== 'street') route = findRoute(starts, accessTiles(to));
   if (!route || route.length < 2) return false;
-  const pts = routePoints(route, false);
-  if (!spotFree(pts[0])) return false;   // davanti alla porta c'è già un'auto ferma: non si parte una sopra l'altra
+  const plan = hp ? homeParkPlan(home, hp, route) : null;
+  if (plan) route = plan.route;
+  let pts = routePoints(route, false), ptOff = 0;
+  if (opt) { pts = [...opt.pre, ...pts.slice(opt.skip || 0)]; ptOff = opt.pre.length - (opt.skip || 0); }
+  else if (!spotFree(pts[0])) return false;   // davanti alla porta c'è già un'auto ferma: non si parte una sopra l'altra
+  const homeTile = plan ? plan.apply(pts) : null;
+  // al supermercato si entra nel parcheggio e si parcheggia (anim.js): il percorso si allunga fino al posto
+  const park = !back && (!opt || opt.park) && typeof lotReserve === 'function' && PARK[to.kind] && PARK[to.kind].door ? lotReserve(to, route, pts) : null;
   const t0 = game.simT, free = freeTime(pts, CAR_SPEED), hid = home.id, fid = to.id, oid = from.id;
-  spawnVehicle({ kind: 'car', commute: true, people, tiles: route, pts, speed: CAR_SPEED,
-    color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
+  const v = spawnVehicle({ kind: 'car', commute: true, people, tiles: route, pts, ptOff, speed: CAR_SPEED,
+    color: opt ? opt.color : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], model: opt ? opt.model : undefined, lotTile: (opt && opt.lotTile) || (park ? park.tile : null), lotTile2: homeTile,
     arrive() {
       const h = game.buildings.get(hid);
       if (h && free > 0) { const r = Math.max(1, (game.simT - t0) / free); h.commute = h.commute == null ? r : h.commute * 0.7 + r * 0.3; }
-      if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid, people });
+      const car = park ? lotCarIn(park, this) : null;   // parcheggiata: al ritorno riparte la stessa auto
+      if (plan) plan.arrived(this, people);
+      if (!back) tripsState().back.push({ t: game.simT + TRIPS.backMin + Math.random() * (TRIPS.backMax - TRIPS.backMin), from: fid, to: oid, home: hid, people, car });
     },
     cancel() {} });
+  if (park) lotOf(to).res[park.spot] = v;   // posto prenotato finché l'auto è in viaggio
+  if (plan) plan.reserve(v);
   return true;
 }
 function noteTrip(mode, n = 1) { const S = tripsState(); S.cur[mode] += n; }
@@ -474,6 +491,7 @@ function tripsTick(dt) {
     if (r.t > game.simT) continue;
     S.back.splice(i, 1);
     const f = game.buildings.get(r.from), to = game.buildings.get(r.to), h = game.buildings.get(r.home);
+    if (r.car != null && f && typeof lotCarLeave === 'function' && lotCarLeave(f, r)) continue;   // l'auto è nel parcheggio: la gente torna e riparte (anim.js)
     if (f && to && h && !spawnCommute(f, to, h, true, r.people || 1) && (r.n = (r.n || 0) + 1) < 5) { r.t = game.simT + 3; S.back.push(r); }   // riprova tra poco
   }
   // ondata (tutti al lavoro): ogni tanto per un po' partono più viaggi
@@ -493,12 +511,13 @@ function tripsTick(dt) {
     if (!game.buildings.has(h.id)) continue;
     const dest = pickTripDest(h, C);
     if (!dest || !game.buildings.has(dest.id)) continue;
-    const d = distToBuilding(dest, h.ax, h.ay);
+    const d = distHome(dest, h);
     if (d <= TRIPS.walk) { noteTrip('walk'); continue; }
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
     // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)
     const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));
     noteTrip('car', p); i += p - 1;
+    if (typeof homeCarTrip === 'function' && homeCarTrip(h, dest, p)) continue;   // con l'auto di casa parcheggiata: prima ci si va a piedi (parking.js)
     spawnCommute(h, dest, h, false, p);
   }
 }
@@ -535,7 +554,7 @@ function drawTrafficOverlay(c) {
     if (isTunnel(br)) continue;
     const k = br.y0 * N + br.x0, col = trafficLevelColor(tr ? tr.lvl[k] : 0);
     c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.85; c.beginPath();
-    for (let s = 0; s <= 2 * br.n; s++) {
+    for (let s = 0; s <= 2 * br.n - (br.open ? 1 : 0); s++) {
       const mx = br.x0 + 0.5 + DIRS[br.d].dx * s / 2, my = br.y0 + 0.5 + DIRS[br.d].dy * s / 2;
       const p = iso(0, 0, mx, my, deckHeight(br, mx, my));
       if (s) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]);
@@ -550,7 +569,64 @@ function drawTrafficOverlay(c) {
 // loro profondità, così drawFrame li disegna in ordine con le auto dello stesso tile (segnalazione dell'utente:
 // le auto ferme passavano sopra al cartello anche quando ci stavano dietro)
 let JUNC_DEFER = null;
+// lampioni lungo le strade (08/12, strade più curate): nei tratti dritti di strada, senso unico e viale, uno ogni
+// tre tile sul marciapiede, con il braccio sopra la strada; messi da parte come i cartelli (in ordine con le auto)
+function drawStreetLamps(c, x, y, P) {
+  const t = game.map[y][x];
+  if (t.path === 'motorway' && !t.bridge) return drawMotorwayLamp(c, x, y, P, t);
+  if (!['road', 'oneway', 'avenue'].includes(t.path) || t.bridge || t.rb) return;
+  const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d));
+  const av = t.path === 'avenue', dv = av ? pairDividers(x, y, t) : null;
+  if (av) { const dd = t.dir ?? 1; if (!links[dd] || !links[(dd + 2) % 4] || junctionAt(x, y)) return; }
+  else if (links.filter(Boolean).length !== 2 || links[0] !== links[2]) return;
+  const alongU = av ? (t.dir ?? 1) % 2 === 1 : links[1];
+  if ((alongU ? x : y) % 3 !== 0) return;
+  let sides = alongU ? [0, 2] : [1, 3];
+  sides = sides.filter(d => !links[d] && !(av && dv[d]));
+  // niente lampione davanti al parcheggio del supermercato: le auto ci entrano e ci passerebbero attraverso (anim.js)
+  if (typeof parkOf === 'function') sides = sides.filter(d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nb = inMap(nx, ny) && game.map[ny][nx].building; return !(nb && parkOf(nb) && lotFrontTiles(nb).some(e => e[0] === x && e[1] === y)); });
+  if (!sides.length) return;
+  const d = sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0];
+  const inw = [-DIRS[d].dx, -DIRS[d].dy], M = MID_UV[d];
+  const u = M[0] + inw[0] * SW * 0.5, v = M[1] + inw[1] * SW * 0.5;
+  const base = P(u, v), tip = P(M[0] + inw[0] * 0.34, M[1] + inw[1] * 0.34);
+  const draw = () => {
+    const b = [base[0], base[1] - SW_UP], H = 14, top = [b[0], b[1] - H], hd = [tip[0], tip[1] - H - SW_UP + 0.5];
+    c.fillStyle = '#1f2b24'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
+    c.strokeStyle = '#24382c'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
+    c.quadraticCurveTo(top[0], top[1] - 1.5, (top[0] + hd[0]) / 2, (top[1] + hd[1]) / 2 - 1.2); c.lineTo(hd[0], hd[1]); c.stroke();
+    c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
+    c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
+    c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
+  };
+  if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
+}
+// lampione a due bracci sul muretto dell'autostrada a carreggiate, uno ogni 4 tile nei tratti dritti
+// (lo disegna solo una delle due file: quella con lo spartitraffico sul lato 0 o 3)
+function drawMotorwayLamp(c, x, y, P, t) {
+  const dv = pairDividers(x, y, t), e = dv[0] ? 0 : dv[3] ? 3 : -1;
+  if (e < 0 || junctionAt(x, y)) return;
+  const along = (e === 0) ? x : y;
+  if (along % 4 !== 0) return;
+  const d = t.dir ?? 1;
+  if (!roadLinked(x, y, d) || !roadLinked(x, y, (d + 2) % 4)) return;
+  const M = MID_UV[e], n = [DIRS[e].dx, DIRS[e].dy];
+  const base = P(...M), t1 = P(M[0] + n[0] * 0.3, M[1] + n[1] * 0.3), t2 = P(M[0] - n[0] * 0.3, M[1] - n[1] * 0.3);
+  const draw = () => {
+    const H = 17, b = [base[0], base[1] - 2.5], top = [b[0], b[1] - H];
+    c.strokeStyle = '#24382c'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...b); c.lineTo(...top); c.stroke();
+    for (const tp of [t1, t2]) {
+      const hd = [tp[0], tp[1] - H - 2];
+      c.lineWidth = 0.7; c.beginPath(); c.moveTo(...top); c.quadraticCurveTo((top[0] + hd[0]) / 2, top[1] - 1.5, hd[0], hd[1]); c.stroke();
+      c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.7, 0.7, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.2, 0.4, 0, 0, Math.PI * 2); c.fill();
+    }
+  };
+  if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + M[0] + y + M[1], draw }); else draw();
+}
 function drawJunctionProps(c, x, y, P) {
+  drawStreetLamps(c, x, y, P);
+  if (!game.junc) return;
   const J = junctionAt(x, y);
   if (!J || J.type === 'yield') return;
   for (const a of J.arms) {

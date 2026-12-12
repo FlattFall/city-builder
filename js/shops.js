@@ -186,8 +186,7 @@ function drawShopHouse(c, x, y, base, r, act, look = 0) { const kind = SHOP_ORDE
   const doors = [{ face: '+u', a: 0.06, b: FV, z1: 12, color: stone }, { face: '-u', a: 0.06, b: FV, z1: 12, color: stone }, ...shop.doors];
   for (const f of ['+v', '+u', '-u']) { const e = f[1] === 'v' ? 0.94 : FV; doors.push({ face: f, a: 0.06, b: e, z0: 12, z1: 12.8, color: white }, { face: f, a: 0.06, b: e, z0: 36.6, z1: 38, color: white }); }
   for (const z of [14.5, 22, 29.5]) {
-    doors.push(...HW('+v', [0.14, 0.44, 0.72], z, z + 5, 0.14), ...hFaces([0.18, 0.46], z, z + 5, 0.12));
-    for (const a of [0.14, 0.72]) doors.push({ face: '+v', a: a - 0.035, b: a, z0: z, z1: z + 5, color: shut }, { face: '+v', a: a + 0.14, b: a + 0.175, z0: z, z1: z + 5, color: shut });
+    doors.push(...HW('+v', [0.44], z, z + 5, 0.14), ...HWS('+v', [0.14, 0.72], z, z + 5, 0.14, shut, { sw: 0.25, box: z === 14.5 }), ...hFaces([0.18, 0.46], z, z + 5, 0.12));   // persiane con le stecche (09/12)
   }
   const roofKit = [
     { group: [[0.08, 0.08, 0.92, 0.11], [0.08, FV - 0.05, 0.92, FV - 0.02], [0.08, 0.11, 0.11, FV - 0.05], [0.89, 0.11, 0.92, FV - 0.05]].map(bx => ({ box: bx, h: 2, z: 38, col: hflat(white, '#d8d2c4', white) })) },
@@ -196,11 +195,52 @@ function drawShopHouse(c, x, y, base, r, act, look = 0) { const kind = SHOP_ORDE
   if (kind === 'pizzeria') roofKit.push({ box: [0.66, 0.18, 0.78, 0.3], h: 9, z: 38, col: { l: '#a8452f', r: '#86372a', t: '#5a2a1e' } });   // camino del forno a legna
   else roofKit.push({ box: [0.6, 0.22, 0.74, 0.36], h: 4, z: 38, cyl: true, col: hflat('#9aa3ad', '#7d858e', '#b5bdc5') });
   drawParts2(c, x, y, base, r, [
-    { box: [0.06, 0.06, 0.94, FV], h: 38, col: wall, doors, after: shop.after },
+    { box: [0.06, 0.06, 0.94, FV], h: 38, col: wall, doors, after(bx, top) {
+      shop.after();
+      if (!DETAIL) return;   // terrazzo sul tetto: piastrelle di cotto (09/12)
+      sbFill(R_C, [sbP(0.11, 0.11, top), sbP(0.89, 0.11, top), sbP(0.89, FV - 0.05, top), sbP(0.11, FV - 0.05, top)], '#c99c7a');
+      for (let u = 0.24; u < 0.89; u += 0.13) aline(R_C, sbP(u, 0.11, top), sbP(u, FV - 0.05, top), '#8a5a3a', 0.35, 0.4);
+      for (let v = 0.24; v < FV - 0.05; v += 0.13) aline(R_C, sbP(0.11, v, top), sbP(0.89, v, top), '#8a5a3a', 0.35, 0.4);
+    } },
     sbBalcony(0.4, 0.62, FV, 21.2), sbBalcony(0.4, 0.62, FV, 28.7),
+    { box: [0.74, 0.44, 0.78, 0.48], h: 2, z: 38, draw() {   // antenna della tv
+      const p = sbP(0.76, 0.46, SB_B + 38 / STEP), t = [p[0], p[1] - 11];
+      aline(R_C, p, t, '#6b7077', 1, 0.6);
+      for (const [y, w] of [[2, 3], [4, 2.4], [6, 1.8]]) aline(R_C, [t[0] - w, t[1] + y], [t[0] + w, t[1] + y - 0.8], '#6b7077', 1, 0.45);
+    } },
+    sbPot(0.3, 0.5, 38), sbPot(0.5, 0.52, 38),
     ...roofKit, ...shop.parts, ...sbOutside(kind, 0.06, 0.94, FV, 0.98 - FV),
   ]);
 }); }
+
+// vaso con la pianta sul terrazzo (z in px)
+const sbPot = (u, v, z) => ({ box: [u - 0.04, v - 0.04, u + 0.04, v + 0.04], h: 5, z, draw() {
+  const c = R_C, p = sbP(u, v, SB_B + z / STEP);
+  c.fillStyle = '#b5652f'; c.fillRect(p[0] - 1.4, p[1] - 2, 2.8, 2.2); c.fillStyle = '#d98a52'; c.fillRect(p[0] - 1.6, p[1] - 2.3, 3.2, 0.6);
+  for (const [dx, dy, r, col] of [[-0.8, -3.6, 1.4, '#3f7f32'], [0.9, -3.8, 1.3, '#4f9a3e'], [0, -5, 1.4, '#62ad4c']]) { c.fillStyle = col; c.beginPath(); c.arc(p[0] + dx, p[1] + dy, r, 0, Math.PI * 2); c.fill(); }
+} });
+// tetto a padiglione di tegole (09/12: prima era una lastra rossa con una punta strana su un fianco):
+// quattro falde verso il colmo, solo quelle che si vedono, con le file di tegole e il colmo chiaro
+function sbHipRoof(u0, v0, u1, v1, z0, rh) {
+  const c = R_C, d = Math.min(u1 - u0, v1 - v0) / 2, zr = z0 + rh / STEP;
+  const along = (u1 - u0) >= (v1 - v0), um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+  const R1 = along ? sbP(u0 + d, vm, zr) : sbP(um, v0 + d, zr), R2 = along ? sbP(u1 - d, vm, zr) : sbP(um, v1 - d, zr);
+  const A = sbP(u0, v0, z0), B = sbP(u1, v0, z0), C = sbP(u1, v1, z0), D = sbP(u0, v1, z0);
+  const faces = along ? { '-v': [A, B, R2, R1], '+v': [D, C, R2, R1], '-u': [A, D, R1], '+u': [B, C, R2] }
+    : { '-u': [A, D, R2, R1], '+u': [B, C, R2, R1], '-v': [A, B, R1], '+v': [D, C, R2] };
+  let k = 0;
+  for (const f of ['-v', '-u', '+u', '+v']) {
+    if (!sbSeen(f)) continue;
+    const q = faces[f], col = k++ === 0 ? '#c4533f' : '#a8432f';
+    sbFill(c, q, col);
+    if (DETAIL) {   // file di tegole parallele alla gronda
+      const e0 = q[0], e1 = q[1], t0 = q[q.length - 1], t1 = q.length === 4 ? q[2] : q[2];
+      for (const fz of [0.2, 0.4, 0.6, 0.8]) aline(c, [e0[0] + (t0[0] - e0[0]) * fz, e0[1] + (t0[1] - e0[1]) * fz], [e1[0] + (t1[0] - e1[0]) * fz, e1[1] + (t1[1] - e1[1]) * fz], '#000000', 0.14, 0.5);
+      aline(c, e0, e1, '#5a2018', 0.5, 0.8);
+    }
+  }
+  if (DETAIL) { aline(c, R1, R2, '#e8836a', 0.8, 0.9); for (const [p, r] of [[A, R1], [B, R2], [C, R2], [D, R1]]) aline(c, p, r, '#e8836a', 0.35, 0.5); }
+}
 
 // ---------- 2x2: palazzo d'angolo (piano terra + 4 piani, tetto di tegole) ----------
 function drawShopCorner(c, x, y, base, r, act) { const kind = SHOP_ORDER[act | 0] || 'restaurant'; withRotSize(2, () => {
@@ -215,8 +255,7 @@ function drawShopCorner(c, x, y, base, r, act) { const kind = SHOP_ORDER[act | 0
   for (const f of ['+v', '+u', '-u', '-v']) { const e = f[1] === 'v' ? 1.92 : FV; doors.push({ face: f, a: 0.08, b: e, z0: 12, z1: 12.8, color: white }, { face: f, a: 0.08, b: e, z0: 44.4, z1: 46, color: white }); }
   for (const z of [14.5, 22, 29.5, 37]) {
     const fl = [0.2, 0.5, 0.8, 1.1, 1.4, 1.66];
-    doors.push(...HW('+v', fl, z, z + 5, 0.12), ...HW('-v', fl, z, z + 5, 0.12), ...HW('+u', [0.2, 0.5, 0.8, 1.1], z, z + 5, 0.12), ...HW('-u', [0.2, 0.5, 0.8, 1.1], z, z + 5, 0.12));
-    for (const a of fl) doors.push({ face: '+v', a: a - 0.03, b: a, z0: z, z1: z + 5, color: shut }, { face: '+v', a: a + 0.12, b: a + 0.15, z0: z, z1: z + 5, color: shut });
+    doors.push(...HWS('+v', fl, z, z + 5, 0.12, shut, { sw: 0.25 }), ...HW('-v', fl, z, z + 5, 0.12), ...HWS('+u', [0.2, 0.5, 0.8, 1.1], z, z + 5, 0.12, shut, { sw: 0.25 }), ...HW('-u', [0.2, 0.5, 0.8, 1.1], z, z + 5, 0.12));
   }
   const after = () => { shop.after(); if (DETAIL && sbSeen('+u')) sbEmblem(R_C, kind, 'u', 1.92, 1.1, SB_B + 10.1 / STEP, 0.62); };
   const extra = [];
@@ -226,7 +265,7 @@ function drawShopCorner(c, x, y, base, r, act) { const kind = SHOP_ORDER[act | 0
     { group: [   // corpo, cornicione e tetto insieme (da pezzi separati in due casi il cornicione finiva sopra il tetto)
       { box: [0.08, 0.08, 1.92, FV], h: 46, col: wall, doors, after },
       { box: [0.04, 0.04, 1.96, FV], h: 1.6, z: 46, col: hflat(white, '#d8d2c4', '#e6dfd0') },   // cornicione
-      { box: [0.12, 0.12, 1.88, FV - 0.04], h: 2, z: 47.6, col: { l: '#b3563f', r: '#934530', t: '#c4644a' }, roof: { rh: 4, back: '#8f372d', roof: '#c4533f', gable: '#b3563f' } } ] },
+      { box: [0.12, 0.12, 1.88, FV - 0.04], h: 2, z: 47.6, col: { l: '#b3563f', r: '#934530', t: '#c4644a' }, after(bx, top) { sbHipRoof(0.12, 0.12, 1.88, FV - 0.04, top, 11); } } ] },
     ...[0.3, 0.78, 1.26].flatMap(a => [sbBalcony(a, a + 0.3, FV, 21.2), sbBalcony(a, a + 0.3, FV, 36.2)]),
     ...shop.parts, ...extra, ...sbOutside(kind, 0.08, 1.92, FV, 1.98 - FV),
   ]);
@@ -266,7 +305,7 @@ function updateShopHome(b, dt) {
   const A = SHOP_ACTS[shopAct(b)], staff = staffOf(b);
   let customers = 0;
   for (const h of game.buildings.values())
-    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= SHOP_CFG.serve) customers += (h.residents || 0) * (h.kind === 'condoLux' ? LUX.buy : 1);
+    if (isHome(h) && distHome(b, h) <= SHOP_CFG.serve) customers += (h.residents || 0) * luxBuy(h);
   b.customers = customers;
   let meals = staff > 0 ? Math.ceil(customers * SHOP_CFG.buyRate * staff * (typeof happyBuy === 'function' ? happyBuy() : 1)) : 0;
   const have = Object.keys(b.pantry).filter(g => b.pantry[g] > 0);

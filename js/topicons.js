@@ -1,94 +1,116 @@
 // ---------- Icone dei pulsanti in alto (richiesta dell'utente: niente emoji, icone disegnate nello stile del gioco) ----------
-// Manuale, sottosuolo, produzione, progressi, menu, schermo intero e velocità: disegnate qui in pixel art
-// (32x32, mostrate a 18 px). Sul computer icona + scritta, sul telefono solo l'icona (style.css: body.touch .tlabel).
+// Manuale, sottosuolo, traffico, produzione, progressi, menu, musica, schermo intero e velocità. Sul computer icona + scritta, sul telefono solo l'icona (style.css: body.touch .tlabel).
 const TOP_ICONS = {};
+// (09/12, l'utente: "non le voglio in pixel art, le voglio normali e belle") disegnate lisce a 64x64 con sfumature,
+// luci e ombre morbide, mostrate a 18-20 px
 function topIcon(draw) {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = 32;
+  cv.width = cv.height = 64;
   const c = cv.getContext('2d');
-  c.imageSmoothingEnabled = false;
-  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  draw(c, R);
+  c.lineJoin = c.lineCap = 'round';
+  draw(c);
   return cv.toDataURL();
 }
 (() => {
-  const OUT = '#14151f';
-  // manuale: libro aperto con le pagine scritte
-  TOP_ICONS.manual = topIcon((c, R) => {
-    R(3, 7, 26, 20, OUT); R(4, 8, 24, 18, '#8a4a20');                 // copertina
-    R(5, 7, 10, 18, OUT); R(17, 7, 10, 18, OUT);
-    R(6, 8, 9, 16, '#f4ecd8'); R(17, 8, 9, 16, '#e8dcc0');            // pagine
-    R(15, 7, 2, 19, '#5a3214');                                       // dorso
-    for (let i = 0; i < 5; i++) { R(7, 11 + i * 3, 7, 1, '#9a8f7a'); R(18, 11 + i * 3, 7 - (i === 4 ? 3 : 0), 1, '#9a8f7a'); }
-    R(22, 4, 3, 9, '#d94141'); R(22, 13, 1, 1, '#d94141'); R(24, 13, 1, 1, '#d94141');   // segnalibro
+  const lin = (c, x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach((col, i) => g.addColorStop(i / (stops.length - 1), col)); return g; };
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+  const shadow = (c, on) => { if (on) { c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 4; c.shadowOffsetY = 2; } else { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; } };
+  const shine = (c, x, y, w, h, r) => { c.save(); rr(c, x, y, w, h * 0.45, r); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fill(); c.restore(); };
+
+  // manuale: libro aperto con le pagine scritte e il segnalibro rosso
+  TOP_ICONS.manual = topIcon(c => {
+    shadow(c, true);
+    c.fillStyle = lin(c, 0, 12, 0, 56, ['#3a6fd8', '#24459a']);
+    c.beginPath(); c.moveTo(4, 14); c.quadraticCurveTo(18, 8, 32, 14); c.quadraticCurveTo(46, 8, 60, 14); c.lineTo(60, 54); c.quadraticCurveTo(46, 48, 32, 55); c.quadraticCurveTo(18, 48, 4, 54); c.closePath(); c.fill();
+    shadow(c, false);
+    for (const [x0, x1, g] of [[8, 31, ['#ffffff', '#e8e2d2']], [33, 56, ['#f4efe2', '#ffffff']]]) {
+      c.fillStyle = lin(c, x0, 0, x1, 0, g);
+      c.beginPath(); c.moveTo(x0, 13); c.quadraticCurveTo((x0 + x1) / 2, 7, x1, 12.5); c.lineTo(x1, 50); c.quadraticCurveTo((x0 + x1) / 2, 45, x0, 50.5); c.closePath(); c.fill();
+    }
+    c.strokeStyle = 'rgba(80,90,110,0.45)'; c.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const y = 20 + i * 5; c.beginPath(); c.moveTo(12, y - 1); c.quadraticCurveTo(20, y - 3, 28, y - 0.5); c.stroke(); if (i < 5) { c.beginPath(); c.moveTo(36, y - 0.5); c.quadraticCurveTo(44, y - 3, 52, y - 1); c.stroke(); } }
+    c.strokeStyle = '#1b2f6a'; c.lineWidth = 2; c.beginPath(); c.moveTo(32, 13); c.lineTo(32, 54); c.stroke();
+    c.fillStyle = lin(c, 44, 0, 52, 0, ['#f05050', '#b82a2a']); c.beginPath(); c.moveTo(44, 9); c.lineTo(52, 9); c.lineTo(52, 30); c.lineTo(48, 26); c.lineTo(44, 30); c.closePath(); c.fill();
   });
-  // sottosuolo: terra a strati con un tubo azzurro e una goccia
-  TOP_ICONS.under = topIcon((c, R) => {
-    R(2, 5, 28, 6, OUT); R(3, 6, 26, 4, '#5dae3a');                   // erba
-    R(2, 10, 28, 19, OUT); R(3, 10, 26, 18, '#8a5a32');               // terra
-    R(3, 20, 26, 1, '#6b4428'); R(5, 14, 2, 1, '#6b4428'); R(22, 24, 3, 1, '#6b4428');
-    R(3, 15, 26, 5, OUT); R(3, 16, 26, 3, '#4faaff'); R(3, 16, 26, 1, '#9fd3ff');   // tubo
-    R(9, 15, 2, 5, '#2f6fb3'); R(21, 15, 2, 5, '#2f6fb3');           // giunti
-    c.fillStyle = OUT; c.beginPath(); c.moveTo(16, 21); c.lineTo(20, 27); c.arc(16, 27, 4, 0, Math.PI); c.closePath(); c.fill();
-    c.fillStyle = '#4faaff'; c.beginPath(); c.moveTo(16, 22.5); c.lineTo(19, 27); c.arc(16, 27, 3, 0, Math.PI); c.closePath(); c.fill();
+  // sottosuolo: spaccato del terreno con il prato, la terra a strati e il tubo dell'acqua con la goccia
+  TOP_ICONS.under = topIcon(c => {
+    shadow(c, true); rr(c, 4, 8, 56, 50, 10); c.fillStyle = lin(c, 0, 8, 0, 58, ['#9a6a3e', '#6b4426']); c.fill(); shadow(c, false);
+    c.save(); rr(c, 4, 8, 56, 50, 10); c.clip();
+    c.fillStyle = lin(c, 0, 8, 0, 20, ['#8be05a', '#4f9e32']); c.fillRect(4, 8, 56, 12);
+    c.fillStyle = '#3f8a28'; for (let x = 6; x < 60; x += 6) { c.beginPath(); c.moveTo(x, 20); c.lineTo(x + 2, 15); c.lineTo(x + 4, 20); c.fill(); }
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(4, 44, 56, 14);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; for (const [x, y] of [[12, 26], [44, 50], [52, 28], [20, 52]]) { c.beginPath(); c.ellipse(x, y, 3, 2, 0, 0, 7); c.fill(); }
+    c.fillStyle = lin(c, 0, 31, 0, 43, ['#9fdcff', '#3a96e8', '#1f62b0']); c.fillRect(4, 31, 56, 12);
+    c.fillStyle = lin(c, 0, 29, 0, 45, ['#6fb8f0', '#1f5aa0']); for (const x of [18, 42]) { rr(c, x - 3, 29, 6, 16, 2); c.fill(); }
+    c.restore();
+    shadow(c, true); c.fillStyle = lin(c, 0, 40, 0, 62, ['#bfe8ff', '#2f8ae0']);
+    c.beginPath(); c.moveTo(32, 41); c.bezierCurveTo(36, 48, 40, 51, 40, 55); c.arc(32, 55, 8, 0, Math.PI); c.bezierCurveTo(24, 51, 28, 48, 32, 41); c.fill(); shadow(c, false);
+    c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(29, 55, 1.8, 3, -0.4, 0, 7); c.fill();
   });
-  // produzione: grafico a barre
-  TOP_ICONS.stats = topIcon((c, R) => {
-    R(3, 27, 26, 2, OUT); R(3, 4, 2, 25, OUT);
-    const bar = (x, h, col, dark) => { R(x - 1, 27 - h - 1, 7, h + 1, OUT); R(x, 27 - h, 5, h, col); R(x + 3, 27 - h, 2, h, dark); };
-    bar(8, 9, '#ffd966', '#e0a820'); bar(15, 15, '#5dae3a', '#3f7a2a'); bar(22, 20, '#4faaff', '#2f6fb3');
+  // produzione: grafico a barre colorate con la freccia che sale
+  TOP_ICONS.stats = topIcon(c => {
+    shadow(c, true);
+    const bar = (x, h, g) => { rr(c, x, 56 - h, 13, h, 3); c.fillStyle = lin(c, x, 0, x + 13, 0, g); c.fill(); };
+    bar(7, 18, ['#ffe07a', '#e8a81e']); bar(25, 28, ['#7fe06a', '#3c9a2c']); bar(43, 40, ['#7cc8ff', '#2f78d8']);
+    shadow(c, false);
+    for (const [x, h] of [[7, 18], [25, 28], [43, 40]]) { rr(c, x + 2, 58 - h, 4, h - 4, 2); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fill(); }
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(8, 30); c.lineTo(26, 22); c.lineTo(36, 26); c.lineTo(54, 8); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(57, 4); c.lineTo(56, 15); c.lineTo(46, 7); c.closePath(); c.fill();
   });
-  // traffico: strada vista dall'alto con un'auto rossa, una gialla e una verde in coda
-  TOP_ICONS.traffic = topIcon((c, R) => {
-    R(2, 9, 28, 14, OUT); R(3, 10, 26, 12, '#5f5f69');
-    for (let x = 4; x < 28; x += 6) R(x, 15, 3, 2, '#e8d24a');
-    const car = (x, col) => { R(x - 1, 10, 7, 5, OUT); R(x, 11, 5, 3, col); };
-    car(5, '#3fbf5a'); car(13, '#f0c030'); car(21, '#e04a3a');
-    R(4, 17, 24, 4, '#5f5f69');
+  // traffico: semaforo con le tre luci accese che brillano
+  TOP_ICONS.traffic = topIcon(c => {
+    shadow(c, true); rr(c, 19, 3, 26, 52, 9); c.fillStyle = lin(c, 19, 0, 45, 0, ['#4a4f5c', '#2a2d36']); c.fill(); shadow(c, false);
+    c.fillStyle = '#5a606c'; c.fillRect(29, 55, 6, 8);
+    for (const [y, a, b] of [[15, '#ffb0a0', '#e0322a'], [29, '#fff0a0', '#f0b020'], [43, '#b8ffb0', '#2fbf4a']]) {
+      const g = c.createRadialGradient(30, y - 2, 1, 32, y, 8); g.addColorStop(0, a); g.addColorStop(1, b);
+      c.save(); c.shadowColor = b; c.shadowBlur = 6; c.fillStyle = g; c.beginPath(); c.arc(32, y, 7.5, 0, 7); c.fill(); c.restore();
+      c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(29.5, y - 3, 2.5, 1.6, -0.5, 0, 7); c.fill();
+    }
+    shine(c, 19, 3, 26, 52, 9);
   });
-  // progressi: lucchetto aperto dorato
-  TOP_ICONS.progress = topIcon((c, R) => {
-    c.strokeStyle = OUT; c.lineWidth = 5; c.beginPath(); c.arc(12, 11, 6, Math.PI, 0); c.lineTo(18, 14); c.stroke();
-    c.strokeStyle = '#b5b5b5'; c.lineWidth = 2.5; c.beginPath(); c.arc(12, 11, 6, Math.PI, 0); c.lineTo(18, 14); c.stroke();
-    c.lineCap = 'butt'; R(4, 10, 3, 4, OUT); R(5, 11, 1, 3, '#b5b5b5');
-    R(8, 14, 20, 15, OUT); R(9, 15, 18, 13, '#ffd34d'); R(9, 15, 18, 2, '#ffe680'); R(22, 15, 5, 13, '#e0a820');
-    R(16, 19, 4, 4, OUT); R(17, 22, 2, 4, OUT);
+  // progressi: lucchetto dorato aperto
+  TOP_ICONS.progress = topIcon(c => {
+    c.strokeStyle = lin(c, 0, 4, 0, 30, ['#e8ecf0', '#9aa2ac']); c.lineWidth = 7;
+    c.beginPath(); c.moveTo(16, 30); c.lineTo(16, 14); c.arc(28, 14, 12, Math.PI, 0); c.lineTo(40, 18); c.stroke();   // aperto: il braccio destro resta fuori
+    shadow(c, true); rr(c, 10, 28, 44, 32, 8); c.fillStyle = lin(c, 0, 28, 0, 60, ['#ffe27a', '#f2b51e', '#c8860c']); c.fill(); shadow(c, false);
+    shine(c, 10, 28, 44, 32, 8);
+    c.fillStyle = '#6a4a10'; c.beginPath(); c.arc(32, 41, 4.5, 0, 7); c.fill(); c.beginPath(); c.moveTo(30, 43); c.lineTo(34, 43); c.lineTo(35, 52); c.lineTo(29, 52); c.closePath(); c.fill();
   });
-  // menu: tre barre
-  TOP_ICONS.menu = topIcon((c, R) => {
-    for (const y of [6, 14, 22]) { R(4, y, 24, 6, OUT); R(5, y + 1, 22, 4, '#f4f4f4'); R(5, y + 4, 22, 1, '#b8bec6'); }
+  // menu: tre barre arrotondate
+  TOP_ICONS.menu = topIcon(c => {
+    shadow(c, true);
+    for (const y of [12, 28, 44]) { rr(c, 8, y, 48, 9, 4.5); c.fillStyle = lin(c, 0, y, 0, y + 9, ['#ffffff', '#d4dae2']); c.fill(); }
   });
-  // schermo intero / esci: quattro angoli a L (verso fuori = entra, verso dentro = esci)
-  const corners = inward => topIcon((c, R) => {
-    // L con lo spigolo in (x, y) e i bracci lunghi 9 verso dx/dy, spessi 3
-    const L = (x, y, dx, dy, col, g) => {
-      const hx = dx > 0 ? x : x - 9, vy = dy > 0 ? y : y - 9, ox = dx > 0 ? x : x - 3, oy = dy > 0 ? y : y - 3;
-      R(hx - g, oy - g, 9 + 2 * g, 3 + 2 * g, col); R(ox - g, vy - g, 3 + 2 * g, 9 + 2 * g, col);
-    };
-    const pts = inward ? [[13, 13, -1, -1], [19, 13, 1, -1], [13, 19, -1, 1], [19, 19, 1, 1]]
-                       : [[4, 4, 1, 1], [28, 4, -1, 1], [4, 28, 1, -1], [28, 28, -1, -1]];
-    for (const [x, y, dx, dy] of pts) L(x, y, dx, dy, OUT, 1);
-    for (const [x, y, dx, dy] of pts) L(x, y, dx, dy, '#f4f4f4', 0);
+  // schermo intero / esci: quattro angoli arrotondati (verso fuori = entra, verso dentro = esci)
+  const corners = inward => topIcon(c => {
+    shadow(c, true); c.strokeStyle = '#ffffff'; c.lineWidth = 7;
+    const L = (x, y, dx, dy) => { c.beginPath(); c.moveTo(x + dx * 14, y); c.lineTo(x, y); c.lineTo(x, y + dy * 14); c.stroke(); };
+    if (inward) { L(24, 24, -1, -1); L(40, 24, 1, -1); L(24, 40, -1, 1); L(40, 40, 1, 1); }
+    else { L(8, 8, 1, 1); L(56, 8, -1, 1); L(8, 56, 1, -1); L(56, 56, -1, -1); }
   });
-  // musica: due note legate (spenta: grigia con una sbarra rossa)
-  const note = off => topIcon((c, R) => {
-    const col = off ? '#8a8fa3' : '#ffd966', dk = off ? '#5d6275' : '#e0a820';
-    R(10, 4, 17, 6, OUT); R(10, 4, 4, 19, OUT); R(23, 4, 4, 17, OUT);            // gambi e trave (contorno)
-    R(11, 5, 15, 4, col); R(11, 5, 2, 17, col); R(24, 5, 2, 15, col); R(11, 8, 15, 1, dk);
-    R(4, 19, 10, 9, OUT); R(17, 17, 10, 9, OUT);                                 // teste
-    R(5, 20, 8, 7, col); R(18, 18, 8, 7, col); R(5, 25, 8, 2, dk); R(18, 23, 8, 2, dk);
-    if (off) { c.strokeStyle = OUT; c.lineWidth = 6; c.beginPath(); c.moveTo(5, 5); c.lineTo(27, 27); c.stroke(); c.strokeStyle = '#d94141'; c.lineWidth = 3; c.beginPath(); c.moveTo(5, 5); c.lineTo(27, 27); c.stroke(); }
+  // musica: due note legate (spenta: grigia con la sbarra rossa)
+  const note = off => topIcon(c => {
+    const g = off ? ['#c4c8d4', '#7d8394'] : ['#ffe680', '#f0a81e'];
+    shadow(c, true); c.fillStyle = lin(c, 0, 6, 0, 58, g);
+    c.beginPath(); c.moveTo(22, 46); c.lineTo(22, 14); c.lineTo(54, 6); c.lineTo(54, 40); c.lineTo(49, 40); c.lineTo(49, 17); c.lineTo(27, 23); c.lineTo(27, 46); c.closePath(); c.fill();
+    c.beginPath(); c.ellipse(16, 48, 10, 7.5, -0.35, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(43, 42, 10, 7.5, -0.35, 0, 7); c.fill();
+    shadow(c, false);
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(13, 45.5, 4, 2.2, -0.35, 0, 7); c.fill(); c.beginPath(); c.ellipse(40, 39.5, 4, 2.2, -0.35, 0, 7); c.fill();
+    if (off) { c.strokeStyle = '#ffffff'; c.lineWidth = 10; c.beginPath(); c.moveTo(8, 8); c.lineTo(56, 56); c.stroke(); c.strokeStyle = '#e03a3a'; c.lineWidth = 6; c.stroke(); }
   });
   TOP_ICONS.music = note(false); TOP_ICONS.musicOff = note(true);
   TOP_ICONS.fullscreen = corners(false);
   TOP_ICONS.exitFullscreen = corners(true);
-  // velocità: pausa e frecce di gioco
-  const tri = (c, x) => { c.fillStyle = OUT; c.beginPath(); c.moveTo(x - 1, 6); c.lineTo(x + 11, 16); c.lineTo(x - 1, 26); c.closePath(); c.fill();
-    c.fillStyle = '#f4f4f4'; c.beginPath(); c.moveTo(x + 1, 9.5); c.lineTo(x + 8, 16); c.lineTo(x + 1, 22.5); c.closePath(); c.fill(); };
-  TOP_ICONS.speed0 = topIcon((c, R) => { R(8, 6, 7, 20, OUT); R(17, 6, 7, 20, OUT); R(9, 7, 5, 18, '#f4f4f4'); R(18, 7, 5, 18, '#f4f4f4'); });
-  TOP_ICONS.speed1 = topIcon(c => tri(c, 11));
-  TOP_ICONS.speed2 = topIcon(c => { tri(c, 5); tri(c, 16); });
-  TOP_ICONS.speed5 = topIcon(c => { c.scale(0.8, 1); tri(c, 1); tri(c, 13); tri(c, 25); });
+  // velocità: pausa e triangoli arrotondati
+  const tri = (c, x, w = 22) => {
+    c.fillStyle = lin(c, 0, 10, 0, 54, ['#ffffff', '#d4dae2']);
+    c.beginPath(); c.moveTo(x + 2, 12); c.quadraticCurveTo(x, 10, x, 14); c.lineTo(x, 50); c.quadraticCurveTo(x, 54, x + 3, 52); c.lineTo(x + w - 1, 34); c.quadraticCurveTo(x + w + 2, 32, x + w - 1, 30); c.closePath(); c.fill();
+  };
+  TOP_ICONS.speed0 = topIcon(c => { shadow(c, true); for (const x of [14, 36]) { rr(c, x, 10, 14, 44, 4); c.fillStyle = lin(c, 0, 10, 0, 54, ['#ffffff', '#d4dae2']); c.fill(); } });
+  TOP_ICONS.speed1 = topIcon(c => { shadow(c, true); tri(c, 18, 32); });
+  TOP_ICONS.speed2 = topIcon(c => { shadow(c, true); tri(c, 6, 26); tri(c, 32, 26); });
+  TOP_ICONS.speed5 = topIcon(c => { shadow(c, true); tri(c, 2, 20); tri(c, 22, 20); tri(c, 42, 20); });
 })();
 
 // Mette le icone nei pulsanti: <img class="ticon"> + <span class="tlabel"> con la scritta

@@ -9,22 +9,41 @@ function buildBusNet() {
   const depots = all.filter(b => b.kind === 'busDepot' && (b.workers || 0) > 0 && accessTiles(b).length);
   const stops = all.filter(b => b.kind === 'busStop');
   const served = new Map();   // fermata -> deposito
-  for (const s of stops) {
-    s.depot = null;
-    for (const d of depots) if (findRoute(accessTiles(d), accessTiles(s))) { s.depot = d.id; served.set(s.id, d.id); break; }
+  const keysOf = new Map();   // fermata -> linee che ci passano ("deposito:linea", o solo "deposito" senza linee)
+  for (const s of stops) { s.depot = null; s.lineKeys = null; }
+  for (const d of depots) {
+    const lines = busActiveLines(d);
+    const reach = s => findRoute(accessTiles(d), accessTiles(s));
+    if (lines.length) {
+      for (const l of lines) for (const id of l.stops) {
+        const s = game.buildings.get(id);
+        if (!s || s.kind !== 'busStop' || !reach(s)) continue;
+        s.depot = s.depot || d.id; served.set(s.id, d.id);
+        if (!keysOf.has(s.id)) keysOf.set(s.id, new Set());
+        keysOf.get(s.id).add(d.id + ':' + l.id);
+      }
+    } else for (const s of stops) {   // deposito senza linee: il bus passa da tutte le fermate che raggiunge (come prima)
+      if (s.depot || !reach(s)) continue;
+      s.depot = d.id; served.set(s.id, d.id);
+      if (!keysOf.has(s.id)) keysOf.set(s.id, new Set());
+      keysOf.get(s.id).add(String(d.id));
+    }
   }
-  const near = new Map();     // edificio -> insieme dei depositi delle fermate vicine
+  const near = new Map();     // edificio -> linee delle fermate vicine
   for (const s of stops) {
-    if (!s.depot) continue;
+    const K = keysOf.get(s.id);
+    if (!K) continue;
     for (const b of all) {
       if (b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) continue;
       if (distToBuilding(b, s.ax, s.ay) > BUS.walk) continue;
       if (!near.has(b.id)) near.set(b.id, new Set());
-      near.get(b.id).add(s.depot);
+      for (const k of K) near.get(b.id).add(k);
     }
   }
   game.bus = { served, near, timer: 5 };
 }
+// linee di un deposito che hanno almeno una fermata (buslines.js)
+function busActiveLines(d) { return (d.lines || []).filter(l => l.stops && l.stops.length); }
 function busLinked(h, b) {
   if (typeof trainLinked === 'function' && trainLinked(h, b)) return true;   // anche col treno o col tram (trains.js)
   const N = game.bus && game.bus.near;
@@ -37,36 +56,79 @@ function busLinked(h, b) {
 function busBoost(b) { return game.bus && game.bus.near.has(b.id) && !isHome(b) ? 1 + BUS.boost : 1; }
 function busTick(dt) {
   if (!game.bus || (game.bus.timer -= dt) <= 0) buildBusNet();
-  // ogni tanto un bus parte da ogni deposito e fa il giro delle sue fermate
+  if (typeof busLinesOpen === 'function' && busLinesOpen() && (game.busWinT = (game.busWinT || 0) - dt) <= 0) { game.busWinT = 2; renderBusLines(); }   // bus in giro aggiornati
   for (const d of game.buildings.values()) {
     if (d.kind !== 'busDepot' || !(d.workers > 0)) continue;
-    d.busTimer = (d.busTimer ?? 3) - dt;
-    if (d.busTimer > 0) continue;
-    d.busTimer = BUS.every;
-    if (vehicles.filter(v => v.kind === 'bus' && v.from === d.id).length >= BUS.perDepot) continue;
-    const route = busRoute(d);
-    if (route) spawnVehicle({ kind: 'bus', from: d.id, tiles: route, pts: routePoints(route, false), speed: BUS.speed, stops: route.stops, nextStop: 0, arrive() {}, cancel() {} });
+    const lines = busActiveLines(d);
+    const go = (key, timerOwner, max, route, extra) => {
+      timerOwner.busTimer = (timerOwner.busTimer ?? 3) - dt;
+      if (timerOwner.busTimer > 0) return;
+      timerOwner.busTimer = BUS.every;
+      if (vehicles.filter(v => v.kind === 'bus' && v.from === d.id && v.line === key).length >= max) return;
+      const r = route();
+      if (r) spawnVehicle(Object.assign({ kind: 'bus', from: d.id, line: key, tiles: r, pts: routePoints(r, false), speed: BUS.speed, stops: r.stops, nextStop: 0, arrive() {}, cancel() {} }, extra));
+    };
+    if (!lines.length) { go(null, d, BUS.perDepot, () => busRoute(d)); continue; }   // senza linee: un giro per tutte le fermate
+    for (const l of lines) go(l.id, l, Math.max(1, l.buses || 1), () => busTrip(d, l.stops.map(id => game.buildings.get(id)).filter(s => s && s.kind === 'busStop')), { lineColor: l.color });
   }
 }
-// giro: deposito -> la fermata più vicina -> la più vicina a quella... -> deposito
+// giro senza linee: deposito -> la fermata più vicina -> la più vicina a quella... -> deposito
 function busRoute(d) {
   let todo = [...game.buildings.values()].filter(s => s.kind === 'busStop' && s.depot === d.id);
   if (!todo.length) return null;
   const start = accessTiles(d);
   if (!start.length) return null;
-  let tiles = [], cur = [start[0]];
-  const stops = [];   // dove si ferma: [x, y, id della fermata] nell'ordine del giro
-  const add = leg => { if (!leg) return false; tiles = tiles.length ? tiles.concat(leg.slice(1)) : leg; cur = [leg[leg.length - 1]]; return true; };
+  const order = [];
+  let [cx, cy] = start[0];
   while (todo.length) {
-    const [cx, cy] = cur[0];
     todo.sort((a, b) => Math.hypot(a.ax - cx, a.ay - cy) - Math.hypot(b.ax - cx, b.ay - cy));
-    const s = todo.shift();
-    if (add(findRoute(cur, accessTiles(s)))) stops.push([cur[0][0], cur[0][1], s.id]);
-    if (tiles.length > 600) break;   // giro troppo lungo: basta così
+    const s = todo.shift(); order.push(s); cx = s.ax; cy = s.ay;
   }
-  add(findRoute(cur, start));
-  if (tiles.length < 2) return null;
-  tiles.stops = stops;
+  return busTrip(d, order);
+}
+// Il bus si ferma solo dalla parte giusta della strada (richiesta dell'utente del 09/12): si guida a destra, quindi
+// arriva sul tile davanti alla fermata andando nel verso che la lascia alla sua destra (h). Se viene dall'altra
+// parte fa il giro: la strada fino al tile prima (B) non passa dal tile della fermata (S); dopo la fermata prosegue
+// dritto (A) e la strada dopo non torna indietro su S (niente inversioni a U). Se non si può, si ferma come prima.
+function busStopApproach(s) {
+  if (typeof busStopFront !== 'function') return null;
+  const S = busStopFront(s);
+  if (!inMap(S[0], S[1]) || !game.map[S[1]][S[0]].path || netOf(game.map[S[1]][S[0]].path) !== 'road') return null;
+  const side = busBaySide(S[0], S[1]);
+  if (side < 0) return null;
+  const h = (side + 3) % 4, D = DIRS[h];
+  const link = (a, b) => inMap(a[0], a[1]) && driveNeighbors(a[0], a[1], 0).some(([x, y, l]) => x === b[0] && y === b[1] && !l);
+  const B = [S[0] - D.dx, S[1] - D.dy], A = [S[0] + D.dx, S[1] + D.dy];
+  return { S, h, B: link(B, S) ? B : null, A: link(S, A) ? A : null };
+}
+function busTrip(d, stops) {
+  const start = accessTiles(d);
+  if (!start.length || !stops.length) return null;
+  let tiles = [[start[0][0], start[0][1], 0]], cur = [tiles[0]], prevS = null;
+  const out = [];   // dove si ferma: [x, y, id della fermata] nell'ordine del giro
+  const join = leg => { tiles = tiles.concat(leg.slice(1)); cur = [tiles[tiles.length - 1]]; };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+  for (const s of stops) {
+    const ap = busStopApproach(s);
+    let leg = null, good = false;
+    if (ap && ap.B) {
+      const kS = nodeKey(ap.S[0], ap.S[1], 0), av = new Set([kS]);
+      if (prevS) av.add(prevS);
+      const toB = same(cur[0], ap.B) ? [cur[0]] : (findRoute(cur, [ap.B], av) || findRoute(cur, [ap.B], new Set([kS])));
+      if (toB) { leg = toB.concat([[ap.S[0], ap.S[1], 0]]); good = true; }
+    }
+    if (!leg) leg = findRoute(cur, accessTiles(s));
+    if (!leg) continue;
+    join(leg);
+    out.push([cur[0][0], cur[0][1], s.id]);
+    prevS = null;
+    if (good && ap.A) { tiles.push([ap.A[0], ap.A[1], 0]); cur = [tiles[tiles.length - 1]]; prevS = nodeKey(ap.S[0], ap.S[1], 0); }
+    if (tiles.length > 900) break;   // giro troppo lungo: basta così
+  }
+  const back = findRoute(cur, start, prevS ? new Set([prevS]) : null) || findRoute(cur, start);
+  if (back) join(back);
+  if (tiles.length < 2 || !out.length) return null;
+  tiles.stops = out;
   return tiles;
 }
 
@@ -75,38 +137,80 @@ function busRoute(d) {
 // uno alla volta i passeggeri, che camminano sul marciapiede fino al posto di lavoro (o a un negozio)
 // vicino alla fermata. Restituisce true finché il bus deve restare fermo (simUpdate non lo muove).
 function busHold(v, dt) {
+  v.speedMul = 1;
   if (v.hold > 0) {
     v.hold -= dt;
     // scendono uno alla volta
     while (v.off && v.off.length && v.off[0].t >= v.hold) { const o = v.off.shift(); busAlight(v, o.stop); }
     if (v.hold <= 0 && peds.some(p => p.board === v)) v.hold = 0.3;   // aspetta chi sta ancora salendo
+    if (v.hold <= 0 && v.bm) { const p = vehiclePos(v); v.bm.phase = 'out'; v.bm.start = [p.mx, p.my]; }   // esce dal golfo guidando
+    else if (v.hold <= 0) v.bay = null;
     return v.hold > 0;
+  }
+  // golfo (09/12, l'utente: "deve entrare con il muso come se stesse parcheggiando"): l'entrata e l'uscita sono una
+  // curva a S fatta guidando davvero (posizione logica in corsia che avanza, spostamento di lato e muso girato solo nel
+  // disegno: busBayPose); entrando rallenta fino a fermarsi, uscendo riparte piano
+  if (v.bm && v.bm.phase === 'out') {
+    const p = vehiclePos(v), m = v.bm, t = Math.hypot(p.mx - m.start[0], p.my - m.start[1]);   // strada fatta (anche se gira)
+    if (t >= BUS_BAY.outLen || !game.buildings.has(m.s)) { v.bm = null; v.bay = null; }
+    else v.speedMul = 0.22 + 0.78 * Math.sqrt(Math.max(0, t) / BUS_BAY.outLen);
+    return false;
   }
   const st = v.stops && v.stops[v.nextStop];
   if (!st) return false;
   const p = vehiclePos(v);
-  if (Math.floor(p.mx) !== st[0] || Math.floor(p.my) !== st[1]) return false;
-  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
-  const along = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? p.mx - st[0] : p.my - st[1], dirPos = (b[0] - a[0]) + (b[1] - a[1]) >= 0;
-  if (dirPos ? along < 0.45 : along > 0.55) return false;   // si ferma a metà del tile, davanti alla fermata
-  v.nextStop++;
   const s = game.buildings.get(st[2]);
-  if (!s || s.kind !== 'busStop') return false;
+  const bayOk = !!s && s.kind === 'busStop' && typeof busStopFront === 'function' && busStopFront(s)[0] === st[0] && busStopFront(s)[1] === st[1];
+  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
+  const sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, F = [(b[0] - a[0]) / sl, (b[1] - a[1]) / sl];
+  let arrived = false;
+  if (bayOk && v.bm && v.bm.phase === 'in' && v.bm.s === s.id && vehicleDir(v) === v.bm.d) {
+    const m = v.bm, rem = (m.C[0] - p.mx) * m.F[0] + (m.C[1] - p.my) * m.F[1];
+    if (rem > 0.03) { v.speedMul = Math.max(0.16, Math.sqrt(rem / m.E)); return false; }   // frena piano fino al punto giusto
+    m.phase = 'stop'; arrived = true;
+  } else if (bayOk && v.bm && v.bm.phase === 'in') { v.bm = null; v.bay = null; }   // ha cambiato strada: niente golfo
+  if (bayOk && !v.bm) {
+    const cx = st[0] + 0.5, cy = st[1] + 0.5, fwd = (cx - p.mx) * F[0] + (cy - p.my) * F[1], lat = Math.abs((cx - p.mx) * F[1] - (cy - p.my) * F[0]);
+    const ap = busStopApproach(s), tx = Math.floor(p.mx), ty = Math.floor(p.my);
+    const lined = ap && vehicleDir(v) === ap.h && ((tx === st[0] && ty === st[1]) || (ap.B && tx === ap.B[0] && ty === ap.B[1]));   // sulla corsia giusta, nel tile prima o in quello della fermata
+    if (lined && fwd > 0.25 && fwd <= BUS_BAY.inLen && lat < 0.45) {   // dritto verso la fermata: comincia a entrare nel golfo
+      const C = [p.mx + F[0] * fwd, p.my + F[1] * fwd], q = busBayPoint(s), dq = [q[0] - C[0], q[1] - C[1]], k = dq[0] * F[0] + dq[1] * F[1];
+      v.bm = { s: s.id, C, F, Lv: [dq[0] - F[0] * k, dq[1] - F[1] * k], phase: 'in', E: fwd, d: vehicleDir(v) };
+      v.bay = s.id; s._bayBus = v;
+      v.speedMul = 1;
+      return false;
+    }
+  }
+  if (!arrived) {
+    if (Math.floor(p.mx) !== st[0] || Math.floor(p.my) !== st[1]) return false;
+    const along = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? p.mx - st[0] : p.my - st[1], dirPos = (b[0] - a[0]) + (b[1] - a[1]) >= 0;
+    if (dirPos ? along < 0.45 : along > 0.55) return false;   // si ferma a metà del tile, davanti alla fermata
+    if (bayOk) {   // arrivato girando (non dritto): entra nel golfo di lato in un attimo, poi esce guidando
+      const C = [p.mx, p.my], q = busBayPoint(s), dq = [q[0] - C[0], q[1] - C[1]], k = dq[0] * F[0] + dq[1] * F[1];
+      v.bm = { s: s.id, C, F, Lv: [dq[0] - F[0] * k, dq[1] - F[1] * k], phase: 'stop', slide: true, E: 1 };
+      v.bay = s.id; s._bayBus = v;
+    }
+  }
+  v.nextStop++;
+  if (!s || s.kind !== 'busStop') { v.bm = null; v.bay = null; return false; }
+  const bp = bayOk ? busBayPoint(s) : [p.mx, p.my];   // dove sta il bus fermo (nel golfo della fermata)
   // chi aspettava sale: cammina fino al bus e sparisce dentro
   let on = 0;
   for (const w of peds) if (w.waiting === s.id) {
     const q = w.pts[0];
     w.waiting = null; w.board = v; w.seg = 0; w.s = 0; w.speed = PEDS.speed * 1.2;
-    w.pts = [q, [p.mx + (q[0] - p.mx) * 0.25, p.my + (q[1] - p.my) * 0.25, p.h, 1, 0]];
+    w.pts = [q, [bp[0] + (q[0] - bp[0]) * 0.2, bp[1] + (q[1] - bp[1]) * 0.2, p.h, 1, 0]];
     on++;
   }
   // chi scende: quanti dipende da quanti posti di lavoro e negozi ci sono vicino alla fermata
   // (dove ci sono aziende o negozi scendono in 2-5 per andare al lavoro, dove ci sono solo case 1-2 che tornano a casa)
   const near = busTargetsNear(s);
   const n = near.work ? 2 + Math.floor(Math.random() * (BUS.maxOff - 1)) : near.home ? 1 + Math.floor(Math.random() * 2) : 0;
-  v.hold = Math.max(on || n ? BUS.stopTime : 0.8, 0.9 + n * 0.45);
+  v.hold = Math.max(on || n ? BUS.stopTime : 1.6, 0.9 + n * 0.45);   // almeno un attimo fermo anche se nessuno sale
   v.off = [];
-  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - i * 0.45, stop: s });
+  if (v.bm && v.bm.slide) v.hold += BUS_BAY.slide;   // entrato di lato: il tempo per spostarsi nel golfo
+  for (let i = 0; i < n; i++) v.off.push({ t: v.hold - 0.6 - (v.bm && v.bm.slide ? BUS_BAY.slide : 0) - i * 0.45, stop: s });
+  v.bayTot = v.hold;
   return true;
 }
 // posti dove va chi scende: attività con lavoratori e negozi entro BUS.walk dalla fermata
@@ -128,7 +232,7 @@ function busAlight(v, s) {
   if (!doors.length) return;
   const walk = planWalk({ b: s, doors }, busWorkWeight, 1);
   if (!walk) return;
-  const pts = pedPoints(walk), p = vehiclePos(v);
+  const pts = pedPoints(walk), p0 = vehiclePos(v), bp = v.bay === s.id ? busBayPoint(s) : [p0.mx, p0.my], p = { mx: bp[0], my: bp[1], h: p0.h };
   // parte dal bus (non da dentro la pensilina): dalla portiera sale sul marciapiede dal lato della fermata
   const side = [s.ax + 0.5 - p.mx, s.ay + 0.5 - p.my], L = Math.hypot(side[0], side[1]) || 1;
   pts.splice(0, 2, [p.mx + side[0] / L * 0.12, p.my + side[1] / L * 0.12, p.h, 1, 0], [p.mx + side[0] / L * 0.34, p.my + side[1] / L * 0.34, p.h, 1, 0]);
@@ -204,6 +308,7 @@ function drawBusDepot(c, ax, ay, base, r) {
 // bici, cestini, panchina e alberi
 function drawBusDepotBig(c, ax, ay, base, r) { withRotRect(3, 4, () => drawBusDepot34(c, ax, ay, base, r)); }
 function drawBusDepot34(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
   const hall = { l: '#c9d3dc', r: '#a7b2bd', t: '#8f99a4' };
   const office = { l: '#efe7d6', r: '#cfc5b0', t: '#9aa1a8' };
   const steel = { l: '#d8dce2', r: '#b4bac2', t: '#eef0f3', plain: true };
@@ -220,7 +325,7 @@ function drawBusDepot34(c, ax, ay, base, r) {
   for (const u of [0.44, 0.92, 1.4]) groundLine(c, ax, ay, base, r, [[u - 0.1, 3.08], [u + 0.1, 3.08]], '#f2d23c', 0.9);   // fermaruote
   groundLine(c, ax, ay, base, r, [[0.1, 1.95], [2.0, 1.95]], '#f2d23c', 0.7);       // linea gialla davanti ai portoni
   for (let k = 0; k < 5; k++) { const v = 2.2 + k * 0.12; groundRect(c, ax, ay, base, [1.72, v, 2.0, v + 0.06], r, '#e8e8e8'); }   // strisce pedonali
-  groundRect(c, ax, ay, base, [0.04, 3.3, 0.6, 3.96], r, '#69b058');                    // aiuola con gli alberi
+  groundRect(c, ax, ay, base, [0.04, 3.3, 0.6, 3.96], r, '#5ead49');                    // aiuola con gli alberi
     const bus = (u, v, drv) => ({ box: [u - 0.13, v - 0.42, u + 0.13, v + 0.42], h: 14, draw(b) {
     const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
     drawVehicle(c, { kind: 'bus', pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
@@ -238,11 +343,11 @@ function drawBusDepot34(c, ax, ay, base, r) {
       ...frame('+v', 0.22), ...frame('+v', 1.12), ...frame('+v', 2.02),
       { face: '+v', a: 0.1, b: 2.9, z0: 21, z1: 24, color: orange },
       ...[0.48, 1.38, 2.28].map(a => ({ face: '+v', a, b: a + 0.14, z0: 24.6, z1: 27, color: '#ffffff' })),   // numeri dei portoni
-      ...[0.35, 0.8, 1.25, 1.7, 2.15, 2.6].map(a => ({ face: '-v', a, b: a + 0.22, z0: 15, z1: 21, color: glass })),
-      ...[0.35, 0.8, 1.25, 1.7, 2.15, 2.6].map(a => ({ face: '-v', a, b: a + 0.22, z0: 5, z1: 11, color: glass })),
-      ...[0.3, 0.7, 1.1].map(a => ({ face: '+u', a, b: a + 0.24, z0: 15, z1: 21, color: glass })),
-      ...[0.3, 0.7, 1.1].map(a => ({ face: '-u', a, b: a + 0.24, z0: 15, z1: 21, color: glass })),
-      ...[0.3, 0.7, 1.1].map(a => ({ face: '-u', a, b: a + 0.24, z0: 5, z1: 11, color: glass })),
+      ...HW('-v', [0.35, 0.8, 1.25, 1.7, 2.15, 2.6], 15, 21, 0.22),
+      ...HW('-v', [0.35, 0.8, 1.25, 1.7, 2.15, 2.6], 5, 11, 0.22),
+      ...HW('+u', [0.3, 0.7, 1.1], 15, 21, 0.24),
+      ...HW('-u', [0.3, 0.7, 1.1], 15, 21, 0.24),
+      ...HW('-u', [0.3, 0.7, 1.1], 5, 11, 0.24),
       { face: '+u', a: 0.3, b: 0.62, z1: 12, color: '#5b616c' }, { face: '+u', a: 0.8, b: 1.4, z0: 4, z1: 11, color: glass },
       { face: '+u', a: 0.1, b: 1.62, z0: 24.5, z1: 27, color: orange }, { face: '-u', a: 0.1, b: 1.62, z0: 24.5, z1: 27, color: orange },
       { face: '-v', a: 0.1, b: 2.9, z0: 24.5, z1: 27, color: orange },
@@ -278,14 +383,14 @@ function drawBusDepot34(c, ax, ay, base, r) {
     // palazzina degli uffici a due piani, con la pensilina dell'entrata e l'insegna
     { box: [2.1, 1.9, 2.9, 2.9], h: 24, col: office, doors: [
       { face: '+v', a: 2.2, b: 2.38, z1: 9, color: '#5a3d2b' }, { face: '+v', a: 2.22, b: 2.36, z0: 4.5, z1: 8, color: glass },
-      ...[2.48, 2.68].map(a => ({ face: '+v', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
-      ...[2.2, 2.44, 2.68].map(a => ({ face: '+v', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
-      ...[2.2, 2.44, 2.68].map(a => ({ face: '-v', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
-      ...[2.2, 2.44, 2.68].map(a => ({ face: '-v', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
-      ...[2.05, 2.3, 2.55].map(a => ({ face: '+u', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
-      ...[2.05, 2.3, 2.55].map(a => ({ face: '+u', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
-      ...[2.05, 2.3, 2.55].map(a => ({ face: '-u', a, b: a + 0.14, z0: 13, z1: 19, color: glass })),
-      ...[2.05, 2.3, 2.55].map(a => ({ face: '-u', a, b: a + 0.14, z0: 4, z1: 9, color: glass })),
+      ...HW('+v', [2.48, 2.68], 4, 9, 0.14),
+      ...HW('+v', [2.2, 2.44, 2.68], 13, 19, 0.14),
+      ...HW('-v', [2.2, 2.44, 2.68], 13, 19, 0.14),
+      ...HW('-v', [2.2, 2.44, 2.68], 4, 9, 0.14),
+      ...HW('+u', [2.05, 2.3, 2.55], 4, 9, 0.14),
+      ...HW('+u', [2.05, 2.3, 2.55], 13, 19, 0.14),
+      ...HW('-u', [2.05, 2.3, 2.55], 13, 19, 0.14),
+      ...HW('-u', [2.05, 2.3, 2.55], 4, 9, 0.14),
       { face: '+v', a: 2.1, b: 2.9, z0: 21, z1: 23, color: orange }, { face: '+u', a: 1.9, b: 2.9, z0: 21, z1: 23, color: orange },
       { face: '-u', a: 1.9, b: 2.9, z0: 21, z1: 23, color: orange }, { face: '-v', a: 2.1, b: 2.9, z0: 21, z1: 23, color: orange },
       { face: '+v', a: 2.1, b: 2.9, z0: 10.5, z1: 11.5, color: '#d8cdb6' }, { face: '+u', a: 1.9, b: 2.9, z0: 10.5, z1: 11.5, color: '#d8cdb6' },   // marcapiano

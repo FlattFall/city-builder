@@ -5,9 +5,29 @@
 
 let vehicles = [];
 let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
-const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1'];
+const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1', '#9aa1aa', '#5fc0c8', '#24365e', '#7a2a33', '#2f5d3a', '#d8c9a3', '#c8d43a', '#e86a9a'];
+// Quattro modelli di auto (richiesta dell'utente del 07/12): 0 berlina, 1 utilitaria, 2 SUV, 3 pick-up (CAR_PRO, più sotto).
+function carModel(v) {
+  if (v.kind === 'police') return 0;
+  if (v.model != null) return v.model;
+  let h = 7; for (const ch of String(v.color || '')) h = (h * 31 + ch.charCodeAt(0)) | 0;   // senza modello: dal colore
+  return Math.abs(h) % CAR_PRO.length;
+}
+// Auto parcheggiate negli edifici: colore, modello e se il posto è occupato cambiano da edificio a edificio e,
+// ogni PARK_EPOCH secondi di gioco, anche nello stesso posto (la gente va e viene). slot = numero del posto.
+const PARK_EPOCH = 150, PARK_FULL = 0.78;
+const PARKED_KINDS = new Set(['airport', 'supermarket', 'slaughterhouse', 'furnitureStore', 'hospital', 'warehouse', 'goodsWarehouse']);
+function parkEpoch() { return Math.floor((game.simT || 0) / PARK_EPOCH); }
+// maxL = mezza lunghezza massima del posto: i veicoli hanno grandezze diverse (il pick-up è più lungo
+// dell'utilitaria), in un posto corto ci va solo un modello che ci sta (richiesta dell'utente)
+function parkedCar(x, y, slot, maxL = 1) {
+  const e = parkEpoch(), k = slot * 17 + 3;
+  if (hash(x * 13 + k, y * 7 + e * 31, 91) > PARK_FULL) return null;
+  const fit = [0, 1, 2, 3].filter(m => CAR_PRO[m].L <= maxL + 1e-6), list = fit.length ? fit : [1];
+  return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: list[Math.floor(hash(x * 5 + k, y + e * 11, 93) * list.length) % list.length] };
+}
 
-function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -47,11 +67,15 @@ function pairMoveOk(x, y, d, nx, ny) {
 // Restituisce [nx, ny, livello]
 function driveNeighbors(x, y, L) {
   const out = [];
+  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return nd ? [nd.next] : out; }   // rampa dello svincolo (interchange.js): avanti e basta
   const t = game.map[y][x];
+  const ramps = RAMP.from.size ? RAMP.from.get(nodeKey(x, y, L)) : null;   // da qui parte una rampa dello svincolo
+  if (ramps) out.push(...ramps);
   if (L === 1) {   // sul ponte: avanti o indietro lungo il ponte, alle teste si scende a terra
     const b = game.bridges.get(t.bridge.id), i = t.bridge.i;
     for (const j of [i - 1, i + 1]) {
       const [nx, ny] = bridgeTile(b, j);
+      if (j === b.n && b.open) continue;   // la punta di un ponte che finisce per aria: non si va oltre
       const head = j === 0 || j === b.n;
       const d = j > i ? b.d : (b.d + 2) % 4;
       if (head && !onewayOk(game.map[ny][nx], d)) continue;
@@ -71,6 +95,33 @@ function driveNeighbors(x, y, L) {
   return out;
 }
 
+// Le strade si toccano ma non c'è un percorso perché l'autostrada non si attraversa (o per i sensi unici)?
+// Ricerca senza sensi di marcia né spartitraffico (08/12, segnalazione dell'utente: porto e magazzino merci con
+// l'autostrada in mezzo, il furgone non partiva e non si capiva perché)
+function blockedByMotorway(starts, goals) {
+  if (!starts.length || !goals.length) return false;
+  const goal = new Set(goals.map(([x, y]) => y * game.size + x)), seen = new Set(), q = [];
+  for (const [x, y] of starts) { const k = y * game.size + x; if (!seen.has(k)) { seen.add(k); q.push([x, y]); } }
+  let motor = false;
+  for (let h = 0; h < q.length && h < 60000; h++) {
+    const [x, y] = q[h];
+    if (goal.has(y * game.size + x)) return motor;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (!inMap(nx, ny) || !roadAt(nx, ny)) continue;
+      const pa = PATHS[game.map[y][x].path], pb = PATHS[game.map[ny][nx].path];
+      if (!roadLinked(x, y, d) && !(pa && pb && (pa.pair || pb.pair) && game.map[y][x].elev === game.map[ny][nx].elev)) continue;   // accanto all'autostrada conta come vicina
+      const k = ny * game.size + nx; if (seen.has(k)) continue;
+      seen.add(k); q.push([nx, ny]);
+      const p = PATHS[game.map[ny][nx].path]; if (p && (p.motor || p.pair || p.oneway)) motor = true;
+    }
+  }
+  return false;
+}
+function noRouteText(b) {
+  return TR("Nessuna strada verso {b}: l'autostrada non si attraversa di lato. Trascina una strada da una parte all'altra sopra l'autostrada: il cavalcavia si fa da solo.", { b: buildingLabel(b) });
+}
+
 // Strade attaccate a un edificio (da qui si parte e qui si arriva).
 // Fattoria e magazzino si raggiungono solo dalla loro entrata.
 function accessTiles(b) {
@@ -87,9 +138,11 @@ function accessTiles(b) {
 
 // Ricerca in ampiezza sulla rete stradale: da uno dei tile di partenza a uno di arrivo
 // Chiave di un nodo della rete: tile + livello (sul ponte = +N*N)
-function nodeKey(x, y, L) { return (L ? game.size * game.size : 0) + y * game.size + x; }
+function nodeKey(x, y, L) { return L >= 2 ? 2 * game.size * game.size + L - 2 : (L ? game.size * game.size : 0) + y * game.size + x; }   // L >= 2 = nodo di una rampa (interchange.js)
 function nodeOf(k) {
-  const N = game.size, NN = N * N, L = k >= NN ? 1 : 0, kk = k % NN;
+  const N = game.size, NN = N * N;
+  if (k >= 2 * NN) { const nd = RAMP.nodes[k - 2 * NN]; return nd ? [nd.x, nd.y, nd.L] : [0, 0, 0]; }
+  const L = k >= NN ? 1 : 0, kk = k % NN;
   return [kk % N, (kk / N) | 0, L];
 }
 
@@ -98,11 +151,12 @@ function nodeOf(k) {
 // 1 / velocità della strada (autostrada 2.2 = conviene anche se più lunga, terra 0.7 = si evita se c'è
 // di meglio). Coda a priorità con un heap binario.
 function nodeSpeed(x, y, L) {
+  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return (nd && nd.speed) || CLOVER.speed; }
   const t = game.map[y][x];
   if (L) { const b = game.bridges.get(t.bridge.id); return b && b.path ? PATHS[b.path].speed : BRIDGE.speed; }
   return (PATHS[t.path] && PATHS[t.path].speed) || 1;
 }
-function findRoute(starts, goals) {
+function findRoute(starts, goals, avoid) {   // avoid: chiavi dei nodi da non attraversare (bus che non deve fare inversione)
   if (!starts.length || !goals.length) return null;
   const goalSet = new Set(goals.map(([x, y]) => nodeKey(x, y, 0)));
   const prev = new Map(), dist = new Map();
@@ -135,7 +189,9 @@ function findRoute(starts, goals) {
       return path.reverse();
     }
     for (const [nx, ny, nl] of driveNeighbors(...nodeOf(k))) {
-      const nk = nodeKey(nx, ny, nl), nd = d + (nl ? 1 : 1 + TRAFFIC.cost * trafficAt(nk)) / nodeSpeed(nx, ny, nl);   // le strade intasate costano di più (traffic.js)
+      const nk = nodeKey(nx, ny, nl);
+      if (avoid && avoid.has(nk)) continue;
+      const nd = d + (nl ? 1 : 1 + TRAFFIC.cost * trafficAt(nk)) / nodeSpeed(nx, ny, nl);   // le strade intasate costano di più (traffic.js)
       if (!dist.has(nk) || nd < dist.get(nk) - 1e-9) { dist.set(nk, nd); prev.set(nk, k); push(nd, nk); }
     }
   }
@@ -170,6 +226,7 @@ function routePoints(tiles, fromOutside, toOutside) {
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
   const n = tiles.length, pts = [];
   const info = tiles.map(([x, y, L]) => {
+    if (L >= 2) { const nd = RAMP.nodes[L - 2]; return { L: 0, ramp: nd, off: 0.2, speed: (nd && nd.speed) || CLOVER.speed }; }   // rampa dello svincolo: punti suoi
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
     const P = PATHS[t.path];
@@ -185,6 +242,8 @@ function routePoints(tiles, fromOutside, toOutside) {
     // (segnalazione dell'utente del 01/12)
     const dHere = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : n > 1 ? dirOf(tiles[0], tiles[1]) : -1, td = game.map[tiles[i][1]][tiles[i][0]].dir ?? 1;
     if (dHere >= 0 && dHere % 2 !== td % 2) { info[i].off = 0.18; continue; }
+    // svincolo: prima dell'uscita e dopo l'immissione nella corsia di destra (le rampe escono e entrano a destra)
+    if ((i > 0 && info[i - 1].ramp) || (i > 1 && info[i - 2].ramp) || tiles.slice(i + 1, i + 7).some(q => q[2] >= 2)) { info[i].off = 0.2; continue; }
     let lane = keep;
     for (let j = i; j < Math.min(n - 1, i + 8); j++) {
       const a = j > 0 ? dirOf(tiles[j - 1], tiles[j]) : dirOf(tiles[j], tiles[j + 1]), b = dirOf(tiles[j], tiles[j + 1]);
@@ -204,6 +263,11 @@ function routePoints(tiles, fromOutside, toOutside) {
   }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i], I = info[i], J = info[i + 1];
+    if (I.ramp) {   // rampa: in mezzo al tile e sul bordo verso il prossimo (il 6° valore = sulla rampa, per girare il muso)
+      pts.push([...I.ramp.mid, I.speed, 0, 1]);
+      if (i < n - 1) pts.push([...I.ramp.exit, (I.speed + J.speed) / 2, 0, 1]);
+      continue;
+    }
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dFirst;
     const dOut = i < n - 1 ? dirOf(tiles[i], tiles[i + 1]) : dIn;
     const ri = right(dIn), ro = right(dOut);
@@ -310,6 +374,7 @@ function spotFree(p, r) {
 
 function spawnVehicle(v) {
   v.seg = 0; v.s = 0;
+  if (v.kind === 'car' && v.model == null) v.model = Math.floor(Math.random() * CAR_PRO.length);
   v.keys = new Set(v.tiles.map(([x, y, L]) => nodeKey(x, y, L)));
   vehicles.push(v);
   return v;
@@ -347,25 +412,33 @@ function spawnResident() {
   const entries = entryTiles();
   for (let tries = 0; tries < Math.min(5, houses.length); tries++) {
     const b = houses[(houseCursor++) % houses.length];
-    const route = findRoute(entries, accessTiles(b));
+    // la famiglia arriva con la sua auto e la lascia nel posto di casa, in un Parcheggio vicino o in strada (parking.js)
+    const hp = typeof homeParkGoal === 'function' ? homeParkGoal(b) : null;
+    let route = findRoute(entries, hp ? hp.goals : accessTiles(b));
+    if (!route && hp && hp.type !== 'street') route = findRoute(entries, accessTiles(b));
     if (!route) { b.unreachable = true; continue; }
     b.unreachable = false;
+    const plan = hp ? homeParkPlan(b, hp, route) : null;
+    if (plan) route = plan.route;
     const pts = routePoints(route, true);
-    if (!spotFree(pts[0])) return;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
+    if (!spotFree(pts[0])) return;
+    const lotTile = plan ? plan.apply(pts) : null;   // c'è ancora l'auto di prima all'entrata: si aspetta (non una sopra l'altra)
     // una famiglia per auto: da 1 a 4 persone, più spesso 2-3 (richiesta dell'utente: prima 1-2, troppe auto)
     const n = Math.min(houseCap(b) - b.residents - b.incoming, FAMILY_SIZES[Math.floor(Math.random() * FAMILY_SIZES.length)]);
     b.incoming += n;
-    spawnVehicle({
-      kind: 'car', arrival: true, target: b.id, people: n, tiles: route, pts, ptOff: 1,
+    const nv = spawnVehicle({
+      kind: 'car', arrival: true, target: b.id, people: n, tiles: route, pts, ptOff: 1, lotTile2: lotTile,
       speed: CAR_SPEED, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
       arrive() {
         const h = game.buildings.get(b.id);
         if (!h) return;
         h.incoming -= n; h.residents += n; game.population += n;
+        if (plan) plan.arrived(this, n);
         updateHud();
       },
       cancel() { const h = game.buildings.get(b.id); if (h) h.incoming -= n; },
     });
+    if (plan) plan.reserve(nv);
     return;
   }
 }
@@ -377,7 +450,7 @@ function moveVehicle(v, dt) {
   while (left > 0 && v.seg < v.pts.length - 1) {
     const a = v.pts[v.seg], b = v.pts[v.seg + 1];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.0001;
-    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2;
+    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1);   // speedMul: il bus che frena e riparte alla fermata
     const need = (len - v.s) / sp;
     if (need <= left) { left -= need; v.seg++; v.s = 0; }
     else { v.s += sp * left; left = 0; }
@@ -400,6 +473,7 @@ function blockedAhead(v) {
   const p = vehiclePos(v), ship = v.kind === 'ship';
   for (const o of nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js)
     if (o === v || (o.kind === 'ship') !== ship) continue;   // navi e auto non si incontrano
+    if (o.bm && o.bm.phase === 'stop' && o.hold > 0 && (!o.bm.slide || (o.bayTot - o.hold) > BUS_BAY.slide)) continue;   // bus fermo dentro il golfo: si passa
     const q = vehiclePos(o);
     if (ship) {   // una nave aspetta solo quella davanti che va nella stessa direzione
       const oa = o.pts[o.seg], ob = o.pts[Math.min(o.seg + 1, o.pts.length - 1)];
@@ -455,7 +529,7 @@ function simUpdate0(dt) {
   trafficPrepare(dt);   // griglia dei veicoli, incroci, semafori, viaggi quotidiani (traffic.js)
   for (const v of vehicles) {
     if (v.crash > 0) { v.crash -= dt; v.waited = 0; v.blockBy = null; continue; }   // incidente: fermo, gli altri aspettano dietro
-    if (v.hold > 0) {   // veicolo di servizio fermo sul posto (pompieri che spengono, ambulanza e carro funebre che caricano: services.js)
+    if (v.hold > 0 && v.kind !== 'bus') {   // veicolo di servizio fermo sul posto (il bus alla fermata lo gestisce busHold: lì scende la gente ed esce dal golfo) (pompieri che spengono, ambulanza e carro funebre che caricano: services.js)
       v.hold -= dt; v.waited = 0; v.blockBy = null;
       if (v.hold <= 0 && v.onHold) { const f = v.onHold; v.onHold = null; f(v); }
       continue;
@@ -498,9 +572,12 @@ function simUpdate0(dt) {
   if (moveInTimer <= 0) { moveInTimer = MOVE_IN_EVERY; spawnResident(); }
   economyUpdate(dt);
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
+  if (typeof lotsUpdate === 'function') lotsUpdate(dt);   // parcheggio del supermercato (anim.js)
+  if (typeof parkingUpdate === 'function') parkingUpdate(dt);   // auto di casa: chi scende, chi parte (parking.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
   game.forestT = (game.forestT || 0) + dt;   // orologio dei tagli degli alberi (forest.js)
   if (typeof trainsUpdate === 'function') trainsUpdate(dt);   // treni e tram (trains.js)
+  if (typeof airportsUpdate === 'function') airportsUpdate(dt);   // aerei (airport.js)
   if (vehicles.length || (typeof peds !== 'undefined' && peds.length)) requestDraw();
 }
 
@@ -550,6 +627,7 @@ function onBridgeRemoved(b) {
 
 // Una strada demolita: i veicoli che dovevano passarci spariscono (ci riproveranno)
 function onRoadRemoved(x, y) {
+  if (typeof parkingOnRoadRemoved === 'function') parkingOnRoadRemoved(x, y);
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
   const k = nodeKey(x, y, 0);
@@ -615,6 +693,25 @@ function vehiclePos(v) {
     alongU: Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]), layer: Math.max(a[4] || 0, b[4] || 0) };
 }
 
+// quota della strada lungo il percorso del veicolo, ds tile avanti (o indietro se negativo)
+const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, hearse: 0.14 };
+function vehPathH(v, ds) {
+  let seg = v.seg, s = v.s, P = v.pts;
+  if (!P || P.length < 2) return null;
+  if (ds >= 0) {
+    while (true) {
+      const a = P[seg], b = P[Math.min(seg + 1, P.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (seg >= P.length - 1 || s + ds <= L) { const f = L ? Math.min(1, (s + ds) / L) : 0; return a[2] + (b[2] - a[2]) * f; }
+      ds -= L - s; seg++; s = 0;
+    }
+  }
+  ds = -ds;
+  while (true) {
+    const a = P[seg], b = P[Math.min(seg + 1, P.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s - ds >= 0 || seg === 0) { const f = L ? Math.max(0, (s - ds) / L) : 0; return a[2] + (b[2] - a[2]) * f; }
+    ds -= s; seg--; const a2 = P[seg], b2 = P[seg + 1]; s = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
+  }
+}
 // Veicoli raggruppati per tile: ognuno si disegna dopo il tile più avanti che occupa,
 // così i tile sotto sono già disegnati e i blocchi davanti lo coprono
 function vehiclesByTile() {
@@ -622,8 +719,33 @@ function vehiclesByTile() {
   m.foot = foot;
   let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
+  const parkedOn = typeof parkedDrawList === 'function' && zoomLevel() >= 1 && pk().list.length > 0;
+  if (parkedOn) all = all.concat(parkedDrawList());   // auto parcheggiate in strada (parking.js)
+  if (typeof LOT_PEDS !== 'undefined') LOT_PEDS.clear();
   for (const v of all) {
-    const p = vehiclePos(v);
+    let p = vehiclePos(v);
+    if (parkedOn && v.kind === 'ped') p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
+    v._f = null; v._slope = 0;
+    if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
+      v._strip = null;
+      const lb = pedLotOf(v, p);
+      if (lb) { v.pos = p; const l = LOT_PEDS.get(lb.id); if (l) l.push(v); else LOT_PEDS.set(lb.id, [v]); continue; }
+    }
+    if (v.bm && zoomLevel() >= 1) {   // bus che entra, aspetta o esce dal golfo della fermata (transport-bld.js)
+      const s = game.buildings.get(v.bm.s), q = s ? busBayPose(v) : null;
+      if (q && q.l >= 0.08 && busBayRoadBehind(s)) { v.pos = p; continue; }   // lo disegna la fermata
+      if (q) { p = { ...p, mx: q.mx, my: q.my }; v._f = q.f; }   // veicolo vero spostato verso il golfo, col muso girato
+    } else if (v.kind !== 'ship' && v.kind !== 'ped' && v.kind !== 'railcar' && v.pts && !v.parked) {
+      // in salita e in discesa (09/12, l'utente: il bus sulle rampe era storto): quota del centro = media tra le ruote
+      // davanti e dietro, il veicolo si inclina lungo la marcia (vehKit con VEH_POSE.slope)
+      const A = VEH_AXLE[v.kind] || 0.2, fr = vehPathH(v, A), bk = vehPathH(v, -A);
+      if (fr != null && bk != null && Math.abs(fr - bk) > 1e-3) { v._slope = Math.max(-1.2, Math.min(1.2, (fr - bk) / (2 * A))); p = { ...p, h: (fr + bk) / 2 }; }
+    }
+    if (v.pts && v.pts[v.seg] && v.pts[v.seg][5]) {   // sulla rampa dello svincolo o in manovra nel parcheggio: muso lungo la curva
+      const rev = v.pts[v.seg][5] === 2;   // 2 = retromarcia (anim.js): il muso guarda al contrario di dove va
+      const a = v.pts[rev ? v.seg : Math.max(0, v.seg - 1)], b = v.pts[Math.min(v.seg + (rev ? 1 : 2), v.pts.length - 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L > 1e-3) v._f = rev ? [(a[0] - b[0]) / L, (a[1] - b[1]) / L] : [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    }
     v.pos = p;
     // ingombro del veicolo (con la scia per le navi): si disegna dopo l'ultimo tile che tocca
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
@@ -635,14 +757,20 @@ function vehiclesByTile() {
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
     const x0 = cl(Math.floor(Math.min(...xs) - sx)), x1 = cl(Math.floor(Math.max(...xs) + sx - 0.001));
     const y0 = cl(Math.floor(Math.min(...ys) - sy)), y1 = cl(Math.floor(Math.max(...ys) + sy - 0.001));
-    const tx = x1, ty = y1;
+    let tx = x1, ty = y1, own = false;
+    // manovra dentro il parcheggio del supermercato (anim.js): si disegna con il tile di strada davanti, dopo l'edificio
+    if ((v.lotTile || v.lotTile2) && game.map[ty][tx].building && game.map[ty][tx].building._lot) {
+      const dq = q => q ? Math.abs(q[0] + 0.5 - p.mx) + Math.abs(q[1] + 0.5 - p.my) : 1e9, lt = dq(v.lotTile2) < dq(v.lotTile) ? v.lotTile2 : v.lotTile;   // partenza (supermercato) o arrivo (posto di casa)
+      tx = lt[0]; ty = lt[1]; own = true;
+    }
+    if (v.kind === 'ped' && v._strip && (v.lotOut || v.lotIn)) { tx = v._strip[0]; ty = v._strip[1]; own = true; }   // ultimi passi del lotto di casa (anim.js)
     // dentro un tunnel non si vedono
     const inT = p.layer && bridgeAt(Math.floor(p.mx), Math.floor(p.my));
     if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) continue;
     const k = nodeKey(tx, ty, p.layer);   // quelli sul ponte si disegnano dopo l'impalcato
     if (!m.has(k)) m.set(k, []);
     m.get(k).push(v);
-    if (!p.layer) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+    if (!p.layer && !own) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
       const fk = yy * game.size + xx;
       if (fk !== k && (!foot.has(fk) || foot.get(fk) < k)) foot.set(fk, k);   // se più veicoli: aspetta l'ultimo
     }
@@ -656,8 +784,8 @@ function vehiclesByTile() {
 // girato nella direzione in cui sta andando. Finché l'immagine non c'è, le scatoline di prima.
 function vehicleDir(v) {
   if (v.kind === 'railcar') return v.rdir;
-  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
-  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)], sg = a[5] === 2 ? -1 : 1;   // in retromarcia il muso è dall'altra parte
+  const dx = (b[0] - a[0]) * sg, dy = (b[1] - a[1]) * sg;
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 1 : 3;
   return dy >= 0 ? 2 : 0;
 }
@@ -668,113 +796,545 @@ function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
+  if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
+  if (!v._f && !v._slope && drawVehicleSprite(c, v)) return;   // in piano e dritto: un'immagine già pronta
+  VEH_POSE = (v._f || v._slope) ? { f: v._f, slope: v._slope || 0 } : null;   // muso girato (golfo) e inclinazione (rampe)
+  try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
+}
+let VEH_POSE = null;
+// Veicoli come immagini già pronte (12/12, l'utente: avvicinando lo zoom il gioco andava a scatti). Un veicolo è
+// fatto di 100-200 poligoni con il bordo: con 30 veicoli sullo schermo erano il 40% del tempo di un fotogramma.
+// In piano e con il muso lungo una delle 4 direzioni il disegno è sempre lo stesso, spostato: si fa una volta per
+// tipo, modello, colore, direzione, luci e zoom (tagliato sul disegno) e poi si copia, sui pixel interi dello
+// schermo. Sulle rampe e con il muso girato (golfo del bus, svincoli, parcheggi) si disegna dal vivo come prima.
+const VSPR = new Map(), VSPR_MAX = (typeof CACHE_SMALL !== 'undefined' && CACHE_SMALL) ? 2.5e6 : 7e6, VSPR_SHEET = { cv: null, g: null };
+const VSPR_BOX = { w: 76, h: 64, ox: 38, oy: 46 };   // riquadro in pixel del mondo e dove sta il centro a terra del veicolo
+let vsprPx = 0;
+const VSPR_STAT = { hit: 0, made: 0 };
+function vehSpriteKey(v, d) {
+  const k = v.kind;
+  if (k === 'car') return 'c' + carModel(v) + (v.color || '') + d;
+  if (k === 'van') return v.farm ? 'f' + (v.load > 0 ? v.good || '' : '-') + d : 'v' + (v.stripe || '') + d;
+  if (k === 'police' || k === 'fire' || k === 'ambulance' || k === 'garbage') return k + lightPhase(v) + d;   // le luci che lampeggiano
+  if (k === 'hearse' || k === 'bus') return k + d;
+  return null;
+}
+function drawVehicleSprite(c, v) {
+  if (window.BCACHE_OFF || window.VSPR_OFF) return false;
+  const T = c.getTransform(), s = T.a;
+  if (T.b || T.c || s !== T.d || s !== Math.round(s) || s < 1 || s > 8) return false;
+  const d = vehicleDir(v), k0 = vehSpriteKey(v, d);
+  if (k0 === null) return false;
+  const key = k0 + '|' + (s | (DETAIL ? 16 : 0) | (FINE ? 32 : 0));
+  let e = VSPR.get(key);
+  if (!e) {
+    const B = VSPR_BOX, W = B.w * s, H = B.h * s, F = DIRS[d], o = iso(0, 0, 0, 0, 0);
+    const g = cacheScratchCtx(W, H, VSPR_SHEET);
+    g.setTransform(s, 0, 0, s, (B.ox - o[0]) * s, (B.oy - o[1]) * s);
+    const as = animSeen, pose = VEH_POSE;
+    let cut;
+    VEH_POSE = null;
+    try {
+      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, farm: v.farm, good: v.good, load: v.load, calm: v.calm,
+        pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [F.dx, F.dy]], seg: 0 });
+    } finally { cut = cacheCut(W, H, s, VSPR_SHEET); VEH_POSE = pose; animSeen = as; }
+    e = cut ? { cv: cut.cv, dx: cut.L - B.ox * s, dy: cut.T - B.oy * s, w: cut.w, h: cut.h, px: cut.w * cut.h } : { cv: null, px: 1 };
+    if (vsprPx + e.px > VSPR_MAX) {   // memoria piena: via le più vecchie (metà)
+      for (const [k, o2] of VSPR) { VSPR.delete(k); vsprPx -= o2.px; if (vsprPx < VSPR_MAX / 2) break; }
+    }
+    VSPR.set(key, e); vsprPx += e.px;
+    VSPR_STAT.made++;
+  } else VSPR_STAT.hit++;
+  if (!e.cv) return true;
+  const p = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h);
+  // sui pixel interi dello schermo: l'immagine resta nitida anche mentre il veicolo si muove
+  const X = Math.round(p[0] * s + T.e) + e.dx, Y = Math.round(p[1] * s + T.f) + e.dy;
+  c.drawImage(e.cv, (X - T.e) / s, (Y - T.f) / s, e.w / s, e.h / s);
+  return true;
+}
+// Inclinazione rigida (veicoli e vagoni sulle rampe): slope = livelli a tile; SLOPE_LZ = pixel in verticale che
+// valgono un tile (proiezione con la camera a 30 gradi: 16 x radice di 2 x cos 30 = 19,6), così l'angolo vero è
+// atan(slope x STEP / SLOPE_LZ) e il fondo del veicolo segue la strada come prima.
+const SLOPE_LZ = (TW / 2) * Math.SQRT2 * Math.cos(Math.PI / 6);
+function slopeRot(slope) {
+  if (!slope) return null;
+  const t = Math.atan(slope * STEP / SLOPE_LZ);
+  return { c: Math.cos(t), s: Math.sin(t) };
+}
+function drawVehicle0(c, v) {
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
-  // camion dei pompieri e ambulanza (02/12): come il furgone, con i loro colori, la scala e le sirene
-  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', trash = v.kind === 'garbage', van = v.kind === 'van' || fire || amb || trash, bus = v.kind === 'bus';
-  const L = bus ? 0.37 : van ? 0.24 : 0.19, W = bus ? 0.125 : van ? 0.115 : 0.1;
-  // rettangolo nel sistema del veicolo (a lungo la marcia, w di lato) -> rettangolo della mappa
-  const R = (a0, a1, w0, w1) => {
-    const us = [], vs = [];
-    for (const a of [a0, a1]) for (const w of [w0, w1]) { us.push(mx + f.dx * a + sd[0] * w); vs.push(my + f.dy * a + sd[1] * w); }
-    return [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)];
-  };
-  const vbox = (rc, z0, hp, col) => box(c, 0, 0, h + z0 / STEP, rc[0], rc[1], rc[2], rc[3], hp, Object.assign({ plain: true }, col));
-  if (DETAIL) {                                                   // ombra
-    const [sx, sy] = iso(0, 0, mx, my, h);
-    c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(sx, sy + 0.5, (van ? 6 : 5), 2.4, 0, 0, Math.PI * 2); c.fill();
+  // tutti i veicoli di strada disegnati a mano (07/12): auto, polizia, carro funebre, furgoni, bus
+  if (v.kind === 'car' || v.kind === 'police') {
+    const P = CAR_PRO[carModel(v)], K = drawCarPro(c, v, mx, my, h, d, P, v.color || '#d94141');
+    if (v.kind === 'police') {   // fascia blu sul fianco e sul cofano, sirena sul tetto (city.js)
+      K.sq(-P.L + 0.012, P.L - 0.012, K.nearSide * P.W * 1.004, 1.55, 2.1, '#2f55b0');
+      drawLightBar(K, (P.cab.t0 + P.cab.t1) / 2 * P.L, P.cab.z1, P.cab.wt * P.W * 0.92, ['red', 'blue'], lightPhase(v));
+    }
+    return;
   }
-  // ruote: dischi sul fianco (gomma, cerchione e mozzo), disegnati nel piano del fianco.
-  // Quelle del fianco lontano prima della carrozzeria (si vedono appena sotto), quelle del fianco
-  // che guarda lo schermo dopo, come i parafanghi.
-  const nearSide = (sd[0] + sd[1]) > 0 ? 1 : -1;           // lato (w = +W o -W) verso lo schermo
-  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + z / STEP);
-  const WR = 1.35, WA = 0.052;                             // raggio: in altezza (pixel) e lungo la marcia (tile)
-  const disc = (a, w, r, col) => {
-    const pts = [];
-    for (let k = 0; k < 14; k++) { const t = k / 14 * Math.PI * 2; pts.push(LP(a + Math.cos(t) * WA * r, w, WR + Math.sin(t) * WR * r)); }
-    poly(c, pts, col);
+  if (v.kind === 'hearse') { drawCarPro(c, v, mx, my, h, d, HEARSE_PRO, '#232328'); return; }
+  if (v.kind === 'garbage') { drawGarbagePro(c, v, mx, my, h, d); return; }
+  if (v.kind === 'van' && v.farm) { drawFarmTruck(c, v, mx, my, h, d); return; }
+  if (v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance') { drawVanPro(c, v, mx, my, h, d); return; }
+  if (v.kind === 'bus') { drawBusPro(c, v, mx, my, h, d); return; }
+  drawVanPro(c, v, mx, my, h, d);   // altri tipi: come un furgone
+}
+
+// ---- Veicoli disegnati a mano (07/12, richiesta dell'utente: la prova della berlina approvata, "fallo anche
+// per gli altri veicoli"). Solo le facce che si vedono (testata verso lo schermo, fianco vicino, sopra), pezzi a
+// tronco di prisma (parabrezza e lunotto inclinati), ruote piccole nel piano del fianco con cerchione a raggi,
+// passaruota scuri, paraurti che sporgono appena (larghi come la scocca: più sporgenti sembravano staccati),
+// luci sugli spigoli (bianche davanti, rosse dietro) così si capisce il verso anche dal fianco.
+function vehKit(c, mx, my, h, d, sc = 1) {   // sc = scala (il trattore della fattoria è un po' più grande)
+  // VEH_POSE (drawVehicle): f = muso girato di poco rispetto a d (le facce che si vedono restano quelle di d),
+  // slope = livelli a tile lungo la marcia (salite e discese: ogni punto sale con la sua distanza dal centro)
+  const PO = VEH_POSE, f = PO && PO.f ? { dx: PO.f[0], dy: PO.f[1] } : DIRS[d], sd = [-f.dy, f.dx], slope = PO ? PO.slope || 0 : 0;
+  const front = d === 1 || d === 2, nearSide = (DIRS[d].dx - DIRS[d].dy) > 0 ? 1 : -1;   // come prima: (sd0 + sd1) > 0 con sd di d
+  const K = { c, f, sd, front, nearSide, sideN: [sd[0] * nearSide, sd[1] * nearSide], endN: front ? [f.dx, f.dy] : [-f.dx, -f.dy] };
+  // in salita il veicolo GIRA tutto insieme (rotazione rigida intorno al centro a terra), non si "taglia":
+  // prima ogni punto saliva solo con a e gli spigoli restavano verticali, il bus sembrava deformato (09/12, l'utente)
+  const rot = slopeRot(slope);
+  const LP = K.LP = rot ? (a, w, z) => {
+    const A = a * sc, Z = z * sc, a2 = A * rot.c - Z / SLOPE_LZ * rot.s, z2 = A * SLOPE_LZ * rot.s + Z * rot.c;
+    return iso(0, 0, mx + f.dx * a2 + sd[0] * w * sc, my + f.dy * a2 + sd[1] * w * sc, h + z2 / STEP);
+  } : (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * sc, my + (f.dy * a + sd[1] * w) * sc, h + z * sc / STEP);
+  K.lit = n => n[1] > 0.5;   // (con il muso girato la normale non è più esatta)
+  const fill = K.fill = (pts, col, edge) => {
+    c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    if (edge !== false && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 0.28; c.stroke(); }   // contorno leggero come gli edifici (09/12)
   };
-  const axles = [-L + 0.065, L - 0.065];
-  const wheel = (a, w, near) => {
-    disc(a, w, 1, '#1b1b20');                                // gomma
-    if (!near || !DETAIL) return;
-    disc(a, w + 0.002 * Math.sign(w), 0.62, '#9aa1aa');        // cerchione
-    disc(a, w + 0.003 * Math.sign(w), 0.28, '#4a4f56');        // mozzo
-    const hl = LP(a - WA * 0.25, w + 0.003 * Math.sign(w), WR + WR * 0.3);  // riflesso
-    c.fillStyle = '#dfe4ea'; c.fillRect(hl[0] - 0.25, hl[1] - 0.25, 0.5, 0.5);
+  K.ln = (p, q, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+  K.sq = (a0, a1, w, z0, z1, col) => fill([LP(a0, w, z0), LP(a1, w, z0), LP(a1, w, z1), LP(a0, w, z1)], col, false);   // sul fianco
+  K.eq = (a, w0, w1, z0, z1, col) => fill([LP(a, w0, z0), LP(a, w1, z0), LP(a, w1, z1), LP(a, w0, z1)], col, false);    // sulla testata
+  // tronco di prisma: sotto da a0 ad a1 (mezza larghezza wb), sopra da t0 a t1 (wt), da z0 a z1
+  K.part = (a0, a1, t0, t1, wb, wt, z0, z1, side, top) => {
+    const S = typeof side === 'function' ? side : () => side;
+    const ae = front ? a1 : a0, te = front ? t1 : t0, wn = nearSide;
+    fill([LP(ae, -wb, z0), LP(ae, wb, z0), LP(te, wt, z1), LP(te, -wt, z1)], S(K.endN));
+    fill([LP(a0, wn * wb, z0), LP(a1, wn * wb, z0), LP(t1, wn * wt, z1), LP(t0, wn * wt, z1)], S(K.sideN));
+    fill([LP(t0, -wt, z1), LP(t1, -wt, z1), LP(t1, wt, z1), LP(t0, wt, z1)], top);
+    if (DETAIL && z1 - z0 >= 0.8) {   // spigoli chiari come in box(): spigolo davanti e bordi in cima
+      aline(c, LP(ae, wn * wb, z0), LP(te, wn * wt, z1), '#ffffff', 0.28, 0.22);
+      aline(c, LP(te, -wt, z1), LP(te, wt, z1), '#ffffff', 0.26, 0.22);
+      aline(c, LP(t0, wn * wt, z1), LP(t1, wn * wt, z1), '#ffffff', 0.18, 0.22);
+    }
   };
-  for (const a of axles) wheel(a, -nearSide * (W - 0.01), false);
-  const body = v.color || '#d94141', stripe = fire ? '#d63a2f' : amb ? '#f4f4f4' : trash ? '#3f8f4a' : v.stripe || '#3fa34d';
-  const boxCol = fire ? { l: '#d63a2f', r: '#ad2c23', t: '#e65a4f' } : trash ? { l: '#4a9a55', r: '#3a7a44', t: '#5fae68' } : { l: '#f2f2f2', r: '#cfd1d4', t: '#ffffff' };
-  const band = fire ? '#f2f2f2' : amb ? '#d94141' : trash ? '#f2c230' : stripe;
-  if (bus) {   // bus giallo con la fascia dei finestrini e il tetto bianco
-    const rc = R(-L, L, -W, W);
-    vbox(rc, 1, 10, { l: '#ffcc33', r: '#e0a820', t: '#f2f2f2' });
-    const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = rc;
-    poly(c, [P(u0, v1, 5.5), P(u1, v1, 5.5), P(u1, v1, 8.5), P(u0, v1, 8.5)], '#2b3f55');
-    poly(c, [P(u1, v1, 5.5), P(u1, v0, 5.5), P(u1, v0, 8.5), P(u1, v1, 8.5)], '#22334a');
-  } else if (van) {
-    // cassone dietro, muso con la cabina davanti. Se il muso guarda verso il fondo dello schermo
-    // (marcia verso -u o -v) sta dietro al cassone: va disegnato prima, altrimenti si vede attraverso
-    const cargo = () => {
-      const rc = R(-L, L * 0.3, -W, W);
-      // camion della spazzatura: bocca di carico grigia dietro, più bassa (dietro al cassone se il retro è lontano)
-      const hopper = () => vbox(R(-L - 0.03, -L * 0.7, -W * 0.92, W * 0.92), 1, 6.5, { l: '#7a8088', r: '#5f646b', t: '#4a4f56' });
-      const back = d === 1 || d === 2;
-      if (trash && back) hopper();
-      vbox(rc, 1, trash ? 9.5 : 8.5, boxCol);
-      // striscia dipinta sulle due pareti che si vedono (senza coperchio, così non copre il cassone)
-      const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = rc;
-      poly(c, [P(u0, v1, 4.5), P(u1, v1, 4.5), P(u1, v1, 6.2), P(u0, v1, 6.2)], band);
-      poly(c, [P(u1, v1, 4.5), P(u1, v0, 4.5), P(u1, v0, 6.2), P(u1, v1, 6.2)], shade(band, -0.2));
-      if (fire) {   // scala sul tetto: due longheroni grigi e i pioli
-        const A = (a, w) => iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + 10.2 / STEP);
-        for (const w of [-W * 0.45, W * 0.45]) aline(c, A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
-        if (DETAIL) for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; aline(c, A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
-      }
-      if (trash && !back) hopper();
-      if (amb && DETAIL) {   // croce rossa sul fianco che si vede
-        const cp = P((u0 + u1) / 2, v1, 7.4);
-        c.fillStyle = '#d94141'; c.fillRect(cp[0] - 0.4, cp[1] - 1.2, 0.8, 2.4); c.fillRect(cp[0] - 1.2, cp[1] - 0.4, 2.4, 0.8);
-      }
-    };
-    const nose = () => {
-      vbox(R(L * 0.3, L, -W, W), 1, 4, { l: stripe, r: shade(stripe, -0.25), t: shade(stripe, 0.1) });
-      vbox(R(L * 0.3, L * 0.8, -W * 0.92, W * 0.92), 5, 3, { l: '#8fc8e2', r: '#6fa6c2', t: shade(stripe, 0.15) });   // cabina con i vetri
-      if (trash && DETAIL) {   // lampeggiante arancione sulla cabina
-        const q = iso(0, 0, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h + 8.6 / STEP);
-        animSeen = true; c.fillStyle = Math.sin(animT * 8) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.2);
-      }
-      if (fire || amb) drawSirenLights(c, v, mx + f.dx * L * 0.55, my + f.dy * L * 0.55, h, f, sd, amb ? '#4d7dff' : '#ff4d4d');
-    };
-    if (d === 1 || d === 2) { cargo(); nose(); } else { nose(); cargo(); }
-  } else {
-    if (v.kind === 'hearse') {   // carro funebre: lungo e nero, tetto alto fino in fondo con i vetri scuri e le tendine
-      const Lh = 0.23;
-      vbox(R(-Lh, Lh, -W, W), 1, 3.6, { l: '#232328', r: '#18181c', t: '#2e2e34' });
-      vbox(R(-Lh * 0.95, Lh * 0.4, -W * 0.86, W * 0.86), 4.6, 3.4, { l: '#4a4f58', r: '#3a3e46', t: '#2e2e34' });
-      if (DETAIL) { const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = R(-Lh * 0.95, Lh * 0.4, -W * 0.86, W * 0.86);
-        aline(c, P(u0, v1, 6.2), P(u1, v1, 6.2), '#c9b26a', 0.5); }   // filo dorato
+  K.box = (a0, a1, w, z0, z1, side, top) => K.part(a0, a1, a0, a1, w, w, z0, z1, side, top);
+  // prisma non simmetrico (da w0 a w1 di lato): testata verso lo schermo, fianco vicino, sopra
+  K.prism = (a0, a1, w0, w1, z0, z1, col, top) => {
+    const ae = front ? a1 : a0, wf = nearSide > 0 ? w1 : w0, lc = n => K.lit(n) ? col : shade(col, -0.14);
+    fill([LP(ae, w0, z0), LP(ae, w1, z0), LP(ae, w1, z1), LP(ae, w0, z1)], lc(K.endN));
+    fill([LP(a0, wf, z0), LP(a1, wf, z0), LP(a1, wf, z1), LP(a0, wf, z1)], lc(K.sideN));
+    fill([LP(a0, w0, z1), LP(a1, w0, z1), LP(a1, w1, z1), LP(a0, w1, z1)], top || shade(col, 0.12));
+  };
+  // veicolo dentro un edificio: posizione e direzione girate con il riquadro (a lungo +u del riquadro se !alongV)
+
+  K.shadow = (L, W) => { if (!DETAIL) return; const sp = []; for (let k = 0; k < 20; k++) { const t = k / 20 * Math.PI * 2; sp.push(LP(Math.cos(t) * (L + 0.03), Math.sin(t) * (W + 0.03), 0)); } fill(sp, 'rgba(0,0,0,0.15)', false); };
+  // ruote: gomma, cerchione con 5 raggi, mozzo (le lontane solo la gomma)
+  K.wheels = (axles, w, WR, WA, near) => {
+    const disc = (a, ww, r, col) => { const pts = []; for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2; pts.push(LP(a + Math.cos(t) * WA * r, ww, WR + Math.sin(t) * WR * r)); } fill(pts, col, false); };
+    const s = Math.sign(w);
+    for (const a of axles) {
+      disc(a, w, 1, '#2e3036');
+      if (!near || !DETAIL) continue;
+      disc(a, w + 0.002 * s, 0.62, '#b8bec6');
+      const cnt = LP(a, w + 0.003 * s, WR);
+      for (let k = 0; k < 5; k++) { const t = k / 5 * Math.PI * 2; K.ln(cnt, LP(a + Math.cos(t) * WA * 0.55, w + 0.003 * s, WR + Math.sin(t) * WR * 0.55), '#7c838b', 0.18); }
+      disc(a, w + 0.004 * s, 0.2, '#5b6068');
+    }
+  };
+  K.arches = (axles, w, WR, WA, zb) => {   // passaruota scuri sul fianco vicino
+    for (const a of axles) { const pts = []; for (let k = 0; k <= 10; k++) { const t = Math.PI * k / 10; pts.push(LP(a + Math.cos(t) * WA * 1.35, w, WR + Math.sin(t) * WR * 1.25)); } pts.push(LP(a - WA * 1.35, w, zb)); pts.push(LP(a + WA * 1.35, w, zb)); fill(pts, '#454850', false); }
+  };
+  K.BP = 0.01;
+  K.bumper = (isFront, L, W, z0, z1) => { const BP = K.BP, a0 = isFront ? L - 0.02 : -L - BP, a1 = isFront ? L + BP : -L + 0.02;
+    K.part(a0, a1, a0, a1, W * 1.005, W * 1.005, z0, z1, n => K.bumpCol ? (K.lit(n) ? K.bumpCol : shade(K.bumpCol, -0.11)) : K.lit(n) ? '#8a9098' : '#737981', K.bumpCol ? shade(K.bumpCol, 0.12) : '#a2a8af'); };   // paraurti: del colore della scocca nelle auto, grigio chiaro negli altri (09/12: quello scuro faceva un contorno nero)
+  // punti sulla testata verso lo schermo (E) e sulla faccia del paraurti (EB)
+  K.E = (L, w, z) => LP(front ? L + 0.001 : -L - 0.001, w, z);
+  K.EB = (L, w, z) => LP(front ? L + K.BP + 0.001 : -L - K.BP - 0.001, w, z);
+  return K;
+}
+
+// Barra delle luci sul tetto (07/12, prova approvata con tools/dev/siren-proposal.js): di traverso, base scura,
+// due calotte di plastica divise da un pezzo cromato; la calotta accesa è chiara con la lampadina e fa un alone.
+// cols = [sinistra, destra] tra LB_COLS; phase: 0 sinistra accesa, 1 destra, -1 spente. ac = centro lungo la marcia.
+const LB_COLS = {
+  red: { on: ['#ff5a4a', '#e03a2e', '#ff8a7a'], off: ['#7a1f1c', '#5e1715', '#922825'], glow: '255,70,60' },
+  blue: { on: ['#5a8cff', '#3a66e0', '#8ab0ff'], off: ['#1f2e7a', '#17235e', '#283a92'], glow: '70,120,255' },
+  amber: { on: ['#ffb43a', '#f09a1e', '#ffd27a'], off: ['#8a5a14', '#6e470f', '#a06a1c'], glow: '255,170,50' },
+};
+function lightPhase(v) {   // due lampi rapidi a sinistra, poi due a destra (come le sirene vere); spente quando non c'è fretta
+  if (v.calm) return -1;
+  animSeen = true;
+  if (v.kind === 'garbage') return Math.floor(animT * 2.5) % 2;   // lampeggiante arancione: alterna piano
+  const t = (animT % 0.8) / 0.8;
+  if (t < 0.1 || (t > 0.16 && t < 0.26)) return 0;
+  if ((t > 0.5 && t < 0.6) || (t > 0.66 && t < 0.76)) return 1;
+  return -1;
+}
+function drawLightBar(K, ac, z, hw, cols, phase) {
+  const { c, LP, fill, ln, part, lit } = K, da = 0.022;
+  part(ac - da, ac + da, ac - da, ac + da, hw, hw, z, z + 0.2, n => lit(n) ? '#2b2f36' : '#1e2126', '#3a3f47');
+  const a0 = ac - da, a1 = ac + da, t0 = ac - da * 0.6, t1 = ac + da * 0.6, zb = z + 0.2, zt = z + 0.75;
+  const ae = K.front ? a1 : a0, te = K.front ? t1 : t0;
+  const lens = (w0, w1, on, C) => {
+    const col = on ? C.on : C.off, side = n => lit(n) ? col[0] : col[1];
+    fill([LP(ae, w0, zb), LP(ae, w1, zb), LP(te, w1, zt), LP(te, w0, zt)], side(K.endN));
+    const wN = K.nearSide > 0 ? Math.max(w0, w1) : Math.min(w0, w1);
+    if (Math.abs(wN) > hw * 0.9) fill([LP(a0, wN, zb), LP(a1, wN, zb), LP(t1, wN * 0.97, zt), LP(t0, wN * 0.97, zt)], side(K.sideN));
+    fill([LP(t0, w0, zt), LP(t1, w0, zt), LP(t1, w1, zt), LP(t0, w1, zt)], col[2]);
+    if (!DETAIL) return;
+    if (on) {
+      const q = LP(ae, (w0 + w1) / 2, z + 0.45); c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillRect(q[0] - 0.3, q[1] - 0.2, 0.6, 0.4);
+      ln(LP(te, w0 + (w1 - w0) * 0.15, zt - 0.08), LP(te, w0 + (w1 - w0) * 0.7, zt - 0.08), 'rgba(255,255,255,0.7)', 0.25);
+    } else ln(LP(te, w0 + (w1 - w0) * 0.2, zt - 0.1), LP(te, w0 + (w1 - w0) * 0.6, zt - 0.1), 'rgba(255,255,255,0.35)', 0.2);
+  };
+  const halves = [[-hw, -0.012, LB_COLS[cols[0]], phase === 0], [0.012, hw, LB_COLS[cols[1]], phase === 1]];
+  const order = K.nearSide > 0 ? halves : halves.slice().reverse();
+  order.forEach(([w0, w1, C, on], i) => {
+    lens(w0, w1, on, C);
+    if (i === 0) part(ac - da * 0.8, ac + da * 0.8, ac - da * 0.5, ac + da * 0.5, 0.012, 0.012, z + 0.2, z + 0.7, n => lit(n) ? '#c9ced6' : '#9aa1aa', '#e8eaec');
+  });
+  if (phase < 0 || !DETAIL) return;
+  const g = LP(ac, (phase === 0 ? -1 : 1) * hw * 0.55, z + 0.5), rgb = LB_COLS[cols[phase]].glow;
+  const gr = c.createRadialGradient(g[0], g[1], 0, g[0], g[1], 4);
+  gr.addColorStop(0, `rgba(${rgb},0.5)`); gr.addColorStop(0.35, `rgba(${rgb},0.16)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = gr; c.beginPath(); c.arc(g[0], g[1], 4, 0, Math.PI * 2); c.fill(); c.restore();
+}
+
+// kit di un veicolo dentro un edificio (agSet già fatto): centro (u, v) del riquadro, muso verso +u (o +v con alongV)
+function vehKitAt(u, v, alongV, sc = 1, z = 0) {
+  const p = rotUV(u, v, SB_R), n = rotVec(alongV ? 0 : 1, alongV ? 1 : 0, SB_R);
+  return vehKit(R_C, SB_X + p[0], SB_Y + p[1], SB_B + z / STEP, DIRS.findIndex(q => q.dx === n[0] && q.dy === n[1]), sc);
+}
+
+// Auto: berlina, utilitaria, SUV, pick-up (+ polizia = berlina, carro funebre). Misure in frazioni di L e W.
+// ups = parte alta della scocca dal fondo al muso [a0, a1, quota in cima, cofano]; cab = abitacolo di vetro.
+const CAR_PRO = [
+  { L: 0.2, W: 0.095, WR: 1.0, WA: 0.036, ax: [0.06, 0.058], z0: 1.2, z1: 2.4,
+    ups: [[-1, -0.55, 3.0], [-0.55, 0.25, 3.15], [0.25, 1, 2.85, 1]],
+    cab: { a0: -0.55, a1: 0.25, t0: -0.42, t1: -0.06, wb: 0.9, wt: 0.76, z0: 3.15, z1: 5.0 },
+    doors: [-0.55, -0.15, 0.25], handles: [-0.375, 0.05] },
+  { L: 0.165, W: 0.092, WR: 0.95, WA: 0.033, ax: [0.05, 0.05], z0: 1.15, z1: 2.35,              // utilitaria: muso corto, coda dritta, tetto bianco
+    ups: [[-1, 0.4, 3.05], [0.4, 1, 2.8, 1]],
+    cab: { a0: -0.97, a1: 0.4, t0: -0.9, t1: -0.02, wb: 0.9, wt: 0.78, z0: 3.05, z1: 5.25 }, roof: '#f4f4f2',
+    doors: [-0.35, 0.4], handles: [-0.22] },
+  { L: 0.205, W: 0.104, WR: 1.3, WA: 0.046, ax: [0.065, 0.065], z0: 1.5, z1: 3.3, clad: 0.5,      // SUV: alto, fascia scura in basso, barre sul tetto
+    ups: [[-1, 0.42, 3.95], [0.42, 1, 3.75, 1]],
+    cab: { a0: -0.96, a1: 0.42, t0: -0.92, t1: 0.14, wb: 0.92, wt: 0.84, z0: 3.95, z1: 6.2 }, rails: true,
+    doors: [-0.55, -0.06, 0.42], handles: [-0.45, 0.04] },
+  { L: 0.22, W: 0.1, WR: 1.1, WA: 0.04, ax: [0.065, 0.07], z0: 1.3, z1: 2.6,                    // pick-up: cabina e cassone aperto
+    ups: [[-0.12, 0.5, 3.3], [0.5, 1, 3.15, 1]],
+    cab: { a0: -0.12, a1: 0.5, t0: -0.1, t1: 0.26, wb: 0.9, wt: 0.8, z0: 3.3, z1: 5.3 }, bed: [-1, -0.12, 3.85],
+    doors: [-0.12, 0.5], handles: [0.02] },
+];
+const HEARSE_PRO = { L: 0.23, W: 0.1, WR: 1.0, WA: 0.036, ax: [0.065, 0.06], z0: 1.2, z1: 2.45,
+  ups: [[-1, 0.3, 3.1], [0.3, 1, 2.9, 1]],
+  cab: { a0: -0.97, a1: 0.3, t0: -0.95, t1: -0.02, wb: 0.92, wt: 0.86, z0: 3.1, z1: 5.5 }, glass: ['#4a4f58', '#3a3e46'], roof: '#2e2e34',
+  doors: [-0.1, 0.3], handles: [0.15] };
+
+function drawCarPro(c, v, mx, my, h, d, P, body) {
+  const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+  const L = P.L, W = P.W, z0 = P.z0, z1 = P.z1, axles = [-L + P.ax[0], L - P.ax[1]];
+  const paint = n => lit(n) ? body : shade(body, -0.11), roofC = P.roof || shade(body, 0.2);
+  K.bumpCol = shade(body, -0.04);
+  const glass = n => P.glass ? (lit(n) ? P.glass[0] : P.glass[1]) : lit(n) ? '#a9d8ec' : '#86b6cc';
+  K.shadow(L, W);
+  K.wheels(axles, -nearSide * (W - 0.012), P.WR, P.WA, false);
+  K.bumper(!front, L, W, z0 - 0.05, z0 + 0.55);
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');   // sottoscocca
+  part(-L, L, -L, L, W, W, z0, z1, paint, roofC);
+  if (P.clad) { const wn = nearSide * W * 1.002; K.sq(-L, L, wn, z0, z0 + P.clad, '#33373e'); K.eq(front ? L + 0.001 : -L - 0.001, -W, W, z0, z0 + P.clad, '#2b2f36'); }   // fascia scura del SUV
+  K.arches(axles, nearSide * W * 1.003, P.WR, P.WA, z0 - 0.6);
+  K.wheels(axles, nearSide * (W + 0.004), P.WR, P.WA, true);
+  // parte alta: dal pezzo più lontano; il cassone del pick-up e l'abitacolo in ordine
+  const steps = P.ups.map(([f0, f1, zt, hood], i) => () => {
+    const a0 = f0 * L, a1 = f1 * L, first = i === 0 && !P.bed, last = i === P.ups.length - 1;
+    part(a0, a1, a0 + (first ? 0.008 : 0), a1 - (last ? 0.02 : 0), W, W * (hood ? 0.96 : 0.97), z1, zt, paint, hood ? shade(body, 0.08) : roofC);
+  });
+  if (!front) steps.reverse();
+  const bed = () => {   // cassone: fondo scuro, sponde (lontane prima), sponda dietro
+    const a0 = P.bed[0] * L, a1 = P.bed[1] * L, zt = P.bed[2], wf = -nearSide * W, inC = shade(body, -0.35);
+    fill([LP(a0, -W, z1), LP(a1, -W, z1), LP(a1, W, z1), LP(a0, W, z1)], '#2f343b');
+    K.sq(a0, a1, wf, z1, zt, inC);
+    const af = front ? a0 : a1, an = front ? a1 : a0;
+    K.eq(af, -W, W, z1, zt, inC);
+    if (P.cargo) P.cargo(K, a0, a1, z1, W);   // carico nel cassone (pick-up della fattoria): prima delle sponde vicine
+    fill([LP(an, -W, z1), LP(an, W, z1), LP(an, W, zt), LP(an, -W, zt)], paint(K.endN));
+    fill([LP(a0, nearSide * W, z1), LP(a1, nearSide * W, z1), LP(a1, nearSide * W, zt), LP(a0, nearSide * W, zt)], paint(K.sideN));
+    if (DETAIL) { ln(LP(a0, nearSide * W, zt), LP(a1, nearSide * W, zt), shade(body, 0.25), 0.3); ln(LP(an, -W, zt), LP(an, W, zt), shade(body, 0.25), 0.3); }
+  };
+  if (P.bed && front) bed();
+  steps.forEach(s => s());
+  if (DETAIL) {   // linee del cofano
+    const hd = P.ups[P.ups.length - 1], tz = hd[2];
+    for (const s of [-1, 1]) ln(LP(hd[0] * L + 0.01, s * W * 0.5, tz), LP(L - 0.03, s * W * 0.5, tz), shade(body, -0.15), 0.25);
+  }
+  if (DETAIL) {   // fianco: filo cromato, porte, maniglie, luci sugli spigoli, freccia
+    const wn = nearSide * W * 1.003;
+    ln(LP(-L + 0.02, wn, z1 - 0.2), LP(L - 0.02, wn, z1 - 0.2), shade(body, 0.35), 0.3);
+    P.doors.forEach((f0, i) => ln(LP(f0 * L, wn, z0 + 0.1), LP(f0 * L, wn, z1 + (i === 1 && P.doors.length > 2 ? 0.7 : 0.55)), shade(body, -0.35), 0.25));
+    for (const f0 of P.handles) { const p = LP(f0 * L, wn, z1 + 0.3); c.fillStyle = shade(body, -0.4); c.fillRect(p[0] - 0.5, p[1] - 0.15, 1, 0.3); }
+    fill([LP(L - 0.028, wn, z1 - 0.4), LP(L, wn, z1 - 0.4), LP(L, wn, z1 + 0.2), LP(L - 0.028, wn, z1 + 0.15)], '#fff6c8', false);
+    fill([LP(-L, wn, z1 - 0.25), LP(-L + 0.03, wn, z1 - 0.25), LP(-L + 0.03, wn, z1 + 0.4), LP(-L, wn, z1 + 0.4)], '#e0322e', false);
+    const fm = LP(L - 0.045, wn, z0 + 0.55); c.fillStyle = '#f2a030'; c.fillRect(fm[0] - 0.3, fm[1] - 0.2, 0.6, 0.4);
+  }
+  K.bumper(front, L, W, z0 - 0.05, z0 + 0.55);
+  if (DETAIL) {   // muso o coda verso lo schermo
+    const we = W * 0.97, E = (w, z) => K.E(L, w, z), EB = (w, z) => K.EB(L, w, z);
+    if (front) {
+      fill([E(-we * 0.42, z1 - 0.55), E(we * 0.42, z1 - 0.55), E(we * 0.42, z1 + 0.15), E(-we * 0.42, z1 + 0.15)], '#2b2f36', false);   // mascherina
+      for (let k = 1; k < 3; k++) ln(E(-we * 0.4, z1 - 0.55 + k * 0.23), E(we * 0.4, z1 - 0.55 + k * 0.23), '#9aa1a9', 0.2);
+      for (const s of [-1, 1]) fill([E(s * we * 0.5, z1 - 0.4), E(s * we * 0.95, z1 - 0.4), E(s * we * 0.95, z1 + 0.25), E(s * we * 0.5, z1 + 0.15)], '#fff6c8', false);   // fari
+      fill([EB(-we * 0.22, z0 + 0.02), EB(we * 0.22, z0 + 0.02), EB(we * 0.22, z0 + 0.48), EB(-we * 0.22, z0 + 0.48)], '#f4f4f2', false);   // targa sul paraurti
     } else {
-    vbox(R(-L, L, -W, W), 1, 3.6, { l: body, r: shade(body, -0.25), t: shade(body, 0.12) });             // carrozzeria
-    vbox(R(-L * 0.55, L * 0.35, -W * 0.86, W * 0.86), 4.6, 3, { l: '#8fc8e2', r: '#6fa6c2', t: shade(body, 0.2) });   // abitacolo con i vetri
-    }
-    if (v.kind === 'police') {   // fascia blu sui fianchi e sirena sul tetto (city.js)
-      const P = (u, vv, z) => iso(0, 0, u, vv, h + z / STEP), [u0, v0, u1, v1] = R(-L, L, -W, W);
-      poly(c, [P(u0, v1, 2.2), P(u1, v1, 2.2), P(u1, v1, 3.4), P(u0, v1, 3.4)], '#2f55b0');
-      poly(c, [P(u1, v1, 2.2), P(u1, v0, 2.2), P(u1, v0, 3.4), P(u1, v1, 3.4)], '#24448e');
-      drawSirenLights(c, v, mx, my, h, f, sd);
+      for (const s of [-1, 1]) fill([E(s * we * 0.5, z1 - 0.3), E(s * we * 0.93, z1 - 0.3), E(s * we * 0.93, z1 + 0.35), E(s * we * 0.5, z1 + 0.35)], '#e0322e', false);   // fanali
+      fill([E(-we * 0.25, z1 - 0.55), E(we * 0.25, z1 - 0.55), E(we * 0.25, z1 - 0.05), E(-we * 0.25, z1 - 0.05)], '#f4f4f2', false);   // targa
     }
   }
-  for (const a of axles) wheel(a, nearSide * (W + 0.004), true);
-  if (!DETAIL) return;
-  // fari: sul muso se guarda verso lo schermo (+u o +v), altrimenti luci rosse sul retro
-  const front = d === 1 || d === 2, a = front ? L : -L, col = front ? '#fff3b0' : '#e83a3a';
-  for (const w of [-W * 0.55, W * 0.55]) {
-    const p = iso(0, 0, mx + f.dx * a + sd[0] * w, my + f.dy * a + sd[1] * w, h + 3.2 / STEP);
-    c.fillStyle = col; c.fillRect(p[0] - 0.5, p[1] - 0.5, 1, 0.8);
+  // abitacolo: parabrezza e lunotto inclinati, montante, cornice, tetto
+  const C = P.cab, ca0 = C.a0 * L, ca1 = C.a1 * L, ct0 = C.t0 * L, ct1 = C.t1 * L, cwb = C.wb * W, cwt = C.wt * W;
+  part(ca0, ca1, ct0, ct1, cwb, cwt, C.z0, C.z1, glass, roofC);
+  if (DETAIL) {
+    const wn = nearSide, S = k => LP(ca0 + (ct0 - ca0) * k, wn * (cwb + (cwt - cwb) * k), C.z0 + (C.z1 - C.z0) * k), S1 = k => LP(ca1 + (ct1 - ca1) * k, wn * (cwb + (cwt - cwb) * k), C.z0 + (C.z1 - C.z0) * k);
+    const pil = P.roof && !P.glass ? '#e2e2de' : shade(body, -0.3);
+    if (C.a1 - C.a0 > 0.5) { const m0 = (ca0 + ca1) / 2 - 0.01, m1 = (ct0 + ct1) / 2 - 0.01; ln(LP(m0, wn * cwb, C.z0), LP(m1, wn * cwt, C.z1), pil, 0.5); }   // montante centrale
+    { const fr = 'rgba(246,248,250,0.85)';   // cornice chiara dei vetri come le finestre degli edifici (09/12)
+      ln(LP(ca0, wn * cwb, C.z0 + 0.05), LP(ca1, wn * cwb, C.z0 + 0.05), fr, 0.4);
+      ln(LP(ca0, wn * cwb, C.z0), LP(ct0, wn * cwt, C.z1), fr, 0.35); ln(LP(ca1, wn * cwb, C.z0), LP(ct1, wn * cwt, C.z1), fr, 0.35);
+      const ae = front ? ca1 : ca0, te = front ? ct1 : ct0;
+      ln(LP(ae, -cwb, C.z0 + 0.05), LP(ae, cwb, C.z0 + 0.05), fr, 0.4); ln(LP(ae, -cwb, C.z0), LP(te, -cwt, C.z1), fr, 0.35); }
+    ln(S(1), S1(1), P.roof || shade(body, 0.05), 0.45);
+    ln(LP(ca0 + 0.03, wn * cwb, C.z0 + 0.5), LP(ct0 + 0.02, wn * cwt, C.z1 - 0.4), 'rgba(255,255,255,0.38)', 0.35);   // riflesso
+    const m = LP(ca1 - 0.005, wn * (W + 0.018), C.z0 + 0.25); c.fillStyle = shade(body, -0.2); c.fillRect(m[0] - 0.3, m[1] - 0.25, 0.6, 0.5);   // specchietto
+    fill([LP(ct0 + 0.01, -cwt * 0.6, C.z1), LP(ct1 - 0.01, -cwt * 0.6, C.z1), LP(ct1 - 0.01, -cwt * 0.2, C.z1), LP(ct0 + 0.01, -cwt * 0.2, C.z1)], 'rgba(255,255,255,0.22)', false);
+    if (P.rails) for (const s of [-1, 1]) { const w = s * cwt * 0.75; ln(LP(ct0 + 0.01, w, C.z1 + 0.45), LP(ct1 - 0.01, w, C.z1 + 0.45), '#2b2f36', 0.5);
+      for (const a of [ct0 + 0.012, ct1 - 0.012]) ln(LP(a, w, C.z1), LP(a, w, C.z1 + 0.45), '#2b2f36', 0.4); }
+    if (P.glass) {   // carro funebre: tendine e filo dorato
+      for (let k = 1; k < 4; k++) { const a = ca0 + (ca1 - ca0) * k / 5; ln(LP(a, wn * cwb, C.z0 + 0.2), LP(a + (ct0 - ca0) * 0.9 * (1 - k / 5), wn * cwt, C.z1 - 0.2), '#8a8f98', 0.3); }
+      ln(LP(-L + 0.01, wn * W * 1.003, z1 + 0.25), LP(L * 0.3, wn * W * 1.003, z1 + 0.25), '#c9b26a', 0.45);
+    }
   }
+  if (P.bed && !front) bed();
+  return K;
+}
+
+// Pick-up della fattoria (09/12, l'utente: "invece del SUV metti car 3", il SUV resta un'auto normale): verde
+// scuro, con il carico nel cassone due casse di legno piene di verdura (colore della coltura), vuoto al ritorno
+const FARM_TRUCK = '#3d6b3f';
+const FARM_CROP_COL = { wheat: '#e2b93b', carrot: '#e8772e', potato: '#b98a52', corn: '#f2d04a', tomato: '#d9402f', cabbage: '#7cc35a', cotton: '#f4f2ea' };
+function drawFarmTruck(c, v, mx, my, h, d) {
+  const crop = FARM_CROP_COL[v.good] || '#5aa83c';
+  const P = Object.assign({}, CAR_PRO[3], { cargo: v.load > 0 ? (K, a0, a1, z1, W) => {
+    const { part, LP, ln, lit } = K, wood = n => lit(n) ? '#b98a52' : '#8f6638', cw = W * 0.78, m0 = (a0 + a1) / 2;
+    const crates = [[a0 + 0.006, m0 - 0.003], [m0 + 0.003, a1 - 0.006]];
+    if (!K.front) crates.reverse();
+    for (const [c0, c1] of crates) {
+      part(c0, c1, c0, c1, cw, cw, z1, z1 + 2.2, wood, '#c99a60');
+      if (DETAIL) {
+        const m = LP((c0 + c1) / 2, 0, z1 + 2.2);
+        c.fillStyle = crop; c.beginPath(); c.ellipse(m[0], m[1], 1.5, 0.75, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.ellipse(m[0] - 0.4, m[1] - 0.2, 0.5, 0.25, 0, 0, Math.PI * 2); c.fill();
+        ln(LP(c0, K.nearSide * cw, z1 + 1.1), LP(c1, K.nearSide * cw, z1 + 1.1), '#6d4c28', 0.25);
+      }
+    }
+  } : null });
+  drawCarPro(c, v, mx, my, h, d, P, FARM_TRUCK);
+}
+
+// furgoni, pompieri, ambulanza, camion della spazzatura: cassone dietro, cabina con il parabrezza inclinato davanti
+function drawVanPro(c, v, mx, my, h, d) {
+  const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+  const fire = v.kind === 'fire', amb = v.kind === 'ambulance', trash = v.kind === 'garbage';
+  const L = 0.24, W = 0.112, WR = 1.15, WA = 0.042, z0 = 1.2, axles = [-L + 0.07, L - 0.07];
+  const cabC = fire ? '#d63a2f' : amb ? '#f4f4f4' : trash ? '#f2f2f2' : v.stripe || '#3fa34d';
+  const boxC = fire ? '#d63a2f' : trash ? '#4a9a55' : '#f2f2f2';
+  const band = fire ? '#f2f2f2' : amb ? '#d94141' : trash ? '#f2c230' : cabC;
+  const sideC = col => n => lit(n) ? col : shade(col, -0.11);
+  const ztop = trash ? 9.4 : 8.8, ca = 0.28 * L, cargo0 = trash ? -L + 0.06 : -L;
+  K.shadow(L, W);
+  K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
+  K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');
+  const hopper = () => {   // bocca di carico grigia dietro, più bassa, con l'apertura scura
+    part(-L, cargo0, -L + 0.012, cargo0, W * 0.94, W * 0.9, z0, 7.4, n => lit(n) ? '#7a8088' : '#5f646b', '#4a4f56');
+    if (DETAIL && !front) K.eq(-L - 0.001, -W * 0.6, W * 0.6, 3.6, 6.4, '#26292e');
+  };
+  const cargo = () => {
+    part(cargo0, ca, cargo0, ca, W, W, z0, ztop, sideC(boxC), shade(boxC, fire || trash ? 0.12 : 0.04));
+    const wn = nearSide * W * 1.003;
+    K.sq(cargo0 + 0.01, ca - 0.01, wn, 4.5, 6.2, band);   // striscia
+    if (!front && !trash) K.eq(-L - 0.001, -W, W, 4.5, 6.2, shade(band, -0.15));
+    if (!DETAIL) return;
+    if (fire) {   // serrande sul fianco e scala sul tetto
+      for (let k = 1; k < 4; k++) { const a = cargo0 + (ca - cargo0) * k / 4; ln(LP(a, wn, z0 + 0.4), LP(a, wn, ztop - 0.4), shade(boxC, -0.35), 0.3); }
+    }
+    if (amb) {   // croce rossa dipinta sul fianco (e dietro), nel piano della parete
+      const ac = (cargo0 + ca) / 2;
+      K.sq(ac - 0.024, ac + 0.024, wn, 6.45, 8.55, '#d94141'); K.sq(ac - 0.075, ac + 0.075, wn, 7.08, 7.92, '#d94141');
+      if (!front) { const e = -L - 0.002; K.eq(e, -W * 0.16, W * 0.16, 6.6, 8.5, '#d94141'); K.eq(e, -W * 0.5, W * 0.5, 7.2, 7.9, '#d94141'); }
+    }
+    if (!fire && !amb && !trash) for (let k = 1; k < 3; k++) { const a = cargo0 + (ca - cargo0) * k / 3; ln(LP(a, wn, 6.4), LP(a, wn, ztop - 0.3), 'rgba(0,0,0,0.12)', 0.3); }   // pannelli
+    if (trash) ln(LP(cargo0 + 0.01, wn, ztop - 0.6), LP(ca - 0.01, wn, ztop - 0.6), shade(boxC, -0.3), 0.3);
+    if (!front && !trash && !amb) {   // porte posteriori: fessura in mezzo, maniglie, fanali in basso
+      ln(K.E(L, 0, z0 + 0.3), K.E(L, 0, ztop - 0.3), shade(boxC, -0.4), 0.3);
+      for (const s of [-1, 1]) { const p = K.E(L, s * W * 0.12, 4.0); c.fillStyle = '#5b6068'; c.fillRect(p[0] - 0.2, p[1] - 0.4, 0.4, 0.8); }
+    }
+    if (!front) for (const s of [-1, 1]) K.eq(-L - 0.002, s * W * 0.62, s * W * 0.95, z0 + 0.9, z0 + 2.0, '#e0322e');
+    fill([LP(-L, wn, z0 + 0.9), LP(-L + 0.03, wn, z0 + 0.9), LP(-L + 0.03, wn, z0 + 2.0), LP(-L, wn, z0 + 2.0)], '#e0322e', false);
+  };
+  const cab = () => {
+    part(ca, L, ca, L - 0.01, W, W * 0.98, z0, 4.4, sideC(cabC), shade(cabC, 0.08));
+    part(ca, 0.8 * L, ca, 0.5 * L, W * 0.97, W * 0.9, 4.4, 7.6, n => lit(n) ? '#a9d8ec' : '#86b6cc', shade(cabC, 0.1));
+    if (!DETAIL) return;
+    const wn = nearSide * W * 1.003;
+    ln(LP(ca + 0.015, wn, z0 + 0.2), LP(ca + 0.015, wn, 4.3), shade(cabC, -0.35), 0.25);   // porta
+    ln(LP(L - 0.03, wn, z0 + 0.2), LP(0.8 * L, wn, 4.3), shade(cabC, -0.35), 0.25);
+    const hp = LP(ca + 0.03, wn, 3.6); c.fillStyle = shade(cabC, -0.4); c.fillRect(hp[0] - 0.5, hp[1] - 0.15, 1, 0.3);
+    const m = LP(0.78 * L, nearSide * (W + 0.02), 4.8); c.fillStyle = '#2b2f36'; c.fillRect(m[0] - 0.35, m[1] - 0.5, 0.7, 1);   // specchio
+    ln(LP(ca + 0.02, nearSide * W * 0.97, 4.9), LP(ca + 0.01, nearSide * W * 0.9, 7.2), 'rgba(255,255,255,0.5)', 0.35);
+    fill([LP(L - 0.028, wn, 2.4), LP(L, wn, 2.4), LP(L, wn, 3.1), LP(L - 0.028, wn, 3.1)], '#fff6c8', false);
+    if (front) {
+      const we = W * 0.97, E = (w, z) => K.E(L, w, z), EB = (w, z) => K.EB(L, w, z);
+      fill([E(-we * 0.45, 2.2), E(we * 0.45, 2.2), E(we * 0.45, 3.4), E(-we * 0.45, 3.4)], '#2b2f36', false);
+      for (let k = 1; k < 4; k++) ln(E(-we * 0.43, 2.2 + k * 0.3), E(we * 0.43, 2.2 + k * 0.3), '#9aa1a9', 0.2);
+      for (const s of [-1, 1]) fill([E(s * we * 0.55, 2.4), E(s * we * 0.95, 2.4), E(s * we * 0.95, 3.2), E(s * we * 0.55, 3.2)], '#fff6c8', false);
+      fill([EB(-we * 0.22, z0 + 0.04), EB(we * 0.22, z0 + 0.04), EB(we * 0.22, z0 + 0.52), EB(-we * 0.22, z0 + 0.52)], '#f4f4f2', false);
+    }
+    if (trash) { const q = LP(L * 0.62, 0, 8.3); animSeen = true; c.fillStyle = Math.sin(animT * 8) > 0 ? '#ffa020' : '#b86a10'; c.fillRect(q[0] - 0.7, q[1] - 0.9, 1.4, 1.2); }
+  };
+  // la barra delle luci sta sulla cabina e si disegna con lei: guardando da dietro il cassone la copre
+  const cabBar = () => { cab(); if (fire || amb) drawLightBar(K, 0.4 * L, 7.6, W * 0.9 * 0.9, amb ? ['blue', 'blue'] : ['red', 'red'], lightPhase(v)); };
+  const steps = trash ? [hopper, cargo, cabBar] : [cargo, cabBar];
+  if (!front) steps.reverse();
+  // le ruote vicine dopo la scocca bassa: qui il cassone e la cabina partono da terra, quindi prima i passaruota
+  // dentro i loro pezzi sarebbero coperti: si disegnano dopo i pezzi, come i parafanghi
+  steps.forEach(s => s());
+  K.arches(axles, nearSide * W * 1.004, WR, WA, z0 - 0.6);
+  K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
+  K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
+  if (fire && DETAIL) {   // scala sul tetto: lunga fino sopra la cabina, passa sopra la barra delle luci
+    const A = (a, w) => LP(a, w, ztop + 0.6);
+    for (const a of [-L * 0.8, ca - 0.02]) for (const w of [-W * 0.45, W * 0.45]) ln(LP(a, w, ztop), A(a, w), '#8a9098', 0.5);   // supporti
+    for (const w of [-W * 0.45, W * 0.45]) ln(A(-L, w), A(L * 0.9, w), '#c9ced6', 0.9);
+    for (let k = 0; k <= 8; k++) { const a = -L + k / 8 * L * 1.9; ln(A(a, -W * 0.45), A(a, W * 0.45), '#aab0b8', 0.5); }
+  }
+}
+
+// camion della spazzatura come quelli veri (07/12, richiesta dell'utente): cabina avanzata bianca col parabrezza
+// grande, cassone compattatore verde con le nervature, sportellone di carico dietro inclinato con la bocca
+// scura, i bracci per i cassonetti, la pedana e le luci arancioni; tre assi (due dietro)
+function drawGarbagePro(c, v, mx, my, h, d) {
+  const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+  const L = 0.27, W = 0.118, WR = 1.25, WA = 0.046, z0 = 1.4, axles = [-L + 0.09, -L + 0.165, L - 0.075];
+  const G = '#3f8f4a', CW = '#f2f2f2', wn = nearSide * W * 1.003;
+  const sideC = col => n => lit(n) ? col : shade(col, -0.11);
+  const cab0 = 0.6 * L, body0 = -L + 0.1, body1 = 0.56 * L;
+  K.shadow(L, W);
+  K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
+  K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.8, W * 0.8, z0 - 0.7, z0 + 0.4, n => lit(n) ? '#3a3f47' : '#2b2f36', '#2b2f36');   // telaio
+  const loader = () => {   // sportellone dietro, con il fondo inclinato
+    part(-L - 0.02, body0, -L + 0.04, body0, W * 0.98, W * 0.95, 2.0, 9.4, sideC(shade(G, -0.08)), shade(G, 0.05));
+    if (!DETAIL) return;
+    ln(LP(-L - 0.015, wn, 2.4), LP(-L + 0.035, wn, 9.0), shade(G, -0.35), 0.3);   // cerniera sul fianco
+    if (!front) {
+      const E = (w, z, k = 0) => LP(-L - 0.021 + 0.06 * k, w, z);
+      fill([E(-W * 0.78, 2.5), E(W * 0.78, 2.5), E(W * 0.78, 5.4, 0.1), E(-W * 0.78, 5.4, 0.1)], '#1f2226', false);   // bocca di carico
+      fill([E(-W * 0.78, 2.5), E(W * 0.78, 2.5), E(W * 0.78, 3.0), E(-W * 0.78, 3.0)], '#8a9098', false);              // bordo
+      for (const s of [-1, 1]) ln(E(s * W * 0.88, 1.8), E(s * W * 0.88, 6.2, 0.13), '#9aa1aa', 0.6);                    // bracci
+      for (const s of [-1, 1]) { const p = E(s * W * 0.75, 9.0, 0.97); c.fillStyle = '#ffa020'; c.fillRect(p[0] - 0.5, p[1] - 0.4, 1, 0.8); }   // luci in alto
+      for (const s of [-1, 1]) K.eq(-L - 0.022, s * W * 0.82, s * W * 0.97, 2.0, 2.9, '#e0322e');
+      ln(E(-W * 0.9, 6.6, 0.18), E(W * 0.9, 6.6, 0.18), '#f2c230', 0.6);   // striscia gialla
+    }
+  };
+  const step = () => part(-L - 0.055, -L - 0.02, -L - 0.055, -L - 0.02, W * 0.85, W * 0.85, 1.4, 1.8, n => lit(n) ? '#8a9098' : '#6b7078', '#a4aab2');   // pedana
+  const body = () => {   // cassone compattatore: spigoli in alto smussati
+    part(body0, body1, body0 + 0.01, body1 - 0.01, W, W * 0.9, z0 + 0.4, 9.9, sideC(G), shade(G, 0.14));
+    if (!DETAIL) return;
+    for (let k = 1; k < 6; k++) { const a = body0 + (body1 - body0) * k / 6; ln(LP(a, wn, z0 + 0.6), LP(a, nearSide * W * 0.91, 9.7), shade(G, -0.25), 0.3); }   // nervature
+    K.sq(body0 + 0.005, body1 - 0.005, wn, 2.2, 2.7, '#f2c230');   // striscia rifrangente
+    K.sq(body0 + 0.005, body1 - 0.005, wn, 2.7, 3.1, '#f4f4f2');
+  };
+  const cab = () => {   // cabina avanzata: muso piatto, parabrezza grande, porta col finestrino
+    part(cab0, L, cab0, L, W, W, z0, 4.6, sideC(CW), CW);
+    part(cab0, L, cab0, L - 0.014, W * 0.99, W * 0.95, 4.6, 7.8, sideC(CW), '#e6e6e2');
+    if (!DETAIL) return;
+    const S = (a, k) => LP(a - 0.014 * k * (a > L - 0.02 ? 1 : 0), nearSide * W * (0.995 - 0.04 * k), 4.6 + 3.2 * k);
+    fill([S(cab0 + 0.035, 0.08), S(L - 0.012, 0.08), S(L - 0.012, 0.85), S(cab0 + 0.035, 0.85)], lit(K.sideN) ? '#a9d8ec' : '#86b6cc', false);   // finestrino
+    ln(LP(cab0 + 0.03, wn, z0 + 0.2), LP(cab0 + 0.03, wn, 7.6), '#9aa1aa', 0.3);   // porta
+    ln(LP(cab0 + 0.012, nearSide * (W + 0.002), 2.4), LP(cab0 + 0.012, nearSide * (W + 0.002), 4.4), '#5b6068', 0.4);   // maniglione
+    K.sq(cab0 + 0.004, L - 0.004, wn, 2.0, 2.6, '#3f8f4a');   // fascia verde
+    if (front) { const m = LP(L - 0.008, nearSide * (W + 0.02), 6.0); c.fillStyle = '#2b2f36'; c.fillRect(m[0] - 0.25, m[1] - 0.7, 0.5, 1.4); }   // specchio
+    fill([LP(L - 0.028, wn, 2.4), LP(L, wn, 2.4), LP(L, wn, 3.1), LP(L - 0.028, wn, 3.1)], '#f2a030', false);
+    if (front) {
+      const we = W * 0.97, F = (w, k) => LP(L + 0.001 - 0.014 * k, w * (1 - 0.04 * k), 4.6 + 3.2 * k), E = (w, z) => K.E(L, w, z);
+      fill([F(-we * 0.9, 0.1), F(we * 0.9, 0.1), F(we * 0.9, 0.9), F(-we * 0.9, 0.9)], '#86b6cc', false);   // parabrezza
+      ln(F(-we * 0.6, 0.2), F(-we * 0.2, 0.8), 'rgba(255,255,255,0.5)', 0.4);
+      fill([E(-we * 0.5, 2.1), E(we * 0.5, 2.1), E(we * 0.5, 4.1), E(-we * 0.5, 4.1)], '#2b2f36', false);   // griglia
+      for (let k = 1; k < 5; k++) ln(E(-we * 0.48, 2.1 + k * 0.4), E(we * 0.48, 2.1 + k * 0.4), '#9aa1a9', 0.2);
+      for (const s of [-1, 1]) fill([E(s * we * 0.6, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.0), E(s * we * 0.6, 3.0)], '#fff6c8', false);
+      fill([K.EB(L, -we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.52), K.EB(L, -we * 0.22, z0 + 0.52)], '#f4f4f2', false);
+    }
+  };
+  const cabBar = () => { cab(); drawLightBar(K, 0.8 * L, 7.8, W * 0.95 * 0.85, ['amber', 'amber'], lightPhase(v)); };   // lampeggiante con la cabina
+  const steps = [step, loader, body, cabBar];
+  if (!front) steps.reverse();
+  steps.forEach(s => s());
+  K.arches(axles, wn, WR, WA, z0 - 0.7);
+  K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
+  K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
+}
+
+// bus giallo: lungo, finestrini sul fianco con i montanti, parabrezza grande davanti, condizionatore sul tetto
+function drawBusPro(c, v, mx, my, h, d) {
+  const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
+  const L = 0.37, W = 0.125, WR = 1.2, WA = 0.044, z0 = 1.2, zt = 9.1, axles = [-L + 0.1, L - 0.09];
+  const Y = '#ffcc33';
+  K.shadow(L, W);
+  K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
+  K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
+  part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');
+  part(-L, L, -L + 0.004, L - 0.004, W, W * 0.985, z0, zt, n => lit(n) ? Y : '#e0a820', '#f2f2f2');
+  const wn = nearSide * W * 1.003;
+  K.sq(-L + 0.03, L - 0.15, wn, 5.0, 7.7, '#2b3f55');   // fascia dei finestrini
+  if (DETAIL) {
+    for (let k = 0; k <= 6; k++) { const a = -L + 0.03 + (L * 2 - 0.18) * k / 6; ln(LP(a, wn, 5.0), LP(a, wn, 7.7), shade(Y, -0.1), 0.45); }
+    for (let k = 0; k < 6; k++) { const a = -L + 0.05 + (L * 2 - 0.18) * k / 6; ln(LP(a, wn, 5.4), LP(a + 0.03, wn, 7.3), 'rgba(255,255,255,0.35)', 0.3); }
+    // porta davanti larga, a due ante di vetro con il bordo grigio e il gradino
+    K.sq(L - 0.135, L - 0.03, wn, z0 + 0.2, 7.9, '#8a9098');
+    K.sq(L - 0.128, L - 0.037, wn, z0 + 0.5, 7.6, '#3a5470');
+    for (const a of [L - 0.0825]) ln(LP(a, wn, z0 + 0.5), LP(a, wn, 7.6), '#8a9098', 0.45);
+    for (const a of [L - 0.11, L - 0.06]) ln(LP(a, wn, 3.0), LP(a + 0.01, wn, 6.8), 'rgba(255,255,255,0.35)', 0.3);
+    K.sq(L - 0.135, L - 0.03, wn, z0 - 0.2, z0 + 0.2, '#2b2f36');
+    ln(LP(-L + 0.02, wn, 4.3), LP(L - 0.13, wn, 4.3), '#d99a1a', 0.4);   // filetto
+    fill([LP(L - 0.028, wn, 2.2), LP(L, wn, 2.2), LP(L, wn, 3.0), LP(L - 0.028, wn, 3.0)], '#fff6c8', false);
+    fill([LP(-L, wn, 2.2), LP(-L + 0.03, wn, 2.2), LP(-L + 0.03, wn, 3.2), LP(-L, wn, 3.2)], '#e0322e', false);
+  }
+  K.arches(axles, nearSide * W * 1.004, WR, WA, z0 - 0.6);
+  K.wheels(axles, nearSide * (W + 0.005), WR, WA, true);
+  K.bumper(front, L, W, z0 - 0.05, z0 + 0.6);
+  const we = W * 0.97, E = (w, z) => K.E(L, w, z);
+  if (front) {
+    fill([E(-we * 0.9, 4.2), E(we * 0.9, 4.2), E(we * 0.88, 7.9), E(-we * 0.88, 7.9)], '#7fb0c8', false);   // parabrezza
+    if (DETAIL) {
+      fill([E(-we * 0.8, 8.05), E(we * 0.8, 8.05), E(we * 0.8, 8.8), E(-we * 0.8, 8.8)], '#2b2f36', false);   // indicatore della linea
+      ln(E(-we * 0.55, 8.42), E(we * 0.3, 8.42), '#ffb020', 0.4);
+      ln(E(0, 4.2), E(0, 7.9), '#2b2f36', 0.3);
+      ln(E(-we * 0.7, 4.7), E(-we * 0.3, 7.5), 'rgba(255,255,255,0.45)', 0.35);
+      for (const s of [-1, 1]) fill([E(s * we * 0.6, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.0), E(s * we * 0.6, 3.0)], '#fff6c8', false);
+      fill([K.EB(L, -we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.04), K.EB(L, we * 0.22, z0 + 0.52), K.EB(L, -we * 0.22, z0 + 0.52)], '#f4f4f2', false);
+    }
+  } else {
+    fill([E(-we * 0.8, 5.2), E(we * 0.8, 5.2), E(we * 0.8, 7.7), E(-we * 0.8, 7.7)], '#2b3f55', false);   // lunotto
+    if (DETAIL) {
+      for (const s of [-1, 1]) fill([E(s * we * 0.62, 2.2), E(s * we * 0.95, 2.2), E(s * we * 0.95, 3.4), E(s * we * 0.62, 3.4)], '#e0322e', false);
+      fill([E(-we * 0.25, 2.3), E(we * 0.25, 2.3), E(we * 0.25, 3.0), E(-we * 0.25, 3.0)], '#f4f4f2', false);
+      for (let k = 0; k < 3; k++) ln(E(-we * 0.5, 4.2 + k * 0.4), E(we * 0.5, 4.2 + k * 0.4), '#b88a18', 0.3);   // griglia del motore
+    }
+  }
+  part(-L * 0.35, L * 0.15, -L * 0.33, L * 0.13, W * 0.55, W * 0.5, zt, zt + 0.9, n => lit(n) ? '#d9dbde' : '#b8bbc0', '#e8eaec');   // condizionatore
 }
 
 
@@ -973,118 +1533,193 @@ function shipHeading(v) {
   const l = Math.hypot(dx, dy) || 1;
   return { dx: dx / l, dy: dy / l };
 }
+// Navi rifatte (09/12, l'utente: "ci sono angolazioni dove si vede male"). Ogni pezzo è un solido vero
+// (prisma con le facce, normali nel mondo): si disegnano solo le facce girate verso la camera (SHIP_VIEW),
+// con la luce secondo la normale, e i pezzi vanno in ordine dal più lontano; così la nave sta bene in
+// qualsiasi direzione, anche in diagonale. Scafo con la prua slanciata e il cassero che sale, la fascia
+// rossa solo sopra l'acqua (prima la parte sotto l'acqua spuntava come una punta), castello con le file di
+// finestre, plancia larga con le alette e i vetri scuri, fumaiolo affusolato con la fascia, scialuppe
+// arancioni, albero col radar; portacontainer con le baie di container su tre piani, petroliera con i tubi,
+// la passerella e il collettore con la gru.
+const SHIP_VIEW = [1 / Math.hypot(1, 1, 0.816), 1 / Math.hypot(1, 1, 0.816), 0.816 / Math.hypot(1, 1, 0.816)];
 function drawShip(c, v) {
   const { mx, my } = v.pos;
   const f = shipHeading(v), sd = [-f.dy, f.dx];   // direzione di marcia qualsiasi (anche in curva)
   const bob = DETAIL ? Math.sin(animT * 2.2 + (v.from || 0)) * 0.025 : 0;
   const h = v.pos.h + bob;
-  const L = 0.46, W = 0.115, DECK = 3.4, K = 1.3;   // K = grandezza della nave (tutto in proporzione)
+  const L = 0.46, W = 0.115, DECK = 3.2, K = 1.3;   // K = grandezza della nave (tutto in proporzione)
   const LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K, h + z * K / STEP);
-  // pezzi sul ponte: rettangoli nel verso della nave (a = lungo la nave, w = di lato), girati con lei
-  const R = (a0, a1, w0, w1) => ({ a0, a1, w0, w1 });
-  const W2 = (a, w) => [mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K];   // punto nel mondo
-  const vbox = (rc, z0, hp, col) => {   // scatola girata: facce verso lo schermo e coperchio
-    const cs = [[rc.a0, rc.w0], [rc.a1, rc.w0], [rc.a1, rc.w1], [rc.a0, rc.w1]];
-    const lo = cs.map(([a, w]) => LP(a, w, z0)), hi = cs.map(([a, w]) => LP(a, w, z0 + hp));
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4, A = W2(...cs[i]), B = W2(...cs[j]);
-      const nu = B[1] - A[1], nv = -(B[0] - A[0]);   // normale (il giro dei vertici va in senso orario)
-      if (nu + nv <= 0) continue;                      // faccia girata dall'altra parte
-      poly(c, [lo[i], lo[j], hi[j], hi[i]], nv >= nu ? col.l : col.r);
-    }
-    poly(c, hi, col.t);
-    if (DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(...hi[0]); for (const q of hi.slice(1)) c.lineTo(...q); c.closePath(); c.stroke(); }
-  };
+  const P3 = (a, w, z) => [(f.dx * a + sd[0] * w) * K, (f.dy * a + sd[1] * w) * K, z * K / SLOPE_LZ];   // nel mondo (tile)
+  const cargo = v.shipType === 'cargo';
+  const seed = (v.from || 0) * 7 + (v.id || 0);
   if (DETAIL) {   // scia dietro e onde ai lati della prua
     const wake = 0.35 + 0.15 * Math.sin(animT * 3);
     c.fillStyle = 'rgba(255,255,255,' + wake.toFixed(2) + ')';
     c.beginPath(); c.moveTo(...LP(-L + 0.02, -W * 0.9, 0)); c.lineTo(...LP(-L - 0.38, -W * 0.25, 0)); c.lineTo(...LP(-L - 0.38, W * 0.25, 0)); c.lineTo(...LP(-L + 0.02, W * 0.9, 0)); c.closePath(); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.6;
-    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(...LP(L, 0, 0)); c.lineTo(...LP(L * 0.55, s * W * 1.45, 0)); c.stroke(); }
-    // acqua che si muove: anelli che si allargano dietro la poppa e schiuma che scorre lungo i fianchi
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(...LP(L * 0.95, 0, 0)); c.lineTo(...LP(L * 0.5, s * W * 1.5, 0)); c.stroke(); }
     const ph = animT + (v.from || 0) * 0.37;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i++) {   // anelli che si allargano dietro la poppa
       const t = (ph * 0.7 + i / 3) % 1, a0 = -L - 0.12 - t * 0.55, r = 0.05 + t * 0.16;
       c.strokeStyle = 'rgba(255,255,255,' + (0.55 * (1 - t)).toFixed(2) + ')'; c.lineWidth = 0.7;
       c.beginPath();
-      for (let k = 0; k <= 12; k++) { const q = k / 12 * Math.PI * 2, P = LP(a0 + Math.cos(q) * r * 0.7, Math.sin(q) * r * 1.4, 0); k ? c.lineTo(...P) : c.moveTo(...P); }
+      for (let k = 0; k <= 28; k++) { const q = k / 28 * Math.PI * 2, P = LP(a0 + Math.cos(q) * r * 0.7, Math.sin(q) * r * 1.4, 0); k ? c.lineTo(...P) : c.moveTo(...P); }
       c.stroke();
     }
-    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.6;
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.6;   // schiuma che scorre lungo i fianchi
     for (const s2 of [-1, 1]) for (let i = 0; i < 4; i++) {
       const t = (ph * 1.1 + i / 4) % 1, a1 = L * 0.55 - t * (L * 1.5);
       c.beginPath(); c.moveTo(...LP(a1, s2 * W * 1.2, 0)); c.lineTo(...LP(a1 - 0.07, s2 * W * (1.3 + t * 0.4), 0)); c.stroke();
     }
-    animSeen = true;   // così il gioco continua a ridisegnare (30 volte al secondo) e l'acqua si vede muovere
+    animSeen = true;
   }
-  // scafo: contorno con la prua a punta e la poppa squadrata
-  const out = [[-L, -W], [L * 0.5, -W], [L * 0.82, -W * 0.62], [L, 0], [L * 0.82, W * 0.62], [L * 0.5, W], [-L, W]];
-  const ring = (z, k) => out.map(([a, w]) => LP(a * (k || 1), w * (k || 1), z));
-  const sides = (z0, z1, col, k0, k1) => {
-    const lo = ring(z0, k0), hi = ring(z1, k1);
-    for (let i = 0; i < out.length; i++) {
-      const j = (i + 1) % out.length, A = out[i], B = out[j];
-      const nx = B[1] - A[1], ny = -(B[0] - A[0]);              // normale verso fuori nel piano (marcia, lato)
-      const wu = f.dx * nx + sd[0] * ny, wv = f.dy * nx + sd[1] * ny;
-      if (wu + wv <= 0) continue;                                 // faccia girata dall'altra parte
-      poly(c, [lo[i], lo[j], hi[j], hi[i]], wu > wv ? shadeC(col, -0.3) : col);
-    }
+  // ---- facce: normale (Newell) girata verso fuori dal centro del pezzo, visibile se guarda la camera
+  const fill = (pts, col, edge) => {
+    c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    if (edge && DETAIL) { c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 0.3; c.stroke(); }
   };
-  const cargo = v.shipType === 'cargo';     // nave portacontainer (le altre merci); altrimenti petroliera
-  sides(-0.6, 1.2, '#b5473a', 0.96, 1);      // opera viva rossa, un po' rientrata sotto
-  sides(1.2, DECK, cargo ? '#2f5f4a' : '#24324a', 1, 1);   // fiancata: verde scuro (container) o blu scuro (petroliera)
-  const deck = ring(DECK);
-  poly(c, deck, cargo ? '#8a8f96' : '#4f7a52');
-  if (DETAIL) {
-    c.strokeStyle = '#f2f2f2'; c.lineWidth = 0.45;   // bordo bianco del ponte
-    c.beginPath(); c.moveTo(...deck[0]); for (const p of deck.slice(1)) c.lineTo(...p); c.closePath(); c.stroke();
-    if (!cargo) {                                    // petroliera: tubo lungo il ponte
-      c.strokeStyle = '#c9ced4'; c.lineWidth = 0.7;
-      c.beginPath(); c.moveTo(...LP(-0.12, 0, DECK + 0.6)); c.lineTo(...LP(L * 0.7, 0, DECK + 0.6)); c.stroke();
+  const normal = (pts, cen) => {
+    const p = pts.map(q => P3(...q)); let nx = 0, ny = 0, nz = 0, gx = 0, gy = 0, gz = 0;
+    for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length];
+      nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); gx += a[0]; gy += a[1]; gz += a[2]; }
+    const l = Math.hypot(nx, ny, nz) || 1; let n = [nx / l, ny / l, nz / l];
+    if (cen) { const C = P3(...cen), o = [gx / p.length - C[0], gy / p.length - C[1], gz / p.length - C[2]]; if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map(x => -x); }
+    return n;
+  };
+  const seen = n => n[0] * SHIP_VIEW[0] + n[1] * SHIP_VIEW[1] + n[2] * SHIP_VIEW[2] > 0.01;
+  const lit = (col, n) => shadeC(col, -0.12 + 0.12 * n[1] - 0.16 * n[0] + 0.16 * n[2]);
+  const lerp3 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const quadAt = q => (s, t) => lerp3(lerp3(q[0], q[1], s), lerp3(q[3], q[2], s), t);   // q = [b0, b1, t1, t0]
+  const onFace = (Q, s0, s1, t0, t1, col) => fill([LP(...Q(s0, t0)), LP(...Q(s1, t0)), LP(...Q(s1, t1)), LP(...Q(s0, t1))], col, false);
+  // prisma: pianta (a, w) in basso a z0, in alto la stessa scalata (sc) e spostata (da); o.win, o.bands, o.top, o.ribs
+  const prism = (base, z0, z1, col, o = {}) => {
+    const sc = o.sc || 1, da = o.da || 0, ca = base.reduce((s, p) => s + p[0], 0) / base.length, cw = base.reduce((s, p) => s + p[1], 0) / base.length;
+    const top = base.map(([a, w]) => [ca + da + (a - ca) * sc, cw + (w - cw) * sc]);
+    const cen = [ca + da / 2, cw, (z0 + z1) / 2];
+    return { cen, z0, draw() {
+      for (let i = 0; i < base.length; i++) {
+        const j = (i + 1) % base.length, q = [[...base[i], z0], [...base[j], z0], [...top[j], z1], [...top[i], z1]];
+        const n = normal(q, cen); if (!seen(n)) continue;
+        fill(q.map(p => LP(...p)), lit(col, n), true);
+        const Q = quadAt(q), len = Math.hypot(base[j][0] - base[i][0], base[j][1] - base[i][1]) * K;
+        if (o.bands) for (const [t0, t1, bc] of o.bands) onFace(Q, 0, 1, t0, t1, lit(bc, n));
+        if (o.win && DETAIL && len > 0.03) {
+          const cnt = Math.max(1, Math.round(len * (o.win.per || 40)));
+          for (const [t0, t1] of o.win.rows) for (let k = 0; k < cnt; k++) {
+            const s0 = (k + 0.22) / cnt, s1 = (k + 0.78) / cnt;
+            onFace(Q, s0, s1, t0, t1, o.win.col || '#2c3b4c');
+            if (FINE) onFace(Q, s0, s0 + (s1 - s0) * 0.35, t1 - (t1 - t0) * 0.35, t1, 'rgba(255,255,255,0.35)');
+          }
+        }
+        if (o.band && DETAIL) { const [t0, t1, bc] = o.band; onFace(Q, 0, 1, t0, t1, bc);
+          if (FINE) for (let k = 1; k < Math.round(len * 40); k++) { const s = k / Math.round(len * 40); c.strokeStyle = 'rgba(200,220,235,0.5)'; c.lineWidth = 0.25; c.beginPath(); c.moveTo(...LP(...Q(s, t0))); c.lineTo(...LP(...Q(s, t1))); c.stroke(); } }
+        if (o.ribs && DETAIL && FINE) { const cnt = Math.max(2, Math.round(len * 60)); c.strokeStyle = shadeC(col, -0.35); c.lineWidth = 0.22;
+          for (let k = 1; k < cnt; k++) { c.beginPath(); c.moveTo(...LP(...Q(k / cnt, 0.08))); c.lineTo(...LP(...Q(k / cnt, 0.92))); c.stroke(); } }
+      }
+      const tq = top.map(([a, w]) => [a, w, z1]), n = normal(tq, cen);
+      if (seen(n)) fill(tq.map(p => LP(...p)), o.top || lit(shadeC(col, 0.1), n), true);
+      if (o.after) o.after();
+    } };
+  };
+  const rect = (a0, a1, w0, w1) => [[a0, w0], [a1, w0], [a1, w1], [a0, w1]];
+  const box = (a0, a1, w0, w1, z0, z1, col, o) => prism(rect(a0, a1, w0, w1), z0, z1, col, o);
+  const ring = (a, w, ra, rw, n = 10) => { const r = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; r.push([a + Math.cos(t) * ra, w + Math.sin(t) * rw]); } return r; };
+  // ---- scafo: sezioni dalla poppa alla prua, larghezza in coperta e al galleggiamento, coperta che sale a prua
+  const ST = [-1, -0.9, -0.6, -0.2, 0.2, 0.45, 0.62, 0.76, 0.87, 0.95, 1];
+  const wDeck = t => t <= 0.45 ? W * (t < -0.92 ? 0.93 : 1) : W * Math.pow(Math.max(0, 1 - Math.pow((t - 0.45) / 0.55, 2)), 0.62);
+  const zDeck = t => DECK + (t > 0.3 ? Math.pow((t - 0.3) / 0.7, 2) * 1.5 : 0);
+  const aWl = t => t >= 1 ? L * 0.9 : t <= -1 ? -L + 0.015 : t * L * (t > 0.6 ? 0.94 : 1);   // prua slanciata: al pelo dell'acqua sta indietro
+  const sideRing = (fn) => { const R = []; for (const t of ST) R.push(fn(t, 1)); for (const t of ST.slice().reverse()) if (t < 1) R.push(fn(t, -1)); return R; };
+  const deckR = sideRing((t, s) => [t * L, s * wDeck(t), zDeck(t)]);
+  const wlR = sideRing((t, s) => [aWl(t), s * wDeck(t) * (t < -0.95 ? 0.9 : 0.86), 0]);
+  const midR = deckR.map((p, i) => lerp3(wlR[i], p, 0.3));   // fine della fascia rossa
+  const hullCol = cargo ? '#2c5a47' : '#22314a', HC = [0, 0, DECK / 2];
+  // ombra scura nell'acqua intorno allo scafo
+  if (DETAIL) fill(sideRing((t, s) => LP(aWl(t) + (t >= 1 ? 0.03 : 0), s * (wDeck(t) * 0.86 + 0.025), 0)), 'rgba(10,30,50,0.25)', false);
+  const hullQuads = [];
+  for (let i = 0; i < deckR.length; i++) {
+    const j = (i + 1) % deckR.length;
+    for (const [lo, hi, col] of [[wlR, midR, '#b8483a'], [midR, deckR, hullCol]]) {
+      const q = [lo[i], lo[j], hi[j], hi[i]];
+      if (Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) < 1e-4 && Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]) < 1e-4) continue;
+      const tri = q.filter((p, k) => k === 0 || Math.hypot(p[0] - q[k - 1][0], p[1] - q[k - 1][1], p[2] - q[k - 1][2]) > 1e-4);
+      const n = normal(tri, HC); if (seen(n)) hullQuads.push([tri, lit(col, n)]);
     }
   }
-  // pezzi sul ponte, dal fondo dello schermo verso il davanti
-  const stripe = v.stripe || (cargo ? '#3f6fd9' : '#d94141');
-  const WHITE = { l: '#f4f4f2', r: '#cfd1d4', t: '#ffffff' }, AZURE = { l: '#7cc4ea', r: '#5aa3cc', t: '#9fd8f2' };
-  const CONT = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e07b39', '#8e5bd1'];
+  for (const [q, col] of hullQuads) fill(q.map(p => LP(...p)), col, true);
+  // coperta, bordo bianco e linea di galleggiamento
+  fill(deckR.map(p => LP(...p)), cargo ? '#7c838b' : '#5c7d55', true);
+  if (DETAIL) {
+    c.strokeStyle = '#eef0f0'; c.lineWidth = 0.55; c.beginPath(); deckR.forEach((p, i) => i ? c.lineTo(...LP(...p)) : c.moveTo(...LP(...p))); c.closePath(); c.stroke();
+    // nome/numero a prua e ancora sui due fianchi (solo il fianco che si vede)
+    for (const s of [-1, 1]) {
+      const q = [[0.78 * L, s * wDeck(0.78), zDeck(0.78) - 0.5], [0.86 * L, s * wDeck(0.86), zDeck(0.86) - 0.5]], n = normal([[...q[0]], [...q[1]], [q[1][0], q[1][1], 0.5], [q[0][0], q[0][1], 0.5]], HC);
+      if (!seen(n)) continue;
+      const A = LP(0.84 * L, s * (wDeck(0.84) + 0.002), zDeck(0.84) - 0.9); c.fillStyle = '#d8dadc'; c.beginPath(); c.arc(A[0], A[1], 0.55, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(...A); c.lineTo(...LP(0.84 * L, s * wDeck(0.84), 1.2)); c.stroke();
+    }
+    // segni di pescaggio a poppa
+  }
   const parts = [];
-  if (cargo) {   // file di container colorati, due piani
-    const fill = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0]];
-    for (const [k, lvl] of fill) {
-      const a = -0.14 + k * 0.11, col = CONT[(k * 2 + lvl + (v.from || 0)) % CONT.length];
-      for (const side of [-1, 1]) {
-        const w0 = side < 0 ? -W * 0.8 : 0.005, w1 = side < 0 ? -0.005 : W * 0.8;
-        parts.push({ rc: R(a - 0.05, a + 0.05, w0, w1), z: DECK + lvl * 2.4, hp: 2.4, col: { l: col, r: shadeC(col, -0.25), t: shadeC(col, 0.2) } });
+  // ---- coperta: carico
+  if (cargo) {
+    const CONT = ['#c9453a', '#3c67c8', '#e3b93a', '#3f9a4a', '#dc7535', '#8a5ac9', '#2f9fa8', '#d9d3c4'];
+    const bays = 6, b0 = -0.235, b1 = 0.24, bl = (b1 - b0) / bays;
+    for (let b = 0; b < bays; b++) {
+      const a = b0 + b * bl, tiers = b === 0 || b === bays - 1 ? 2 : 3 - ((b + seed) % 4 === 0 ? 1 : 0);
+      const half = Math.min(W * 0.84, wDeck((a + bl / 2) / L) * 0.86);
+      parts.push(box(a + 0.004, a + bl - 0.004, -half - 0.004, half + 0.004, DECK, DECK + 0.6, '#5b6168'));   // boccaporto
+      for (let col = 0; col < 3; col++) for (let k = 0; k < tiers; k++) {
+        const w0 = -half + col * (2 * half / 3), w1 = w0 + 2 * half / 3 - 0.004, cc = CONT[(b * 5 + col * 3 + k * 2 + seed) % CONT.length];
+        parts.push(box(a + 0.007, a + bl - 0.007, w0 + 0.002, w1, DECK + 0.6 + k * 2.1, DECK + 0.6 + (k + 1) * 2.1 - 0.1, cc, { ribs: true }));
       }
     }
   } else {
-    for (const a of [-0.12, -0.01, 0.1, 0.21])   // boccaporti
-      parts.push({ rc: R(a - 0.03, a + 0.03, -W * 0.45, W * 0.45), z: DECK, hp: 0.8, col: { l: '#6b8f6a', r: '#4f6f4e', t: '#86a884' } });
-  }
-  // castello di poppa: due piani, bianco - azzurro (le finestre) - bianco, e il fumaiolo
-  const cab = R(-L + 0.03, -L + 0.17, -W * 0.8, W * 0.8);
-  parts.push({ rc: cab, z: DECK, hp: 1.6, col: WHITE, stack: true },
-    { rc: cab, z: DECK + 1.6, hp: 1.6, col: AZURE, stack: true },
-    { rc: cab, z: DECK + 3.2, hp: 1.6, col: WHITE, stack: true },
-    { rc: R(-L + 0.07, -L + 0.12, -0.03, 0.03), z: DECK + 4.8, hp: 3.6, col: { l: stripe, r: shadeC(stripe, -0.25), t: '#1f1f24' }, funnel: true },
-    { rc: R(L * 0.72, L * 0.74, -0.01, 0.01), z: DECK, hp: 5, col: { l: '#e8e8e8', r: '#bfc3c8', t: '#ffffff' } });   // albero a prua
-  // ordine: dal fondo; i pezzi uno sopra l'altro (castello, fumaiolo) dal basso verso l'alto
-  const depth = p => { const [u, vv] = W2((p.rc.a0 + p.rc.a1) / 2, (p.rc.w0 + p.rc.w1) / 2); return u + vv; };
-  parts.sort((p, q) => {
-    const sameSpot = p.stack && q.stack;
-    if (sameSpot) return p.z - q.z;
-    if (p.funnel && q.stack) return 1;
-    if (q.funnel && p.stack) return -1;
-    return depth(p) - depth(q) || p.z - q.z;
-  });
-  for (const p of parts) {
-    vbox(p.rc, p.z, p.hp, p.col);
-    if (p.funnel && DETAIL) {   // fascia nera in cima al fumaiolo e un filo di fumo
-      const z1 = p.z + p.hp;
-      vbox(p.rc, z1 - 0.9, 0.9, { l: '#1f1f24', r: '#16161a', t: '#1f1f24' });
-      smokePuff(c, ...LP((p.rc.a0 + p.rc.a1) / 2, (p.rc.w0 + p.rc.w1) / 2, z1), 0.5 + (v.from || 0) * 0.1);
+    // petroliera: tubi lungo la coperta e passerella (disegnati subito, sono bassi), boccaporti, collettore con la gru
+    if (DETAIL) {
+      for (const w of [-0.035, -0.012, 0.012]) { c.strokeStyle = '#b9bec4'; c.lineWidth = 0.75; c.beginPath(); c.moveTo(...LP(-0.25, w, DECK + 0.4)); c.lineTo(...LP(0.3, w, DECK + 0.4)); c.stroke(); }
+      c.strokeStyle = '#d6b23a'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(...LP(-0.25, 0.04, DECK + 1.3)); c.lineTo(...LP(0.32, 0.04, DECK + 1.3)); c.stroke();   // passerella
+      for (let a = -0.24; a < 0.32; a += 0.07) { c.strokeStyle = '#8a8f96'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(...LP(a, 0.04, DECK)); c.lineTo(...LP(a, 0.04, DECK + 1.3)); c.stroke(); }
     }
+    for (const a of [-0.19, -0.1, 0.1, 0.19, 0.27]) parts.push(prism(ring(a, -0.06, 0.018, 0.018, 8), DECK, DECK + 0.9, '#7f9b7c'));   // boccaporti tondi
+    parts.push(box(-0.02, 0.03, -W * 0.85, W * 0.85, DECK, DECK + 0.7, '#c6cbd0'));   // collettore di traverso
+    parts.push(prism(ring(0.005, 0.07, 0.01, 0.01, 6), DECK, DECK + 4.2, '#e3c24a', { after() { if (!DETAIL) return;   // gru del collettore
+      const P = LP(0.005, 0.07, DECK + 4), Q = LP(0.09, 0.02, DECK + 2.4); c.strokeStyle = '#e3c24a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...P); c.lineTo(...Q); c.stroke();
+      c.strokeStyle = '#333'; c.lineWidth = 0.25; c.beginPath(); c.moveTo(...Q); c.lineTo(...LP(0.09, 0.02, DECK + 1)); c.stroke(); } }));
   }
+  // ---- prua: argano e albero di prua con la luce
+  parts.push(box(0.33, 0.37, -0.03, 0.03, zDeck(0.75), zDeck(0.75) + 0.7, '#4a4f55'));
+  parts.push(prism(ring(0.395, 0, 0.007, 0.007, 6), zDeck(0.86), zDeck(0.86) + 6, '#f0f0ee', { after() { if (!DETAIL) return;
+    c.strokeStyle = '#f0f0ee'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(...LP(0.395, -0.025, zDeck(0.86) + 4.6)); c.lineTo(...LP(0.395, 0.025, zDeck(0.86) + 4.6)); c.stroke();
+    const p = LP(0.395, 0, zDeck(0.86) + 6.2); c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(p[0], p[1], 0.5, 0, Math.PI * 2); c.fill(); } }));
+  // ---- castello di poppa (un gruppo: prima il corpo, poi quello che ci sta sopra; scialuppe dalla parte lontana prima)
+  const SA0 = -L + 0.03, SA1 = -L + 0.2, SW = W * 0.8, Z1 = DECK + 4.6, stripe = v.stripe || (cargo ? '#3f6fd9' : '#d94141');
+  const body = box(SA0, SA1, -SW, SW, DECK, Z1, '#f2f2ef', { win: { rows: [[0.12, 0.24], [0.44, 0.56], [0.76, 0.88]], per: 46 } });
+  const bridge = box(SA1 - 0.08, SA1 + 0.006, -W * 1.12, W * 1.12, Z1, Z1 + 1.9, '#f7f7f4', { band: [0.38, 0.84, '#26333f'] });
+  const roof = box(SA1 - 0.085, SA1 + 0.01, -W * 1.14, W * 1.14, Z1 + 1.9, Z1 + 2.2, '#c9ccd0');
+  const funnel = prism(ring(SA0 + 0.055, 0, 0.036, 0.03, 10), Z1, Z1 + 5.2, '#f2f2ef', { sc: 0.88, da: -0.012, bands: [[0.42, 0.72, stripe], [0.84, 1, '#26262b']], top: '#141417',
+    after() { if (DETAIL) smokePuff(c, ...LP(SA0 + 0.043, 0, Z1 + 5.4), 0.5 + (v.from || 0) * 0.1); } });
+  const mast = prism(ring(SA1 - 0.04, 0, 0.006, 0.006, 6), Z1 + 2.2, Z1 + 6, '#e9e9e6', { after() { if (!DETAIL) return;
+    const ang = animT * 2.5 + seed, ra = Math.cos(ang) * 0.04, rw = Math.sin(ang) * 0.04;   // radar che gira
+    c.strokeStyle = '#2a2d33'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(...LP(SA1 - 0.04 - ra, -rw, Z1 + 5.4)); c.lineTo(...LP(SA1 - 0.04 + ra, rw, Z1 + 5.4)); c.stroke();
+    const p = LP(SA1 - 0.04, 0, Z1 + 6.2); c.fillStyle = '#ff5050'; c.beginPath(); c.arc(p[0], p[1], 0.45, 0, Math.PI * 2); c.fill(); } });
+  const boats = [-1, 1].map(s => ({ s, p: box(SA0 + 0.045, SA0 + 0.125, s > 0 ? SW + 0.004 : -SW - 0.03, s > 0 ? SW + 0.03 : -SW - 0.004, DECK + 2.6, DECK + 3.5, '#ef8424', { top: '#f6f1e8' }) }));
+  const farSide = s => !seen(normal([[0, s, 0], [1, s, 0], [1, s, 1], [0, s, 1]], [0.5, 0, 0.5]));
+  const castle = { cen: [(SA0 + SA1) / 2, 0, DECK], z0: DECK, draw() {
+    for (const b of boats) if (farSide(b.s)) b.p.draw();
+    body.draw();
+    for (const b of boats) if (!farSide(b.s)) b.p.draw();
+    // sul tetto: fumaiolo dietro la plancia o davanti, secondo da dove si guarda
+    const top = [bridge, roof, mast, funnel].map(p => ({ p, d: depthOf(p) }));
+    const brd = depthOf(bridge), fnd = depthOf(funnel);
+    const order = fnd < brd ? [funnel, bridge, roof, mast] : [bridge, roof, mast, funnel];
+    for (const p of order) p.draw();
+  } };
+  parts.push(castle);
+  // ordine: dal più lontano (u + v del centro), a parità dal basso
+  function depthOf(p) { const C = P3(...p.cen); return C[0] + C[1]; }
+  parts.sort((p, q) => (depthOf(p) - depthOf(q)) || (p.z0 - q.z0));
+  for (const p of parts) p.draw();
 }
 
 // Schiarisce (f > 0) o scurisce (f < 0) un colore #rrggbb

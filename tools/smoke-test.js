@@ -15,6 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
+  await page.addInitScript(() => { window.__noConstruct = true; });   // niente cantieri nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -27,7 +28,7 @@ function check(cond, msg) {
   // i test più vecchi provano tutti gli strumenti: le mappe nuove hanno tutto sbloccato
   // (i progressi si provano alla fine con la newGame vera, __newGame)
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
+    ACCIDENT.maxChance = 0; WATER.required = false; if (typeof CONSTRUCT !== 'undefined') CONSTRUCT.on = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;   // niente incidenti a caso né acqua nelle prove vecchie (si provano a parte)
     window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });
   await page.screenshot({ path: SHOTS + '/1-start.png' });
 
@@ -118,6 +119,9 @@ function check(cond, msg) {
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 12 });
   await page.mouse.up();
+  const askShown = await page.evaluate(() => !document.getElementById('roadask').hidden && game.roads);
+  check(askShown === roads0, 'strada: prima di costruire chiede la conferma (niente costruito)');
+  await page.keyboard.press('Enter');   // conferma (07/12: si costruisce solo dopo la conferma)
   const roads = await page.evaluate(() => game.roads);
   check(roads - roads0 === 6, `strade costruite trascinando: ${roads - roads0} (attese 6)`);
 
@@ -127,6 +131,7 @@ function check(cond, msg) {
   await page.mouse.down();
   await page.mouse.move(d.x, d.y, { steps: 12 });
   await page.mouse.up();
+  await page.keyboard.press('Enter');
   const roads2 = await page.evaluate(() => game.roads);
   const straight = await page.evaluate(r => [1, 2, 3].every(k => game.map[r.y + k][r.x].path === 'road') && !game.map[r.y + 1][r.x + 1].path, run);
   check(roads2 - roads === 3 && straight, `strada trascinata in diagonale: resta dritta (${roads2 - roads} tile)`);
@@ -378,7 +383,8 @@ function check(cond, msg) {
   check(t2 !== t1 && await page.isVisible('#submenu'), `tasto 2 ripetuto: ${t1} -> ${t2}, sottomenu aperto`);
   await page.click('#submenu .sub[data-tool="dirt"]');
   check(await page.evaluate(() => game.tool) === 'dirt' && !(await page.isVisible('#submenu')), 'clic nel sottomenu sceglie la strada di terra');
-  await page.keyboard.press('6'); await page.keyboard.press('6');   // gruppo Treni (05/12)
+  await page.keyboard.press('6'); await page.keyboard.press('6');   // Trasporti (09/12): scheda Treni
+  await page.click('#submenu .subtab[data-section="trains"]');
   await page.click('#submenu .sub[data-tool="rail"]');
   check(await page.evaluate(() => game.tool) === 'rail' && !(await page.isVisible('#submenu')), 'clic nel sottomenu dei treni sceglie i binari');
 
@@ -713,7 +719,8 @@ function check(cond, msg) {
     useTool('house', c + 30, c + 15);
     const lonely = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === c + 30);
     const linked = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === c - 13);
-    r.noRoad = buildingStatus(lonely) === 'noRoad' && buildingStatus(linked) === 'noPower';   // collegata alla strada: c'è solo l'icona della corrente (nessuna centrale)
+    r.noRoad = buildingStatus(lonely) === 'noRoad' && buildingStatus(linked) === 'noPower';
+    r.noRoadWhy = buildingStatus(lonely) + '/' + buildingStatus(linked);   // collegata alla strada: c'è solo l'icona della corrente (nessuna centrale)
     // strada vicina ma non collegata alla principale: dopo un po' il simbolo resta
     for (let y = c + 10; y <= c + 15; y++) useTool('road', c + 31, y);
     for (let i = 0; i < 100; i++) simUpdate(0.1);
@@ -730,7 +737,7 @@ function check(cond, msg) {
   check(an.wool > 0, `le pecore fanno la lana: ${an.wool}`);
   check(S.tomato && an.sold > 0 && an.taxes > 0, `supermercato con verdure dalla fattoria, carne e latticini: ${an.sold} venduti, ${an.taxes} € di tasse`);
   check(an.sheepMountain, 'pecore anche in montagna, mucche no');
-  check(an.noRoad && an.island, 'simbolo "non collegata" sulle case senza strada o scollegate');
+  check(an.noRoad && an.island, `simbolo "non collegata" sulle case senza strada o scollegate (${an.noRoad}, ${an.island}, ${an.noRoadWhy})`);
   check(an.migrate, 'vecchi salvataggi: destinazione singola convertita');
 
   // 28. magazzino con uscita: manda le scorte alle destinazioni scelte; niente giro tra due magazzini
@@ -1084,20 +1091,25 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Treni,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia
-  // aspetto delle case scelto prima di costruire: tasto V; il Condominio passa da popolare a lusso
-  await page.evaluate(() => { game.lookNext = {}; setTool('house'); game.lookNext.house = 4; setTool('house'); });
+  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Trasporti,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia; 09/12: Trasporti (bus, treni, tram)
+  // aspetto delle case scelto prima di costruire: tasto V; 09/12: casa piccola con un solo aspetto, condominio popolare e di lusso separati
+  await page.evaluate(() => { game.lookNext = {}; setTool('houseTown'); game.lookNext.houseTown = 3; setTool('houseTown'); });
   await page.keyboard.press('v');
-  const lk1 = await page.evaluate(() => ({ look: nextLook('house'), btn: !document.getElementById('look-btn').hidden, tn: document.getElementById('toolname').textContent }));
+  const lk1 = await page.evaluate(() => ({ look: nextLook('houseTown'), btn: !document.getElementById('look-btn').hidden, tn: document.getElementById('toolname').textContent }));
   await page.evaluate(() => { game.lookNext.condoPop = 1; setTool('condoPop', 'homes'); });
   await page.keyboard.press('v');
   const lk2 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
-  await page.keyboard.press('v'); await page.keyboard.press('v');
-  const lk3 = await page.evaluate(() => [game.tool, nextLook(game.tool)]);
+  await page.evaluate(() => setTool('house'));
+  const lk3 = await page.evaluate(() => document.getElementById('look-btn').hidden);
   await page.evaluate(() => setTool('hand'));
   const lk4 = await page.evaluate(() => document.getElementById('look-btn').hidden);
-  check(lk1.look === 0 && lk1.btn && lk1.tn.includes('1/5') && lk2.join() === 'condoLux,0' && lk3.join() === 'condoPop,0' && lk4,
-    'tasto V: aspetto della casa e condominio popolare -> lusso: ' + JSON.stringify([lk1, lk2, lk3, lk4]));
+  const lk5 = await page.evaluate(() => {   // gruppi: case nel gruppo Città, bus nei Trasporti
+    const homes = TOOL_GROUPS.find(g => g.id === 'homes').tools, bus = TOOL_GROUPS.find(g => g.id === 'bus');
+    return homes.includes('condoLux') && homes.includes('houseTown') && !homes.includes('busStop') && bus.parent === 'transport' && bus.tools.includes('busDepot')
+      && houseCap({ kind: 'house', hlevel: 1 }) === 3 && HOME_CAP.houseTown === 6 && HOME_CAP.houseMid === 5 && luxBuy({ kind: 'houseMid' }) === 2;
+  });
+  check(lk1.look === 0 && lk1.btn && lk1.tn.includes('1/4') && lk2.join() === 'condoPop,0' && lk3 && lk4 && lk5,
+    'tasto V e case divise (piccola 3, media 6, grande di lusso 5; condomini separati; bus nei Trasporti): ' + JSON.stringify([lk1, lk2, lk3, lk4, lk5]));
 
   // 34. allevamento unico: scelta dell'animale dal pannello, vecchi salvataggi convertiti
   const lvs = await page.evaluate(() => {
@@ -1168,7 +1180,8 @@ function check(cond, msg) {
   // 41. finestre: P progressi, M manuale (tutti i capitoli), Esc chiude
   await page.evaluate(() => { game.money = 50000; closePanel && panelIsOpen() && closePanel(); });
   await page.keyboard.press('p');
-  const w1 = await page.evaluate(() => ({ open: !document.getElementById('progress').hidden, cards: document.querySelectorAll('#progress .pg-card').length === UNLOCKS.length }));
+  const w1 = await page.evaluate(() => ({ open: !document.getElementById('progress').hidden, cards: document.querySelectorAll('#progress .pm-node[data-unlock]').length === UNLOCKS.length }));
+  await page.evaluate(() => pmShowCard('oneway'));
   await page.click('#unlock-oneway');
   const w2 = await page.evaluate(() => !toolLocked('oneway') && document.querySelector('#progress [data-unlock="oneway"]').classList.contains('owned'));
   await page.keyboard.press('Escape');
@@ -1186,7 +1199,7 @@ function check(cond, msg) {
   await page.keyboard.press('5');
   await page.click('#submenu .subtab[data-section="wood"]');
   await page.click('#submenu .sub[data-tool="sawmill"]');
-  const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pg-card.focus[data-unlock="sawmill"]') && game.tool !== 'sawmill');
+  const w5 = await page.evaluate(() => !document.getElementById('progress').hidden && !!document.querySelector('#progress .pm-node.sel[data-unlock="sawmill"]') && !!document.getElementById('unlock-sawmill') && game.tool !== 'sawmill');
   await page.keyboard.press('Escape');
   check(w1.open && w1.cards && w2 && w3, 'tasto P: finestra progressi, sblocco con il clic, Esc chiude');
   check(manOk && w4 && pages.length >= 10, 'tasto M: manuale con ' + pages.length + ' capitoli, M chiude');
@@ -1199,6 +1212,7 @@ function check(cond, msg) {
       const N = game.size, c = N / 2;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, rb: null, elev: 2 });
       recount(); game.money = 1e7;
+      const leave0 = HAPPY.leave; HAPPY.leave = -1;   // qui niente corrente, acqua e servizi: la gente non deve andarsene (0.18.0)
       for (let x = 0; x < N; x++) { useTool('road', x, c); game.map[c][x].main = true; useTool('road', x, c - 3); }
       game.entries = [{ x: 0, y: c }, { x: N - 1, y: c }];
       oilAt = () => 1;   // petrolio ovunque per la prova
@@ -1240,6 +1254,7 @@ function check(cond, msg) {
         }
       }
       for (const g of Object.keys(stats().total.sold)) sold[g] = true;   // anche quello venduto al banco del panificio
+      HAPPY.leave = leave0;
       return Object.keys(GOODS).filter(g => GOODS[g].price && !sold[g]);
     }, mode);
     // con i negozi per primi le merci lavorate non si fanno (va bene); via magazzini le materie prime
@@ -1290,11 +1305,11 @@ function check(cond, msg) {
     r.hw = b && b.path === 'highway' && game.map[c][c - 4].path === 'highway';
     game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
     r.saved = bridgeAt(c, c) && bridgeAt(c, c).path === 'highway';
-    r.tool = !['highway', 'hwBridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('bridge');   // ponti sull'acqua da soli, il Ponte resta per i cavalcavia, niente autostrada a una carreggiata
+    r.tool = !['highway', 'hwBridge', 'bridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('mwRamp');   // ponti da soli o con ▲ (niente più strumento Ponte, 11/12), niente autostrada a una carreggiata
     return r;
   });
   check(hb.found && hb.main && hb.speed, 'i ponti della strada principale sono due ponti autostrada a carreggiate (teste autostrada, auto veloci)');
-  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra resta il Ponte (cavalcavia)');
+  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra niente più Ponte (si alza la strada con ▲), ci sono le uscite');
 
   // 45. energia e petrolio: carbonaia -> centrale a carbone, solare, eolica, bollette;
   //     pozzo e piattaforma -> nave -> porto -> raffineria -> distributore
@@ -1418,11 +1433,11 @@ function check(cond, msg) {
   // aspetta che il gioco sia partito (con 300 ms fissi a volte non lo era ancora: il caricamento dura ~250 ms)
   await page.waitForFunction(() => typeof LANG !== 'undefined' && LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa', null, { timeout: 4000 }).catch(() => {});
   await page.evaluate(() => { localStorage.setItem('citybuilder.tutorial', 'off');   // il tutorial (tutorial.js) si prova a parte
-    ACCIDENT.maxChance = 0; WATER.required = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
+    ACCIDENT.maxChance = 0; WATER.required = false; if (typeof CONSTRUCT !== 'undefined') CONSTRUCT.on = false; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; window.__oilAt = oilAt; window.__newGame = newGame; newGame = (...a) => { __newGame(...a); unlockAll(); }; });   // come all'inizio
   const kept = await page.evaluate(() => LANG === 'es' && document.getElementById('m-new').textContent === 'Nuevo mapa');
   await page.evaluate(() => setLanguage('it'));
   const back = await page.evaluate(() => GOODS.wheat.name === 'Grano' && TOOL_GROUPS[1].label === 'Strade' && document.getElementById('m-new').textContent === 'Nuova mappa');
-  check(lgEn.group === 'Roads' && lgEn.good === 'Wheat' && lgEn.build === 'Farm' && lgEn.tool.startsWith('Up to') && lgEn.top === 'Funds:' && lgEn.stored === 'en', 'lingua inglese: barra, merci, edifici, descrizioni');
+  check(lgEn.group === 'Roads' && lgEn.good === 'Wheat' && lgEn.build === 'Farm' && lgEn.tool.includes('up to') && lgEn.top === 'Funds:' && lgEn.stored === 'en', 'lingua inglese: barra, merci, edifici, descrizioni');
   check(lgEs.group === 'Carreteras' && lgEs.good === 'Trigo' && lgEs.title === 'Opciones', 'lingua spagnola');
   check(!cover.en.length && !cover.es.length, 'nessuna frase senza traduzione' + (cover.en.length || cover.es.length ? ': ' + JSON.stringify(cover) : ''));
   check(kept && back, 'la lingua scelta resta dopo il riavvio; si torna all\'italiano');
@@ -1796,7 +1811,7 @@ function check(cond, msg) {
     for (let i = 0; i < 25; i++) simUpdate(0.1);
     const dark = game.map[c + 19][c + 20].building;
     dark.unreachable = false;
-    r.noPowerIcon = buildingStatus(dark) === 'noPower' && (h => { h.unreachable = false; return buildingStatus(h); })(game.map[c][c - 5].building) === null;
+    r.noPowerIcon = buildingStatus(dark) === 'noPower' && (h => { h.unreachable = false; return buildingStatus(h); })(game.map[c][c - 5].building) !== 'noPower';   // (può essere scontenta: niente negozi)
     r.paid = game.grid.importCost > 0 && game.grid.bills > 0;
     r.wires = game.elec.wires.length >= r.pylons - 1;
     r.industries = game.industries === 0;   // sottostazione e tralicci non sono industrie
@@ -1960,7 +1975,7 @@ function check(cond, msg) {
     game.rotation = 0;
     const sw = game.map[c - 6][N - 8].building;
     for (let i = 0; i < 20; i++) simUpdate(0.1);
-    r.notLinked = sw && sw.wnet == null && buildingStatus(sw) === 'noWater' && game.tool === 'pipe';
+    r.notLinked = sw && pipeNextTo(sw) && game.tool === 'pipe' && h.watered < 0.5;   // dal 09/12: un pezzo di tubo accanto, il resto lo mette il giocatore
     // tubo dallo scarico alla strada
     for (let y = c - 4; y < c; y++) useTool('pipe', N - 8, y);
     useTool('pipe', N - 8, c - 5);
@@ -1986,13 +2001,17 @@ function check(cond, msg) {
     r.busJobs = far.workers > 0 && busBoost(far) > 1;
     for (let i = 0; i < 60; i++) simUpdate(0.1);
     r.busOut = vehicles.some(v => v.kind === 'bus');
+    // il bus entra nel golfo della fermata e poi riparte
+    let inBay = false, out = false;
+    for (let i = 0; i < 3000 && !out; i++) { simUpdate(0.1); if (vehicles.some(v => v.bay)) inBay = true; else if (inBay) out = true; }
+    r.busBay = inBay && out;
     return r;
   });
   check(nw.up1 && nw.upMax, 'miglioramenti: fino a 3, costano e fanno lavorare più in fretta: ' + JSON.stringify(nw));
   check(nw.mixed, 'furgone con merci diverse per la stessa destinazione: ' + JSON.stringify(nw));
   check(nw.accident && nw.stopped, 'incidente stradale: costa soldi e i veicoli restano fermi: ' + JSON.stringify(nw));
   check(nw.dry && nw.well && nw.noSewer && nw.sewageLand && nw.sewage && nw.notLinked && nw.wet && nw.stain && nw.pipeUnder && nw.undDemolish && nw.undOnly, 'acqua: pozzo + scarico sull\'acqua, case con l\'acqua, macchia marrone: ' + JSON.stringify(nw));
-  check(nw.busJobs && nw.busOut, 'bus: lavoratori da case lontane con le fermate, bus in giro: ' + JSON.stringify(nw));
+  check(nw.busJobs && nw.busOut && nw.busBay, 'bus: lavoratori da case lontane con le fermate, bus in giro, si ferma nel golfo: ' + JSON.stringify(nw));
 
   // 66. città: municipio unico con le tasse, felicità delle case, ladri e polizia
   const ct = await page.evaluate(() => {
@@ -2127,6 +2146,290 @@ function check(cond, msg) {
     return r;
   });
   check(pv.random && pv.preview && pv.cycle && pv.saved, 'parchi: cinque aspetti (l\'anteprima mostra quello che si costruisce), Cambia aspetto, salvati: ' + JSON.stringify(pv));
+
+  // cantiere (11/12): l'edificio messo dal giocatore parte come cantiere, non lavora, poi diventa quello vero
+  const cs = await page.evaluate(() => {
+    clearVehicles(); newGame(21, 128); game.money = 1e7; CONSTRUCT.on = true;
+    const x0 = 50, y0 = 50;
+    for (let y = y0 - 2; y < y0 + 6; y++) for (let x = x0 - 2; x < x0 + 8; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = x0 - 1; x < x0 + 7; x++) useTool('road', x, y0 - 1);
+    game.rotation = 0;
+    const put = (tool, x, y) => { game.tool = tool; lastTile = null; paintTo({ x, y }); lastTile = null; return game.map[y][x].building; };
+    const h = put('house', x0, y0), sm = put('supermarket', x0 + 2, y0);
+    const r = { site: !!(h && h.build && sm && sm.build) };
+    for (let i = 0; i < 30; i++) simUpdate(0.1);
+    r.idle = houseCap(h) === 0 && buildingStatus(sm) === null;   // (i lavoratori: qui updateJobs è avvolta da una prova di prima che li dà a tutti)
+    if (!r.idle) r.why = [houseCap(h), buildingStatus(sm), !!h.build, !!sm.build];
+    game.selected = sm.id; renderPanel(); r.panel = document.getElementById('panel').textContent.includes('In costruzione'); closePanel(); game.selected = null;
+    requestDraw(); drawFrame(); r.drawn = true;
+    game.saveId = null; saveGame(); loadGame(game.saveId);
+    const sm2 = [...game.buildings.values()].find(b => b.kind === 'supermarket'), h2 = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === x0);
+    r.saved = !!(sm2 && sm2.build && sm2.build.t > 2);
+    for (let i = 0; i < 260; i++) simUpdate(0.1);
+    r.done = !sm2.build && !h2.build && houseCap(h2) > 0;
+    requestDraw(); drawFrame();
+    CONSTRUCT.on = false;
+    return r;
+  });
+  check(cs.site && cs.idle && cs.panel && cs.drawn && cs.saved && cs.done, 'cantiere: l\'edificio parte come cantiere, non lavora, si salva e poi diventa quello vero: ' + JSON.stringify(cs));
+
+  // aeroporto (09/12): aereo passeggeri e cargo comprati e messi in viaggio fanno il giro completo, merce venduta, salvati
+  const ap = await page.evaluate(() => {
+    clearVehicles(); __newGame(11, 128); unlockAll(); game.money = 1e7;
+    const x0 = 40, y0 = 40;
+    for (let y = y0 - 2; y < y0 + 9; y++) for (let x = x0 - 2; x < x0 + 12; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    const r = { placed: useTool('airport', x0, y0).ok };
+    const b = game.map[y0][x0].building;
+    r.buy = airportBuy(b, 'pax') && airportBuy(b, 'cargo') && b.planes.length === 2 && b.planes[1].stand === 3;
+    const g = Object.keys(GOODS).filter(k => GOODS[k].price).sort((p, q) => GOODS[q].price - GOODS[p].price)[0];   // merce cara: il volo cargo si ripaga (0.18.0)
+    receive(b, g, 40); b.planes.forEach(p => { p.active = true; });   // la merce dei furgoni aspetta l'aereo (outbox)
+    const seen = new Set(); const m0 = game.money;
+    for (let i = 0; i < 6000; i++) { b.workers = 12; b.waiting = Math.max(b.waiting || 0, 50); simUpdate(0.1); for (const p of b.planes) { const q = AIR_RUN.get(p.id); if (q) seen.add(q.state); } if (b.planes.every(p => p.flights >= 1 && AIR_RUN.get(p.id).state === 'parked')) break; }
+    // con un aeroporto solo l'aereo fa il giro sopra la città (non esce mai dalla mappa: niente 'away')
+    r.states = ['push', 'taxiOut', 'roll', 'climb', 'cruise', 'approach', 'landroll', 'taxiIn', 'parked'].every(s => seen.has(s)) && !seen.has('away');
+    r.flights = b.planes.every(p => p.flights >= 1);
+    r.cargoSold = (b.outbox[g] || 0) === 0;
+    r.money = game.money > m0;
+    r.panel = (() => { game.selected = b.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Aereo passeggeri') && t.includes('Aereo cargo'); })();
+    game.saveId = null; saveGame(); loadGame(game.saveId);
+    const b2 = [...game.buildings.values()].find(q => q.kind === 'airport');
+    r.saved = !!b2 && b2.planes.length === 2 && b2.planes.every(p => p.active);
+    return r;
+  });
+  check(Object.values(ap).every(v => v === true), 'aeroporto: aerei comprati e messi in viaggio decollano, volano, atterrano, la merce si vende, salvati: ' + JSON.stringify(ap));
+  // pompieri chiamati a mano (10/12): fuori dalla zona della caserma non partono da soli, dal pannello sì (e arrivano dopo tutta la strada)
+  const fc = await page.evaluate(() => {
+    clearVehicles(); __newGame(13, 128); unlockAll(); game.money = 1e7;
+    const fm = FIRE.minPop; FIRE.minPop = 1e9;
+    for (let y = 30; y < 50; y++) for (let x = 20; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = 22; x < 88; x++) useTool('road', x, 40);
+    useTool('fireSmall', 24, 41); useTool('house', 70, 39);
+    const st = game.map[41][24].building, h = game.map[39][70].building, keep = () => { st.workers = 2; h.residents = 3; };
+    keep(); igniteBuilding(h);
+    for (let i = 0; i < 40; i++) { keep(); simUpdate(0.1); }
+    const r = { noAuto: !h._truck };
+    game.selected = h.id; renderPanel();
+    const btn = [...document.querySelectorAll('#panel button')].find(b => b.textContent.includes('Chiama i vigili del fuoco') && !b.hidden);
+    r.button = !!btn; if (btn) btn.click();
+    r.sent = !!h._truck; const eta = h.fire && h.fire.eta != null ? h.fire.eta - game.simT : 0, t0 = game.simT;
+    for (let i = 0; i < 3000 && h.fire && !(h._fighting > 0); i++) { keep(); simUpdate(0.1); }
+    r.onTime = Math.abs(game.simT - t0 - eta) < 2 && eta > 5;
+    for (let i = 0; i < 2000 && h.fire; i++) { keep(); simUpdate(0.1); }
+    r.out = !h.fire; closePanel(); FIRE.minPop = fm;
+    return r;
+  });
+  check(Object.values(fc).every(v => v === true), 'pompieri chiamati a mano fuori dalla zona della caserma (solo col pulsante, arrivano dopo tutta la strada, spengono): ' + JSON.stringify(fc));
+  // svincolo a quadrifoglio (10/12): un clic sull'incrocio di due autostrade a carreggiate, le 8 svolte passano dalle
+  // rampe, le auto ci girano davvero, si salva, si demolisce
+  const cl = await page.evaluate(() => {
+    clearVehicles(); __newGame(14, 128); unlockAll(); game.money = 1e7;
+    for (let y = 8; y < 88; y++) for (let x = 8; x < 88; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 2; t.main = false; t.bridge = null; }
+    for (const b of [...game.bridges.values()]) game.bridges.delete(b.id);
+    recount(); game.tool = 'motorway';
+    buildRoadLine(planRoadLine('motorway', { x: 10, y: 45 }, { x: 85, y: 45 }));
+    buildRoadLine(planRoadLine('motorway', { x: 45, y: 10 }, { x: 45, y: 85 }));
+    game.tool = 'hand';
+    const r = { far: !planClover({ x: 20, y: 20 }).ok };
+    const m0 = game.money, b = buildClover(planClover({ x: 46, y: 45 }));
+    r.built = b.ok && game.money < m0 && game.interchanges.length === 8 && game.interchanges.every(o => o.grp === game.interchanges[0].grp);
+    const L = { Ae: [[14, 45], [82, 45]], Aw: [[82, 44], [14, 44]], Bs: [[45, 14], [45, 82]], Bn: [[46, 82], [46, 14]] };
+    let turns = 0, arrived = 0, sent = 0;
+    for (const a in L) for (const c in L) {
+      if (a[0] === c[0]) continue;
+      const route = findRoute([L[a][0]], [L[c][1]]);
+      if (route && route.some(t => t[2] >= 2)) turns++;
+      if (route) { sent++; spawnVehicle({ kind: 'car', tiles: route, pts: routePoints(route, false), speed: CAR_SPEED, color: '#c33', arrive() { arrived++; } }); }
+    }
+    r.turns = turns === 8;
+    for (let i = 0; i < 1500 && arrived < sent; i++) simUpdate(0.1);
+    r.drive = arrived === 8;
+    const land = [...RAMP.draw.keys()].map(k => [k % game.size, (k / game.size) | 0]).find(([x, y]) => !game.map[y][x].path);
+    const mw = [...RAMP.draw.keys()].map(k => [k % game.size, (k / game.size) | 0]).find(([x, y]) => game.map[y][x].path === 'motorway' && game.map[y][x].ramp);
+    r.blocked = !!checkTool('house', ...land) && !!checkTool('road', ...mw) && !!checkTool('demolish', ...mw);
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.saved = game.interchanges.length === 8 && !!findRoute([L.Ae[0]], [L.Bn[1]]).some(t => t[2] >= 2);
+    const d = useTool('demolish', ...land);
+    r.demolish = d.ok && d.refund > 0 && game.interchanges.length === 0 && !game.map.some(row => row.some(t => t.ramp)) && !findRoute([L.Ae[0]], [L.Bn[1]]);
+    return r;
+  });
+  check(Object.values(cl).every(v => v === true), 'svincolo a quadrifoglio: si mette con un clic, 8 svolte sulle rampe, le auto arrivano, salvato, demolito: ' + JSON.stringify(cl));
+  // svincoli a pezzi e strada alzata (11/12): anello in un angolo dell'incrocio, uscita su un prato (finisce con una
+  // strada), entrata da quella strada, le auto ci passano, si salva; strada alzata con ▲ sopra l'acqua = un ponte
+  const rk = await page.evaluate(() => {
+    clearVehicles(); __newGame(14, 128); unlockAll(); game.money = 1e7;
+    for (let y = 8; y < 100; y++) for (let x = 8; x < 100; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 2; t.main = false; t.bridge = null; }
+    for (const b of [...game.bridges.values()]) game.bridges.delete(b.id);
+    rebuildBridgeIndex(); recount(); game.tool = 'motorway';
+    buildRoadLine(planRoadLine('motorway', { x: 10, y: 45 }, { x: 95, y: 45 }));
+    buildRoadLine(planRoadLine('motorway', { x: 45, y: 10 }, { x: 45, y: 85 }));
+    game.tool = 'hand';
+    const r = {};
+    r.loop = ['se', 'sw'].every((q, i) => buildRampKit(planLoop(q === 'se' ? { x: 50, y: 50 } : { x: 40, y: 50 }, i ? 7 : 3)).ok);
+    r.exit = buildRampKit(planRampTool({ x: 90, y: 44 }, { x: 80, y: 30 })).ok && game.map[30][80].path === 'road';
+    r.entry = buildRampKit(planRampTool({ x: 72, y: 30 }, { x: 64, y: 44 })).ok;
+    buildRoadLine(planRoadLine('road', { x: 80, y: 30 }, { x: 72, y: 30 }));
+    r.noMw = !planRampTool({ x: 20, y: 70 }, { x: 30, y: 80 }).ok;
+    const go = [[[14, 45], [46, 14]], [[45, 14], [92, 45]], [[93, 44], [76, 30]], [[76, 30], [14, 44]]];
+    let arrived = 0, sent = 0;
+    r.routes = go.every(([a, b]) => { const route = findRoute([a], [b]); if (!route || !route.some(t => t[2] >= 2)) return false; sent++; spawnVehicle({ kind: 'car', tiles: route, pts: routePoints(route, false), speed: CAR_SPEED, color: '#36c', arrive() { arrived++; } }); return true; });
+    for (let i = 0; i < 1500 && arrived < sent; i++) simUpdate(0.1);
+    r.drive = arrived === sent && sent === 4;
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.saved = game.interchanges.length === 4 && !!findRoute([[93, 44]], [[76, 30]]);
+    for (let y = 60; y < 80; y++) for (let x = 20; x < 24; x++) setElevation(x, y, 0);
+    setTool('road'); changeRoadLift(3);
+    // strada alzata (12/12): il ponte finisce per aria; ripartendo dalla punta con "A terra" scende e si può passare
+    const p = planRoadLine('road', { x: 14, y: 70 }, { x: 26, y: 70 }), b = buildRoadLine(p);
+    r.open = p.ok && b.ok && !!bridgeAt(22, 70) && bridgeAt(22, 70).open === true && !findRoute([[14, 70]], [[27, 70]]);
+    changeRoadLift(-9);
+    r.tooShort = planRoadLine('road', { x: 26, y: 70 }, { x: 28, y: 70 }).ok === false;
+    const p2 = planRoadLine('road', { x: 26, y: 70 }, { x: 30, y: 70 }), b2 = buildRoadLine(p2);
+    r.lift = p2.ok && b2.ok && !bridgeAt(22, 70).open && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]) && !!findRoute([[30, 70]], [[14, 70]]);
+    r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
+    // curva (12/12): continua dritta dalla fine di una strada normale, a doppio senso; non parte da metà strada
+    buildRoadLine(planRoadLine('road', { x: 60, y: 60 }, { x: 66, y: 60 }));
+    const c1 = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve');
+    r.curve = c1.ok && c1.ix.two === true && buildRampKit(c1).ok && game.map[66][72].path === 'road';
+    r.curveBoth = !!findRoute([[60, 60]], [[72, 66]]) && !!findRoute([[72, 66]], [[60, 60]]);
+    r.curveMid = planRampTool({ x: 63, y: 60 }, { x: 64, y: 66 }, 'curve').bad0 === true;
+    const c2 = planRampTool({ x: 62, y: 60 }, { x: 58, y: 66 }, 'ramp');   // uscita di lato tra strade normali
+    r.side = c2.ok && c2.ix.two === true && buildRampKit(c2).ok && !!findRoute([[58, 66]], [[66, 60]]);
+    r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && TOOL_GROUPS[1].tools.includes('roadCurve');
+    return r;
+  });
+  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende: ' + JSON.stringify(rk));
+  // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
+  // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
+  const anim1 = await page.evaluate(() => {
+    clearVehicles(); __newGame(15, 128); unlockAll(); game.money = 1e7;
+    const fm = [FIRE.minPop, HEALTH.minPop]; FIRE.minPop = 1e9; HEALTH.minPop = 1e9;
+    for (let y = 30; y < 60; y++) for (let x = 20; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = 24; x < 70; x++) useTool('road', x, 40);
+    const r = {};
+    // case con la porta verso la strada (rotazione 0) e con la porta dietro (rotazione 2)
+    game.rotation = 0; game.lookNext = { houseTown: 0 }; useTool('houseTown', 30, 39); game.lookNext.houseTown = 1; useTool('houseTown', 33, 39);
+    game.rotation = 2; useTool('house', 36, 39);
+    const A = game.map[39][30].building, B = game.map[39][33].building, C = game.map[39][36].building;
+    for (const h of [A, B, C]) h.residents = 3;
+    const dA = homeDoors(A), dC = homeDoors(C);
+    r.doors = dA.doors.length === 1 && dA.doors[0].vis && dC.doors.length === 1 && !dC.doors[0].vis && homeWalks(A).length > 0 && homeWalks(C).length > 0;
+    const walk = (from, to) => { for (let k = 0; k < 30; k++) { const w = planWalk({ b: from, doors: pedDoors(from) }, b => (b === to ? 1 : 0), 1); if (w) { const p = newPed(pedPoints(w)); peds.push(p); return p; } } return null; };
+    const p1 = walk(A, B), p2 = walk(C, A);
+    r.walks = !!p1 && !!p2 && !!p1.lotOut && !!p1.lotIn && !!p2.lotOut;
+    let opened = 0, closed = false, behind = false, inLot = false;
+    for (let i = 0; i < 400 && peds.length; i++) {
+      simUpdate(0.1); vehiclesByTile();
+      if (A._doorsOpen) opened = Math.max(opened, ...Object.values(A._doorsOpen).map(s => s.open)); else if (opened > 0.9) closed = true;
+      if (LOT_PEDS.size) inLot = true;
+    }
+    r.opened = opened > 0.95; r.closed = closed && !B._doorsOpen; r.inLot = inLot; r.arrived = peds.length === 0;
+    // supermercato: l'auto parcheggia, la gente va alle porte, poi riparte
+    game.rotation = 0; useTool('supermarket', 50, 38); useTool('houseTown', 66, 39);
+    const mk = game.map[38][50].building, H = game.map[39][66].building; H.residents = 4; mk.workers = 4;
+    const bm = [TRIPS.backMin, TRIPS.backMax]; TRIPS.backMin = 3; TRIPS.backMax = 4;
+    r.sent = spawnCommute(H, mk, H, false, 2) === true;
+    const seen = new Set(); let pedsIn = 0, door = 0, home = false;
+    const v0 = vehicles[vehicles.length - 1]; if (v0) { const a0 = v0.arrive; }
+    for (let i = 0; i < 900; i++) {
+      simUpdate(0.1);
+      const L = mk._lot; if (L) { for (const c of L.cars) seen.add(c.state); pedsIn = Math.max(pedsIn, L.peds.length); door = Math.max(door, L.door); }
+      if (seen.has('out') && L && !L.cars.length && !vehicles.length) { home = true; break; }
+    }
+    r.parked = seen.has('in') && seen.has('parked'); r.people = pedsIn >= 2 && door > 0.9; r.back = seen.has('return') && seen.has('out'); r.home = home;
+    TRIPS.backMin = bm[0]; TRIPS.backMax = bm[1]; FIRE.minPop = fm[0]; HEALTH.minPop = fm[1];
+    return r;
+  });
+  check(Object.values(anim1).every(v => v === true), 'animazioni: porte delle case che si aprono e si chiudono, auto che parcheggia al supermercato e riparte: ' + JSON.stringify(anim1));
+  // auto di casa (10/12): chi torna a casa in auto la lascia lungo il marciapiede (metà sopra), nel posto auto della villa
+  // o nel Parcheggio vicino; la gente va a casa a piedi, poi torna all'auto e riparte
+  const pkc = await page.evaluate(() => {
+    const r = {}, keep = [tripsTick, spawnPed, spawnResident, FIRE.minPop, HEALTH.minPop];
+    const fresh = () => {
+      clearVehicles(); __newGame(15, 128); unlockAll(); game.money = 1e7; FIRE.minPop = 1e9; HEALTH.minPop = 1e9;
+      for (let y = 30; y < 60; y++) for (let x = 20; x < 70; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+      recount(); tripsTick = () => {}; spawnPed = () => {}; spawnResident = () => {};
+      for (let x = 22; x < 62; x++) useTool('road', x, 40);
+    };
+    const put = (kind, x, y, look) => { game.rotation = 0; if (look != null) game.lookNext = { [kind]: look }; useTool(kind, x, y); const b = game.map[y][x].building; if (b && isHome(b)) b.residents = 4; else if (b) b.workers = jobsOf(b); return b; };
+    const run = (n, stop) => { for (let i = 0; i < n; i++) { simUpdate(0.1); if (stop && stop()) return; } };
+    // lungo il marciapiede
+    fresh();
+    let mk = put('supermarket', 52, 38), H = put('houseTown', 30, 39, 0);
+    spawnCommute(mk, H, H, true, 2); run(600, () => !vehicles.length);
+    const sc = homeCarList(H)[0];
+    r.street = !!sc && sc.type === 'street' && sc.y === 40 && Math.abs(sc.x - 30) <= 3 && Math.abs(Math.abs(sc.my - 40.5) - (0.5 - STREET.kerb)) < 0.01;
+    let pm = 0; run(300, () => { pm = Math.max(pm, peds.length); return pm > 0 && !peds.length && !pk().busy.length; });
+    r.walkHome = pm >= 1 && !peds.length && homeParkGoal(H) === null;
+    r.drawn = vehiclesByTile() && parkedDrawList().length === 1;
+    r.call = homeCarTrip(H, mk, 2) === true;
+    let ped = false, drove = false; run(900, () => { if (peds.length) ped = true; if (vehicles.some(v => v.commute)) drove = true; return drove && !vehicles.length; });
+    r.leaves = ped && drove && homeCarList(H).length === 0 && !!mk._lot && mk._lot.cars.length === 1;
+    // villa con il posto auto
+    fresh();
+    mk = put('supermarket', 52, 38); const V = put('houseMid', 30, 38, 0);
+    spawnCommute(mk, V, V, true, 2); run(700, () => !vehicles.length && V._lot && V._lot.cars.some(c => c.state === 'parked'));
+    r.villa = homeCarList(V).length === 1 && homeCarList(V)[0].type === 'lot' && V._lot.cars.length === 1;
+    // Parcheggio: la casa accanto ci lascia l'auto e poi la riprende
+    fresh();
+    mk = put('supermarket', 52, 38); const P = put('parking', 33, 39), Hh = put('houseTown', 31, 39, 1);
+    r.lotGoal = !!P && (homeParkGoal(Hh) || {}).type === 'lot';
+    spawnCommute(mk, Hh, Hh, true, 2); run(900, () => !vehicles.length && P._lot && P._lot.cars.some(c => c.state === 'parked'));
+    r.lot = homeCarList(Hh).length === 1 && homeCarList(Hh)[0].type === 'lot' && !!P._lot && P._lot.cars.length === 1;
+    run(300, () => !peds.length && !pk().busy.length);
+    r.lotCall = homeCarTrip(Hh, mk, 2) === true;
+    drove = false; run(1200, () => { if (vehicles.some(v => v.commute)) drove = true; return drove && !vehicles.length; });
+    r.lotLeft = drove && homeCarList(Hh).length === 0 && P._lot.cars.length === 0;
+    // dopo un caricamento le auto sono al loro posto; strada tolta = auto via
+    seedParkedCars();
+    const c2 = homeCarList(Hh)[0];
+    r.seed = !!c2;
+    // parcheggio medio e a più piani: l'auto entra dal cancello, la gente va a casa, poi riparte
+    for (const kind of ['parkingMid', 'parkingTower']) {
+      fresh();
+      mk = put('supermarket', 52, 38); const D = dimsOf(kind, 0), Q = put(kind, 34, 40 - D.h), Hk = put('houseTown', 32, 39, 1);
+      const ok = !!Q && (homeParkGoal(Hk) || {}).type === 'lot';
+      spawnCommute(mk, Hk, Hk, true, 2); run(1200, () => !vehicles.length && Q._lot && Q._lot.cars.some(c => c.state === 'parked'));
+      const parked = homeCarList(Hk).length === 1 && Q._lot.cars.length === 1;
+      run(400, () => !peds.length && !pk().busy.length);
+      const call = homeCarTrip(Hk, mk, 2) === true;
+      let dr = false; run(1500, () => { if (vehicles.some(v => v.commute)) dr = true; return dr && !vehicles.length; });
+      r[kind] = ok && parked && call && dr && Q._lot.cars.length === 0 && homeCarList(Hk).length === 0;
+    }
+    tripsTick = keep[0]; spawnPed = keep[1]; spawnResident = keep[2]; FIRE.minPop = keep[3]; HEALTH.minPop = keep[4];
+    return r;
+  });
+  check(Object.values(pkc).every(v => v === true), 'auto di casa: parcheggiata lungo il marciapiede, nel posto auto della villa e nei parcheggi (piccolo, medio, a più piani), la gente va a casa a piedi e riparte: ' + JSON.stringify(pkc));
+  // voli tra due aeroporti (10/12): l'aereo vola sopra la mappa, si ferma a una piazzola dell'altro, porta la merce, torna
+  const ap2 = await page.evaluate(() => {
+    clearVehicles(); __newGame(12, 256); unlockAll(); game.money = 1e7;
+    for (let y = 30; y < 70; y++) for (let x = 30; x < 90; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    game.rotation = 0; useTool('airport', 35, 35); game.rotation = 1; useTool('airport', 70, 50);
+    const A = game.map[35][35].building, B = game.map[50][70].building, r = { two: !!A && !!B && A !== B };
+    if (!r.two) return r;
+    const g = Object.keys(GOODS).find(k => GOODS[k].price);
+    airportBuy(A, 'pax'); airportBuy(A, 'cargo'); receive(A, g, 30);
+    for (const p of A.planes) { p.dest = B.id; p.active = true; }
+    const seen = new Set(), at = new Set(); let bridge = false;
+    for (let i = 0; i < 9000; i++) {
+      A.workers = 12; B.workers = 12; A.waiting = Math.max(A.waiting || 0, 50); B.waiting = Math.max(B.waiting || 0, 50); simUpdate(0.1);
+      for (const p of A.planes) { const q = AIR_RUN.get(p.id); seen.add(q.state); if (q.world) window.__apOut = Math.max(window.__apOut || 0, -q.wu, -q.wv, q.wu - game.map.length, q.wv - game.map.length); if (q.state === 'parked' && q.at === B.id) { at.add(p.type); if (p.type === 'pax' && q.stand < AIR.gates) bridge = true; } }
+      if (at.size === 2 && A.planes.every(p => { const q = AIR_RUN.get(p.id); return q.state === 'parked' && q.at === A.id; })) break;
+    }
+    r.cruise = seen.has('cruise');
+    r.visited = at.size === 2;
+    r.gate = bridge;
+    r.home = A.planes.every(p => AIR_RUN.get(p.id).at === A.id);
+    r.inside = !(window.__apOut > 0);   // non esce mai dalla mappa
+    r.cargo = (B.store[g] || 0) === 30;
+    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Destinazione:') && t.includes('✓ ' + buildingName(B)) && t.includes('Giro sopra la città'); })();
+    return r;
+  });
+  check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

@@ -218,7 +218,7 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     const sc = (x, y) => ({ x: cam.x + (x - y) * TW / 2 * zoomLevel(), y: cam.y + ((x + y) * TH / 2 - 2 * STEP + TH / 2) * zoomLevel() });
     return { a: sc(x0, y0), b: sc(x0 + 8, y0), x0, y0 };
   });
-  await page.mouse.move(drag.a.x, drag.a.y); await page.mouse.down(); await page.mouse.move(drag.b.x, drag.b.y, { steps: 16 }); await page.mouse.up();
+  await page.mouse.move(drag.a.x, drag.a.y); await page.mouse.down(); await page.mouse.move(drag.b.x, drag.b.y, { steps: 16 }); await page.mouse.up(); await page.keyboard.press('Enter');   // conferma della linea (0.8.0)
   const dr = await page.evaluate(({ x0, y0 }) => {
     const row = y => [...Array(9)].map((_, i) => game.map[y][x0 + i]).map(t => t.path === 'avenue' ? t.dir : '-').join('');
     return { main: row(y0), left: row(y0 - 1), right: row(y0 + 1) };

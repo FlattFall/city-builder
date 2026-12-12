@@ -112,7 +112,7 @@ function roomFor(b, g) {
 }
 
 function receive(b, g, q) {
-  if (b.kind === 'trainStation') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno (trains.js)
+  if (b.kind === 'trainStation' || b.kind === 'airport') { b.outbox = b.outbox || {}; addTo(b.outbox, g, q); return; }   // aspetta il treno o l'aereo (trains.js, airport.js)
   if (isProcessor(b) || POWER[b.kind]) addTo(b.input, g, q);
   else addTo(b.store, g, q);
 }
@@ -149,7 +149,7 @@ function vanHome(b) { b.van = Math.max(0, (b.van || 0) - 1); }
 function sendGoods(from, to, g, q, extra) {
   if (bySea(from, to)) return sendByShip(from, to, g, q);   // dal mare o da porto a porto: in nave (vehicles.js)
   const route = findRoute(accessTiles(from), accessTiles(to));
-  if (!route) { from.status = TR('Nessuna strada verso {b}', { b: buildingLabel(to) }); from.retry = 3; return false; }
+  if (!route) { from.status = blockedByMotorway(accessTiles(from), accessTiles(to)) ? noRouteText(to) : TR('Nessuna strada verso {b}', { b: buildingLabel(to) }); from.retry = 3; return false; }
   // un furgone alla volta dalla stessa entrata: il prossimo parte quando il primo si è allontanato
   // (prima dal magazzino ne uscivano due insieme, uno sopra l'altro)
   const st = route[0];
@@ -165,18 +165,19 @@ function sendGoods(from, to, g, q, extra) {
   const total = sumOf(cargo);
   from.status = TR('Furgone in viaggio verso {b}', { b: buildingLabel(to) });
   const fid = from.id, tid = to.id, stripe = VAN_STRIPES[from.kind === 'livestock' ? from.animal : from.kind];
+  const farm = from.kind === 'farm';   // la fattoria (fattoria + casa) porta il raccolto con il SUV, non col furgone (09/12, l'utente)
   vanOut(from);
   spawnVehicle({
-    kind: 'van', from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts: routePoints(route, false), speed: VAN_SPEED,
+    kind: 'van', farm, from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts: routePoints(route, false), speed: VAN_SPEED,
     arrive() {
       const t = game.buildings.get(tid), f = game.buildings.get(fid);
       if (t) for (const [g2, q2] of Object.entries(cargo)) { addTo(t.expect, g2, -q2); receive(t, g2, Math.min(q2, Math.max(0, freeFor(t, g2)))); }
-      if (!f) { if (t) leaveMap({ kind: 'van', stripe }, accessTiles(t)); return; }   // casa del furgone demolita: se ne va
+      if (!f) { if (t) leaveMap({ kind: 'van', farm, stripe }, accessTiles(t)); return; }   // casa del furgone demolita: se ne va
       const back = t && findRoute(accessTiles(t), accessTiles(f));
       if (!back) { vanHome(f); f.status = ''; return; }
       f.status = TR('Furgone di ritorno');
       spawnVehicle({
-        kind: 'van', from: fid, load: 0, stripe, tiles: back, pts: routePoints(back, false), speed: VAN_SPEED,
+        kind: 'van', farm, from: fid, load: 0, stripe, tiles: back, pts: routePoints(back, false), speed: VAN_SPEED,
         arrive() { const ff = game.buildings.get(fid); if (ff) { vanHome(ff); ff.status = ''; } },
         cancel() { const ff = game.buildings.get(fid); if (ff) vanHome(ff); },
       });
@@ -464,7 +465,7 @@ function sellToCustomers(b, S, ok) {
   b.sold = b.sold || 0; b.taxes = b.taxes || 0;
   let customers = 0;
   for (const h of game.buildings.values())
-    if (isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius) customers += (h.residents || 0) * (h.kind === 'condoLux' ? LUX.buy : 1);   // i ricchi comprano il doppio
+    if (isHome(h) && distHome(b, h) <= S.radius) customers += (h.residents || 0) * luxBuy(h);   // i ricchi comprano il doppio
   b.customers = customers;
   let buys = Math.ceil(customers * S.buyRate * (typeof happyBuy === 'function' ? happyBuy() : 1));   // gente felice compra di più (city.js)
   const goods = Object.keys(b.store).filter(g => !ok || ok(g));
@@ -478,7 +479,22 @@ function sellToCustomers(b, S, ok) {
     game.money += tax; b.taxes += tax; b.sold++; buys--; noteSold(g, 1); noteMoney('taxes', tax);
   }
   b.cursor = i;
+  // pezzi venduti al minuto per abitante servito (media mobile): la felicità "Spesa" guarda se basta (city.js)
+  const sold = b.sold - (b._soldPrev || 0); b._soldPrev = b.sold;
+  const perMin = sold * 60 / (S.tick || 10);
+  b.sRate = b.sRate == null ? perMin : b.sRate * 0.85 + perMin * 0.15;
   updateHud();
+}
+// imposte sul lavoro: chi lavora paga, in proporzione alla barra delle tasse
+function incomeTaxTick(dt) {
+  const g = game.grid = game.grid || { billTimer: GRID.billEvery, bills: 0 };
+  g.incomeT = (g.incomeT == null ? INCOME_TAX.every : g.incomeT) - dt;
+  if (g.incomeT > 0) return;
+  g.incomeT += INCOME_TAX.every;
+  let w = 0; for (const h of game.buildings.values()) if (isHome(h)) w += h.employed || 0;
+  const pay = Math.round(w * INCOME_TAX.perWorker * taxRate() / TAX_RATE);
+  g.lastIncome = pay;
+  if (pay) { game.money += pay; noteMoney('income', pay); updateHud(); }
 }
 
 // Centrali: producono energia per la rete (la centrale a carbone solo se ha carbone da bruciare)
@@ -550,9 +566,11 @@ function buildElecNets() {
     if (y + 1 < N && lvTile(x, y + 1)) unite(k, k + N);
   }
   for (const br of game.bridges.values()) {   // ponti e tunnel: il cavo passa da una testa all'altra
+    if (br.open) continue;
     const [x1, y1] = bridgeTile(br, br.n);
     if (lvTile(br.x0, br.y0) && lvTile(x1, y1)) unite(br.y0 * N + br.x0, y1 * N + x1);
   }
+  for (const [x0, y0, x1, y1] of (typeof rampEnds === 'function' ? rampEnds() : [])) if (lvTile(x0, y0) && lvTile(x1, y1)) unite(y0 * N + x0, y1 * N + x1);   // curve e rampe (ramps.js)
   const key = b => b.ay * N + b.ax;
   for (const p of poles) find(key(p));
   const lvWires = wireTree(poles, ELEC.poleRange, (a, b) => unite(key(a), key(b)));
@@ -693,6 +711,8 @@ function updateGrid(gen, dt) {
 }
 
 function economyUpdate(dt) {
+  incomeTaxTick(dt);
+  if (typeof constructionTick === 'function') constructionTick(dt);
   let gen = 0;
   for (const b of game.buildings.values()) {
     if (b.retry > 0) b.retry -= dt;
@@ -711,7 +731,7 @@ function economyUpdate(dt) {
     else if (isShopHome(b)) updateShopHome(b, dt);   // bar, pizzeria... sotto il palazzo (shops.js)
     else if (POWER[b.kind]) gen += updatePower(b, dt);
     else if (isWarehouse(b)) {
-      b.full = sumOf(b.store) >= CAPS[b.kind].store;
+      b.full = sumOf(b.store) + sumOf(b.outbox) >= CAPS[b.kind].store;
       if (b.workers) pushGoods(b);   // uscita: manda le scorte alle destinazioni scelte
     }
   }
@@ -732,6 +752,7 @@ function powerStatus(b) {
   return null;
 }
 function buildingStatus(b) {
+  if (b.build) return null;   // cantiere: niente icone (construction.js)
   if (b.fire) return 'fire';   // brucia (services.js)
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)

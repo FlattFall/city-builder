@@ -113,6 +113,62 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
   }, [SECS, VANS]);
   console.log(JSON.stringify(r, null, 0));
   if (process.env.SHOT) { await page.evaluate(() => { document.querySelectorAll('body > *:not(canvas)').forEach(e => e.style.display = 'none'); drawFrame(); }); await page.screenshot({ path: process.env.SHOT }); }
+  // SAVEOUT=file.json: salva questa città (per fps-test.js, che vuole un salvataggio)
+  if (process.env.SAVEOUT) {
+    const txt = await page.evaluate(() => { saveGame('densa', true); return JSON.stringify({ supplyville: 1, save: readSaves()[0], cam: [window.CAMX, window.CAMY] }); });
+    require('fs').writeFileSync(process.env.SAVEOUT, txt); console.log('salvata', process.env.SAVEOUT, JSON.parse(txt).cam);
+  }
+  // BENCH=1: quello che sente il giocatore. Per ogni zoom: i fotogrammi subito dopo il cambio di zoom (il primo, quanti
+  // sopra 33 ms, il tempo perso in tutto), poi a regime (fermo e scorrendo), poi il ritorno a uno zoom già visto.
+  // PROFILE=1 aggiunge le funzioni che pesano di più a regime. OUT=file.json salva i numeri.
+  if (process.env.BENCH) {
+    const cdp = await page.context().newCDPSession(page);
+    if (process.env.PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); }
+    const zs = (process.env.ZS || '1,2,3,4,5').split(',').map(Number);
+    const bench = (zi, mode, frames) => page.evaluate(([zi, mode, frames]) => {
+      const now = () => performance.now(), cx = window.CAMX, cy = window.CAMY;
+      cam.zi = zi; const z = zoomLevel();
+      const x0 = view.w / 2 - (cx - cy) * TW / 2 * z, y0 = view.h / 2 - ((cx + cy) * TH / 2 - game.map[cy][cx].elev * STEP) * z;
+      cam.x = x0; cam.y = y0;
+      const ts = [];
+      for (let i = 0; i < frames; i++) {
+        animT += 1 / 30; simUpdate(1 / 30);
+        if (mode === 'pan') { cam.x = x0 + Math.sin(i / 25) * 300; cam.y = y0 + Math.cos(i / 34) * 180; }
+        const a = now(); drawFrame(); ts.push(now() - a);
+      }
+      return ts;
+    }, [zi, mode, frames]);
+    const med = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; };
+    const p90 = a => { const b = a.slice().sort((p, q) => p - q); return b[Math.floor(b.length * 0.9)]; };
+    const out = {};
+    await bench(0, 'still', 3);
+    for (const zi of zs) {
+      const first = await bench(zi, 'still', 60);              // appena arrivati a questo zoom (mai visto)
+      if (process.env.PROFILE) await cdp.send('Profiler.start');
+      const steady = await bench(zi, 'still', 40);
+      const pan = await bench(zi, 'pan', 60);
+      let prof = null;
+      if (process.env.PROFILE) prof = (await cdp.send('Profiler.stop')).profile;
+      const other = zs.find(o => o !== zi); await bench(other, 'still', 20);
+      const back = await bench(zi, 'still', 30);               // ritorno a uno zoom già visto
+      const st = med(steady), lag = a => a.reduce((m, t) => m + Math.max(0, t - Math.max(33, st * 1.3)), 0);
+      out['z' + zi] = { primo: +first[0].toFixed(0), lenti: first.filter(t => t > Math.max(33, st * 1.5)).length, persi: +lag(first).toFixed(0),
+        regime: +st.toFixed(1), scorrendo: +med(pan).toFixed(1), scorrendoP90: +p90(pan).toFixed(1), ritornoPrimo: +back[0].toFixed(0), ritornoPersi: +lag(back).toFixed(0) };
+      console.log('zoom ' + zi, JSON.stringify(out['z' + zi]));
+      if (prof) {
+        const byId = new Map(prof.nodes.map(n => [n.id, n])), par = new Map(); for (const n of prof.nodes) for (const c of n.children || []) par.set(c, n);
+        const dt = prof.timeDeltas, incl = {}, selfT = {}; let tot = 0;
+        prof.samples.forEach((id, i) => { const d = dt[i] || 0; tot += d; let n = byId.get(id); const f0 = n.callFrame; const k0 = (f0.functionName || '(anon)') + (f0.url ? '' : ' [nativo]'); selfT[k0] = (selfT[k0] || 0) + d;
+          const seen = new Set(); while (n) { const f = n.callFrame; if (f.url && f.functionName && !seen.has(f.functionName)) { seen.add(f.functionName); incl[f.functionName] = (incl[f.functionName] || 0) + d; } n = par.get(n.id); } });
+        const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, +(process.env.TOP || 22)).map(([k, v]) => (v / tot * 100).toFixed(1).padStart(5) + '% ' + k).join('\n');
+        console.log('-- comprese le chiamate:\n' + top(incl) + '\n-- solo la funzione:\n' + top(selfT));
+      }
+    }
+    if (process.env.OUT) require('fs').writeFileSync(process.env.OUT, JSON.stringify(out, null, 1));
+    if (errors.length) console.log('ERRORI', errors.slice(0, 3));
+    await browser.close();
+    return;
+  }
   // PERF=1: quanto costa un passo della simulazione e un fotogramma a ogni zoom, e quali funzioni pesano di più
   if (process.env.PERF) {
     if (process.env.SIMONLY) await page.evaluate(() => { window.SIMONLY = true; });

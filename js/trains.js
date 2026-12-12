@@ -8,8 +8,10 @@
 const LOCOS = {
   steam:     { name: 'Locomotiva a vapore',  speed: 1.2, wagons: 4, cost: 4000,  year: 1900, kmh: 60 },
   tram:      { name: 'Tram',                 speed: 1.6, wagons: 3, cost: 7000,  year: 1990, kmh: 80, wire: true, tram: true },   // sulla sua via con i fili
-  diesel:    { name: 'Locomotiva diesel',    speed: 2.4, wagons: 6, cost: 12000, year: 1960, kmh: 120 },
-  highspeed: { name: 'Alta velocità',        speed: 4.0, wagons: 8, cost: 30000, year: 2000, kmh: 300, wire: true },
+  // pair = locomotiva anche in coda (09/12, l'utente: i treni moderni vanno avanti e indietro sullo stesso binario, al ritorno
+  // davanti c'è sempre una locomotiva e non un vagone spinto)
+  diesel:    { name: 'Locomotiva diesel',    speed: 2.4, wagons: 6, cost: 12000, year: 1960, kmh: 120, pair: true },
+  highspeed: { name: 'Alta velocità',        speed: 4.0, wagons: 8, cost: 30000, year: 2000, kmh: 300, wire: true, pair: true },
 };
 // vagoni: merci (cosa portano e quanto) e passeggeri (posti)
 const WAGONS = {
@@ -40,7 +42,12 @@ function drawRailcar(c, mx, my, h, d, type, opt = {}) {
     for (const a of [a0 * CAR_AS, a1 * CAR_AS]) for (const w of [w0 * CAR_WS, w1 * CAR_WS]) { us.push(mx + f.dx * a + sd[0] * w); vs.push(my + f.dy * a + sd[1] * w); }
     return [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)];
   };
-  const LP = (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + (z + tilt(a)) / STEP);
+  // rotazione rigida (slopeRot, vehicles.js): gli spigoli girano con il vagone, niente taglio (09/12, l'utente: "deforme")
+  const rot = slopeRot(slope);
+  const LP = rot ? (a, w, z) => {
+    const A = a * CAR_AS, a2 = A * rot.c - z / SLOPE_LZ * rot.s, z2 = A * SLOPE_LZ * rot.s + z * rot.c;
+    return iso(0, 0, mx + f.dx * a2 + sd[0] * w * CAR_WS, my + f.dy * a2 + sd[1] * w * CAR_WS, h + z2 / STEP);
+  } : (a, w, z) => iso(0, 0, mx + f.dx * a * CAR_AS + sd[0] * w * CAR_WS, my + f.dy * a * CAR_AS + sd[1] * w * CAR_WS, h + z / STEP);
   const toward = f.dx + f.dy > 0;              // il davanti guarda lo schermo
   const nearW = (sd[0] + sd[1]) > 0 ? 1 : -1;   // il fianco che guarda lo schermo
   const parts = [];
@@ -613,7 +620,8 @@ function wagonAllowed(loco, w) {
 }
 function trainNetOf(t) { return t.loco === 'tram' ? 'tram' : 'rail'; }
 function trainWire(t) { return t.loco === 'highspeed'; }
-function trainLen(t) { return (1 + t.wagons.length) * (CAR_LEN + CAR_GAP); }
+function trainPair(loco) { return !!(LOCOS[loco] && LOCOS[loco].pair); }   // locomotiva anche in coda
+function trainLen(t) { return (1 + t.wagons.length + (trainPair(t.loco) ? 1 : 0)) * (CAR_LEN + CAR_GAP); }
 function trainCost(loco, wagons) { return LOCOS[loco].cost + wagons.reduce((s, w) => s + WAGONS[w].cost, 0); }
 function trainSeats(t) { return t.wagons.reduce((s, w) => s + (WAGONS[w].kind === 'pass' ? WAGONS[w].cap : 0), 0) + (t.loco === 'tram' ? 40 : 0); }
 function trainFreight(t) { return t.wagons.reduce((s, w) => s + (WAGONS[w].kind === 'freight' ? WAGONS[w].cap : 0), 0); }
@@ -630,6 +638,23 @@ function stopTilesOf(b, net, wire) {
   });
   if (b.kind === 'tramStop' && net === 'tram') for (const D of DIRS) if (ok(b.ax + D.dx, b.ay + D.dy)) out.push([b.ax + D.dx, b.ay + D.dy]);
   return out;
+}
+// i 4 tile davanti alla banchina della stazione (dove passa il binario), anche se ancora vuoti
+function stationTrackTiles(b) {
+  const out = [];
+  withRotRect(4, 2, () => { for (const u of [0.5, 1.5, 2.5, 3.5]) { const q = rotUV(u, 2.5, b.rot || 0), x = b.ax + Math.floor(q[0]), y = b.ay + Math.floor(q[1]); if (inMap(x, y)) out.push([x, y]); } });
+  return out;
+}
+// stazione appena costruita: il binario lungo la banchina si mette da solo (richiesta dell'utente del 09/12)
+function onStationPlaced(b) {
+  let made = 0, bad = 0;
+  for (const [x, y] of stationTrackTiles(b)) {
+    const t = game.map[y][x];
+    if (t.path && netOf(t.path) === 'rail') continue;
+    if (!checkTool('rail', x, y) && useTool('rail', x, y).ok) made++; else bad++;
+  }
+  if (bad && typeof toast === 'function') toast(TR('Binario davanti alla stazione: {n} tile non si possono costruire', { n: bad }));
+  return made;
 }
 // uscita del deposito: il tile davanti al portone (deve esserci il binario o la via del tram)
 function depotExit(d) { return entranceOf(d); }
@@ -654,7 +679,7 @@ function trainNeighbors(x, y, L, net, wire) {
   if (L === 1) {
     const b = t.bridge && game.bridges.get(t.bridge.id);
     if (!b) return out;
-    for (const j of [t.bridge.i - 1, t.bridge.i + 1]) { const [nx, ny] = bridgeTile(b, j); out.push([nx, ny, j === 0 || j === b.n ? 0 : 1]); }
+    for (const j of [t.bridge.i - 1, t.bridge.i + 1]) { if (j === b.n && b.open) continue; const [nx, ny] = bridgeTile(b, j); out.push([nx, ny, j === 0 || j === b.n ? 0 : 1]); }
     return out;
   }
   for (let d = 0; d < 4; d++) {
@@ -682,6 +707,34 @@ function trainRoute(start, avoid, goals, net, wire) {
     }
   }
   return null;
+}
+// alla fermata il treno va fino in fondo alla banchina (09/12, l'utente: la locomotiva si fermava a metà): la ricerca si
+// ferma sul PRIMO tile della fermata, poi si continua dritti finché il tile dopo è ancora della fermata
+function extendThroughStop(path, goals, net, wire) {
+  if (!path || path.length < 2) return path;
+  const gk = new Set(goals.map(([x, y]) => nodeKey(x, y, 0)));
+  for (let n = 0; n < 8; n++) {
+    const a = path[path.length - 2], b = path[path.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
+    const nx = b[0] + dx, ny = b[1] + dy;
+    if (!gk.has(nodeKey(nx, ny, 0))) break;
+    const m = trainNeighbors(b[0], b[1], b[2], net, wire).find(q => q[0] === nx && q[1] === ny && !q[2]);
+    if (!m) break;
+    path.push(m);
+  }
+  return path;
+}
+// la testa si ferma in fondo all'ultimo tile della banchina, non al centro (09/12: un treno di 4 pezzi, con la locomotiva in
+// coda, sporgeva di mezzo tile): l'ultimo punto della tratta si sposta avanti di STOP_END nella direzione di marcia
+const STOP_END = 0.44;
+function stopAtPlatformEnd(r) {
+  const n = r.pts.length, last = r.pts[n - 1], before = r.pts[n - 2];
+  if (!last || !before || !last.node || !last.c) return;
+  const dx = last.x - before.x, dy = last.y - before.y, L = Math.hypot(dx, dy) || 1;
+  if (Math.abs(dx) > 1e-3 && Math.abs(dy) > 1e-3) return;   // solo in rettilineo
+  const x = last.x + dx / L * STOP_END, y = last.y + dy / L * STOP_END;
+  r.pts.push({ x, y, h: last.L ? last.h : surfaceHeight(x, y), L: last.L, node: last.node, c: true });
+  last.c = false; delete last.node;   // il centro diventa un punto di passaggio: il tile è quello del nuovo punto
+  setPts(r, r.pts);
 }
 // punti da seguire: centro di ogni tile (sull'arco nelle curve) e bordo tra un tile e l'altro
 function trainPts(tiles) {
@@ -735,7 +788,7 @@ function spawnTrain(t) {
   if (trainOccupied(nodeKey(e.rx, e.ry, 0), t.id)) return null;   // il binario davanti è occupato: aspetta
   const D = DIRS[e.d], Ltot = trainLen(t), base = game.map[d.ay][d.ax].elev;
   const r = { S: 0, speed: 0, state: 'plan', target: t.target || 0, wait: 0, timer: 0, pass: 0, cargo: t.wagons.map(() => ({})),
-    order: [{ type: t.loco, rev: false, i: -1 }, ...t.wagons.map((w, i) => ({ type: w, rev: false, i }))] };
+    order: [{ type: t.loco, rev: false, i: -1 }, ...t.wagons.map((w, i) => ({ type: w, rev: false, i })), ...(trainPair(t.loco) ? [{ type: t.loco, rev: true, i: -1 }] : [])] };
   const ex = e.rx + 0.5 - D.dx * 0.5, ey = e.ry + 0.5 - D.dy * 0.5;
   setPts(r, [
     { x: e.rx + 0.5 - D.dx * (Ltot + 1.5), y: e.ry + 0.5 - D.dy * (Ltot + 1.5), h: base, L: 0, c: false, inDepot: true },
@@ -772,7 +825,7 @@ function planLeg(t, r, backOnly) {
   // avanti: dal tile della testa, senza tornare sul tile da cui si arriva
   let prev = r.avoid || null;
   for (let j = hi - 1; j >= 0; j--) if (r.pts[j].c) { prev = r.pts[j].node; break; }
-  const fwd = !backOnly && head.node && trainRoute(head.node, prev, goals, net, wire);
+  const fwd = !backOnly && head.node && extendThroughStop(trainRoute(head.node, prev, goals, net, wire), goals, net, wire);
   if (fwd) {
     r.avoid = null;
     if (fwd.length === 1) { arriveStop(t, r); return; }
@@ -780,6 +833,7 @@ function planLeg(t, r, backOnly) {
     let from = 0; while (from + 1 < hi && r.cum[from + 1] < keep) from++;
     const shift = r.cum[from];
     setPts(r, r.pts.slice(from).concat(trainPts(fwd).slice(1)));
+    stopAtPlatformEnd(r);
     r.S -= shift; r.state = 'run'; r.msg = ''; r.goalKeys = new Set(goals.map(([x, y]) => nodeKey(x, y, 0)));
     return;
   }
@@ -793,10 +847,13 @@ function planLeg(t, r, backOnly) {
   if (j >= 0) {
     let from2 = null;
     for (let k = j + 1; k <= hi; k++) if (r.pts[k].c) { from2 = r.pts[k].node; break; }
-    const back = trainRoute(r.pts[j].node, from2, goals, net, wire);
+    let back = trainRoute(r.pts[j].node, from2, goals, net, wire);
+    if (back && back.length === 1 && from2) back = extendThroughStop([from2, back[0]], goals, net, wire).slice(1);   // indietro dentro la banchina: fino in fondo
+    else back = extendThroughStop(back, goals, net, wire);
     if (back) {
       const L0 = r.S;
       setPts(r, r.pts.slice(j, hi + 1).reverse().concat(back.length > 1 ? trainPts(back).slice(1) : []));
+      if (back.length > 1) stopAtPlatformEnd(r);
       r.S = L0 - tail;   // la testa adesso è dove era la coda
       r.order.reverse(); for (const o of r.order) o.rev = !o.rev;
       r.avoid = null; r.state = 'run'; r.msg = ''; r.goalKeys = new Set(goals.map(([x, y]) => nodeKey(x, y, 0)));
@@ -1005,8 +1062,8 @@ function depotLoco(d) { const t = game.trains && game.trains.filter(o => o.depot
 // 4 le fermate (nell'ordine in cui si cliccano). Un treno cambiato torna al deposito e riparte così.
 let TC = null;   // { depot, edit (id del treno che si cambia) | null, loco, wagons, stops, tab }
 const TRAIN_ICONS = {};
-function carIcon(type, w = 130, h = 64, k = 2.4) {
-  const key = type + w + 'x' + h;
+function carIcon(type, w = 130, h = 64, k = 2.4, back = false) {   // back = girata (la locomotiva in coda)
+  const key = type + w + 'x' + h + (back ? 'b' : '');
   if (TRAIN_ICONS[key]) return TRAIN_ICONS[key];
   const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
   const c = cv.getContext('2d'), keep = [DETAIL, FINE];
@@ -1015,7 +1072,7 @@ function carIcon(type, w = 130, h = 64, k = 2.4) {
     c.scale(2, 2); c.translate(w / 2, h * 0.68); c.scale(k, k);
     const a = iso(0, 0, 1, 0.5, 0); c.translate(-a[0], -a[1]);
     drawRailStrip(c, 0.45, 0, 1, 'u');
-    drawRailcar(c, 1, 0.5, 0, 1, type, { noShadow: false });
+    drawRailcar(c, 1, 0.5, 0, back ? 3 : 1, type, { noShadow: false });
   } finally { [DETAIL, FINE] = keep; }
   return (TRAIN_ICONS[key] = cv.toDataURL());
 }
@@ -1140,6 +1197,10 @@ function renderDepot() {
     strip.appendChild(car);
   });
   if (TC.wagons.length < L.wagons) strip.appendChild(E('div', 'tw-empty', '+'));
+  if (trainPair(TC.loco)) {   // locomotiva in coda, girata: va avanti e indietro senza girare il treno
+    const car = E('div', 'tw-car loco'), img = E('img'); img.src = carIcon(TC.loco, 130, 64, 2.4, true); img.draggable = false;
+    car.append(img, E('div', 'tw-mv', TR('locomotiva in coda'))); strip.appendChild(car);
+  }
   body.appendChild(strip);
   // riepilogo
   const fake = { loco: TC.loco, wagons: TC.wagons };

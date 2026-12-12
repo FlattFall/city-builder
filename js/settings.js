@@ -8,6 +8,8 @@ const KEY_ACTIONS = [
   { id: 'right', label: 'Muovi la mappa a destra', def: 'd' },
   { id: 'rotate', label: 'Ruota edificio', def: 'r' },
   { id: 'look', label: 'Cambia aspetto della casa', def: 'v' },
+  { id: 'liftUp', label: 'Alza la strada (ponte)', def: 'e' },
+  { id: 'liftDown', label: 'Abbassa la strada', def: 'q' },
   { id: 'pause', label: 'Pausa / riprendi', def: ' ' },
   { id: 'manual', label: 'Manuale', def: 'm' },
   { id: 'progress', label: 'Progressi', def: 'p' },

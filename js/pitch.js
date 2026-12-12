@@ -7,9 +7,9 @@
 // dall'uno all'altro.
 const SPORT = { pitch: { radius: 10, happy: 5, perPlayer: 8, maxPlayers: 10 } };
 const PITCH_LOOKS = [
-  { name: 'Erba', grass: '#6fbd57', a: '#4f9a44', b: '#5aa84e', line: '#f2f2f2', fence: '#2f5a3c', mesh: 'rgba(40,80,55,0.22)', wear: '#a3a865' },
+  { name: 'Erba', grass: '#5ead49', a: '#4f9a44', b: '#5aa84e', line: '#f2f2f2', fence: '#2f5a3c', mesh: 'rgba(40,80,55,0.22)', wear: '#a3a865' },
   { name: 'Terra battuta', grass: '#86ad58', a: '#c49a62', b: '#c49a62', line: '#f4ecd8', fence: '#6a6e74', mesh: 'rgba(80,85,92,0.22)', wear: '#b08752' },
-  { name: 'Sintetico', grass: '#6fbd57', band: '#3a6fb0', a: '#2fae4a', b: '#3abb55', line: '#ffffff', fence: '#2f4f8a', mesh: 'rgba(40,70,130,0.22)' },
+  { name: 'Sintetico', grass: '#5ead49', band: '#3a6fb0', a: '#2fae4a', b: '#3abb55', line: '#ffffff', fence: '#2f4f8a', mesh: 'rgba(40,70,130,0.22)' },
 ];
 function pitchLook(b) { return ((b && b.variant) | 0) % PITCH_LOOKS.length; }
 // quanti aspetti ha un edificio "verde" (parchi 5, campetto 3): game.js li usa per l'aspetto del prossimo
@@ -21,7 +21,7 @@ function updatePitches(all) {
   for (const p of all) {
     if (p.kind !== 'pitch') continue;
     let res = 0;
-    for (const h of all) if (isHome(h) && (h.residents || 0) > 0 && distToBuilding(p, h.ax, h.ay) <= S.radius) res += h.residents;
+    for (const h of all) if (isHome(h) && (h.residents || 0) > 0 && distHome(p, h) <= S.radius) res += h.residents;
     p.homesNear = res;
     p.players = res > 0 ? Math.min(S.maxPlayers, Math.max(2, 2 * Math.floor(res / (S.perPlayer * 2)))) : 0;
   }
@@ -29,14 +29,14 @@ function updatePitches(all) {
 // felicità: il campetto migliore entro il suo raggio
 function sportHappy(h, ctx) {
   let best = 0;
-  for (const p of ctx.sports || []) { const S = SPORT[p.kind]; if (S.happy > best && distToBuilding(p, h.ax, h.ay) <= S.radius) best = S.happy; }
+  for (const p of ctx.sports || []) { const S = SPORT[p.kind]; if (S.happy > best && distHome(p, h) <= S.radius) best = S.happy; }
   return best;
 }
 
 // pannello: case servite, ragazzi in campo, cambio del fondo
 function pitchSection(box, b) {
   const S = SPORT[b.kind];
-  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distToBuilding(b, h.ax, h.ay) <= S.radius).length;
+  const n = () => [...game.buildings.values()].filter(h => isHome(h) && distHome(b, h) <= S.radius).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: n(), r: S.radius, h: S.happy })));
   box.appendChild(liveText('div', 'pnote', () => (b.players || 0) > 0 ? TR('In campo ci sono {n} ragazzi che giocano.', { n: b.players }) : TR('Nessuno gioca: costruisci delle case qui vicino.')));
   box.appendChild(el('div', 'pnote', TR('Si somma al parco: una casa può avere vicino tutti e due. Non servono lavoratori né strada.')));
@@ -50,6 +50,7 @@ function pitchSection(box, b) {
 function drawPitch(c, ax, ay, base, r, variant = 0, players = 0) { withRotRect(3, 2, () => drawPitch32(c, ax, ay, base, r, variant % PITCH_LOOKS.length, players)); }
 function drawPitch32(c, ax, ay, base, r, V, players) {
   const K = PITCH_LOOKS[V];
+  agSet(c, ax, ay, base, r);
   const P = (u, v, h) => { const q = rotUV(u, v, r); return iso(ax, ay, q[0], q[1], h); };
   // terreno: bordo d'erba, eventuale fascia (sintetico), fondo a strisce, zone consumate davanti alle porte
   groundPoly(c, ax, ay, base, r, [[0.04, 0.04], [2.96, 0.04], [2.96, 1.96], [0.04, 1.96]], K.grass);
@@ -122,11 +123,53 @@ function drawPitch32(c, ax, ay, base, r, V, players) {
   parts.push(fence(0.1, 0.1, 0.1, 1.9, HI), fence(2.9, 0.1, 2.9, 1.9, HI));
   parts.push(fence(0.1, 0.1, 2.9, 0.1, LO));
   parts.push(fence(0.1, 1.9, 1.34, 1.9, LO), fence(1.66, 1.9, 2.9, 1.9, LO));   // cancelletto aperto in mezzo
-  // panchine delle squadre, a bordo campo
+  // panchine coperte delle squadre: parete di fondo, sedili blu, tettoia di plexiglas
   const SEAT = { l: '#3f6fd9', r: '#2f55b0', t: '#5a86e8', plain: true }, LEG = { l: '#4a4a52', r: '#3a3a40', t: '#5a5a62', plain: true };
   for (const u of [0.8, 2.2]) parts.push({ group: [
-    { box: [u - 0.15, 1.81, u - 0.13, 1.86], h: 1.4, col: LEG }, { box: [u + 0.13, 1.81, u + 0.15, 1.86], h: 1.4, col: LEG },
-    { box: [u - 0.16, 1.8, u + 0.16, 1.87], h: 0.6, z: 1.4, col: SEAT }] });
+    { box: [u - 0.2, 1.84, u + 0.2, 1.87], h: 5, col: hflat('#d8dce2', '#b4bac2', '#eef0f3') },
+    ...[-0.15, -0.05, 0.05, 0.15].map(d => ({ box: [u + d - 0.035, 1.79, u + d + 0.035, 1.84], h: 1.8, col: SEAT })),
+    { box: [u - 0.2, 1.74, u - 0.185, 1.76], h: 5, col: LEG }, { box: [u + 0.185, 1.74, u + 0.2, 1.76], h: 5, col: LEG },
+    { box: [u - 0.21, 1.72, u + 0.21, 1.87], h: 0.4, z: 5, draw() {
+      const q = [agP(u - 0.21, 1.72, 5.4), agP(u + 0.21, 1.72, 5.4), agP(u + 0.21, 1.87, 6), agP(u - 0.21, 1.87, 6)];
+      sbFill(c, q, 'rgba(190,225,245,0.55)'); if (DETAIL) { enLn(q[0], q[1], '#9aa1a9', 0.5); enLn(q[1], q[2], '#9aa1a9', 0.4); enLn(q[3], q[0], '#9aa1a9', 0.4); }
+    } },
+  ] });
+  // borsa dei palloni, borracce e birilli accanto alla panchina
+  parts.push({ box: [1.06, 1.76, 1.14, 1.84], h: 2.5, draw() {
+    const g = agP(1.1, 1.8, 0); c.fillStyle = '#2a2a30'; c.beginPath(); c.ellipse(g[0], g[1] - 1.2, 1.6, 1.4, 0, 0, Math.PI * 2); c.fill();
+    if (!DETAIL) return;
+    for (const [dx, dy] of [[-0.6, -2], [0.5, -2.2], [0, -2.7]]) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(g[0] + dx, g[1] + dy, 0.6, 0, Math.PI * 2); c.fill(); }
+    for (const [dx, col] of [[2.6, '#3f9ad9'], [3.4, '#f2c230']]) { c.fillStyle = col; c.fillRect(g[0] + dx - 0.35, g[1] - 1.6, 0.7, 1.6); }
+  } });
+  for (const u of [1.9, 1.98]) parts.push({ box: [u - 0.015, 1.78, u + 0.015, 1.81], h: 1.5, draw() { const g = agP(u, 1.795, 0); c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(g[0] - 0.8, g[1]); c.lineTo(g[0] + 0.8, g[1]); c.lineTo(g[0], g[1] - 1.8); c.closePath(); c.fill(); } });
+  // bandierine d'angolo
+  for (const [u, v] of [[0.3, 0.3], [2.7, 0.3], [0.3, 1.7], [2.7, 1.7]]) parts.push({ box: [u - 0.01, v - 0.01, u + 0.01, v + 0.01], h: 4, draw() {
+    const a = agP(u, v, 0), b = agP(u, v, 4); enLn(a, b, '#f4f4f4', 0.45); c.fillStyle = V === 2 ? '#3f6fd9' : '#f2c230';
+    animSeen = true; const w = Math.sin(animT * 4 + u * 3) * 0.4;
+    c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(b[0] + 2, b[1] + 0.6 + w); c.lineTo(b[0], b[1] + 1.4); c.closePath(); c.fill();
+  } });
+  // tabellone sul retro, sopra la recinzione
+  parts.push({ group: [
+    { box: [1.36, 0.04, 1.39, 0.07], h: 9.5, col: LEG }, { box: [1.61, 0.04, 1.64, 0.07], h: 9.5, col: LEG },
+    { box: [1.32, 0.03, 1.68, 0.08], h: 3.6, z: 9.5, col: hflat('#2a2d33', '#1e2126', '#3a3e45'), after() {
+      if (!DETAIL) return;
+      const f = sbSeen('+v') ? '+v' : '-v', B = [1.32, 0.03, 1.68, 0.08], k = f === '+v' ? 1 : -1;
+      const dig = (t, col) => { const p = agFacePt(f, B, t, 11.3); c.fillStyle = col; c.fillRect(p[0] - 0.6, p[1] - 1, 1.2, 2); c.fillStyle = '#2a2d33'; c.fillRect(p[0] - 0.25, p[1] - 0.7, 0.5, 0.5); c.fillRect(p[0] - 0.25, p[1] + 0.2, 0.5, 0.5); };
+      dig(1.5 - 0.09 * k, '#ffb020'); dig(1.5 + 0.09 * k, '#ffb020');
+      const m = agFacePt(f, B, 1.5, 11.3); c.fillStyle = '#ffffff'; c.fillRect(m[0] - 0.4, m[1] - 0.2, 0.8, 0.4);
+      const a = agFacePt(f, B, 1.5 - 0.15 * k, 12.7), b = agFacePt(f, B, 1.5 + 0.15 * k, 12.7); enLn(a, b, '#e0453a', 0.5);
+    } },
+  ] });
+  // torri dei fari negli angoli: palo, scaletta, piattaforma e il pannello dei fari girato verso il campo
+  for (const [u, v] of [[0.05, 0.05], [2.95, 0.05], [0.05, 1.95], [2.95, 1.95]]) parts.push({ box: [u - 0.03, v - 0.03, u + 0.03, v + 0.03], h: 28, draw() {
+    const a = agP(u, v, 0), t = agP(u, v, 24), du = u < 1.5 ? 1 : -1, dv = v < 1 ? 1 : -1;
+    c.fillStyle = '#8f9196'; c.fillRect(a[0] - 1.2, a[1] - 1, 2.4, 1.2);
+    enLn(a, t, '#9aa1a9', 1.2); enLn([a[0] + 0.5, a[1]], [t[0] + 0.5, t[1]], '#c9cdd1', 0.4);
+    void du; void dv;
+    c.fillStyle = '#3a3e45'; c.fillRect(t[0] - 3.2, t[1] - 4.6, 6.4, 4.8); c.fillStyle = '#5a5f67'; c.fillRect(t[0] - 3.2, t[1] - 4.6, 6.4, 0.6);
+    if (DETAIL) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { c.fillStyle = '#fff6cf'; c.beginPath(); c.arc(t[0] - 2 + i * 2, t[1] - 3.2 + j * 2, 0.8, 0, Math.PI * 2); c.fill(); }
+    enLn(t, [t[0], t[1] + 0.1], '#9aa1a9', 0.5);
+  } });
   // ragazzi che giocano e la palla
   if (players > 0 && DETAIL) {
     animSeen = true;

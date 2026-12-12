@@ -9,6 +9,8 @@ const TOOL_INFO = {
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
+  mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Una strada che si stacca di lato e curva. Primo clic sulla strada da cui parte: dall'autostrada a carreggiate esce a destra, da una strada normale parte da un lato (lì nasce un incrocio). Secondo clic dove arriva: un'altra strada, l'autostrada o un prato (lì finisce con un tile di strada da continuare). Tra strade normali è a doppio senso. La curva la disegna il gioco; R: direzione d'arrivo sul prato. Tasto destro: annulla." },
+  roadCurve: { label: 'Curva (per tile)', cost: CLOVER.roadTileCost, desc: "Continua DRITTO dalla fine di una strada normale (o di una carreggiata dell'autostrada) e poi curva fino a dove clicchi. Primo clic sulla fine della strada, secondo clic sull'arrivo: un prato (ci finisce con un tile di strada, da cui riparti subito con un'altra curva: così si fanno anelli e cerchi) o un'altra strada. Case ed edifici si attaccano ai tile di strada, non alla curva. Dall'autostrada costa come una rampa (120 € per tile). R: direzione d'arrivo. Tasto destro: annulla." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
   railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
@@ -17,9 +19,11 @@ const TOOL_INFO = {
   trainStation: { label: 'Stazione (4x2)', cost: BUILDINGS.trainStation.cost, desc: 'Il binario passa davanti, lungo il marciapiede. La gente entro ' + TRAIN.walk + ' tile va col treno a lavorare vicino alle altre stazioni dello stesso treno. Merci: i furgoni la portano qui, il treno la porta alla stazione dopo e da lì i furgoni la consegnano alle destinazioni della stazione. 4 lavoratori.' },
   tramStop:  { label: 'Fermata del tram', cost: BUILDINGS.tramStop.cost, desc: 'Accanto alla via del tram. Chi abita entro ' + TRAIN.tramWalk + ' tile prende il tram per andare a lavorare vicino alle altre fermate.' },
   trainDepot: { label: 'Deposito dei treni (3x3)', cost: BUILDINGS.trainDepot.cost, desc: 'Da qui escono i treni e i tram: davanti al portone ci vuole il binario (o la via del tram). Appena costruito si apre la finestra per comporre il primo treno; poi cliccalo per cambiarlo o comprarne altri. 4 lavoratori.' },
+  airport:   { label: 'Aeroporto (10x7)', cost: BUILDINGS.airport.cost, desc: 'Pista, terminal, torre di controllo e hangar cargo. Nel pannello compri gli aerei (passeggeri o cargo), scegli dove vanno e li metti in viaggio: decollano, volano sopra la mappa fino a un altro aeroporto (o fanno un giro sopra la città) e tornano, senza mai uscire dalla mappa. Tre porte d\'imbarco con i pontili. I passeggeri pagano il biglietto, la merce che porti qui con i furgoni va all\'altro aeroporto o si vende. Serve tanto terreno piano. 12 lavoratori.' },
   field:     { label: 'Campo coltivabile', cost: COSTS.field, desc: 'Campo della fattoria.' },
-  house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
-  houseMid:  { label: 'Casa media (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa con il giardino per una famiglia: ci abitano fino a ' + HOME_CAP.houseMid + ' persone, ma ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
+  house:     { label: 'Casa piccola', cost: BUILDINGS.house.cost, desc: 'Casetta a un piano: ci abitano fino a ' + HOUSE_CAPACITY + ' persone, che arrivano in auto dalla strada principale. Lavorano nelle attività entro ' + JOB_RADIUS + ' tile e comprano nei negozi vicini.' },
+  houseTown: { label: 'Casa media', cost: BUILDINGS.houseTown.cost, desc: 'Casa del centro a due piani: ci abitano fino a ' + HOME_CAP.houseTown + ' persone (V per cambiare aspetto).' },
+  houseMid:  { label: 'Casa grande di lusso (2x2)', cost: BUILDINGS.houseMid.cost, desc: 'Villa di lusso con il giardino: ci abitano solo ' + HOME_CAP.houseMid + ' persone, ma nei negozi spendono il doppio (più tasse) e ci si vive meglio (+' + HOUSE_COMFORT + ' di felicità).' },
   condoPop:  { label: 'Condominio popolare (3x3)', cost: BUILDINGS.condoPop.cost, desc: 'Palazzo popolare: ci abitano fino a ' + HOME_CAP.condoPop + ' persone. Costa poco, ma porta tanto traffico.' },
   condoLux:  { label: 'Condominio di lusso (3x3)', cost: BUILDINGS.condoLux.cost, desc: 'Ci abitano fino a ' + HOME_CAP.condoLux + ' persone ricche: nei negozi spendono il doppio (più tasse), ma vogliono un parco vicino.' },
   shopHouse: { label: 'Palazzo con bottega', cost: BUILDINGS.shopHouse.cost, desc: 'Palazzo di città: sopra ci abitano fino a ' + HOME_CAP.shopHouse + ' persone, sotto c\'è un\'attività (bar, pizzeria, panetteria, alimentari o ristorante: V per cambiarla) che dà lavoro, prende gli ingredienti dal supermercato più vicino e rende felici le case intorno.' },
@@ -42,7 +46,7 @@ const TOOL_INFO = {
   furnitureFactory: { label: 'Fabbrica di mobili (2x2)', cost: BUILDINGS.furnitureFactory.cost, desc: 'Costruisce mobili con le assi e i pannelli della segheria.' },
   furnitureStore: { label: "Mercato dell'arredamento (2x2)", cost: BUILDINGS.furnitureStore.cost, desc: 'Vende mobili (e legname) agli abitanti vicini: per ogni vendita incassi le tasse. I mobili si comprano più di rado ma costano di più.' },
   charcoalKiln: { label: 'Carbonaia', cost: BUILDINGS.charcoalKiln.cost, desc: "Fa il carbone bruciando piano la legna sotto la terra: legna da ardere dall'azienda forestale." },
-  coalPlant: { label: 'Centrale a carbone (2x2)', cost: BUILDINGS.coalPlant.cost, desc: 'Brucia il carbone della carbonaia e produce tanta energia per la rete elettrica.' },
+  coalPlant: { label: 'Centrale a carbone (3x3)', cost: BUILDINGS.coalPlant.cost, desc: 'Brucia il carbone della carbonaia e produce tanta energia per la rete elettrica.' },
   pylon: { label: 'Traliccio', cost: BUILDINGS.pylon.cost, desc: 'Alta tensione: si collega ai tralicci entro ' + ELEC.pylonRange + ' tile e alle sottostazioni entro ' + ELEC.linkRange + '. Anche sull\'acqua. Trascinando li metti in fila. Sul bordo della mappa compra e vende la corrente fuori.' },
   pole: { label: 'Palo della luce', cost: BUILDINGS.pole.cost, desc: 'Bassa tensione di legno: porta la corrente delle strade fino a ' + ELEC.poleRange + ' tile (fra un palo e l\'altro) e a chi è entro ' + ELEC.poleReach + ' tile. Trascinando li metti in fila.' },
   substation: { label: 'Sottostazione elettrica', cost: BUILDINGS.substation.cost, desc: "Trasforma l'alta tensione in bassa (per case e attività) e al contrario. Si collega a un traliccio entro " + ELEC.linkRange + ' tile e alla bassa tensione: una strada accanto (cavi sotto le strade) o un palo della luce. Niente lavoratori.' },
@@ -56,14 +60,15 @@ const TOOL_INFO = {
   waterWell: { label: "Pozzo dell'acqua", cost: BUILDINGS.waterWell.cost, desc: "Prende l'acqua dalle falde (zone azzurre): fino a " + WATER.well + ' unità. Va accanto a una strada (tubi sotto tutte le strade). 1 lavoratore.' },
   waterPlant: { label: "Depuratore dell'acqua di mare (2x2)", cost: BUILDINGS.waterPlant.cost, desc: "Toglie il sale all'acqua del mare: " + WATER.plant + ' unità. Il retro sul mare, davanti la strada. 3 lavoratori.' },
   sewage: { label: 'Scarico delle acque sporche (2x2)', cost: BUILDINGS.sewage.cost, desc: "In riva al mare (il retro sull'acqua): un tubo scarica in mare le acque sporche (fino a " + WATER.sewage + ' unità). Si collega ai tubi sotto le strade, anche con un tubo. Senza lavoratori. Intorno l\'acqua diventa marrone.' },
-  pipe: { label: "Tubo dell'acqua", cost: COSTS.pipe, desc: "Tubo sotto terra: collega scarichi, pozzi ed edifici lontani ai tubi che passano sotto ogni strada. Con il tubo in mano vedi la mappa dei tubi." },
+  pipe: { label: "Tubo dell'acqua", cost: COSTS.pipe, desc: "Tubo sotto terra: collega scarichi, pozzi ed edifici lontani ai tubi che passano sotto ogni strada. Trascinalo da un tubo (o da una strada) fino a dove serve: il percorso tra i due punti lo sceglie il gioco. Con il tubo in mano vedi la mappa dei tubi." },
   busStop: { label: 'Fermata del bus', cost: BUILDINGS.busStop.cost, desc: 'Accanto a una strada. Chi abita entro ' + BUS.walk + ' tile va col bus a lavorare nelle attività vicine a un\'altra fermata dello stesso deposito, anche lontane. Le attività servite lavorano il ' + Math.round(BUS.boost * 100) + '% più in fretta.' },
   townHall: { label: 'Municipio (2x2)', cost: BUILDINGS.townHall.cost, desc: 'Uno per città. Da qui regoli le tasse e vedi quanto è felice la gente. 4 impiegati.' },
   police: { label: 'Stazione di polizia (2x2)', cost: BUILDINGS.police.cost, desc: 'Protegge le case e i negozi entro 16 tile: meno furti, i ladri vengono arrestati e la gente è più felice. 4 agenti.' },
+  policeSmall: { label: 'Posto di polizia (1x1)', cost: BUILDINGS.policeSmall.cost, desc: 'Piccolo e conveniente: protegge le case e i negozi entro 10 tile, con una volante che arresta i ladri. 2 agenti.' },
   fireSmall: { label: 'Presidio dei pompieri (1x1)', cost: BUILDINGS.fireSmall.cost, desc: 'Piccolo e conveniente: un camion che spegne gli incendi entro 12 tile. Senza pompieri il fuoco continua e passa agli edifici accanto. 2 pompieri.' },
   fireStation: { label: 'Caserma dei vigili del fuoco (3x3)', cost: BUILDINGS.fireStation.cost, desc: 'Quando un edificio entro ' + FIRE.radius + ' tile prende fuoco parte il camion con la sirena e lo spegne: fino a 3 camion insieme. 6 pompieri.' },
   clinic: { label: 'Clinica (1x1)', cost: BUILDINGS.clinic.cost, desc: 'Piccola e conveniente: un\'ambulanza per chi sta male entro 12 tile. Le case vicine sono più felici. 3 tra medici e infermieri.' },
-  hospital: { label: 'Ospedale (3x3)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
+  hospital: { label: 'Ospedale (4x4)', cost: BUILDINGS.hospital.cost, desc: 'Chi sta male entro ' + HEALTH.radius + ' tile chiama l\'ambulanza, che lo porta qui e lo cura. Le case vicine sono più felici. 10 tra medici e infermieri.' },
   landfill: { label: 'Discarica (4x4)', cost: BUILDINGS.landfill.cost, desc: 'I camion della spazzatura raccolgono i rifiuti delle case e delle attività entro ' + WASTE_KINDS.landfill.radius + ' tile. Si riempie piano piano: quando è piena la puoi chiudere (diventa una collina verde) o demolire. Le case vicine sentono la puzza. 3 lavoratori.' },
   recycling: { label: 'Centro di riciclaggio (3x3)', cost: BUILDINGS.recycling.cost, desc: 'I camion portano qui i rifiuti: il ' + Math.round(WASTE.recShare * 100) + '% diventa carta, plastica, vetro e metallo e si vende, gli scarti vanno in discarica o all\'inceneritore. Non si riempie e svuota piano piano le discariche vicine. 6 lavoratori.' },
   incinerator: { label: 'Inceneritore (2x2)', cost: BUILDINGS.incinerator.cost, desc: 'Brucia i rifiuti raccolti entro ' + WASTE_KINDS.incinerator.radius + ' tile e fa corrente (fino a ' + POWER.incinerator.out + '). Non si riempie mai; il fumo dà un po\' fastidio alle case vicine. 5 lavoratori.' },
@@ -73,6 +78,9 @@ const TOOL_INFO = {
   garden: { label: 'Giardino (1x1)', cost: BUILDINGS.garden.cost, desc: 'Un angolo verde con un albero, le aiuole e una panchina: le case entro 4 tile sono più felici (+4). Niente lavoratori né strada.' },
   park: { label: 'Parco (2x2)', cost: BUILDINGS.park.cost, desc: 'Prato, stagno con le anatre, alberi e panchine: le case entro 8 tile sono più felici (+7). Niente lavoratori né strada.' },
   bigPark: { label: 'Grande parco (3x3)', cost: BUILDINGS.bigPark.cost, desc: 'Lago con l\'isolotto, gazebo, giochi per i bambini e tanti alberi: le case entro 12 tile sono più felici (+10). Niente lavoratori né strada.' },
+  parkingMid: { label: 'Parcheggio medio (4x2)', cost: BUILDINGS.parkingMid.cost, desc: '21 posti su due file, con i cancelli e la sbarra: si entra a sinistra e si esce a destra. Chi abita entro ' + PARK.parkingMid.radius + ' tile lascia qui la macchina. Serve la strada davanti ai cancelli.' },
+  parkingTower: { label: 'Parcheggio a più piani (3x3)', cost: BUILDINGS.parkingTower.cost, desc: '48 posti su quattro piani e sul tetto: chi abita entro ' + PARK.parkingTower.radius + ' tile lascia qui la macchina e scende con le scale. Serve la strada davanti al cancello.' },
+  parking: { label: 'Parcheggio (2x1)', cost: BUILDINGS.parking.cost, desc: 'Otto posti auto: chi abita entro ' + STREET.lotRadius + ' tile lascia qui la macchina invece che in strada lungo il marciapiede. Serve la strada davanti.' },
   pitch: { label: 'Campetto da calcio (3x2)', cost: BUILDINGS.pitch.cost, desc: 'Un campetto di quartiere con le porte piccole e la rete intorno: i ragazzi delle case vicine ci giocano. Le case entro ' + SPORT.pitch.radius + ' tile sono più felici (+' + SPORT.pitch.happy + ', si somma al parco). Niente lavoratori né strada.' },
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
   busDepot: { label: 'Deposito dei bus (3x4)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
@@ -85,12 +93,13 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'bridge', 'tunnel', 'dirt'] },   // ponti automatici sull'acqua; il Ponte resta per i cavalcavia (richiesta dell'utente), niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'roadCurve', 'mwRamp', 'dirt'] },   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
-  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseMid', 'condoPop', 'shopHouse', 'shopCorner', 'busStop', 'busDepot'] },
+  // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
+  { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
-  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'policeSmall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
@@ -100,17 +109,20 @@ const TOOL_GROUPS = [
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
-  // treni e tram (trains.js, richiesta dell'utente del 05/12)
-  { key: '6', id: 'trains',   label: 'Treni',     tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot', 'tram', 'tramStop'] },
+  // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
+  { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
+  { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
+  { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
+  { id: 'air',      parent: 'transport', label: 'Aerei',  tools: ['airport'] },   // airport.js (09/12)
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
-const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' } };
+const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' }, transport: { key: '6', label: 'Trasporti', section: 'bus' } };
 const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
 // pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
 const groupBtnId = g => 'group-' + (g.parent || g.id);
 // strumenti che non sono nella barra ma stanno al posto di un altro (il condominio di lusso è un aspetto del Condominio)
-const TOOL_ALIAS = { condoLux: 'condoPop' };
+const TOOL_ALIAS = {};   // (il condominio di lusso ha il suo pulsante dal 09/12)
 const groupChoice = {};   // gruppo -> ultimo strumento scelto
 const ICONS = {};         // strumento -> immagine (data URL)
 const GOOD_ICONS = {};    // merce -> piccola immagine (data URL)
@@ -326,10 +338,13 @@ function bigIcon(drawBuilding, ground, n = 2, m = n) {   // n = lato in tile (3 
 
 function buildIcons() {
   for (const g of Object.keys(GOODS)) {
+    // a 3 volte la grandezza (09/12: a 24 px erano sgranate), dentro un SVG di 24x24 così le immagini restano
+    // della stessa grandezza dappertutto ma nitide
     const cv = document.createElement('canvas');
-    cv.width = 24; cv.height = 24;
-    drawGoodIcon(cv.getContext('2d'), g);
-    GOOD_ICONS[g] = cv.toDataURL();
+    cv.width = 72; cv.height = 72;
+    const gc = cv.getContext('2d'); gc.scale(3, 3);
+    drawGoodIcon(gc, g);
+    GOOD_ICONS[g] = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24"><image width="24" height="24" xlink:href="${cv.toDataURL()}" href="${cv.toDataURL()}"/></svg>`);
   }
   const diamond = (c, P, color) => poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], color);
   const straight = [false, true, false, true];
@@ -385,6 +400,69 @@ function buildIcons() {
     }
   });
   ICONS.tunnel = tunnelIcon(false);
+  // Icone degli svincoli nello stile di quella dell'uscita (12/12, l'utente: "mi piace quella dell'uscita, gli altri
+  // non vanno bene"): poche cose grandi e pulite. Anello = goccia con la punta verso l'incrocio (stessa rampa grigia
+  // con la riga bianca dell'uscita); autostrada a terra lungo u, l'altra sopra sul cavalcavia (fianco e ombra).
+  const ixTear = (c, R, cx, cy, r, tx, ty, w) => {   // goccia: cerchio di centro (cx, cy) con la punta in (tx, ty)
+    const dx = tx - cx, dy = ty - cy, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx), al = Math.acos(Math.min(1, r / d));
+    const pts = [[tx, ty]];
+    for (let k = 0; k <= 40; k++) { const a = th + al + k / 40 * (2 * Math.PI - 2 * al); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+    pts.push([tx, ty]);
+    const sp = pts.map(p => R(p[0], p[1]));
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = w + 1.4; c.beginPath(); for (const p of sp) c.lineTo(p[0], p[1] + 0.6); c.stroke();
+    c.strokeStyle = HW_COLORS[0]; c.lineWidth = w; c.beginPath(); for (const p of sp) c.lineTo(...p); c.stroke();
+    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath(); for (const p of sp.slice(1, -1)) c.lineTo(...p); c.stroke();
+    c.lineCap = 'butt';
+  };
+  const ixCross = (c, R, a0, a1) => {   // autostrada lungo u (v a0..a1) e quella di traverso lungo v (u a0..a1) che le passa sopra
+    poly(c, [R(0, a0), R(1, a0), R(1, a1), R(0, a1)], HW_COLORS[0]);
+    aline(c, R(0.04, (a0 + a1) / 2), R(0.96, (a0 + a1) / 2), '#d8d8d0', 1, 0.7);
+    const up = 0.9, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
+    poly(c, [R(a1, a0), R(a1, a1), [R(a1, a1)[0] + 1.2, R(a1, a1)[1] + 0.6], [R(a1, a0)[0] + 1.2, R(a1, a0)[1] + 0.6]], 'rgba(0,0,0,0.35)');   // ombra del cavalcavia
+    poly(c, [Q(a0, 0), Q(a1, 0), Q(a1, 1), Q(a0, 1)], HW_COLORS[0]);
+    aline(c, Q(a1, a0 - 0.03), Q(a1, a1 + 0.03), '#c9ced4', 1, 0.6);   // parapetti sul cavalcavia
+    aline(c, Q(a0, a0 - 0.03), Q(a0, a1 + 0.03), '#c9ced4', 1, 0.6);
+    aline(c, Q((a0 + a1) / 2, 0.04), Q((a0 + a1) / 2, 0.96), '#d8d8d0', 1, 0.7);
+  };
+  // svincolo a quadrifoglio: le due autostrade che si incrociano e quattro gocce, una per angolo
+  ICONS.clover = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0), a0 = 0.41, a1 = 0.59, r = 0.115, o = 0.27;
+    ixTear(c, R, 0.5 - o, 0.5 - o, r, a0, a0, 2.4);                 // dietro
+    ixTear(c, R, 0.5 + o, 0.5 - o, r, a1, a0, 2.4);                 // a destra
+    ixTear(c, R, 0.5 - o, 0.5 + o, r, a0, a1, 2.4);                 // a sinistra
+    ixTear(c, R, 0.5 + o, 0.5 + o, r, a1, a1, 2.4);                 // davanti
+    ixCross(c, R, a0, a1);
+  });
+  // anello dello svincolo: l'incrocio nell'angolo dietro e una goccia grande davanti
+  ICONS.cloverLoop = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0), a0 = 0.12, a1 = 0.36;
+    ixTear(c, R, 0.68, 0.68, 0.21, a1, a1, 3.4);
+    ixCross(c, R, a0, a1);
+  });
+  // uscita: autostrada dritta e una rampa che si stacca a destra e curva via
+  ICONS.mwRamp = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0);
+    poly(c, [R(0, 0.12), R(1, 0.12), R(1, 0.44), R(0, 0.44)], HW_COLORS[0]);
+    line(c, R(0.04, 0.28), R(0.96, 0.28), '#d8d8d0');
+    const pts = [];
+    for (let k = 0; k <= 30; k++) { const t = k / 30, u = 0.12 + 0.55 * t, v = 0.38 + 0.6 * t * t; pts.push(R(u, v)); }
+    c.strokeStyle = HW_COLORS[0]; c.lineWidth = 3.4; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
+    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
+  });
+  // curva: la strada continua dritta dalla fine e poi gira (ramps.js)
+  ICONS.roadCurve = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0), pts = [];
+    for (let k = 0; k <= 10; k++) pts.push(R(0.02 + 0.3 * k / 10, 0.3));
+    for (let k = 1; k <= 24; k++) { const a = Math.PI / 2 * k / 24; pts.push(R(0.32 + 0.42 * Math.sin(a), 0.72 - 0.42 * Math.cos(a))); }
+    for (let k = 1; k <= 6; k++) pts.push(R(0.74, 0.72 + 0.26 * k / 6));
+    const st = (col, w, dash) => { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); c.setLineDash([]); };
+    st(SIDEWALK, 5.2); st(ROAD_COLOR, 3.6); st('#e8c84a', 0.6, [1.6, 1.4]);
+  });
   ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
@@ -398,9 +476,14 @@ function buildIcons() {
     drawTrainStation(c, 0, 0, 0, 0);
   });
   ICONS.trainDepot = bigIcon(c => drawTrainDepot(c, 0, 0, 0, 0, ['steam']), '#9a9488', 3);
+  ICONS.airport = makeIcon(c => {   // 10x7: più grande di bigIcon (lì restava piccolissimo), solo il prato dell'aeroporto
+    const k = 0.225; c.setTransform(k, 0, 0, k, 32 - (5 - 3.5) * TW / 2 * k, 31 - (5 + 3.5) * TH / 2 * k + 6);
+    drawAirport(c, 0, 0, 0, 0, { planes: [{ id: 'i1', num: 1, type: 'pax', stand: 1 }, { id: 'i2', num: 2, type: 'cargo', stand: 3 }] });
+  });
   ICONS.field = tileIcon((c, P) => { diamond(c, P, SOIL); drawField(c, P, 'wheat', 3); });
   ICONS.house = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
-  ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#6fbd57');
+  ICONS.apartments = bigIcon(c => drawCondo(c, 0, 0, 0, 0, 0), '#5ead49');
+  ICONS.houseTown = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); townHouse1(c, 0, 0, 0, 0); }, 1.15);
   ICONS.houseMid = bigIcon(c => drawMidHouse(c, 0, 0, 0, 0, 0), '#72c05c');
   ICONS.shopHouse = makeIcon(c => { c.setTransform(0.82, 0, 0, 0.82, 32, 46 - 16 * 0.82); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#cfc8ba'); drawShopHouse(c, 0, 0, 0, 0, 0, 0); });
   ICONS.shopCorner = bigIcon(c => drawShopCorner(c, 0, 0, 0, 0, 4), '#cfc8ba');
@@ -424,7 +507,7 @@ function buildIcons() {
   ICONS.charcoalKiln = tileIcon((c, P) => { diamond(c, P, GROUND.charcoalKiln); drawCharcoalKiln(c, 0, 0, 0, 0); });
   ICONS.oilWell = tileIcon((c, P) => { diamond(c, P, GROUND.oilWell); drawOilWell(c, 0, 0, 0, 0); });
   ICONS.gasStation = tileIcon((c, P) => { diamond(c, P, GROUND.gasStation); drawGasStation(c, 0, 0, 0, 0); });
-  ICONS.coalPlant = bigIcon(c => drawCoalPlant(c, 0, 0, 0, 0), GROUND.coalPlant);
+  ICONS.coalPlant = bigIcon(c => drawCoalPlant(c, 0, 0, 0, 0), GROUND.coalPlant, 3);
   ICONS.pylon = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawPylon(c, 0, 0, 0, true); }, 0.85);
   ICONS.pole = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawPole(c, 0, 0, 0, true); }, 0.7);
   ICONS.waterWell = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawWaterWell(c, 0, 0, 0, 0); }, 1.1);
@@ -437,9 +520,10 @@ function buildIcons() {
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');
   ICONS.fireStation = bigIcon(c => drawFireStationBig(c, 0, 0, 0, 0), '#8d8f94', 3);
   const icon1 = (fn, g) => makeIcon(c => { c.setTransform(1.1, 0, 0, 1.1, 32, 46 - 16 * 1.1); const P = (a, b) => iso(0, 0, a, b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], g); fn(c); });
+  ICONS.policeSmall = icon1(c => drawPoliceSmall(c, 0, 0, 0, 0), '#8f939a');
   ICONS.fireSmall = icon1(c => drawFireSmall(c, 0, 0, 0, 0), '#8d8f94');
-  ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#69b058');
-  ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#69b058', 3);
+  ICONS.clinic = icon1(c => drawClinic(c, 0, 0, 0, 0), '#5ead49');
+  ICONS.hospital = bigIcon(c => drawHospital(c, 0, 0, 0, 0), '#5ead49', 4);
   ICONS.cemetery = bigIcon(c => drawCemetery(c, 0, 0, 0, 0), '#5f9e4f', 4);
   ICONS.landfill = bigIcon(c => drawLandfill(c, 0, 0, 0, 0, 0.6), '#5fae4c', 4);
   ICONS.incinerator = bigIcon(c => drawIncinerator(c, 0, 0, 0, 0), '#5fae4c');
@@ -448,6 +532,9 @@ function buildIcons() {
   ICONS.highSchool = bigIcon(c => drawHighSchool(c, 0, 0, 0, 0), '#8fa3b8');
   ICONS.garden = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawGarden(c, 0, 0, 0, 0); }, 1.1);
   ICONS.park = bigIcon(c => drawPark(c, 0, 0, 0, 0), '#5aa845');
+  ICONS.parking = bigIcon(c => drawParking(c, 0, 0, 0, 0, null), '#5fae4c', 2, 1);
+  ICONS.parkingMid = bigIcon(c => drawParkingMid(c, 0, 0, 0, 0, null), '#5fae4c', 4, 2);
+  ICONS.parkingTower = bigIcon(c => drawParkingTower(c, 0, 0, 0, 0, null), '#5fae4c', 3);
   ICONS.pitch = bigIcon(c => drawPitch(c, 0, 0, 0, 0, 0, 6), '#5aa845', 3, 2);
   ICONS.bigPark = bigIcon(c => drawBigPark(c, 0, 0, 0, 0), '#5aa845', 3);
   ICONS.university = bigIcon(c => drawUniversity(c, 0, 0, 0, 0), '#6bb35a', 3);
@@ -508,6 +595,7 @@ function buildIcons() {
     c.fillStyle = '#8a8f96'; c.fillRect(6, 19, 6, 19);           // lama
     c.fillStyle = '#6b7077'; c.fillRect(11, 24, 7, 3);
   });
+  if (typeof buildGroupIcons === 'function') buildGroupIcons();   // icone dei pulsanti della barra (groupicons.js)
 }
 
 // ---------- Barra strumenti ----------
@@ -527,9 +615,11 @@ function onSpritesLoaded(name) {
   if (name !== 'house' || !ICONS.house) return;
   ICONS.house = tileIcon((c, P) => { poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], COLORS[T.GRASS][0]); drawHouse(c, 0, 0, 0, 0, 0); }, 1.15);
   const img = document.querySelector('#group-homes img');
-  if (img) img.src = ICONS.house;
+  if (img && !(typeof GROUP_ICONS !== 'undefined' && GROUP_ICONS.homes)) img.src = ICONS.house;
 }
 
+// icona del pulsante di un gruppo: quella liscia di groupicons.js (fissa), altrimenti quella dello strumento
+function groupIconOf(g) { return (typeof GROUP_ICONS !== 'undefined' && GROUP_ICONS[g.parent || g.id]) || ICONS[groupChoice[g.id] || g.tools[0]]; }
 function buildToolbar() {
   buildIcons();
   const bar = document.getElementById('toolbar');
@@ -545,7 +635,7 @@ function buildToolbar() {
     b.title = P ? sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
     b.innerHTML = '<span class="num">' + key + '</span><img alt=""><span class="lbl' + (label.length > 10 ? ' long' : '') + '">' + label + '</span>' +
       (many ? '<span class="more">▲</span>' : '');
-    b.querySelector('img').src = ICONS[g.tools[0]];
+    b.querySelector('img').src = groupIconOf(g);
     b.addEventListener('click', () => {
       b.blur();
       const gg = P ? TOOL_GROUPS.find(s => s.id === P.section) : g;   // per le industrie: l'ultima sezione aperta
@@ -592,15 +682,15 @@ function openSubmenu(g) {
     const img = document.createElement('img');
     img.src = ICONS[id]; img.alt = '';
     const lbl = document.createElement('span');
-    lbl.textContent = id === 'condoPop' ? TR('Condominio (3x3)') : TOOL_INFO[id].label;
+    lbl.textContent = TOOL_INFO[id].label;
     const cost = document.createElement('small');
-    cost.textContent = id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
+    cost.textContent = TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
     b.append(img, lbl, cost);
     markLockedSub(b, id);
     b.addEventListener('click', () => {
       closeSubmenu();
       if (toolLocked(id)) openProgress(unlockFor(id).id);   // bloccato: si apre la finestra per sbloccarlo
-      else setTool(id === 'condoPop' ? lastCondo : id, g.id);   // il Condominio riprende popolare o lusso come l'ultima volta
+      else setTool(id, g.id);
     });
     b.addEventListener('mouseenter', () => showToolDesc(id));
     sm.appendChild(b);
@@ -641,8 +731,11 @@ function selectGroupByKey(key) {
 function firstFree(g, id) { return !toolLocked(id) ? id : g.tools.find(t => !toolLocked(t)) || null; }
 
 function setTool(id, groupId) {
+  if (id !== game.tool && (game.roadDrag || game.roadEnd) && typeof roadCancel === 'function') roadCancel();   // strada a metà: si lascia perdere
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   game.tool = id;
+  game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
+  if (id !== game.tool) game.rampStart = null;    // uscita o curva a metà (ramps.js): si lascia perdere
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
   if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;
@@ -651,7 +744,7 @@ function setTool(id, groupId) {
     const b = document.getElementById(groupBtnId(gr));
     if (!b) continue;
     b.classList.toggle('active', !!g && (gr.id === g.id || (!!gr.parent && gr.parent === g.parent)));
-    b.querySelector('img').src = ICONS[groupChoice[gr.id]];
+    b.querySelector('img').src = groupIconOf(gr);
   }
   for (const b of document.querySelectorAll('#submenu .sub')) b.classList.toggle('active', b.dataset.tool === (TOOL_ALIAS[id] || id));
   const isDir = !!(PATHS[id] && PATHS[id].oneway);   // senso unico, viale, autostrada a carreggiate
@@ -661,7 +754,10 @@ function setTool(id, groupId) {
   if (isDir) game.pathDir = rotationDir();
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') + (roadLiftable(id) ? '  |  ' + TR('{a} {b}: alza o abbassa (per scendere riparti dalla punta del ponte)', { a: keyName(keyOf('liftUp')), b: keyName(keyOf('liftDown')) }) : '')
+    : id === 'mwRamp' ? '  |  ' + TR('clic sulla strada da cui parte, poi clic dove arriva') + '  |  ' + TR("R: direzione d'arrivo ({d})", { d: curveDirName() })
+    : id === 'roadCurve' ? '  |  ' + TR('clic sulla fine della strada, poi clic dove arriva la curva') + '  |  ' + TR("R: direzione d'arrivo ({d})", { d: curveDirName() })
+    : rotatable ? '  |  ' + TR('R: ruota') : '';
   const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
@@ -669,6 +765,7 @@ function setTool(id, groupId) {
   document.getElementById('rotate-btn').hidden = !rotatable;
   const lb = document.getElementById('look-btn');
   lb.hidden = !lk;
+  updateLiftButtons();
   if (lk) lb.textContent = '🏠 ' + lk.name + ' ' + lk.n + '/' + lk.m + ' (' + keyName(keyOf('look')) + ')';   // il nome dell'aspetto sta nel pulsante
   canvas.style.cursor = id === 'hand' ? 'grab' : 'crosshair';
   requestDraw();
@@ -692,7 +789,8 @@ function updateHud() {
 function setPlanMsg(plan) {
   const el = document.getElementById('planmsg');
   if (el) el.style.color = plan && plan.ok ? '#a7f070' : '#ff9b6b';
-  if (el) el.textContent = plan && !plan.ok && plan.msg ? plan.msg : plan && plan.ok ? TR('Costo: {m}', { m: money(plan.cost) }) : '';
+  if (el) el.textContent = plan && !plan.ok && plan.msg ? plan.msg : plan && plan.ok ? TR('Costo: {m}', { m: money(plan.cost) }) + (plan.note ? ' · ' + plan.note : '') : '';
+  if (el && plan && plan.ok && plan.note) el.style.color = '#ffd36b';   // si può, ma non tutto (quadrifoglio a metà)
 }
 
 // Direzione del senso unico quando si clicca senza trascinare (cambia con R)
@@ -701,39 +799,25 @@ function rotationDir() { return [1, 2, 3, 0][game.rotation & 3]; }
 // ---------- Aspetto delle case prima di costruire (richiesta dell'utente del 30/11: tasto V o pulsante) ----------
 // nomi degli aspetti, nello stesso ordine di TOWN_LOOKS / MID_LOOKS / CONDO_LOOKS (city.js)
 const LOOK_NAMES = {
-  house: ['Casetta', 'Casa a schiera', 'Casa con la bottega', 'Casa stretta di mattoni', 'Casa con la mansarda'],
+  house: ['Casetta'],
+  houseTown: ['Casa a schiera', 'Casa con la bottega', 'Casa stretta di mattoni', 'Casa con la mansarda'],
   houseMid: ['Villetta americana', 'Villa moderna con piscina', 'Villa mediterranea', 'Cottage inglese'],
   condoPop: ['Palazzo popolare', 'Palazzine di mattoni'],
   condoLux: ['Torre di vetro (lusso)', 'Residenza a gradoni (lusso)'],
   shopHouse: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],   // palazzi con bottega: l'aspetto è l'attività (shops.js)
   shopCorner: ['Bar', 'Pizzeria', 'Panetteria', 'Alimentari', 'Ristorante'],
 };
-let lastCondo = 'condoPop';
-const CONDO_CYCLE = [['condoPop', 0], ['condoPop', 1], ['condoLux', 0], ['condoLux', 1]];   // il Condominio: prima i popolari, poi quelli di lusso
 // { n, m, name } dell'aspetto che lo strumento costruirà, o null se non è una casa con più aspetti
 function lookInfo(tool) {
-  if (!HOME_LOOKS[tool]) return null;
+  if (!(HOME_LOOKS[tool] > 1)) return null;
   const L = nextLook(tool);
-  if (tool === 'condoPop' || tool === 'condoLux') {
-    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
-    return { n: i + 1, m: CONDO_CYCLE.length, name: TR(LOOK_NAMES[tool][L]) };
-  }
   return { n: L + 1, m: HOME_LOOKS[tool], name: TR(LOOK_NAMES[tool][L]) };
 }
 function cycleLook() {
   const tool = game.tool;
-  if (!HOME_LOOKS[tool]) return false;
-  const L = nextLook(tool);
-  if (tool === 'condoPop' || tool === 'condoLux') {
-    const i = CONDO_CYCLE.findIndex(([k, l]) => k === tool && l === L);
-    const [k, l] = CONDO_CYCLE[(i + 1) % CONDO_CYCLE.length];
-    game.lookNext[k] = l; lastCondo = k;
-    if (k !== tool) setTool(k, 'homes'); else setTool(tool, 'homes');
-  } else {
-    game.lookNext[tool] = (L + 1) % HOME_LOOKS[tool];
-    setTool(tool, 'homes');
-  }
-  if (game.tool === 'condoLux' || tool === 'condoLux') showToolDesc(game.tool);
+  if (!(HOME_LOOKS[tool] > 1)) return false;
+  game.lookNext[tool] = (nextLook(tool) + 1) % HOME_LOOKS[tool];
+  setTool(tool, groupOf(tool).id);
   return true;
 }
 

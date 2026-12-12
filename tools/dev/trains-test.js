@@ -62,7 +62,8 @@ const dir = process.argv[2];
   check(r.tunnel, 'tunnel ferroviario ' + (r.tunMsg || ''));
   const [ida, idb, idd] = r.ids;
   // la finestra del deposito si apre da sola; si compone un treno diesel con merci e passeggeri
-  await page.waitForTimeout(200);
+  // (si apre con un timer dopo il disegno: si aspetta fino a 3 s, non un tempo fisso che a volte non bastava)
+  await page.waitForFunction(() => depotIsOpen(), null, { timeout: 3000 }).catch(() => {});
   const win = await page.evaluate(([ida, idb, idd]) => {
     const open = depotIsOpen();
     const d = game.buildings.get(idd);
@@ -75,25 +76,25 @@ const dir = process.argv[2];
     return { open, cards, cars, ok: res.ok, paid: money0 - game.money, n: game.trains.length };
   }, r.ids);
   check(win.open, 'la finestra del deposito si apre da sola dopo averlo costruito');
-  check(win.cards >= 8 && win.cars === 4 && win.ok && win.n === 1 && win.paid === trainCostNode('diesel', ['coach', 'boxcar', 'hopper']), `treno composto e comprato (${win.cars} pezzi, pagato ${win.paid})`);
+  check(win.cards >= 8 && win.cars === 5 && win.ok && win.n === 1 && win.paid === trainCostNode('diesel', ['coach', 'boxcar', 'hopper']), `treno composto e comprato (${win.cars} pezzi, pagato ${win.paid})`);
   function trainCostNode() { return 12000 + 1600 + 800 + 900; }
   // il treno esce, va alla stazione B, torna ad A; passeggeri e merci
   const run = await page.evaluate(([ida, idb]) => {
     const A = game.buildings.get(ida), B = game.buildings.get(idb);
     A.outbox = { bread: 20, coal: 15 };
     const t = game.trains[0];
-    const seen = new Set(); let maxS = 0, revs = 0, lastRev = null, onBridge = false;
+    const seen = new Set(); let maxS = 0, revs = 0, lastRev = null, onBridge = false, headWagon = false;
     for (let i = 0; i < 2400; i++) {
       simUpdate(0.1); window.__keep();
       const r = TRAIN_RUN.get(t.id);
       if (r && r.state === 'dwell') seen.add(r.stopId === ida ? 'A' : 'B');
-      if (r) { const rv = r.order[0].type !== t.loco; if (lastRev !== null && rv !== lastRev) revs++; lastRev = rv; }
+      if (r) { const rv = r.order[0]; if (lastRev !== null && rv !== lastRev) revs++; lastRev = rv; if (r.order[0].type !== t.loco) headWagon = true; }   // in testa un altro pezzo = inversione
       if (r && trainDrawList().some(c => c.rpos.layer)) onBridge = true;
     }
-    return { seen: [...seen], carried: t.carried || 0, Bstore: JSON.stringify(B.store), Aout: JSON.stringify(A.outbox), revs, onBridge, money: game.stats && game.stats.cur.money.trains };
+    return { headWagon, seen: [...seen], carried: t.carried || 0, Bstore: JSON.stringify(B.store), Aout: JSON.stringify(A.outbox), revs, onBridge, money: game.stats && game.stats.cur.money.trains };
   }, r.ids);
   check(run.seen.includes('A') && run.seen.includes('B'), 'il treno si ferma in tutte e due le stazioni: ' + run.seen.join(','));
-  check(run.revs >= 1, 'alla fine della linea torna indietro (la locomotiva spinge): ' + run.revs + ' inversioni');
+  check(run.revs >= 1 && !run.headWagon, 'alla fine della linea torna indietro, sempre con una locomotiva davanti (diesel con la locomotiva in coda): ' + run.revs + ' inversioni');
   check(run.onBridge, 'il treno passa sul ponte');
   check(run.carried > 0, 'passeggeri portati: ' + run.carried);
   check(/bread/.test(run.Bstore) && /coal/.test(run.Bstore), 'merce portata da A a B (pane nel carro coperto, carbone nella tramoggia): ' + run.Bstore);

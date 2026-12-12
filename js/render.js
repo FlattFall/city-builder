@@ -22,9 +22,9 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
-  { l: '#efe0c2', r: '#cdbb9a', roof: '#c4533f', back: '#8f372d', shutter: '#4f9f57' },
-  { l: '#f4f4f0', r: '#d2d4d6', roof: '#4f74b0', back: '#385782', shutter: '#5f718c' },
-  { l: '#d6e3c4', r: '#b2c2a0', roof: '#9a6540', back: '#6b432a', shutter: '#bd8640' },
+  { l: '#efe0c2', r: '#cdbb9a', roof: '#c4533f', back: '#8f372d', shutter: '#4f9f57', door: '#6b4424', mail: '#c94a3a' },
+  { l: '#f4f4f0', r: '#d2d4d6', roof: '#4f74b0', back: '#385782', shutter: '#5f718c', door: '#8b2f2f', mail: '#3a5a8a' },
+  { l: '#d6e3c4', r: '#b2c2a0', roof: '#9a6540', back: '#6b432a', shutter: '#bd8640', door: '#2f5f4a', mail: '#c99a2e' },
 ];
 
 function poly(c, pts, color) {
@@ -75,65 +75,238 @@ function surface(x, y) {
 
 // Alberi: pini e latifoglie (scelti a caso ma sempre uguali per ogni tile), con ombra a terra,
 // luce da sinistra e un po' di variazione di grandezza. Da lontano la versione semplice.
+// Alberi. 08/12 più curati (richiesta dell'utente: "fallo anche per gli alberi"): pino a quattro palchi con il
+// bordo frastagliato, l'ombra sotto ogni palco e gli aghi chiari al sole, con la neve sopra se accanto c'è neve;
+// latifoglia con la chioma a ciuffi (ombra dentro, ciuffi chiari in alto a sinistra, foglie che brillano), tre
+// verdi diversi, rami che si vedono e le radici alla base. Posizione e grandezza come prima (partTree e l'ordine
+// di disegno contano su questo).
+function treeSnowy(x, y) {
+  if (!inMap(x, y) || game.map[y][x].type !== T.FOREST) return false;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(x + dx, y + dy) && game.map[y + dy][x + dx].type === T.SNOW) return true;
+  return false;
+}
+const BROAD_GREENS = [['#357a34', '#46963d', '#5cae4c', '#8acd68'], ['#3c7a2e', '#55993a', '#72b446', '#a2d474'], ['#2e6c3a', '#3f8a4c', '#56a65c', '#82c47c']];   // 08/12 più chiari
 function drawTree(c, sx, sy, x, y) {
   const ox = Math.round((hash(x, y, 5) - 0.5) * 10);
   const oy = Math.round((hash(x, y, 9) - 0.5) * 4);
   const bx = Math.round(sx) + ox, by = Math.round(sy) + 8 + oy;
   if (!FINE) {
     c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - 3, 2, 4);
-    c.fillStyle = '#1f5a24'; c.fillRect(bx - 4, by - 9, 8, 6);
-    c.fillStyle = '#2f7a30'; c.fillRect(bx - 3, by - 12, 6, 4);
-    c.fillStyle = '#4a9a3c'; c.fillRect(bx - 1, by - 14, 3, 3);
+    c.fillStyle = '#2f7432'; c.fillRect(bx - 4, by - 9, 8, 6);
+    c.fillStyle = '#3f8f3c'; c.fillRect(bx - 3, by - 12, 6, 4);
+    c.fillStyle = '#5cae4c'; c.fillRect(bx - 1, by - 14, 3, 3);
     return;
   }
   const s = 0.85 + hash(x, y, 17) * 0.35;
+  const H = k => hash(x, y, k);
   const fillEll = (cx, cy, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
-  fillEll(bx + 1.5, by, 5 * s, 2 * s, 'rgba(10,30,10,0.22)');                       // ombra
-  c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - 4 * s, 2, 4 * s);                  // tronco
-  c.fillStyle = '#7a5230'; c.fillRect(bx - 1, by - 4 * s, 0.75, 4 * s);
-  if (hash(x, y, 13) < 0.55) {   // pino: tre piani di rami, metà al sole e metà in ombra
-    for (let i = 0; i < 3; i++) {
-      const w = (6 - i * 1.5) * s, yb = by - (3 + i * 3.6) * s, yt = yb - 6 * s;
-      poly(c, [[bx - w, yb], [bx, yt], [bx, yb + 1]], ['#2f7a35', '#3a8a3e', '#4a9a48'][i]);
-      poly(c, [[bx, yt], [bx + w, yb], [bx, yb + 1]], ['#1f5a28', '#256a2e', '#2f7a35'][i]);
+  fillEll(bx + 1.8, by + 0.2, 5.4 * s, 2.1 * s, 'rgba(10,30,10,0.18)');              // ombra
+  const pine = H(13) < 0.55;
+  const th = (pine ? 4 : 5) * s;
+  poly(c, [[bx - 1.8, by + 0.4], [bx - 0.9, by - 1], [bx, by + 0.2]], '#4a2f18');     // radici
+  poly(c, [[bx + 1.8, by + 0.5], [bx + 0.9, by - 1], [bx, by + 0.2]], '#3e2714');
+  c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - th, 2, th + 0.4);                    // tronco
+  c.fillStyle = '#7a5230'; c.fillRect(bx - 1, by - th, 0.75, th + 0.4);
+  c.fillStyle = '#3e2714'; c.fillRect(bx + 0.5, by - th, 0.5, th + 0.4);
+  if (pine) {
+    const snow = treeSnowy(x, y);
+    // 09/12 (controllo dello stile, seconda versione): il pino è fatto come le latifoglie, a ciuffi tondi sovrapposti
+    // (prima palchi triangolari divisi a metà, chiari a sinistra e scuri a destra: sembravano di carta). Quattro palchi
+    // che si stringono verso l'alto; in ogni palco prima i ciuffi in ombra (sotto e a destra), poi quelli al sole
+    const PG = ['#26692f', '#348a3b', '#45a045', '#66b85c'];
+    for (let i = 0; i < 4; i++) {
+      const w = (6.3 - i * 1.3) * s, yb = by - (2.8 + i * 3.1) * s, hh = (i === 3 ? 6.4 : 5.4) * s, yt = yb - hh;
+      if (i > 0) fillEll(bx + w * 0.15, yb + 0.9 * s, w * 0.9, 1.2 * s, 'rgba(10,35,15,0.22)');   // ombra sul palco sotto
+      poly(c, [[bx, yt], [bx + w * 0.92, yb - 0.6 * s], [bx - w * 0.92, yb - 0.6 * s]], PG[1]);   // sagoma piena
+      const n = i < 2 ? 4 : 3, R = w / n;
+      for (let k = 0; k < n; k++) {   // bordo in basso a ciuffi tondi: chiari a sinistra, in ombra a destra
+        const fx = bx - w + R * (2 * k + 1), jy = (H(30 + i * 5 + k) - 0.5) * 0.5;
+        fillEll(fx, yb - 0.7 * s + jy, R * 1.1, R * 0.62, k >= n / 2 ? PG[0] : PG[1]);
+      }
+      sbFill(c, [[bx + w * 0.08, yt + hh * 0.3], [bx + w * 0.86, yb - 0.9 * s], [bx + w * 0.1, yb - 0.6 * s]], PG[0]);   // ombra morbida a destra
+      fillEll(bx - w * 0.34, yb - hh * 0.38, w * 0.36, hh * 0.24, PG[2]);   // ciuffo al sole
+      fillEll(bx - w * 0.1, yb - hh * 0.66, w * 0.2, hh * 0.16, PG[2]);
+      fillEll(bx - w * 0.4, yb - hh * 0.45, w * 0.15, hh * 0.09, PG[3]);   // luce
+      c.fillStyle = PG[3]; c.fillRect(bx - w * 0.62, yb - hh * 0.22, 0.8, 0.6);
+      if (snow) {                                                                      // neve sui ciuffi in alto
+        fillEll(bx - w * 0.15, yb - hh * 0.85, w * 0.3, w * 0.14, '#f6f6f1');
+        fillEll(bx - w * 0.55, yb - hh * 0.45, w * 0.2, w * 0.1, '#f6f6f1');
+        fillEll(bx + w * 0.4, yb - hh * 0.4, w * 0.18, w * 0.08, '#dcdcd6');
+      }
     }
-    aline(c, [bx - 0.5, by - 15 * s], [bx - 2.5, by - 11 * s], '#7ac06a', 0.6);
-  } else {       // latifoglia: chioma tonda a palle, luce in alto a sinistra
-    const cy = by - 9 * s;
-    fillEll(bx + 0.5, cy + 1, 5.5 * s, 4.8 * s, '#2a6a2c');
-    fillEll(bx - 1.5 * s, cy - 1.5 * s, 3.6 * s, 3.2 * s, '#3f8a3a');
-    fillEll(bx + 2 * s, cy - 2 * s, 3 * s, 2.8 * s, '#367d34');
-    fillEll(bx - 2 * s, cy - 2.8 * s, 1.6 * s, 1.3 * s, '#5aa84a');
-    if (hash(x, y, 19) > 0.7) for (const [fx, fy] of [[-2, 0], [2, -1], [0, -3]])   // frutti o fiori
-      { c.fillStyle = hash(x, y, 23) > 0.5 ? '#e84a4a' : '#f2e66a'; c.fillRect(bx + fx * s, cy + fy * s, 0.8, 0.8); }
+    poly(c, [[bx, by - 18.6 * s], [bx + 0.9 * s, by - 16.4 * s], [bx - 0.9 * s, by - 16.4 * s]], snow ? '#f6f6f1' : PG[2]);   // punta
+  } else {
+    const G = BROAD_GREENS[Math.floor(H(29) * 3)];
+    const cy = by - 9.2 * s;
+    aline(c, [bx, cy + 3 * s], [bx - 2.4 * s, cy - 0.5 * s], '#5b3a1e', 1, 0.9);        // rami
+    aline(c, [bx, cy + 2.6 * s], [bx + 2.2 * s, cy - 0.2 * s], '#4a2f18', 1, 0.8);
+    // ciuffi: prima quelli in ombra (sotto e a destra), poi quelli al sole
+    const clumps = [
+      [0.6, 1.6, 4.4, 3.0, 0], [3.2, 0.4, 2.8, 2.4, 0], [-3.0, 0.6, 2.8, 2.4, 0],
+      [1.2, -1.2, 3.8, 3.2, 1], [-1.6, -1.6, 3.4, 3.0, 1], [2.6, -2.4, 2.4, 2.1, 1],
+      [-2.2, -3.0, 2.4, 2.0, 2], [0.2, -3.8, 2.6, 2.0, 2], [-3.4, -1.0, 1.6, 1.4, 2],
+    ];
+    for (const [dx, dy, rx, ry, k] of clumps) {
+      const jx = (H(40 + dx * 3 + dy) - 0.5) * 0.6;
+      fillEll(bx + dx * s + jx, cy + dy * s, rx * s, ry * s, G[k]);
+      if (k === 0) fillEll(bx + dx * s + jx + 0.4, cy + dy * s + ry * s * 0.45, rx * s * 0.8, ry * s * 0.45, 'rgba(8,30,10,0.16)');
+    }
+    fillEll(bx + 1.6 * s, cy + 0.4 * s, 1.4 * s, 1 * s, 'rgba(8,30,10,0.18)');           // buchi scuri tra i ciuffi
+    fillEll(bx - 0.8 * s, cy + 1.6 * s, 1.1 * s, 0.7 * s, 'rgba(8,30,10,0.16)');
+    fillEll(bx - 2.4 * s, cy - 3.6 * s, 1.3 * s, 0.9 * s, G[3]);                       // luce in alto a sinistra
+    fillEll(bx - 0.4 * s, cy - 4.4 * s, 1.1 * s, 0.7 * s, G[3]);
+    for (let i = 0; i < 6; i++) {                                                     // foglie che brillano
+      const fx = bx + (H(50 + i) - 0.65) * 7 * s, fy = cy + (H(56 + i) - 0.7) * 6 * s;
+      c.fillStyle = G[3]; c.fillRect(fx, fy, 0.8, 0.6);
+    }
+    if (H(19) > 0.7) for (const [fx, fy] of [[-2, 0], [2, -1], [0, -3], [-3.4, -2]])   // frutti o fiori
+      { c.fillStyle = H(23) > 0.5 ? '#e84a4a' : '#f2e66a'; c.fillRect(bx + fx * s, cy + fy * s, 0.9, 0.9); }
   }
 }
 
-// Piccoli dettagli sul terreno (solo da vicino): ciuffi d'erba e fiori, increspature della sabbia,
-// crepe e sassi sulla roccia, brillii sulla neve, onde sull'acqua
+// Piccoli dettagli sul terreno (solo da vicino). 08/12 più curati (richiesta dell'utente: "il suolo, sabbia,
+// terra, pietra e acqua"): erba con più fili e qualche macchia; sabbia con la grana, le increspature curve del
+// vento, conchiglie e sassolini, la riva bagnata più scura verso l'acqua e qualche ciuffo d'erba verso il prato;
+// roccia con lastre più chiare, crepe che si dividono, sassi con la luce sopra e l'ombra sotto e qualche lichene
 function terrainDetail(c, x, y, t, P, col) {
   const H = k => hash(x, y, k);
   const dot = (u, v, color, w, h) => { const p = P(u, v); c.fillStyle = color; c.fillRect(p[0], p[1], w || 0.5, h || 0.5); };
+  const fill = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fill(); };
+  const nType = d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy; return inMap(nx, ny) ? game.map[ny][nx].type : -1; };
   if (t.type === T.GRASS || t.type === T.FOREST) {
-    for (let i = 0; i < 4; i++) {
-      const u = 0.1 + H(20 + i) * 0.8, v = 0.1 + H(40 + i) * 0.8, p = P(u, v);
-      c.fillStyle = i % 2 ? shadeC(col[0], 0.18) : col[1];
+    if (H(58) > 0.6) {                                                        // macchia d'erba più scura o più chiara
+      const u = 0.25 + H(59) * 0.5, v = 0.25 + H(60) * 0.5, r = 0.1 + H(57) * 0.08, pts = [];
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; pts.push(P(u + Math.cos(a) * r * (0.8 + H(160 + k) * 0.4), v + Math.sin(a) * r * (0.8 + H(170 + k) * 0.4))); }
+      fill(pts, H(56) > 0.5 ? shadeC(col[0], -0.05) : shadeC(col[0], 0.05));
+    }
+    for (let i = 0; i < 7; i++) {                                             // fili d'erba
+      const u = 0.08 + H(20 + i) * 0.84, v = 0.08 + H(40 + i) * 0.84, p = P(u, v);
+      c.fillStyle = i % 3 === 0 ? shadeC(col[0], 0.18) : i % 3 === 1 ? col[1] : shadeC(col[0], -0.12);
       c.fillRect(p[0], p[1] - 1, 0.5, 1); c.fillRect(p[0] + 0.5, p[1] - 0.5, 0.5, 0.5);
     }
     if (H(61) > 0.78) dot(0.2 + H(62) * 0.6, 0.2 + H(63) * 0.6, ['#ffffff', '#f2e66a', '#e87aa8', '#a98ae8'][Math.floor(H(64) * 4)], 1, 1);
   } else if (t.type === T.SAND) {
-    for (let i = 0; i < 2; i++) {
-      const u = 0.15 + H(30 + i) * 0.6, v = 0.2 + H(50 + i) * 0.6;
-      aline(c, P(u, v), P(u + 0.22, v), shadeC(col[0], 0.15), 0.8);
+    for (let d = 0; d < 4; d++) {                                             // riva bagnata verso l'acqua
+      if (nType(d) !== T.WATER) continue;
+      const [A, B] = EDGE_UV[d], inw = INWARD[d];
+      fill([P(...A), P(...B), P(...uvAt(B, inw, 0.22)), P(...uvAt(A, inw, 0.22))], shadeC(col[0], -0.1));
+      fill([P(...A), P(...B), P(...uvAt(B, inw, 0.1)), P(...uvAt(A, inw, 0.1))], shadeC(col[0], -0.2));
+      aline(c, P(...uvAt(A, inw, 0.22)), P(...uvAt(B, inw, 0.22)), '#ffffff', 0.25, 0.6);
     }
-    if (H(66) > 0.7) dot(0.3 + H(67) * 0.4, 0.3 + H(68) * 0.4, '#f6f1e0', 1, 0.5);   // conchiglia
+    for (let i = 0; i < 12; i++)                                              // grana
+      dot(0.05 + H(200 + i) * 0.9, 0.05 + H(220 + i) * 0.9, i % 2 ? shadeC(col[0], -0.13) : shadeC(col[0], 0.12));
+    for (let i = 0; i < 2; i++) {                                             // increspature del vento, curve
+      const u = 0.12 + H(30 + i) * 0.5, v = 0.2 + H(50 + i) * 0.6, w = 0.22 + H(35 + i) * 0.12;
+      c.strokeStyle = shadeC(col[0], -0.16); c.globalAlpha = 0.7; c.lineWidth = 0.6; c.beginPath();
+      for (let k = 0; k <= 6; k++) { const f = k / 6, p = P(u + w * f, v - Math.sin(f * Math.PI) * 0.05); k ? c.lineTo(...p) : c.moveTo(...p); }
+      c.stroke();
+      c.strokeStyle = shadeC(col[0], 0.14); c.beginPath();
+      for (let k = 0; k <= 6; k++) { const f = k / 6, p = P(u + w * f, v + 0.03 - Math.sin(f * Math.PI) * 0.05); k ? c.lineTo(...p) : c.moveTo(...p); }
+      c.stroke(); c.globalAlpha = 1;
+    }
+    if (H(66) > 0.65) { const p = P(0.3 + H(67) * 0.4, 0.3 + H(68) * 0.4);    // conchiglia
+      c.fillStyle = '#f8f2e2'; c.beginPath(); c.ellipse(p[0], p[1], 1, 0.6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0b8a0'; c.fillRect(p[0] - 0.2, p[1] - 0.5, 0.4, 0.8); }
+    if (H(69) > 0.7) { const p = P(0.2 + H(70) * 0.6, 0.2 + H(71) * 0.6);     // sassolino
+      c.fillStyle = '#8f877a'; c.beginPath(); c.ellipse(p[0], p[1], 0.9, 0.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c4bcae'; c.fillRect(p[0] - 0.4, p[1] - 0.4, 0.5, 0.3); }
+    for (let d = 0; d < 4; d++) {                                             // ciuffi d'erba verso il prato
+      if (nType(d) !== T.GRASS && nType(d) !== T.FOREST) continue;
+      const [A, B] = EDGE_UV[d];
+      for (let k = 0; k < 2; k++) {
+        if (H(240 + d * 3 + k) < 0.35) continue;
+        const f = 0.15 + H(250 + d * 3 + k) * 0.7, p = P(...uvAt([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], INWARD[d], 0.06 + H(260 + k) * 0.08));
+        c.strokeStyle = '#7f9a3e'; c.lineWidth = 0.5; c.beginPath();
+        for (const dx of [-0.9, 0, 0.9]) { c.moveTo(p[0], p[1]); c.lineTo(p[0] + dx, p[1] - 2); }
+        c.stroke();
+      }
+    }
   } else if (t.type === T.ROCK) {
-    const u = 0.2 + H(31) * 0.5, v = 0.2 + H(32) * 0.5;
-    aline(c, P(u, v), P(u + 0.15, v + 0.1), col[2], 0.7); aline(c, P(u + 0.15, v + 0.1), P(u + 0.2, v + 0.25), col[2], 0.7);
-    for (let i = 0; i < 3; i++) dot(0.1 + H(70 + i) * 0.8, 0.1 + H(75 + i) * 0.8, i ? shadeC(col[0], 0.2) : col[1], 1, 0.5);
+    if (H(29) > 0.45) {                                                       // lastra più chiara (non su tutti i tile)
+      const u0 = 0.25 + H(31) * 0.4, v0 = 0.25 + H(32) * 0.4, r = 0.14 + H(33) * 0.1, slab = [];
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + H(34); slab.push([u0 + Math.cos(a) * r * (0.7 + H(180 + k) * 0.5), v0 + Math.sin(a) * r * (0.7 + H(190 + k) * 0.5)]); }
+      fill(slab.map(q => P(...q)), shadeC(col[0], 0.06));
+      for (let k = 1; k < 4; k++) aline(c, P(...slab[k]), P(...slab[k + 1]), '#2e2a26', 0.2, 0.6);   // spigolo in ombra
+      aline(c, P(...slab[4]), P(...slab[5]), '#ffffff', 0.2, 0.6);
+    }
+    if (H(28) > 0.5) {                                                        // crepa che si divide
+      let cu = 0.1 + H(35) * 0.3, cv = 0.55 + H(36) * 0.3;
+      for (let k = 0; k < 3; k++) {
+        const nu = cu + 0.08 + H(37 + k) * 0.08, nv = cv + (H(40 + k) - 0.6) * 0.14;
+        aline(c, P(cu, cv), P(nu, nv), col[2], 0.55, 0.5);
+        if (k === 1) aline(c, P(nu, nv), P(nu + 0.03, nv + 0.1), col[2], 0.45, 0.5);
+        cu = nu; cv = nv;
+      }
+    }
+    for (let i = 0; i < 4; i++) {                                             // sassi: ombra, sasso, luce
+      if (H(65 + i) < 0.45) continue;
+      const p = P(0.1 + H(70 + i) * 0.8, 0.1 + H(75 + i) * 0.8), w = 0.7 + H(80 + i) * 0.8;
+      c.fillStyle = shadeC(col[0], -0.3); c.beginPath(); c.ellipse(p[0] + 0.3, p[1] + 0.3, w, w * 0.55, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = shadeC(col[0], i % 2 ? 0.04 : -0.08); c.beginPath(); c.ellipse(p[0], p[1], w, w * 0.55, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = shadeC(col[0], 0.25); c.fillRect(p[0] - w * 0.5, p[1] - w * 0.4, w * 0.6, 0.35);
+    }
+    if (H(85) > 0.65) for (let i = 0; i < 4; i++)                             // lichene
+      dot(0.2 + H(86) * 0.5 + (H(90 + i) - 0.5) * 0.12, 0.2 + H(87) * 0.5 + (H(95 + i) - 0.5) * 0.12, i % 2 ? '#a9ae5c' : '#8c9648', 1, 0.6);
   } else if (t.type === T.SNOW) {
-    for (let i = 0; i < 3; i++) dot(0.1 + H(80 + i) * 0.8, 0.1 + H(85 + i) * 0.8, i ? '#ffffff' : '#c8d8ea');
+    // 08/12 seconda versione (l'utente: "sembra ghiaccio"): neve fresca e morbida, bianco caldo, niente macchie
+    // azzurre né cristalli; cumuli tondi con la luce sopra e un'ombra grigio-lilla tenue sotto, sassi e ciuffi
+    // che spuntano con il cappuccio di neve, ogni tanto le orme
+    const soft = (cx, cy, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+    if (H(100) > 0.45) {                                                     // un cumulo largo e basso: si vede appena
+      const p = P(0.3 + H(102) * 0.4, 0.3 + H(104) * 0.4), r = 6 + H(106) * 3;
+      soft(p[0] + 0.8, p[1] + r * 0.22, r, r * 0.3, 'rgba(150,145,165,0.08)');
+      soft(p[0] - r * 0.15, p[1] - r * 0.06, r * 0.75, r * 0.24, 'rgba(255,255,255,0.45)');
+    }
+    if (H(98) > 0.55) {                                                      // conca morbida
+      const p = P(0.3 + H(99) * 0.4, 0.3 + H(97) * 0.4);
+      soft(p[0], p[1], 5, 1.8, 'rgba(160,155,175,0.07)');
+    }
+    if (H(110) > 0.55) {                                                     // sasso che spunta
+      const p = P(0.2 + H(111) * 0.6, 0.2 + H(112) * 0.6), w = 1 + H(113) * 0.8;
+      soft(p[0] + 0.7, p[1] + 0.6, w * 1.4, w * 0.55, 'rgba(120,115,130,0.22)');
+      soft(p[0], p[1], w, w * 0.6, '#6f6b66');
+      soft(p[0] - 0.2, p[1] - w * 0.32, w * 0.85, w * 0.36, '#fbfbf8');
+    }
+    if (H(115) > 0.7) for (let i = 0; i < 3; i++) {                             // ciuffi d'erba secca
+      const p = P(0.15 + H(116) * 0.6 + i * 0.05, 0.2 + H(117) * 0.6);
+      aline(c, p, [p[0] + (i - 1) * 0.7, p[1] - 1.6], '#a8925e', 0.9, 0.5);
+    }
+    if (H(120) > 0.86) for (let i = 0; i < 5; i++) {                             // orme
+      const f = i / 4, side = i % 2 ? 0.03 : -0.03;
+      dot(0.15 + f * 0.7 + side, 0.3 + H(121) * 0.4 + f * 0.1 - side, 'rgba(140,135,155,0.45)', 0.8, 0.5);
+    }
+    for (let i = 0; i < 3; i++) dot(0.08 + H(80 + i) * 0.84, 0.08 + H(85 + i) * 0.84, '#ffffff', 0.6, 0.5);
   }
+}
+
+// Profondità dell'acqua (08/12): 1 = accanto alla terra ... 5 = mare aperto. Calcolata una volta per tutta la
+// mappa e rifatta quando cambia il terreno (game.terrVer, alzato da setElevation e undoTerrain)
+let WDEPTH = null;
+function waterDepth(x, y) {
+  const N = game.size, ver = game.terrVer || 0;
+  if (!WDEPTH || WDEPTH.map !== game.map || WDEPTH.ver !== ver) {
+    const d = new Uint8Array(N * N).fill(5), q = [];
+    for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+      if (game.map[yy][xx].type !== T.WATER) { d[yy * N + xx] = 0; continue; }
+    }
+    for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+      const i = yy * N + xx; if (d[i] === 0) continue;
+      for (let k = 0; k < 4; k++) { const nx = xx + DIRS[k].dx, ny = yy + DIRS[k].dy; if (nx >= 0 && ny >= 0 && nx < N && ny < N && d[ny * N + nx] === 0) { d[i] = 1; q.push(i); break; } }
+    }
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], xx = i % N, yy = (i - xx) / N, nd = d[i] + 1;
+      if (nd >= 5) continue;
+      for (let k = 0; k < 4; k++) { const nx = xx + DIRS[k].dx, ny = yy + DIRS[k].dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (d[j] > nd) { d[j] = nd; q.push(j); } }
+    }
+    WDEPTH = { map: game.map, ver, d };
+  }
+  return WDEPTH.d[y * N + x];
+}
+// colore dell'acqua secondo la profondità: verde acqua chiaro sulla riva, blu scuro al largo
+const WATER_TONES = [null, ['#62c2d2', 0.6], ['#52a8d0', 0.42], ['#4290c6', 0.22], [null, 0], ['#1d5290', 0.4]];
+function waterTone(x, y, base) {
+  const t = WATER_TONES[waterDepth(x, y)];
+  return t && t[0] ? mixHex(base, t[0], t[1]) : base;
 }
 
 // Acqua animata: le increspature scorrono piano e brillano a turno, la schiuma sulle rive pulsa
@@ -152,6 +325,7 @@ function waterDetail(c, x, y, P) {
 // Colore della parete di terra sotto un tile (le scarpate d'erba mostrano la terra sotto)
 const WALL_COLORS = {
   [T.GRASS]: ['#8a6a44', '#6f5536'], [T.FOREST]: ['#7d6040', '#654c32'],
+  [T.SNOW]: ['#7c766c', '#655f57'],   // 08/12 (seconda versione: roccia calda come le altre, non azzurra): sotto la neve si vede la roccia, con la neve sopra (drawWall)
 };
 function wallColor(t, side, col) {
   const w = WALL_COLORS[t.type];
@@ -176,36 +350,104 @@ const INWARD = DIRS.map(D => [-D.dx, -D.dy]);       // dal bordo d verso il cent
 function uvAt(a, inw, w) { return [a[0] + inw[0] * w, a[1] + inw[1] * w]; }
 
 function asphaltGrain(c, P, x, y, light, dark) {
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 14; i++) {
     const u = 0.08 + hash(x, y, 60 + i) * 0.84, v = 0.08 + hash(x, y, 80 + i) * 0.84;
     const p = P(u, v);
     c.fillStyle = i % 3 ? dark : light;
     c.fillRect(p[0], p[1], 0.5, 0.5);
   }
 }
-
-// marciapiedi sui lati liberi e angoli tra due bracci collegati (da lontano solo il cordolo)
-function sidewalks(c, P, links, detail, noCorner) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale)
-  if (!detail) { for (let d = 0; d < 4; d++) if (!links[d]) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
-  for (let d = 0; d < 4; d++) {
+// usura dell'asfalto (08/12, strade più curate): nei tratti dritti due fasce più scure dove passano le ruote
+// e la cunetta scura lungo il cordolo; ogni tanto una toppa di asfalto nuovo o una crepa sottile
+function asphaltWear(c, P, links, x, y, lanes) {
+  const n = links.filter(Boolean).length;
+  const H = k => hash(x || 0, y || 0, k);
+  if (n === 2 && links[0] === links[2]) {                 // dritto: fasce delle ruote
+    const alongU = links[1];
+    const at = (s, o) => alongU ? P(s, 0.5 + o) : P(0.5 + o, s);
+    for (const o of lanes) aline(c, at(0, o), at(1, o), '#2a2a32', 0.09, 2.2);
+  }
+  for (let d = 0; d < 4; d++) {                           // cunetta lungo i cordoli
     if (links[d]) continue;
     const [A, B] = EDGE_UV[d], inw = INWARD[d];
-    const A2 = uvAt(A, inw, SW), B2 = uvAt(B, inw, SW);
-    poly(c, [P(...A), P(...B), P(...B2), P(...A2)], SIDEWALK);
-    line(c, P(...A2), P(...B2), SIDE_CURB);                         // cordolo verso la strada
-    line(c, P(...A), P(...B), SIDE_LIGHT);                          // bordo esterno
-    if (detail) for (const f of [0.25, 0.5, 0.75]) {               // giunti delle lastre
-      const q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
-      line(c, P(...q), P(...uvAt(q, inw, SW)), SIDE_JOINT);
-    }
+    aline(c, P(...uvAt(A, inw, SW + 0.025)), P(...uvAt(B, inw, SW + 0.025)), '#2a2a32', 0.16, 1);
   }
-  for (let d = 0; d < 4; d++) {                                     // angoli agli incroci e nelle curve
+  if (H(201) > 0.8) {                                      // toppa
+    const u = 0.25 + H(202) * 0.3, v = 0.25 + H(203) * 0.3, w = 0.12 + H(204) * 0.1, h = 0.1 + H(205) * 0.1;
+    const pts = [P(u, v), P(u + w, v), P(u + w, v + h), P(u, v + h)];
+    c.fillStyle = 'rgba(30,30,38,0.28)'; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill();
+  } else if (H(206) > 0.75) {                              // crepa
+    let u = 0.3 + H(207) * 0.4, v = 0.3 + H(208) * 0.4, p0 = P(u, v);
+    for (let k = 0; k < 4; k++) { u += (H(210 + k) - 0.5) * 0.12; v += 0.05 + H(215 + k) * 0.04; const p1 = P(u, v); aline(c, p0, p1, '#2a2a32', 0.4, 0.5); p0 = p1; }
+  }
+}
+
+// marciapiedi sui lati liberi e angoli tra due bracci collegati (da lontano solo il cordolo).
+// 08/12: marciapiede rialzato di un pixel (si vede il cordolo di pietra), lastre a scacchi, angoli tondi.
+// Seconda passata (l'utente: "il marciapiede non si unisce bene"): prima tutti i fianchi, poi tutti i piani e
+// per ultime le righe, così negli angoli dove due marciapiedi si toccano (fondo chiuso, fuori della curva) non
+// restano tacche; nelle curve il marciapiede di fuori segue la curva (arco intorno all'angolo di dentro).
+const SW_UP = 1.1;
+function sidewalks(c, P, links, detail, noCorner, bay = -1) {   // noCorner: lati dove non vanno gli angoli (lo spartitraffico del viale); bay: lato con il golfo del bus
+  if (!detail) { for (let d = 0; d < 4; d++) if (!links[d] && d !== bay) line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), SIDEWALK); return; }
+  const up = p => [p[0], p[1] - SW_UP], Pu = (u, v) => up(P(u, v));
+  const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill(); };
+  const stroke = (pts, col, w = 0.6) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.stroke(); };
+  const lerp = (Q, R, f) => [Q[0] + (R[0] - Q[0]) * f, Q[1] + (R[1] - Q[1]) * f];
+  const shapes = [];   // { pts (uv), slabs: [[uv...]], joints: [[uv, uv]], inner: [uv...], outer: [[uv, uv]] }
+  // curva: due bracci collegati uno accanto all'altro, gli altri due liberi
+  const curve = [0, 1, 2, 3].find(d => links[d] && links[(d + 1) % 4] && !links[(d + 2) % 4] && !links[(d + 3) % 4]);
+  const cornerOf = (d, e) => ({ C: EDGE_UV[d][1], a: INWARD[d], b: INWARD[e] });   // angolo tra il lato d e il lato e = d+1
+  if (false && curve !== undefined) {   // marciapiede curvo fuori della curva: provato, all'utente piace di più l'angolo dritto di prima
+    const { C, a, b } = cornerOf(curve, (curve + 1) % 4), r = 1 - SW;
+    const at = (s, t) => [C[0] + a[0] * s + b[0] * t, C[1] + a[1] * s + b[1] * t];
+    const arc = []; for (let k = 0; k <= 12; k++) { const th = k / 12 * Math.PI / 2; arc.push(at(r * Math.cos(th), r * Math.sin(th))); }
+    const joints = [1, 2, 3, 4, 5].map(k => { const th = k / 6 * Math.PI / 2, co = Math.cos(th), si = Math.sin(th); const m = Math.min(1 / Math.max(co, si), 2); return [at(r * co, r * si), at(m * co, m * si)]; });
+    shapes.push({ pts: [at(r, 0), at(1, 0), at(1, 1), at(0, 1), at(0, r), ...arc.slice().reverse()], slabs: [], joints, inner: arc,
+      outer: [[at(1, 0), at(1, 1)], [at(1, 1), at(0, 1)]] });
+  } else for (let d = 0; d < 4; d++) {
+    if (links[d]) continue;
+    const [A, B] = EDGE_UV[d], inw = INWARD[d];
+    if (d === bay) {   // golfo della fermata del bus: il marciapiede rientra, restano due cunei che si stringono verso la fermata
+      const xe = BUS_BAY.xe;
+      for (const [Q, R] of [[A, B], [B, A]]) {
+        const Q2 = uvAt(Q, inw, SW), Qe = lerp(Q, R, xe);
+        shapes.push({ pts: [Q, Q2, Qe], slabs: [], joints: [], inner: [Q2, Qe], outer: [] });
+      }
+      continue;
+    }
+    // dove il lato accanto è libero anche lui il bordo di dentro parte dopo l'angolo (niente righe che si incrociano)
+    const prevFree = !links[(d + 3) % 4], nextFree = !links[(d + 1) % 4];
+    const A2 = uvAt(A, inw, SW), B2 = uvAt(B, inw, SW);
+    const slabs = [];
+    for (let k = 0; k < 4; k++) if ((k + (d & 1)) % 2) { const q0 = lerp(A, B, k / 4), q1 = lerp(A, B, (k + 1) / 4); slabs.push([q0, q1, uvAt(q1, inw, SW * 0.5), uvAt(q0, inw, SW * 0.5)]); }
+    shapes.push({ pts: [A, B, B2, A2], slabs, joints: [0.25, 0.5, 0.75].map(f => { const q = lerp(A, B, f); return [q, uvAt(q, inw, SW)]; }),
+      inner: [lerp(A2, B2, prevFree ? SW : 0), lerp(A2, B2, nextFree ? 1 - SW : 1)], outer: [[A, B]] });
+  }
+  for (let d = 0; d < 4; d++) {                                     // angoli tondi agli incroci e nelle curve (dentro)
     const e = (d + 1) % 4;
     if (!links[d] || !links[e] || (noCorner && (noCorner[d] || noCorner[e]))) continue;
-    const C = EDGE_UV[d][1];
-    const a = uvAt(C, INWARD[d], SW), b = uvAt(a, INWARD[e], SW), cc = uvAt(C, INWARD[e], SW);
-    poly(c, [P(...C), P(...a), P(...b), P(...cc)], SIDEWALK);
-    line(c, P(...a), P(...b), SIDE_CURB); line(c, P(...b), P(...cc), SIDE_CURB);
+    const { C, a, b } = cornerOf(d, e), arc = [];
+    for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI / 2; arc.push([C[0] + a[0] * SW * Math.cos(t) + b[0] * SW * Math.sin(t), C[1] + a[1] * SW * Math.cos(t) + b[1] * SW * Math.sin(t)]); }
+    shapes.push({ pts: [C, ...arc], slabs: [], joints: [], inner: arc, outer: [] });
+  }
+  for (const sh of shapes) fill(sh.pts.map(q => P(...q)), SIDE_CURB);           // 1: fianchi del cordolo
+  for (const sh of shapes) fill(sh.pts.map(q => Pu(...q)), SIDEWALK);           // 2: piani, rialzati
+  for (const sh of shapes) for (const sl of sh.slabs) fill(sl.map(q => Pu(...q)), '#c1bdb3');
+  for (const sh of shapes) {                                                    // 3: giunte e spigoli
+    for (const [q0, q1] of sh.joints) line(c, Pu(...q0), Pu(...q1), SIDE_JOINT);
+    stroke(sh.inner.map(q => Pu(...q)), '#d8d4ca');
+    for (const [q0, q1] of sh.outer) line(c, Pu(...q0), Pu(...q1), SIDE_LIGHT);
+  }
+}
+
+// strisce pedonali all'ingresso del braccio d di un incrocio (al posto della linea di stop)
+function zebra(c, P, d, hw = 0.33) {
+  const { dx, dy } = DIRS[d];
+  const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
+  for (let o = -hw + 0.03; o < hw - 0.02; o += 0.09) {
+    const pts = [at(0.31, o), at(0.45, o), at(0.45, o + 0.05), at(0.31, o + 0.05)];
+    c.fillStyle = '#e8e8e2'; c.beginPath(); c.moveTo(...pts[0]); for (const q of pts.slice(1)) c.lineTo(...q); c.closePath(); c.fill();
   }
 }
 
@@ -217,48 +459,62 @@ function armLine(c, P, d, s0, s1, o, color) {
 
 // Strada asfaltata
 function drawRoad(c, P, links, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d');
-  sidewalks(c, P, links, detail);
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
+  sidewalks(c, P, links, detail, null, busBaySide(x, y));
   const n = links.filter(Boolean).length;
   if (!detail) { if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) line(c, P(0.5, 0.5), P(...MID_UV[d]), LANE_COLOR); return; }
-  if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) {         // mezzeria tratteggiata (agli incroci niente)
+  const curve = [0, 1, 2, 3].find(d => n === 2 && links[d] && links[(d + 1) % 4]);
+  if (false && curve !== undefined) {   // mezzeria ad arco: provata, all'utente piace di più come prima                                        // curva: mezzeria ad arco intorno all'angolo di dentro
+    const C = EDGE_UV[curve][1], a = INWARD[curve], b = INWARD[(curve + 1) % 4];
+    const at = th => P(C[0] + (a[0] * Math.cos(th) + b[0] * Math.sin(th)) * 0.5, C[1] + (a[1] * Math.cos(th) + b[1] * Math.sin(th)) * 0.5);
+    for (const [f0, f1] of [[0.04, 0.22], [0.4, 0.6], [0.78, 0.96]]) {
+      c.strokeStyle = LANE_COLOR; c.lineWidth = 1; c.beginPath();
+      for (let k = 0; k <= 4; k++) { const p = at((f0 + (f1 - f0) * k / 4) * Math.PI / 2); k ? c.lineTo(...p) : c.moveTo(...p); }
+      c.stroke();
+    }
+  } else if (n <= 2) for (let d = 0; d < 4; d++) if (links[d]) {   // mezzeria tratteggiata (agli incroci niente)
     armLine(c, P, d, 0.02, 0.16, 0, LANE_COLOR);
     armLine(c, P, d, 0.3, 0.44, 0, LANE_COLOR);
   }
-  if (n >= 3) for (let d = 0; d < 4; d++) if (links[d]) {          // strisce di stop all'ingresso dell'incrocio
-    const { dx, dy } = DIRS[d];
-    const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
-    line(c, at(0.36, 0.02), at(0.36, 0.33), '#e8e8e8');
-  }
+  if (n >= 3) for (let d = 0; d < 4; d++) if (links[d]) zebra(c, P, d);   // strisce pedonali all'ingresso dell'incrocio
 }
 
 // Strada a senso unico: come la strada, con le frecce bianche nella direzione di marcia
 function drawOneway(c, P, links, dir, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d');
-  sidewalks(c, P, links, detail);
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#666670', '#54545d'); asphaltWear(c, P, links, x, y, [-0.2, 0.2]); }
+  sidewalks(c, P, links, detail, null, busBaySide(x, y));
+  if (detail && links.filter(Boolean).length >= 3) { for (let d = 0; d < 4; d++) if (links[d]) zebra(c, P, d); return; }
   const { dx, dy } = DIRS[dir ?? 1];
   const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);   // s lungo la freccia, o di lato
   line(c, at(-0.3, 0), at(0.16, 0), HW_LINE);
   poly(c, [at(0.33, 0), at(0.12, -0.13), at(0.12, 0.13)], HW_LINE);
 }
 
-// Autostrada: asfalto scuro, linee bianche (tratteggiate in mezzo, continue sui bordi), guardrail
+// Guardrail dell'autostrada sul lato libero d (08/12 più curato): banchina di asfalto più chiaro, paletti
+// scuri e la lama d'acciaio a doppia onda con il riflesso, catarifrangenti ogni tanto
+function guardRail(c, P, d, detail, x, y) {
+  const [A, B] = EDGE_UV[d], inw = INWARD[d];
+  const A2 = uvAt(A, inw, 0.1), B2 = uvAt(B, inw, 0.1);
+  if (detail) { poly(c, [P(...A), P(...B), P(...B2), P(...A2)], '#4c4c56'); aline(c, P(...A2), P(...B2), '#2a2a32', 0.25, 0.7); }
+  const R0 = uvAt(A, inw, 0.03), R1 = uvAt(B, inw, 0.03), a = P(...R0), b = P(...R1);
+  const at = (f, h) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f - h];
+  for (const f of [0.0625, 0.3125, 0.5625, 0.8125]) { const q = at(f, 0); c.fillStyle = '#3d4249'; c.fillRect(q[0] - 0.45, q[1] - 3.2, 0.9, 3.2); }
+  if (!detail) { line(c, at(0, 2.4), at(1, 2.4), RAIL_GUARD); return; }
+  c.fillStyle = '#9aa1aa'; c.beginPath(); c.moveTo(...at(0, 3.4)); c.lineTo(...at(1, 3.4)); c.lineTo(...at(1, 1.8)); c.lineTo(...at(0, 1.8)); c.closePath(); c.fill();
+  aline(c, at(0, 3.3), at(1, 3.3), '#e4e8ec', 0.9, 0.6);
+  aline(c, at(0, 2.6), at(1, 2.6), '#6c737c', 0.8, 0.5);
+  if (hash(x || 0, y || 0, 400 + d) > 0.5) { const q = at(0.5625, 2.6); c.fillStyle = '#ffb02a'; c.fillRect(q[0] - 0.4, q[1] - 0.4, 0.8, 0.8); }
+}
+// Autostrada: asfalto scuro, linee bianche tratteggiate in mezzo, guardrail sui lati liberi
 function drawHighway(c, P, links, x, y, detail) {
-  if (detail) asphaltGrain(c, P, x || 0, y || 0, '#5a5a64', '#34343c');
+  if (detail) { asphaltGrain(c, P, x || 0, y || 0, '#5a5a64', '#34343c'); asphaltWear(c, P, links, x, y, [-0.3, -0.1, 0.1, 0.3]); }
   for (let d = 0; d < 4; d++) {
     if (links[d]) {
       armLine(c, P, d, 0.06, 0.2, 0, HW_LINE);
       armLine(c, P, d, 0.34, 0.48, 0, HW_LINE);
       continue;
     }
-    const a = P(...EDGE_UV[d][0]), b = P(...EDGE_UV[d][1]);
-    const up = p => [p[0], p[1] - 2];
-    for (const f of [0.1, 0.36, 0.63, 0.9]) {
-      const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      line(c, q, up(q), GUARD_POST);
-    }
-    line(c, up(a), up(b), RAIL_GUARD);
-    line(c, [a[0], a[1] - 1], [b[0], b[1] - 1], '#6f757d');
+    guardRail(c, P, d, detail, x, y);
   }
 }
 
@@ -305,37 +561,88 @@ function pairCurveFrom(x, y, t) {
 function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   const motor = t.path === 'motorway', d = t.dir ?? 1, L = (d + 3) % 4, R = (d + 1) % 4;
   if (detail) asphaltGrain(c, P, x || 0, y || 0, motor ? '#5a5a64' : '#666670', motor ? '#34343c' : '#54545d');
+  if (detail && !icon) {   // fasce delle ruote nelle due corsie
+    const at0 = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);
+    if (links[d] && links[(d + 2) % 4]) for (const o of [-0.3, -0.1, 0.1, 0.3]) aline(c, at0(-0.5, o), at0(0.5, o), '#2a2a32', 0.08, 2);
+  }
   const inJ = !icon && !!junctionAt(x, y);
   const div = icon ? [L === 0, L === 1, L === 2, L === 3] : pairDividers(x, y, t);   // lati con lo spartitraffico (anche negli angoli delle curve)
   const side = links.slice(); for (let e = 0; e < 4; e++) if (div[e]) side[e] = true;
   const at = (s, o) => P(0.5 + DIRS[d].dx * s - DIRS[d].dy * o, 0.5 + DIRS[d].dy * s + DIRS[d].dx * o);   // s avanti, o a destra
   if (motor) {   // guardrail sui lati liberi
     for (let e = 0; e < 4; e++) {
-      if (side[e]) continue;
-      const a = P(...EDGE_UV[e][0]), b = P(...EDGE_UV[e][1]), up = p => [p[0], p[1] - 2];
-      for (const f of [0.1, 0.36, 0.63, 0.9]) { const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; line(c, q, up(q), GUARD_POST); }
-      line(c, up(a), up(b), RAIL_GUARD); line(c, [a[0], a[1] - 1], [b[0], b[1] - 1], '#6f757d');
+      if (side[e] || (!icon && rampBeside(x, y, e))) continue;   // dove esce o entra una rampa dello svincolo niente guardrail
+      guardRail(c, P, e, detail && !icon, x, y);
     }
-  } else sidewalks(c, P, side, detail, inJ ? null : div);   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
+  } else sidewalks(c, P, side, detail, inJ ? null : div, icon ? -1 : busBaySide(x, y));   // niente angoli di marciapiede lungo lo spartitraffico (sembravano giunte)
   if (!inJ) for (let e = 0; e < 4; e++) if (div[e]) {   // spartitraffico sul bordo verso l'altra fila
     const [A, B] = EDGE_UV[e], inw = INWARD[e], w = motor ? 0.05 : 0.08;
     const A2 = uvAt(A, inw, w), B2 = uvAt(B, inw, w);
     c.lineJoin = 'bevel';   // angoli smussati: negli angoli stretti delle curve il contorno faceva una punta che usciva
-    poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
-    c.lineJoin = 'miter';
-    line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
-    if (motor) {   // riga chiara in cima al muretto: accorciata dove il muretto finisce o gira (nelle curve sporgeva, segnalazione dell'utente)
-      const cont = end => {   // il muretto continua nel tile accanto lungo lo stesso bordo?
+    const cont = end => {   // il muretto continua nel tile accanto lungo lo stesso bordo?
         const q = EDGE_UV[e][end], ax = EDGE_UV[e][1][0] - EDGE_UV[e][0][0], ay = EDGE_UV[e][1][1] - EDGE_UV[e][0][1];
         const sx = end ? Math.sign(ax) : -Math.sign(ax), sy = end ? Math.sign(ay) : -Math.sign(ay), nx = x + sx, ny = y + sy;
         if (icon || !inMap(nx, ny)) return !!icon;
         const n = game.map[ny][nx];
         return n.path === t.path && !junctionAt(nx, ny) && pairDividers(nx, ny, n)[e];
       };
-      const k0 = cont(0) ? 0 : 0.12, k1 = cont(1) ? 1 : 0.88;
+    const wall3d = motor && detail && !icon;
+    if (wall3d && e !== 0 && e !== 3) { c.lineJoin = 'miter'; continue; }   // il muretto lo disegna la fila davanti
+    if (wall3d) {   // muretto di cemento vero (08/12): fianco scuro, piano chiaro alzato di 2.5 px.
+      // Lo disegna INTERO (tutte e due le metà) solo la fila davanti (spartitraffico sul lato 0 o 3), che viene
+      // disegnata dopo quella dietro; il piano alzato della fine di un tile sporge nel tile dietro quello dopo,
+      // che lo ricopre con l'asfalto: per questo il muretto si allunga un po' verso il tile disegnato prima.
+      // Prima ognuno faceva la sua metà e a ogni giunta restava una tacca (segnalazione dell'utente)
+      const ax = B[0] - A[0], ay = B[1] - A[1], earlyEnd = (Math.sign(ax) + Math.sign(ay)) > 0 ? 0 : 1;   // capo verso -x/-y
+      const ext = f => [A[0] + ax * f, A[1] + ay * f];
+      // dove il muretto non continua dritto (curva o fine) si allunga di w: nelle curve i due pezzi si
+      // sovrappongono nell'angolo e non resta la tacca (segnalazione dell'utente del 08/12)
+      const c0 = cont(0), c1 = cont(1);
+      // l'allungo di 0.2 nel tile disegnato prima solo se tutti e due sono in piano alla stessa quota: con una
+      // rampa il pezzo allungato restava per aria (segnalazione dell'utente del 08/12, salite e discese)
+      const flatWith = end => {
+        if (icon) return true;
+        const ax2 = B[0] - A[0], ay2 = B[1] - A[1], sx = end ? Math.sign(ax2) : -Math.sign(ax2), sy = end ? Math.sign(ay2) : -Math.sign(ay2);
+        const nx = x + sx, ny = y + sy; if (!inMap(nx, ny)) return false;
+        return rampDir(x, y) < 0 && rampDir(nx, ny) < 0 && game.map[ny][nx].elev === t.elev;
+      };
+      const EA = ext(c0 ? (earlyEnd === 0 && flatWith(0) ? -0.2 : 0) : -w), EB = ext(c1 ? (earlyEnd === 1 && flatWith(1) ? 1.2 : 1) : 1 + w);
+      const Ao = uvAt(EA, inw, -w), Bo = uvAt(EB, inw, -w), foot = [Ao, Bo, uvAt(EB, inw, w), uvAt(EA, inw, w)];
+      const sh = h => foot.map(q => { const p = P(...q); return [p[0], p[1] - h]; });
+      const fillP = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fill(); };
+      const g = sh(0), tp = sh(2.5);
+      // fianchi che si vedono (quelli in basso sullo schermo), anche le testate dove il muretto gira o finisce:
+      // nelle curve l'angolo fuori resta pieno
+      const cyM = (g[0][1] + g[1][1] + g[2][1] + g[3][1]) / 4;
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if ((g[i][1] + g[j][1]) / 2 <= cyM + 0.01) continue;
+        const along = i === 0 || i === 2;
+        aline(c, g[i], g[j], '#2a2a32', 0.35, 0.8);
+        fillP([g[i], g[j], tp[j], tp[i]], along ? '#8c8e96' : '#7c7e87');
+      }
+      fillP(tp, '#c4c6cd');
+    } else {
+      poly(c, [P(...A), P(...B), P(...B2), P(...A2)], motor ? '#b9b9c2' : '#6fbf4a');
+      line(c, P(...A2), P(...B2), motor ? '#8a8a94' : SIDE_CURB);
+    }
+    c.lineJoin = 'miter';
+    if (!motor && detail && !icon) {   // aiuola del viale: cespugli tondi e fiori (08/12)
+      const lerp = f => uvAt([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], inw, 0.035);
+      for (const f of [0.2, 0.5, 0.8]) {
+        const q = P(...lerp(f));
+        if ((f === 0.5) !== (((x || 0) + (y || 0)) % 2 === 0)) {
+          c.fillStyle = '#2f7a34'; c.beginPath(); c.ellipse(q[0], q[1] - 1.2, 1.9, 1.5, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#4f9e45'; c.beginPath(); c.ellipse(q[0] - 0.4, q[1] - 1.7, 1.2, 0.9, 0, 0, Math.PI * 2); c.fill();
+        } else { c.fillStyle = ['#f2d23c', '#e86a9a', '#ffffff'][Math.floor(hash(x || 0, y || 0, 300 + f * 10) * 3)]; c.fillRect(q[0] - 0.5, q[1] - 0.6, 1, 1); }
+      }
+    }
+    if (motor) {   // riga chiara in cima al muretto: accorciata dove il muretto finisce o gira (nelle curve sporgeva, segnalazione dell'utente)
+      const early = (Math.sign(B[0] - A[0]) + Math.sign(B[1] - A[1])) > 0 ? 0 : 1, ex = wall3d ? 0.2 : 0;
+      const k0 = cont(0) ? (early === 0 ? -ex : 0) : (wall3d ? -w : 0.12), k1 = cont(1) ? (early === 1 ? 1 + ex : 1) : (wall3d ? 1 + w : 0.88);
       const lerp = f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
       const a = P(...lerp(k0)), b = P(...lerp(k1));
-      line(c, [a[0], a[1] - 1.5], [b[0], b[1] - 1.5], '#d6d6de');
+      line(c, [a[0], a[1] - (detail ? 2.5 : 1.5)], [b[0], b[1] - (detail ? 2.5 : 1.5)], '#e2e2e8');
     }
   }
   if (!detail || inJ) return;
@@ -358,28 +665,45 @@ function drawPairRoad(c, P, links, t, x, y, detail, icon) {
   }
 }
 
-// Strada di terra: bordi d'erba, due solchi delle ruote verso i vicini collegati, sassolini
+// Strada di terra (08/12 più curata): due solchi scuri delle ruote con il dosso d'erba in mezzo, bordi
+// d'erba irregolari con i ciuffi, sassolini, ogni tanto una pozzanghera
 function drawDirt(c, P, links, x, y, detail) {
-  if (detail) for (let i = 0; i < 8; i++) {
-    const p = P(0.1 + hash(x || 0, y || 0, 70 + i) * 0.8, 0.1 + hash(x || 0, y || 0, 50 + i) * 0.8);
-    c.fillStyle = i % 2 ? '#7d5f38' : '#c2a378'; c.fillRect(p[0], p[1], 0.5, 0.5);
+  const H = k => hash(x || 0, y || 0, k);
+  if (detail) for (let i = 0; i < 12; i++) {
+    const p = P(0.1 + H(70 + i) * 0.8, 0.1 + H(50 + i) * 0.8);
+    c.fillStyle = i % 3 === 0 ? '#c2a378' : i % 3 === 1 ? '#7d5f38' : '#d8c9a8'; c.fillRect(p[0], p[1], 0.6, 0.5);
   }
+  const arms = [0, 1, 2, 3].filter(d => links[d]);
   for (let d = 0; d < 4; d++) {
     if (!links[d]) {
       line(c, P(...EDGE_UV[d][0]), P(...EDGE_UV[d][1]), DIRT_EDGE);
-      if (detail) for (const f of [0.2, 0.5, 0.8]) {                 // ciuffi d'erba sul bordo
-        const [A, B] = EDGE_UV[d], q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
-        const p = P(...uvAt(q, INWARD[d], 0.05));
-        c.fillStyle = '#5aa845'; c.fillRect(p[0] - 0.5, p[1] - 1, 1, 1);
+      if (detail) {
+        const [A, B] = EDGE_UV[d];
+        for (let k = 0; k < 5; k++) {                 // ciuffi d'erba sparsi sul bordo
+          if (H(90 + k + d * 7) < 0.45) continue;
+          const f = 0.1 + H(140 + k + d * 7) * 0.8, q = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+          const p = P(...uvAt(q, INWARD[d], 0.02 + H(160 + k + d * 7) * 0.04));
+          c.fillStyle = '#4f9a3e'; c.fillRect(p[0] - 0.5, p[1] - 1, 1, 1);
+          c.fillStyle = '#6fc054'; c.fillRect(p[0], p[1] - 1.5, 0.5, 0.6);
+        }
       }
       continue;
     }
-    const [mu, mv] = MID_UV[d];
-    for (const o of [-0.17, 0.17]) {
-      const a = d % 2 === 0 ? [0.5 + o, 0.5] : [0.5, 0.5 + o];
-      const b = d % 2 === 0 ? [mu + o, mv] : [mu, mv + o];
-      line(c, P(...a), P(...b), DIRT_COLORS[2]);
+    const { dx, dy } = DIRS[d];
+    const at = (s, o) => P(0.5 + dx * s - dy * o, 0.5 + dy * s + dx * o);
+    for (const o of [-0.17, 0.17]) {                  // solchi delle ruote
+      if (detail) aline(c, at(0, o), at(0.5, o), '#6e5230', 0.55, 2);
+      else line(c, at(0, o), at(0.5, o), DIRT_COLORS[2]);
     }
+    if (detail && arms.length <= 2) for (const s of [0.15, 0.4]) {   // un po' d'erba sul dosso in mezzo
+      if (H(120 + s * 10 + d) < 0.5) continue;
+      const p = at(s, (H(125 + s * 10 + d) - 0.5) * 0.06); c.fillStyle = '#6a9a48'; c.fillRect(p[0] - 0.5, p[1] - 0.6, 1, 0.8);
+    }
+  }
+  if (detail && H(130) > 0.82) {                    // pozzanghera
+    const p = P(0.5 + (H(131) - 0.5) * 0.3, 0.5 + (H(132) - 0.5) * 0.3);
+    c.fillStyle = '#6f8fa8'; c.beginPath(); c.ellipse(p[0], p[1], 2.6, 1.2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(p[0] - 1.2, p[1] - 0.5, 1.4, 0.4);
   }
 }
 
@@ -416,25 +740,125 @@ function drawRail(c, P, links) {
   }
 }
 
-// Campo coltivabile: terra arata con file di piante. crop = coltura della fattoria (null se il
-// campo non ha una fattoria), stage = 0 semina, 1 germogli, 2 piante, 3 maturo
+// Campo coltivabile (09/12, l'utente: "migliora la texture di tutte le verdure e dei campi coltivati"):
+// terra arata con i solchi (cresta chiara, fondo scuro, grumi), bordo d'erba, e le piante disegnate a mano per
+// ogni coltura e ogni fase. crop = coltura della fattoria (null = campo senza fattoria), stage = 0 semina,
+// 1 germogli, 2 piante, 3 maturo. Le piante si disegnano dalla più lontana alla più vicina (u + v).
+const FIELD_ROWS = [0.14, 0.32, 0.5, 0.68, 0.86];
+const FIELD_LOOK = {   // quante piante per fila e colori
+  wheat:   { n: 12, leaf: ['#7fb83c', '#94c94a'], ripe: ['#e0b94c', '#c99a32', '#f0d27a'] },
+  carrot:  { n: 7, leaf: ['#4f9e34', '#6cbf44'], ripe: ['#f0852a', '#d96a1c'] },
+  potato:  { n: 5, leaf: ['#4d8f34', '#6aae44'], ripe: ['#b7a35a', '#8f9a3e'] },
+  corn:    { n: 5, leaf: ['#4f9a34', '#72b84a'], ripe: ['#f2cc44', '#c8a24a'] },
+  tomato:  { n: 5, leaf: ['#3f8a30', '#5fae3e'], ripe: ['#e2402f', '#f06b3a'] },
+  cabbage: { n: 5, leaf: ['#5ea84a', '#7cc35a'], ripe: ['#a9dc84', '#cdeaa6'] },
+  cotton:  { n: 6, leaf: ['#4f8f3a', '#6aa84a'], ripe: ['#f7f5ee', '#e4e0d4'] },
+};
+function fieldHash(u, v, k) { const s = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }
 function drawField(c, P, crop, stage) {
-  const rows = [0.15, 0.32, 0.5, 0.68, 0.85];
-  if (!crop) { for (const v of rows) line(c, P(0.08, v), P(0.92, v), '#6e4826'); return; }
-  const C = CROPS[crop];
-  for (const v of rows) {
-    if (stage === 0) {
-      line(c, P(0.08, v), P(0.92, v), '#6e4826');
-      c.fillStyle = '#4e3018';
-      for (const u of [0.2, 0.45, 0.7]) { const p = P(u, v); c.fillRect(Math.round(p[0]), Math.round(p[1]), 1, 1); }
-    } else if (stage === 1) {
-      for (const u of [0.12, 0.37, 0.62]) line(c, P(u, v), P(u + 0.12, v), C.young);
-    } else {
-      line(c, P(0.08, v), P(0.92, v), stage === 2 ? C.young : C.ripe);
-      if (stage === 3) {
-        c.fillStyle = crop === 'carrot' ? '#5dae3a' : shade(C.ripe, 0.3);
-        for (const u of [0.25, 0.55, 0.85]) { const p = P(u, v); c.fillRect(Math.round(p[0]), Math.round(p[1]) - 1, 1, 1); }
+  const detail = DETAIL;
+  // ---- terra: solchi lungo u (fondo scuro tra le file, cresta chiara sulla fila)
+  const band = (v0, v1, col) => poly(c, [P(0.04, v0), P(0.96, v0), P(0.96, v1), P(0.04, v1)], col);
+  if (!detail) {
+    for (const v of FIELD_ROWS) line(c, P(0.08, v), P(0.92, v), crop && stage >= 2 ? (stage === 3 ? CROPS[crop].ripe : CROPS[crop].young) : '#6e4826');
+    return;
+  }
+  for (let i = 0; i <= FIELD_ROWS.length; i++) {   // fondo dei solchi
+    const v0 = i ? FIELD_ROWS[i - 1] + 0.05 : 0.04, v1 = i < FIELD_ROWS.length ? FIELD_ROWS[i] - 0.05 : 0.96;
+    if (v1 > v0) band(v0, v1, '#6f4726');
+  }
+  for (const v of FIELD_ROWS) {   // creste: lato in ombra e lato alla luce
+    band(v - 0.055, v, '#9a6a3c');
+    band(v, v + 0.05, '#7d5230');
+    aline(c, P(0.05, v - 0.03), P(0.95, v - 0.03), 'rgba(255,230,190,0.28)', 0.6);
+  }
+  for (let i = 0; i < 18; i++) {   // grumi e sassolini
+    const u = 0.06 + fieldHash(i, 1, 3) * 0.88, v = 0.06 + fieldHash(i, 2, 5) * 0.88, p = P(u, v);
+    c.fillStyle = i % 3 ? 'rgba(60,35,15,0.45)' : 'rgba(200,170,120,0.5)';
+    c.fillRect(p[0] - 0.4, p[1] - 0.25, 0.8 + (i % 2) * 0.4, 0.5);
+  }
+  aline(c, P(0.04, 0.04), P(0.96, 0.04), 'rgba(40,25,10,0.35)', 0.6);   // bordo del campo
+  aline(c, P(0.04, 0.04), P(0.04, 0.96), 'rgba(40,25,10,0.35)', 0.6);
+  if (!crop) return;
+  const L = FIELD_LOOK[crop] || FIELD_LOOK.wheat;
+  if (stage === 0) {   // semina: semi nella cresta e qualche punta verde appena spuntata
+    for (const v of FIELD_ROWS) for (let k = 0; k < 6; k++) {
+      const p = P(0.12 + k * 0.15 + fieldHash(k, v, 1) * 0.04, v);
+      c.fillStyle = '#4a2c14'; c.fillRect(p[0] - 0.4, p[1] - 0.3, 0.8, 0.6);
+      if (k % 2 === 0) { c.fillStyle = L.leaf[1]; c.fillRect(p[0] - 0.2, p[1] - 1.2, 0.5, 0.9); }
+    }
+    return;
+  }
+  const s = stage === 1 ? 0.38 : stage === 2 ? 0.75 : 1;   // grandezza della pianta
+  const ripe = stage === 3;
+  const plants = [];
+  for (const v of FIELD_ROWS) for (let k = 0; k < L.n; k++) {
+    const u = 0.08 + (k + 0.5) / L.n * 0.84 + (fieldHash(k, v, 2) - 0.5) * 0.3 / L.n;
+    plants.push([u, v + (fieldHash(k, v, 4) - 0.5) * 0.02, fieldHash(k, v, 6)]);
+  }
+  plants.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  const blade = (x0, y0, dx, dy, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + dx * 0.3, y0 + dy * 0.6, x0 + dx, y0 + dy); c.stroke(); };
+  const blob = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  const shadow = (x, y, r) => blob(x + 0.4, y + 0.2, r, r * 0.45, 'rgba(30,20,5,0.28)');
+  for (const [u, v, h] of plants) {
+    const [x, y] = P(u, v), lean = (h - 0.5) * 0.8;
+    if (crop === 'wheat') {   // ciuffo di steli; maturo = dorato con la spiga
+      const n = 3, H = 6.5 * s;
+      for (let j = 0; j < n; j++) {
+        const dx = (j - 1) * 0.6 + lean, col = ripe ? L.ripe[(j + (h > 0.5 ? 1 : 0)) % 2] : L.leaf[j % 2];
+        blade(x + (j - 1) * 0.35, y, dx, -H * (0.85 + 0.15 * ((j + 1) % 2)), col, 0.55);
+        if (ripe) { const tx = x + (j - 1) * 0.35 + dx, ty = y - H * (0.85 + 0.15 * ((j + 1) % 2)); blob(tx, ty - 0.5, 0.45, 1.1, L.ripe[2]); blob(tx - 0.15, ty - 0.7, 0.2, 0.5, 'rgba(255,255,255,0.45)'); }
       }
+    } else if (crop === 'carrot') {   // ciuffo di foglie sottili; maturo = spalla arancione che spunta
+      if (ripe) { blob(x, y - 0.2, 0.9, 0.55, L.ripe[1]); blob(x - 0.2, y - 0.35, 0.5, 0.3, L.ripe[0]); }
+      const H = 5 * s;
+      for (let j = 0; j < 5; j++) { const a = (j - 2) * 0.55 + lean * 0.5; blade(x, y - 0.4, Math.sin(a) * H * 0.7, -Math.cos(a) * H, L.leaf[j % 2], 0.5); }
+      if (s > 0.5) for (let j = 0; j < 4; j++) { const a = (j - 1.5) * 0.7; blob(x + Math.sin(a) * H * 0.55, y - 0.4 - Math.cos(a) * H * 0.8, 0.7, 0.45, L.leaf[(j + 1) % 2]); }
+    } else if (crop === 'potato') {   // cespuglio basso e tondo; maturo = foglie che ingialliscono, fiorellini, patate a terra
+      const R = 2.6 * s;
+      shadow(x, y, R);
+      if (ripe) { blob(x + 1.6, y + 0.3, 0.8, 0.5, '#c79a5c'); blob(x - 1.5, y + 0.4, 0.7, 0.45, '#b88a4e'); }
+      blob(x, y - R * 0.6, R, R * 0.75, ripe ? L.ripe[1] : L.leaf[0]);
+      blob(x - R * 0.35, y - R * 0.85, R * 0.6, R * 0.45, ripe ? L.ripe[0] : L.leaf[1]);
+      blob(x + R * 0.4, y - R * 0.7, R * 0.5, R * 0.4, ripe ? L.ripe[0] : L.leaf[1]);
+      if (stage === 2 && h > 0.45) blob(x + (h - 0.7) * R, y - R * 1.15, 0.32, 0.32, h > 0.75 ? '#c9a2e0' : '#f4f2ea');   // qualche fiorellino
+    } else if (crop === 'corn') {   // stelo alto con le foglie arcuate; maturo = pannocchia e pennacchio
+      const H = 11 * s;
+      shadow(x, y, 1.3 * s + 0.4);
+      blade(x, y, lean * 0.5, -H, ripe ? '#8faa3a' : L.leaf[0], 0.8);
+      for (let j = 0; j < 4; j++) {
+        const yy = y - H * (0.25 + j * 0.18), dir = j % 2 ? 1 : -1;
+        const x0 = x + lean * 0.5 * (0.25 + j * 0.18), L2 = 3.2 * s * (1 - j * 0.12);   // foglia ad arco: sale e poi ricade
+        c.strokeStyle = ripe && j < 2 ? '#a9a84a' : L.leaf[(j + 1) % 2]; c.lineWidth = 0.7; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x0, yy); c.quadraticCurveTo(x0 + dir * L2 * 0.45, yy - 2.2 * s, x0 + dir * L2, yy + 0.6 * s); c.stroke();
+      }
+      if (ripe) {
+        blob(x + 0.7, y - H * 0.55, 0.6, 1.5, '#f2cc44'); blob(x + 0.95, y - H * 0.55 - 0.2, 0.3, 1.1, '#ffe27a');
+        blade(x + 0.7, y - H * 0.55 - 1.4, 0.4, -1.1, '#c8a24a', 0.35);
+        for (let j = -1; j <= 1; j++) blade(x + lean * 0.5, y - H, j * 0.9, -1.6, '#d8b45a', 0.35);
+      }
+    } else if (crop === 'tomato') {   // palo con la pianta legata; maturo = pomodori rossi
+      const H = 8 * s;
+      shadow(x, y, 1.6 * s + 0.3);
+      if (stage >= 2) { c.strokeStyle = '#8a6a42'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x + 0.6, y); c.lineTo(x + 0.6, y - 9); c.stroke(); }
+      for (let j = 0; j < 4; j++) blob(x + (j % 2 ? 0.9 : -0.7) * s, y - H * (0.25 + j * 0.2), 1.5 * s + 0.2, 1.1 * s + 0.2, L.leaf[j % 2]);
+      if (ripe) for (let j = 0; j < 3; j++) { const tx = x + [-1.2, 1.1, -0.2][j], ty = y - H * [0.32, 0.5, 0.72][j]; blob(tx, ty, 0.62, 0.62, L.ripe[(j + (h > 0.5 ? 1 : 0)) % 2]); blob(tx - 0.2, ty - 0.22, 0.2, 0.16, 'rgba(255,255,255,0.55)'); }
+      else if (stage === 2) for (let j = 0; j < 2; j++) blob(x + (j ? 1 : -1), y - H * (0.4 + j * 0.25), 0.5, 0.5, '#9fd06a');
+    } else if (crop === 'cabbage') {   // rosetta di foglie larghe e la palla chiara in mezzo
+      const R = 2.6 * s;
+      shadow(x, y, R + 0.3);
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + h; blob(x + Math.cos(a) * R * 0.75, y - R * 0.35 + Math.sin(a) * R * 0.38, R * 0.62, R * 0.36, L.leaf[j % 2]); }
+      if (stage >= 2) {
+        blob(x, y - R * 0.65, R * (ripe ? 0.66 : 0.48), R * (ripe ? 0.54 : 0.4), ripe ? L.ripe[0] : '#8fcc66');   // la palla cresce e schiarisce
+        blob(x - R * 0.15, y - R * 0.8, R * 0.32, R * 0.22, ripe ? L.ripe[1] : '#a9d884');
+        c.strokeStyle = 'rgba(60,110,40,0.5)'; c.lineWidth = 0.3; c.beginPath(); c.arc(x, y - R * 0.6, R * 0.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      }
+    } else if (crop === 'cotton') {   // arbusto; maturo = bambagia bianca
+      const H = 6 * s;
+      shadow(x, y, 1.5 * s + 0.3);
+      blade(x, y, lean * 0.4, -H * 0.6, '#6b5434', 0.5);
+      for (let j = 0; j < 3; j++) blob(x + (j - 1) * 1.1 * s, y - H * (0.5 + (j % 2) * 0.2), 1.4 * s + 0.2, 1 * s + 0.2, L.leaf[j % 2]);
+      if (ripe) for (let j = 0; j < 3; j++) { const tx = x + [-1.2, 1.1, -0.1][j], ty = y - H * [0.55, 0.62, 0.86][j]; blob(tx, ty, 0.62, 0.52, L.ripe[0]); blob(tx + 0.2, ty + 0.18, 0.36, 0.26, L.ripe[1]); }
     }
   }
 }
@@ -521,7 +945,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   const r = (rot || 0) & 3;
   const tall = level === 2 || (TALL_HOUSES && hash(x, y, 42) > 0.6);   // casa a due piani
   const P = (u, v, z) => iso(x, y, u, v, base + z / STEP);
-  const A = 0.17, B = 0.83, H = tall ? 21 : 13;
+  const A = 0.17, B = 0.83, H = tall ? 21 : 12;   // 09/12: porta e finestre alla scala delle case del centro (prima grandi il doppio)
   const doorFace = ['+v', '-u', '-v', '+u'][r];
   // quadrilatero su un lato del muro: face '+v' (v = B) o '+u' (u = B), da a0 a a1, alto da z0 a z1
   const onFace = (face, a0, a1, z0, z1, color) => {
@@ -530,43 +954,68 @@ function drawHouse(c, x, y, base, variant, rot, level) {
     poly(c, q, color);
     return q;
   };
-  const windowOn = (face, a, z0) => {
-    const q = onFace(face, a - 0.065, a + 0.065, z0, z0 + 5, '#9fd3e8');
-    if (!DETAIL) return;
-    aline(c, [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], [(q[3][0] + q[2][0]) / 2, (q[3][1] + q[2][1]) / 2], '#ffffff', 0.9);
-    aline(c, [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], '#ffffff', 0.9);
-    for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#ffffff', 0.9);       // cornice
-    onFace(face, a - 0.105, a - 0.07, z0, z0 + 5, s.shutter);                         // persiane
-    onFace(face, a + 0.07, a + 0.105, z0, z0 + 5, s.shutter);
-    onFace(face, a - 0.08, a + 0.08, z0 - 0.8, z0, '#f2f0ea');                        // davanzale
+  const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+  const windowOn = (face, a, z0, flowers) => {
+    if (!DETAIL) { onFace(face, a - 0.05, a + 0.05, z0, z0 + 4.5, '#9fd3e8'); return; }
+    const pt = (aa, z) => face === '+v' ? P(aa, B, z) : P(B, aa, z);
+    const q = [pt(a - 0.05, z0), pt(a + 0.05, z0), pt(a + 0.05, z0 + 4.5), pt(a - 0.05, z0 + 4.5)];
+    drawHouseWindow(c, q, { a, z0, face, win: { shutter: s.shutter, sw: 0.3, box: flowers } }, lerp);
   };
   // vialetto davanti alla porta e due cespugli
   const toEdge = { '+v': [0.43, B, 0.57, 1], '+u': [B, 0.43, 1, 0.57], '-v': [0.43, 0, 0.57, A], '-u': [0, 0.43, A, 0.57] }[doorFace];
   poly(c, [P(toEdge[0], toEdge[1], 0), P(toEdge[2], toEdge[1], 0), P(toEdge[2], toEdge[3], 0), P(toEdge[0], toEdge[3], 0)], '#c9bfa8');
   const bush = { l: '#4a9a3c', r: '#3a7f30', t: '#5aae48', plain: true };
+  // porte e passanti (anim.js): dove sta la porta; chi cammina dietro la casa si disegna prima dei muri
+  if (DOOR_COLLECT) {
+    const D = { '+v': [0.44, B, 0.56, B, 0, 1], '-u': [A, 0.44, A, 0.56, -1, 0], '-v': [0.44, A, 0.56, A, 0, -1], '+u': [B, 0.44, B, 0.56, 1, 0] }[doorFace];
+    DOOR_COLLECT.doors.push({ x0: x + D[0], y0: y + D[1], x1: x + D[2], y1: y + D[3], n: [D[4], D[5]], zb: base, z1: 7.2, color: s.door || '#6b4424' });
+    DOOR_COLLECT.boxes.push([x + A, y + A, x + B, y + B]);
+  }
+  const lot = LOT_CUR && !LOT_CUR.used && LOT_CUR.b.ax === x && LOT_CUR.b.ay === y ? LOT_CUR : null;
+  if (lot) { lot.used = true; for (const p of lot.out) if (p.pos.mx - x < A || p.pos.my - y < A) drawPed(c, p); }
   // corpo della casa (senza coperchio: sopra c'è il tetto)
   const top = box(c, x, y, base, A, A, B, B, H, { l: s.l, r: s.r });
+  if (DETAIL) for (const face of ['+v', '+u']) {   // 09/12 come le case del centro: zoccolo di pietra, cantonali chiari, fascia sotto la gronda
+    onFace(face, A, B, 0, 1.8, face === '+v' ? '#bdb19c' : '#a3977f');
+    const tr = face === '+v' ? '#f6f3ec' : '#dcd7cc';
+    onFace(face, B - 0.035, B, 1.8, H, tr); onFace(face, A, A + 0.035, 1.8, H, tr);
+    onFace(face, A, B, H - 1.1, H, tr);
+  }
   const alongV = (r & 1) === 1;                           // il colmo è parallelo al lato della porta
   const chim = alongV ? [0.3, 0.6, 0.4, 0.7] : [0.6, 0.3, 0.7, 0.4];
   gableRoof(c, x, y, top, A - 0.07, A - 0.07, B + 0.07, B + 0.07, 8, { back: s.back, roof: s.roof, gable: s.r, gableL: s.l }, alongV,
-    () => box(c, x, y, top, chim[0], chim[1], chim[2], chim[3], 13, { l: '#b5634a', r: '#8f4a36', t: '#3a3034', plain: true }));
+    () => box(c, x, y, top, chim[0], chim[1], chim[2], chim[3], 10.5, { l: '#b5634a', r: '#8f4a36', t: '#3a3034', plain: true }));
   // porta, finestre (sui due lati che si vedono)
   for (const face of ['+v', '+u']) {
     const floors = tall ? [4, 12] : [4];
     if (face === doorFace) {
-      const q = onFace(face, 0.43, 0.57, 0, 9, '#6b4424');
+      const q = onFace(face, 0.44, 0.56, 0, 7.2, s.door || '#6b4424');
       if (DETAIL) {
-        for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#f2f0ea', 0.9);
-        const kn = face === '+v' ? P(0.54, B, 4.5) : P(B, 0.54, 4.5);
-        c.fillStyle = '#f2d14a'; c.fillRect(kn[0], kn[1], 0.6, 0.6);           // maniglia
+        const st = lot ? lotDoorState(x + (face === '+v' ? 0.5 : B), y + (face === '+v' ? B : 0.5)) : null;
+        drawHouseDoor(c, q, { color: s.door || '#6b4424', z1: 7.2 }, lerp, st && { open: st.open, inside: st.inside, ax: x, ay: y,
+          A: face === '+v' ? [0.44, B] : [B, 0.44], B: face === '+v' ? [0.56, B] : [B, 0.56], n: face === '+v' ? [0, 1] : [1, 0], z0: base, z1: base + 7.2 / STEP });
       }
-      windowOn(face, 0.27, 4); windowOn(face, 0.73, 4);
+      const fl = hash(x, y, 31) > 0.4;                                            // fioriere sotto le finestre
+      windowOn(face, 0.28, 3.6, fl); windowOn(face, 0.72, 3.6, fl);
       if (tall) { windowOn(face, 0.3, 12); windowOn(face, 0.7, 12); }
-    } else for (const z of floors) { windowOn(face, 0.33, z); windowOn(face, 0.67, z); }
+    } else for (const z of floors) { windowOn(face, 0.33, z - 0.4); windowOn(face, 0.67, z - 0.4); }
   }
-  // cespugli agli angoli davanti
-  box(c, x, y, base, 0.04, 0.86, 0.14, 0.96, 3, bush);
-  box(c, x, y, base, 0.86, 0.04, 0.96, 0.14, 3, bush);
+  // cespugli tondi agli angoli davanti, con i fiori
+  for (const [u, v] of [[0.09, 0.91], [0.91, 0.09]]) {
+    const p = P(u, v, 0);
+    if (!DETAIL) { box(c, x, y, base, u - 0.05, v - 0.05, u + 0.05, v + 0.05, 3, bush); continue; }
+    c.fillStyle = 'rgba(20,50,20,0.3)'; c.beginPath(); c.ellipse(p[0] + 0.8, p[1] + 0.3, 3.4, 1.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3a7f30'; c.beginPath(); c.ellipse(p[0], p[1] - 1.5, 2.4, 1.9, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4f9f40'; c.beginPath(); c.ellipse(p[0] - 0.5, p[1] - 2.1, 1.7, 1.35, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#6cbd52'; c.fillRect(p[0] - 1.3, p[1] - 3.0, 0.8, 0.7);
+    c.fillStyle = hash(x, y, 33) > 0.5 ? '#f06a8a' : '#f4d34a'; c.fillRect(p[0] + 0.5, p[1] - 2.1, 0.75, 0.75); c.fillRect(p[0] - 1.1, p[1] - 1.2, 0.75, 0.75);
+  }
+  if (DETAIL && (doorFace === '+v' || doorFace === '+u')) {                     // cassetta delle lettere sul vialetto (con la porta dietro la casa non si vede: prima restava appesa al muro)
+    const mb = { '+v': [0.62, 0.95], '+u': [0.95, 0.62], '-v': [0.62, 0.05], '-u': [0.05, 0.62] }[doorFace], p = P(mb[0], mb[1], 0);
+    aline(c, p, [p[0], p[1] - 3.2], '#4a4f57', 1, 0.7);
+    c.fillStyle = s.mail || '#c94a3a'; c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 1.6); c.fillStyle = shadeC(s.mail || '#c94a3a', 0.3); c.fillRect(p[0] - 1.1, p[1] - 4.6, 2.2, 0.5);
+  }
+  if (lot) { drawDoorLeaves(c, lot); for (const p of lot.out) if (!(p.pos.mx - x < A || p.pos.my - y < A)) drawPed(c, p); }   // anta aperta, poi i passanti davanti alla casa
 }
 
 // Palazzina (3 piani) e condominio (6 piani): case cresciute di livello. Finestre su tutti e due i lati che si
@@ -698,17 +1147,45 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   // facce: +u, -u, +v, -v (si vede solo se, girata, guarda verso lo schermo)
   const onU = d.face[1] === 'u', sg = d.face[0] === '-' ? -1 : 1;
   const n = rotVec(onU ? sg : 0, onU ? 0 : sg, r);
-  if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const fu = sg > 0 ? bx[2] : bx[0], fv = sg > 0 ? bx[3] : bx[1];
   const pa = onU ? [fu, d.a] : [d.a, fv];
   const pb = onU ? [fu, d.b] : [d.b, fv];
   const A = rotUV(pa[0], pa[1], r), B = rotUV(pb[0], pb[1], r);
+  const realDoor = d.door === true && d.color !== '#9fd3e8' && d.z1 - (d.z0 || 0) >= 6;
+  // porte delle case (anim.js): dove sono, anche quelle sui lati che non si vedono (da lì la gente esce dietro la casa)
+  if (DOOR_COLLECT && (realDoor || d.slide) && !(d.z0 > 2)) DOOR_COLLECT.doors.push({ x0: ax + A[0], y0: ay + A[1], x1: ax + B[0], y1: ay + B[1], n, zb: base, z1: d.z1, th: d.z0 || 0, color: d.color, slide: !!d.slide });
+  if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
+  if (DETAIL && (d.win || d.paint)) {   // finestre e dettagli delle case: senza il bordo di poly (sulle finestre piccole le allargava)
+    const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+    if (d.win) drawHouseWindow(c, q, d, lerp); else d.paint(c, (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz), q);
+    return;
+  }
+  if (d.paint) return;
   poly(c, q, d.color);
   if (d.cross) { line(c, q[0], q[2], '#f2f5f8'); line(c, q[1], q[3], '#f2f5f8'); }
   if (!DETAIL) return;
   const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
+  if (realDoor) {   // porta vera; se qualcuno sta uscendo o entrando è aperta (anim.js)
+    const st = LOT_CUR ? lotDoorState(ax + (A[0] + B[0]) / 2, ay + (A[1] + B[1]) / 2) : null;
+    drawHouseDoor(c, q, d, lerp, st && { open: st.open, inside: st.inside, ax, ay, A, B, n, z0, z1 });
+    return;
+  }
+  if (d.slide) {   // porta di vetro scorrevole (grattacielo): due ante che si aprono dal centro quando passa qualcuno (anim.js)
+    const P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+    const st = LOT_CUR ? lotDoorState(ax + (A[0] + B[0]) / 2, ay + (A[1] + B[1]) / 2) : null, o = st ? st.open * 0.44 : 0;
+    if (o > 0.01) {
+      sbFill(c, [P(0.5 - o, 0), P(0.5 + o, 0), P(0.5 + o, 0.94), P(0.5 - o, 0.94)], '#22303a');
+      sbFill(c, [P(0.5 - o, 0), P(0.5 + o, 0), P(0.5 + o, 0.25), P(0.5 - o, 0.25)], 'rgba(160,150,120,0.35)');
+      if (st.inside.length) { c.save(); c.beginPath(); c.moveTo(...P(0.5 - o, -0.08)); c.lineTo(...P(0.5 + o, -0.08)); c.lineTo(...P(0.5 + o, 0.94)); c.lineTo(...P(0.5 - o, 0.94)); c.closePath(); c.clip(); for (const p of st.inside) drawPed(c, p); c.restore(); }
+      animSeen = true;
+    }
+    for (const f of [0.5 - o, 0.5 + o]) aline(c, P(f, 0), P(f, 0.94), '#eef6fa', 0.9, 0.5);
+    aline(c, P(0, 0.94), P(1, 0.94), '#eef6fa', 0.8, 0.5);
+    for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], '#000000', 0.35);
+    return;
+  }
   if (d.color === '#9fd3e8') {                       // vetrate: divisori, riflesso in alto
     const n = Math.max(1, Math.round(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / 5));
     for (let k = 1; k < n; k++) aline(c, lerp(q[0], q[1], k / n), lerp(q[3], q[2], k / n), '#e8f4fa', 0.8);
@@ -717,12 +1194,69 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   aline(c, q[0], q[1], '#000000', 0.35); aline(c, q[1], q[2], '#000000', 0.35);
   aline(c, q[2], q[3], '#000000', 0.35); aline(c, q[3], q[0], '#000000', 0.35);
 }
+// Finestre e porte delle case (08/12, richiesta dell'utente "ora per le case"): q = i 4 angoli sullo schermo
+// (basso sinistra, basso destra, alto destra, alto sinistra). Finestra: vetro più scuro in basso, riflesso in
+// diagonale, a volte le tende, telaio chiaro con la croce, davanzale che sporge con l'ombra sotto.
+function drawHouseWindow(c, q, d, lerp) {
+  const fr = d.win.frame || '#f6f4ee', P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+  const pane = (a0, a1, z0, z1, col) => sbFill(c, [P(a0, z0), P(a1, z0), P(a1, z1), P(a0, z1)], col);
+  const k = Math.abs(Math.sin(d.a * 91.7 + (d.z0 || 0) * 7.3 + d.face.charCodeAt(1)));
+  pane(0, 1, 0, 1, d.win.glass || '#5f9cc2');                                   // vetro: più chiaro in alto, più scuro in basso
+  pane(0, 1, 0.55, 1, 'rgba(190,228,246,0.3)'); pane(0, 1, 0, 0.3, 'rgba(20,50,80,0.25)');
+  if (k > 0.8) {                                                               // tende
+    const tc = ['rgba(244,233,208,0.85)', 'rgba(242,214,208,0.85)', 'rgba(240,230,184,0.85)'][Math.floor(k * 37) % 3];
+    pane(0.05, 0.2, 0.08, 0.92, tc); pane(0.8, 0.95, 0.08, 0.92, tc);
+  } else if (k < 0.1) pane(0.06, 0.94, 0.62, 0.94, 'rgba(250,240,215,0.7)');   // tenda a pacchetto tirata su
+  sbFill(c, [P(0.08, 0.92), P(0.4, 0.92), P(0.08, 0.5)], 'rgba(255,255,255,0.3)');   // riflesso
+  const w = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), hgt = Math.abs(q[3][1] - q[0][1]);
+  if (w > 2.5) aline(c, P(0.5, 0), P(0.5, 1), fr, 0.85, 0.4);                               // croce del telaio
+  if (hgt > 3.5) aline(c, P(0, 0.62), P(1, 0.62), fr, 0.85, 0.4);
+  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], fr, 1, w > 6 ? 0.65 : 0.5);   // telaio
+  if (d.win.shutter) {                                                          // persiane con le stecche
+    const sw = d.win.sw || 0.45;
+    for (const [s0, s1] of [[-sw, 0], [1, 1 + sw]]) {
+      pane(s0, s1, -0.02, 1.02, d.win.shutter);
+      for (let z = 0.15; z < 1; z += 0.2) aline(c, P(s0, z), P(s1, z), '#000000', 0.2, 0.5);
+    }
+  }
+  const s0 = lerp(P(-0.12, 0), P(1.12, 0), 0), s1 = P(1.12, 0);               // davanzale
+  aline(c, [s0[0], s0[1] + 0.5], [s1[0], s1[1] + 0.5], '#000000', 0.25, 0.8);
+  aline(c, s0, s1, d.win.sill || '#f2f0ea', 1, 1);
+  if (d.win.box) {                                                              // fioriera sotto la finestra
+    pane(0, 1, -0.32, -0.06, '#8a5a32');
+    for (let i = 0; i < 5; i++) { const p = P(0.1 + i * 0.2, -0.04); c.fillStyle = ['#e85a7a', '#f4d34a', '#ffffff', '#e8604a', '#4f9a3c'][(i + Math.floor(k * 10)) % 5]; c.fillRect(p[0] - 0.6, p[1] - 0.9, 1.2, 1.2); }
+  }
+}
+// Porta: telaio chiaro, due pannelli, vetrino in alto, maniglia dorata, gradino e lampada accanto
+// open (anim.js) = la porta si sta aprendo o chiudendo: vano buio, chi è ancora dentro si vede solo attraverso il
+// vano, anta girata in fuori sui cardini del lato più lontano (così chi esce le passa davanti)
+function drawHouseDoor(c, q, d, lerp, open) {
+  const P = (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz);
+  const pane = (a0, a1, z0, z1, col) => sbFill(c, [P(a0, z0), P(a1, z0), P(a1, z1), P(a0, z1)], col);
+  if (open && open.open > 0.01) drawDoorOpen(c, q, d, P, open);
+  else {
+    pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
+    aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
+    pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
+    const kn = P(q[0][1] <= q[1][1] ? 0.8 : 0.2, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte vicina: i cardini stanno su quella lontana (anim.js)
+  }
+  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
+  const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
+  sbFill(c, [g0, g1, [g1[0], g1[1] + 1.4], [g0[0], g0[1] + 1.4]], '#b9b4aa');
+  aline(c, g0, g1, '#e2ded5', 1, 0.7);
+  if (d.lamp !== false) {                                                       // lampada
+    const l = P(1.35, 0.78); c.fillStyle = '#2b2b30'; c.fillRect(l[0] - 0.9, l[1] - 1.6, 1.8, 2.6);
+    c.fillStyle = '#ffe9a0'; c.fillRect(l[0] - 0.5, l[1] - 1.1, 1, 1.5);
+  }
+}
 // Ordine dei pezzi (dal più lontano al più vicino): A va prima di B se gli sta tutto dietro,
 // cioè dalla parte delle u o delle v più piccole. Prima si usava solo la somma dell'angolo più
 // lontano e una cassa davanti a un capannone poteva finire disegnata prima (e coperta).
 // Pezzi che si sovrappongono a terra (camini e insegne dentro un edificio) restano nell'ordine
 // di prima: il più piccolo prima, così l'edificio copre la parte bassa e sporge solo la cima.
 function partBefore(A, B) {
+  if (B.after && B.after.has(A)) return true;     // l'anta di una porta aperta va dopo il muro della sua porta (anim.js)
+  if (A.after && A.after.has(B)) return false;
   const a = A.b, b = B.b, e = 1e-6;
   const aBehind = a[2] <= b[0] + e || a[3] <= b[1] + e;
   const bBehind = b[2] <= a[0] + e || b[3] <= a[1] + e;
@@ -764,219 +1298,6 @@ function drawParts(c, ax, ay, base, r, parts) {
 
 // Fattoria 2x2: fienile rosso con il portone verso l'entrata, silo, casetta, balle di fieno
 // e il vialetto di terra che parte dall'entrata
-function drawFarm(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.3, 0.95, 0.7, 2.0], r, '#a07c4c');
-  const hay = { l: '#d9b44a', r: '#b8952f', t: '#ecd17a' };
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.15, 1.0, 0.95], h: 14, col: { l: '#b5473a', r: '#8f372d', t: '#b5473a' },
-      roof: { rh: 8, back: '#5a4036', roof: '#6b4a3a', gable: '#8f372d' },
-      doors: [{ face: '+v', a: 0.36, b: 0.74, z1: 9, color: '#5a2a22', cross: true }] },
-    { box: [1.38, 0.18, 1.74, 0.54], h: 30, col: { l: '#c9d2dc', r: '#a5b0bd', t: '#e8eef3' },
-      after(b, top) {
-        poly(c, [P(b[0] + 0.04, b[1] + 0.04, top + 0.4), P(b[2] - 0.04, b[1] + 0.04, top + 0.4),
-          P(b[2] - 0.04, b[3] - 0.04, top + 0.4), P(b[0] + 0.04, b[3] - 0.04, top + 0.4)], '#8f9aa6');
-        for (const f of [0.3, 0.6]) line(c, P(b[0], b[3], base + 30 * f / STEP), P(b[2], b[3], base + 30 * f / STEP), '#a5b0bd');
-      } },
-    { box: [1.15, 1.2, 1.75, 1.75], h: 9, col: { l: '#e6d9c2', r: '#c0b399', t: '#e6d9c2' },
-      roof: { rh: 5, back: '#7a2f27', roof: '#9a3a30', gable: '#c0b399' },
-      doors: [{ face: '+v', a: 1.38, b: 1.52, z1: 6, color: '#5a3a22' }] },
-    { box: [0.06, 1.25, 0.24, 1.45], h: 4, col: hay },
-    { box: [0.06, 1.55, 0.24, 1.75], h: 4, col: hay },
-  ]);
-}
-
-// Magazzino alimenti 2x2: capannone con i portoni di carico verso l'entrata, vialetto di cemento,
-// insegna verde e casse
-// goods = magazzino merci: muri azzurrini, insegna arancione, bancali di scatoloni invece delle casse
-function drawWarehouse(c, ax, ay, base, r, goods) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  const door = a => ({ face: '+v', a, b: a + 0.35, z1: 11, color: goods ? '#5a4a3a' : '#4a4f5a' });
-  const crate = goods ? { l: '#c9a46a', r: '#a8854f', t: '#dcbf8a' } : { l: '#a0703f', r: '#7f5630', t: '#c08a52' };
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.15, 0.3, 1.85, 1.45], h: 18, col: goods ? { l: '#c3cbd6', r: '#9da6b2', t: '#6f7a86' } : { l: '#d2ccbe', r: '#aaa497', t: '#7d8a96' },
-      doors: [door(0.32), door(0.82), door(1.32),
-        { face: '+u', a: 0.5, b: 1.25, z0: 12, z1: 16, color: goods ? '#e07b39' : '#3fa34d' }],
-      after(b, top) { // lamiere del tetto
-        const alongU = b[2] - b[0] > b[3] - b[1];
-        for (const f of [0.2, 0.4, 0.6, 0.8]) {
-          if (alongU) { const u = b[0] + (b[2] - b[0]) * f; line(c, P(u, b[1], top), P(u, b[3], top), '#6b7682'); }
-          else { const v = b[1] + (b[3] - b[1]) * f; line(c, P(b[0], v, top), P(b[2], v, top), '#6b7682'); }
-        }
-      } },
-    { box: [1.1, 1.66, 1.32, 1.88], h: 5, col: crate },
-    { box: [1.45, 1.66, 1.67, 1.88], h: 5, col: crate },
-  ]);
-}
-
-// ---------- Settore del legno ----------
-const LOG = { l: '#8a5a32', r: '#6b4424', t: '#d9b98a' };       // tronchi: corteccia e taglio chiaro
-const PLANK = { l: '#e3c48a', r: '#c4a46c', t: '#f0d9a8' };
-// catasta di tronchi: tre file sfalsate
-function logPile(u0, v0, u1, v1, rows) {
-  const out = [];
-  for (let k = 0; k < rows; k++) out.push({ box: [u0 + k * 0.03, v0 + k * 0.02, u1 - k * 0.03, v1 - k * 0.02], h: 3 + k * 3, col: LOG });
-  return out;
-}
-
-// Azienda forestale 2x2: baita di legno con tetto verde, cataste di tronchi e legna da ardere, piccolo camion
-function drawForestry(c, ax, ay, base, r) {
-  groundRect(c, ax, ay, base, [0.28, 1.2, 0.72, 2.0], r, '#7a5a32');
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.15, 1.05, 0.9], h: 11, col: { l: '#a8743f', r: '#86592f', t: '#a8743f' },
-      roof: { rh: 7, back: '#2f5a2a', roof: '#3f7a35', gable: '#86592f' },
-      doors: [{ face: '+v', a: 0.4, b: 0.6, z1: 7, color: '#4a2f1a' }, { face: '+v', a: 0.75, b: 0.92, z0: 4, z1: 8, color: '#9fd3e8' }] },
-    ...logPile(1.2, 0.2, 1.88, 0.62, 3),
-    ...logPile(1.2, 0.78, 1.88, 1.2, 2),
-    { box: [1.0, 1.35, 1.3, 1.85], h: 6, col: { l: '#b07a48', r: '#8a5e36', t: '#c99560' } },   // legna da ardere
-    { box: [1.45, 1.4, 1.85, 1.62], h: 6, col: { l: '#3f7a35', r: '#2f5a2a', t: '#5a9a48' } },   // camion
-    { box: [1.45, 1.62, 1.85, 1.86], h: 4, col: LOG },
-  ]);
-}
-
-// Segheria 2x2: capannone con tetto di lamiera aperto davanti, sega circolare, tronchi e pile di assi
-function drawSawmill(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.3, 0.72, 2.0], r, '#8a7a5a');
-  drawParts(c, ax, ay, base, r, [
-    ...logPile(0.1, 0.15, 0.55, 1.1, 3),
-    { box: [0.7, 0.15, 1.88, 1.25], h: 17, col: { l: '#c9a46a', r: '#a8854f', t: '#8a96a2' },
-      roof: { rh: 6, back: '#6f7a86', roof: '#8a96a2', gable: '#a8854f' },
-      doors: [{ face: '+v', a: 0.85, b: 1.45, z1: 12, color: '#3a2a1a' }, { face: '+u', a: 0.4, b: 0.9, z0: 9, z1: 13, color: '#9fd3e8' }],
-      after(b, top) {   // lama della sega nel portone (lato +v senza rotazione): solo se quel lato si vede
-        const n = rotVec(0, 1, r);
-        if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
-        const [du, dv] = rotUV(1.15, 1.25, r);
-        const [sx, sy] = P(du, dv, base + 6 / STEP);
-        c.fillStyle = '#d5dade'; c.beginPath(); c.arc(sx, sy, 3.5, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#8a8f96'; c.beginPath(); c.arc(sx, sy, 1.2, 0, Math.PI * 2); c.fill();
-      } },
-    { box: [1.0, 1.45, 1.4, 1.85], h: 5, col: PLANK },
-    { box: [1.5, 1.45, 1.88, 1.85], h: 8, col: PLANK },
-  ]);
-}
-
-// Fabbrica di mobili 2x2: edificio di mattoni con tetto a denti di sega e un tavolo esposto fuori
-function drawFurnitureFactory(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  const brick = { l: '#c27a52', r: '#9c5f3e', t: '#7d8590' };
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.1, 0.2, 1.9, 1.4], h: 16, col: brick,
-      doors: [{ face: '+v', a: 0.3, b: 0.72, z1: 11, color: '#4a4f5a' },
-        { face: '+v', a: 0.95, b: 1.75, z0: 8, z1: 13, color: '#9fd3e8' },
-        { face: '+u', a: 0.35, b: 1.25, z0: 8, z1: 13, color: '#9fd3e8' },
-        { face: '+v', a: 0.95, b: 1.75, z0: 14, z1: 16, color: '#8a5a3a' }],
-      after(b, top) {   // tetto a denti di sega
-        const alongU = b[2] - b[0] >= b[3] - b[1];
-        for (let i = 0; i < 5; i++) {
-          const f0 = i / 5 + 0.02, f1 = i / 5 + 0.17;
-          const q = alongU
-            ? [P(b[0] + (b[2] - b[0]) * f0, b[1], top), P(b[0] + (b[2] - b[0]) * f1, b[1], top + 0.5), P(b[0] + (b[2] - b[0]) * f1, b[3], top + 0.5), P(b[0] + (b[2] - b[0]) * f0, b[3], top)]
-            : [P(b[0], b[1] + (b[3] - b[1]) * f0, top), P(b[0], b[1] + (b[3] - b[1]) * f1, top + 0.5), P(b[2], b[1] + (b[3] - b[1]) * f1, top + 0.5), P(b[2], b[1] + (b[3] - b[1]) * f0, top)];
-          poly(c, q, '#a9b6c2');
-        }
-      } },
-    { box: [1.62, 0.32, 1.84, 0.54], h: 30, col: brick },
-    { box: [1.05, 1.6, 1.45, 1.82], h: 3, col: { l: '#8a5a3a', r: '#6b4424', t: '#b07a48' } },   // tavolo
-    { box: [1.55, 1.6, 1.72, 1.77], h: 2, col: { l: '#8a5a3a', r: '#6b4424', t: '#b07a48' } },   // sedia
-  ]);
-}
-
-// Mercato dell'arredamento 2x2: grande negozio con vetrine, fascia arancione e insegna con un divano
-function drawFurnitureStore(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.08, 1.4, 1.92, 1.96], r, '#55555e');
-  for (const u of [0.85, 1.2, 1.55]) {
-    const A = rotUV(u, 1.5, r), B = rotUV(u, 1.88, r);
-    line(c, P(A[0], A[1], base), P(B[0], B[1], base), '#e8e8e8');
-  }
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.12, 1.88, 1.3], h: 15, col: { l: '#efe6d6', r: '#cbc1ae', t: '#9aa3ad' },
-      doors: [{ face: '+v', a: 0.2, b: 1.8, z0: 11, z1: 14, color: '#e07b39' },
-        { face: '+u', a: 0.12, b: 1.3, z0: 11, z1: 14, color: '#e07b39' },
-        { face: '+v', a: 0.28, b: 0.62, z0: 0, z1: 8, color: '#9fd3e8' },
-        { face: '+v', a: 0.75, b: 1.75, z0: 2, z1: 9, color: '#9fd3e8' },
-        { face: '+u', a: 0.3, b: 1.15, z0: 2, z1: 9, color: '#9fd3e8' }] },
-    { box: [0.7, 0.45, 1.3, 0.7], h: 21, col: { l: '#e07b39', r: '#b8602a', t: '#f09a5a' } },     // insegna
-    { box: [0.8, 0.55, 1.2, 0.7], h: 24, col: { l: '#3f6fd9', r: '#2f55a8', t: '#5a86e8' } },     // divano sull'insegna
-  ]);
-}
-
-// ---------- Settore tessile ----------
-// Fabbrica tessile 2x2: vecchio opificio di mattoni con file di finestre, torre dell'acqua e balle di cotone
-function drawTextileMill(c, ax, ay, base, r) {
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  const brick = { l: '#b5563f', r: '#8f4230', t: '#6f5a50' };
-  const win = (face, a, z0) => ({ face, a, b: a + 0.14, z0, z1: z0 + 4, color: '#9fd3e8' });
-  const wins = [];
-  for (const z0 of [4, 12]) {
-    for (const a of [0.2, 0.45, 0.95, 1.2]) wins.push(win('+v', a, z0));
-    for (const a of [0.4, 0.65, 0.9]) wins.push(win('+u', a, z0));
-  }
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.2, 1.5, 1.4], h: 20, col: brick, roof: { rh: 5, back: '#4a3a34', roof: '#5a4a42', gable: '#8f4230' },
-      doors: [{ face: '+v', a: 0.66, b: 0.9, z1: 9, color: '#4a3020' }, ...wins] },
-    { box: [1.6, 0.25, 1.86, 0.51], h: 34, col: { l: '#9a958b', r: '#7a756b', t: '#5a564e' } },   // torre dell'acqua
-    { box: [1.6, 0.65, 1.86, 0.91], h: 5, col: { l: '#f4f2ea', r: '#d6d3c8', t: '#ffffff' } },     // balle di cotone
-    { box: [1.6, 1.0, 1.86, 1.26], h: 5, col: { l: '#f4f2ea', r: '#d6d3c8', t: '#ffffff' } },
-    { box: [1.1, 1.58, 1.34, 1.82], h: 4, col: { l: '#d9d2c2', r: '#b8b0a0', t: '#eee8da' } },     // balla di lana
-    { box: [1.45, 1.58, 1.62, 1.75], h: 6, col: { l: '#d94f8a', r: '#b03a6c', t: '#e87aa8' } },     // rocchetti di filo
-    { box: [1.66, 1.58, 1.83, 1.75], h: 6, col: { l: '#3f6fd9', r: '#2f55a8', t: '#5a86e8' } },
-  ]);
-}
-
-// Fabbrica di abbigliamento 2x2: edificio moderno lilla con grandi vetrate e tetto a shed
-function drawClothingFactory(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.2, 1.88, 1.4], h: 15, col: { l: '#c8b6e2', r: '#a592c4', t: '#7d8590' },
-      doors: [{ face: '+v', a: 0.3, b: 0.72, z1: 10, color: '#4a4f5a' },
-        { face: '+v', a: 0.9, b: 1.78, z0: 5, z1: 12, color: '#9fd3e8' },
-        { face: '+u', a: 0.3, b: 1.3, z0: 5, z1: 12, color: '#9fd3e8' },
-        { face: '+v', a: 0.9, b: 1.78, z0: 13, z1: 15, color: '#d94f8a' }],
-      after(b, top) {   // tetto a shed
-        const alongU = b[2] - b[0] >= b[3] - b[1];
-        for (let i = 0; i < 4; i++) {
-          const f0 = i / 4 + 0.03, f1 = i / 4 + 0.18;
-          const q = alongU
-            ? [P(b[0] + (b[2] - b[0]) * f0, b[1], top), P(b[0] + (b[2] - b[0]) * f1, b[1], top + 0.45), P(b[0] + (b[2] - b[0]) * f1, b[3], top + 0.45), P(b[0] + (b[2] - b[0]) * f0, b[3], top)]
-            : [P(b[0], b[1] + (b[3] - b[1]) * f0, top), P(b[0], b[1] + (b[3] - b[1]) * f1, top + 0.45), P(b[2], b[1] + (b[3] - b[1]) * f1, top + 0.45), P(b[2], b[1] + (b[3] - b[1]) * f0, top)];
-          poly(c, q, '#e8eef3');
-        }
-      } },
-    { box: [1.05, 1.58, 1.45, 1.84], h: 5, col: { l: '#c9a46a', r: '#a8854f', t: '#dcbf8a' } },   // scatoloni pronti
-    { box: [1.55, 1.58, 1.85, 1.84], h: 3, col: { l: '#c9a46a', r: '#a8854f', t: '#dcbf8a' } },
-  ]);
-}
-
-// Negozio di abbigliamento 2x2: boutique bianca con tenda a strisce rosa e una maglietta gigante sul tetto
-function drawClothingStore(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.08, 1.4, 1.92, 1.96], r, '#c9b89a');
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.15, 0.15, 1.85, 1.3], h: 14, col: { l: '#f6f2ec', r: '#d6d0c6', t: '#b7aeb8' },
-      doors: [{ face: '+v', a: 0.25, b: 0.6, z0: 0, z1: 8, color: '#9fd3e8' },
-        { face: '+v', a: 0.75, b: 1.75, z0: 2, z1: 8, color: '#9fd3e8' },
-        { face: '+u', a: 0.3, b: 1.15, z0: 2, z1: 8, color: '#9fd3e8' },
-        { face: '+v', a: 0.2, b: 1.8, z0: 11, z1: 13, color: '#d94f8a' }],
-      after(b) {   // tenda a strisce sopra le vetrine (sul lato davanti, quello verso l'entrata)
-        const F = rotUV(0, 1.3, r);
-        const n = rotVec(0, 1, r);
-        if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
-        for (let i = 0; i < 8; i++) {
-          const a0 = 0.2 + i * 0.2, a1 = a0 + 0.2;
-          const A = rotUV(a0, 1.3, r), B = rotUV(a1, 1.3, r), A2 = rotUV(a0, 1.45, r), B2 = rotUV(a1, 1.45, r);
-          poly(c, [P(A[0], A[1], base + 10 / STEP), P(B[0], B[1], base + 10 / STEP), P(B2[0], B2[1], base + 8 / STEP), P(A2[0], A2[1], base + 8 / STEP)], i % 2 ? '#ffffff' : '#e87aa8');
-        }
-      } },
-    { box: [0.75, 0.5, 1.25, 0.66], h: 22, col: { l: '#3fa34d', r: '#2f7f3b', t: '#5abf68' } },    // maglietta sul tetto
-    { box: [0.62, 0.5, 1.38, 0.66], h: 19, col: { l: '#3fa34d', r: '#2f7f3b', t: '#5abf68' } },    // maniche
-  ]);
-}
-
 // Disegna la parte di edificio di un tile: case subito, edifici grandi sul tile più avanti
 // dell'impronta (così sono già stati disegnati tutti i tile su cui poggiano)
 // ---------- Edifici già disegnati (02/12, il gioco andava a scatti) ----------
@@ -992,10 +1313,22 @@ let bcachePx = 0;
 // Ogni fotogramma (CACHE_FRAME) le memorie non buttano quello che serve allo stesso fotogramma: se tutto quello
 // che si vede non ci sta (schermo grande e zoom vicino) il resto si disegna dal vivo invece di buttare e rifare
 // le tele a ogni fotogramma (02/12, l'utente: "va super male"; a 1920x1080 zoom 3-5 si scendeva a 3-5 fps).
-// E al massimo CACHE_MS millisecondi a fotogramma per fare tele nuove (zoom o mappa che cambia): il resto dal vivo
-// e si finisce nei fotogrammi dopo (prima uno scatto di ~300 ms a ogni cambio di zoom).
+//
+// Cambio di zoom senza scatti (12/12, l'utente: "quando dai un po' di zoom il gioco inizia a laggare"). Prima ogni
+// tile e ogni edificio aveva UNA tela, per lo zoom di adesso: a ogni cambio di zoom si buttava tutto e si rifaceva a
+// 10 ms a fotogramma, e intanto il resto si disegnava dal vivo (100-200 ms a fotogramma per 2-3 secondi; lo stesso
+// tornando a uno zoom già visto). Adesso:
+// - una tela per ZOOM (chiave = cosa x 16 + zoom): tornare a uno zoom già visto non costa niente;
+// - se manca la tela di questo zoom ma c'è quella di un altro (stessa firma = stesso disegno) si copia quella
+//   ingrandita o rimpicciolita (per qualche fotogramma si vede un po' meno nitido) e quelle giuste si fanno a
+//   CACHE_MS millisecondi a fotogramma: il fotogramma costa come a regime;
+// - se non c'è nessuna tela (zona mai vista) si fa subito: farla costa poco più che disegnare dal vivo, ma una volta
+//   sola (fino a CACHE_COLD_MS a fotogramma, poi dal vivo e si continua al fotogramma dopo);
+// Le tele sono tagliate sul disegno (prima ogni tile aveva i margini vuoti intorno: 3-6 volte i pixel che servono),
+// così ci stanno più zoom nella stessa memoria e le copie sono più piccole.
 let CACHE_FRAME = 0, cacheNewMs = 0, cacheBehind = false;
-const CACHE_MS = 10;
+const CACHE_MS = 8, CACHE_COLD_MS = 250;
+const CACHE_STAT = { hit: 0, made: 0, alt: 0, live: 0 };   // per le prove: copie giuste, tele nuove, copie di un altro zoom, dal vivo
 function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } }
 // posto per una tela nuova di px pixel? toglie le più vecchie non usate in questo fotogramma
 function cacheRoom(map, used, max, px) {
@@ -1007,48 +1340,136 @@ function cacheRoom(map, used, max, px) {
   }
   return tot;
 }
-function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
-function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', s, FINE ? 1 : 0].join('|');
+// troppo tempo speso a fare tele in questo fotogramma? (alt = c'è la tela di un altro zoom da copiare intanto)
+function cacheOver(alt) { if (cacheNewMs > (alt ? CACHE_MS : CACHE_COLD_MS)) { cacheBehind = true; return true; } return false; }
+// zoom nella chiave: lo zoom intero (1..6) e se il disegno è quello fine (da zoom 2); gli altri zoom da provare
+// quando manca la tela, dal più vicino
+const cacheZk = s => s | (FINE ? 8 : 0);
+const CACHE_ALT = (() => {
+  const zs = [1, 2, 3, 4, 6], out = {};
+  for (const s of zs) out[s] = zs.filter(o => o !== s).sort((p, q) => Math.abs(Math.log(p / s)) - Math.abs(Math.log(q / s)) || q - p).map(o => o | (o >= 2 ? 8 : 0));
+  return out;
+})();
+// Foglio di lavoro: le tele si disegnano qui, si misura il disegno (pixel non trasparenti) e si copia solo quello.
+// sh = quale foglio (i veicoli hanno il loro: un'auto si può disegnare mentre si sta facendo la tela di un edificio)
+const CACHE_SHEET = { cv: null, g: null };
+function cacheScratchCtx(W, H, sh = CACHE_SHEET) {
+  if (!sh.cv) {
+    sh.cv = document.createElement('canvas'); sh.cv.width = Math.max(512, W); sh.cv.height = Math.max(512, H);
+    sh.g = sh.cv.getContext('2d', { willReadFrequently: true });
+  }
+  if (sh.cv.width < W || sh.cv.height < H) { sh.cv.width = Math.max(sh.cv.width, W); sh.cv.height = Math.max(sh.cv.height, H); }
+  const g = sh.g;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.save();   // chi disegna può lasciare spessori, trasparenze...: cacheCut rimette tutto com'era (come una tela nuova)
+  return g;
 }
-function bcacheRender(b, x, y, s, base) {
-  const D = dimsOf(b), def = BUILDINGS[b.kind];
-  const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
-  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 140 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
-  const x0 = Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1 = Math.ceil(Math.max(...cs.map(p => p[0])) + 26);
-  const y0 = Math.floor(Math.min(...cs.map(p => p[1])) - up), y1 = Math.ceil(Math.max(...cs.map(p => p[1])) + 14);
-  const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);
-  if (W * H > 6e6) return null;
+// riquadro dei pixel non trasparenti del foglio (W x H): [L, T, R, B, pixel letti] o null
+function cacheBounds(W, H, sh = CACHE_SHEET) {
+  const g = sh.g;
+  g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const img = g.getImageData(0, 0, W, H), d = img.data, row = W * 4;
+  let T = 0, B = H - 1, L = W, R = -1;
+  top: for (; T < H; T++) for (let i = T * row + 3, n = i + row; i < n; i += 4) if (d[i]) break top;
+  if (T === H) return null;
+  bot: for (; B > T; B--) for (let i = B * row + 3, n = i + row; i < n; i += 4) if (d[i]) break bot;
+  for (let y = T; y <= B; y++) {
+    const o = y * row + 3;
+    for (let x = 0; x < L; x++) if (d[o + x * 4]) { L = x; break; }
+    for (let x = W - 1; x > R; x--) if (d[o + x * 4]) { R = x; break; }
+  }
+  return [L, T, R, B, img];
+}
+// la parte disegnata del foglio (W x H) in una tela sua: { cv, L, T, w, h } (L, T a passi di s: la copia resta su
+// pixel interi del mondo), null se non c'è niente. I pixel si copiano da quelli già letti (putImageData): con
+// drawImage dal foglio il browser ne terrebbe una copia intera a ogni tela
+function cacheCut(W, H, s, sh = CACHE_SHEET) {
+  const bb = cacheBounds(W, H, sh);
+  if (!bb) return null;
+  const L = Math.floor(bb[0] / s) * s, T = Math.floor(bb[1] / s) * s;
+  const w = bb[2] - L + 1, h = bb[3] - T + 1, cv = document.createElement('canvas');
+  cv.width = w; cv.height = h; cv.getContext('2d').putImageData(bb[4], -L, -T, L, T, w, h);
+  return { cv, L, T, w, h };
+}
+// Tela fatta direttamente (senza foglio di lavoro né misura): se c'è già la tela dello stesso disegno a un altro
+// zoom (ref, con il disegno fine) il riquadro è lo stesso, con un piccolo margine. Avvicinando
+// lo zoom le tele sono grandi e misurarle (leggere tutti i pixel del foglio) costava più che disegnarle.
+function cacheDirect(ref, s, draw) {
+  if (!ref.w) return { cv: null, x0: ref.x0, y0: ref.y0, w: 0, h: 0, px: 1 };
+  const X = Math.floor(ref.x0), Y = Math.floor(ref.y0), m = Math.ceil(s / 2);   // m = margine in pixel dello schermo (mezzo pixel del mondo: qualche sfumatura del bordo)
+  const W = (Math.ceil(ref.x0 + ref.w / ref.s) - X) * s + 2 * m, H = (Math.ceil(ref.y0 + ref.h / ref.s) - Y) * s + 2 * m;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
+  g.setTransform(s, 0, 0, s, m - X * s, m - Y * s);
+  draw(g);
+  return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
+}
+function bcacheSig(b) {
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : ''].join('|');
+}
+// riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
+function bcacheBox(b, base) {
+  const D = dimsOf(b), def = BUILDINGS[b.kind];
+  const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
+  const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 120 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
+  return { x0: Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1: Math.ceil(Math.max(...cs.map(p => p[0])) + 26),
+    y0: Math.floor(Math.min(...cs.map(p => p[1])) - up), y1: Math.ceil(Math.max(...cs.map(p => p[1])) + 14) };
+}
+function bcacheRender(b, x, y, s, base, ref) {
+  if (ref) {
+    const ws = waterSeen, as = animSeen;
+    const e = cacheDirect(ref, s, g => drawBuildingOn0(g, x, y, b));
+    waterSeen = ws; animSeen = as; e.s = s;
+    return e;
+  }
+  const { x0, y0, x1, y1 } = bcacheBox(b, base);
+  const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);
+  if (W * H > 6e6) return null;
+  const g = cacheScratchCtx(W, H);
   g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
   const ws = waterSeen, as = animSeen;
-  drawBuildingOn0(g, x, y, b);
+  let cut;
+  try { drawBuildingOn0(g, x, y, b); } finally { cut = cacheCut(W, H, s); }
   waterSeen = ws; animSeen = as;
-  // si taglia il vuoto intorno (meno memoria e copie più piccole)
-  const d = g.getImageData(0, 0, W, H).data;
-  let L = W, R = -1, Tp = H, B = -1;
-  for (let yy = 0; yy < H; yy++) for (let xx = 0, i = yy * W * 4 + 3; xx < W; xx++, i += 4) if (d[i]) { if (xx < L) L = xx; if (xx > R) R = xx; if (yy < Tp) Tp = yy; if (yy > B) B = yy; }
-  if (R < 0) return { cv, x0, y0, px: 1, w: 0, h: 0 };
-  L = Math.floor(L / s) * s; Tp = Math.floor(Tp / s) * s;   // a passi di s: la copia resta su pixel interi del mondo
-  const w = R - L + 1, h = B - Tp + 1, out = document.createElement('canvas');
-  out.width = w; out.height = h; out.getContext('2d').drawImage(cv, -L, -Tp);
-  return { cv: out, x0: x0 + L / s, y0: y0 + Tp / s, px: w * h, w, h };
+  if (!cut) return { cv: null, x0, y0, px: 1, w: 0, h: 0, s };
+  return { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, px: cut.w * cut.h, w: cut.w, h: cut.h, s };
 }
 // l'edificio cambia nel tempo? (si disegna due volte in piccolo con animT diversi e si confrontano i pixel)
+function bcacheAnimKey(b) { return b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0); }
 function bcacheAnimated(b, x, y, base) {
-  const k = b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0);
+  const k = bcacheAnimKey(b);
   if (BCACHE_ANIM.has(k)) return BCACHE_ANIM.get(k);
   const t = animT, as = animSeen;
   animSeen = false; animT = 1.3; const a = bcacheRender(b, x, y, 1, base);
   let anim = animSeen; animT = 7.9; const c2 = bcacheRender(b, x, y, 1, base); animT = t;
   if (!anim && a && c2) {
-    const p = a.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data;
-    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+    if (a.w !== c2.w || a.h !== c2.h || a.x0 !== c2.x0 || a.y0 !== c2.y0) anim = true;
+    else if (a.w) {
+      const p = a.cv.getContext('2d').getImageData(0, 0, a.w, a.h).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.w, a.h).data;
+      for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+    }
   }
   animSeen = as;
   BCACHE_ANIM.set(k, anim);
   return anim;
+}
+// tela dell'edificio b allo zoom s (già in memoria o fatta adesso), null se non si può (animato, niente posto)
+function bcacheGet(b, x, y, s, base, sig, ref) {
+  const key = b.id * 16 + cacheZk(s);
+  let e = BCACHE.get(key);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
+  if (e) return e;
+  if (bcacheAnimated(b, x, y, base)) return null;
+  const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
+  if (room < 0) return null;
+  bcachePx = room;
+  e = bcacheRender(b, x, y, s, base, ref);
+  if (!e) return null;
+  const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
+  if (r2 < 0) return null;
+  bcachePx = r2 + e.px; e.sig = sig; e.k = key;
+  BCACHE.set(key, e);
+  return e;
 }
 function drawBuildingCached(c, x, y, b) {
   if (window.BCACHE_OFF || !DETAIL || !b.id || game.buildings.get(b.id) !== b) return false;
@@ -1056,40 +1477,73 @@ function drawBuildingCached(c, x, y, b) {
   if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;   // solo il tile dove si disegna davvero
   const T = c.getTransform(), s = T.a;
   if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  if (b.kind === 'airport' && airportMoving(b)) return false;   // un aereo si muove dentro l'aeroporto: dal vivo
+  if (b._lot && lotLive(b)) return false;                       // auto o persone che si muovono nel parcheggio (anim.js)
+  // animato (fumo, pale, fontane, bandiere...): sempre dal vivo. (12/12: provata una tela per edificio rifatta 15-30
+  // volte al secondo: il disegno costava meno ma copiare una tela appena cambiata costa quanto ridisegnare, e i
+  // fotogrammi diventavano irregolari: nessun guadagno chiaro, lasciato com'era.)
+  if (BCACHE_ANIM.get(bcacheAnimKey(b)) === true) return false;
   const base = game.map[b.ay][b.ax].elev;
-  const sig = bcacheSig(b, s) + '|' + base;
-  let e = BCACHE.get(b.id);
-  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(b.id); e = null; }
-  if (!e) {
-    if (cacheBusy()) return false;
-    const t0 = performance.now();
-    try {
-      if (bcacheAnimated(b, x, y, base)) return false;
-      const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
-      if (room < 0) return false;
-      bcachePx = room;
-      e = bcacheRender(b, x, y, s, base);
-      if (!e) return false;
-      const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
-      if (r2 < 0) return false;
-      bcachePx = r2 + e.px; e.sig = sig;
-    } finally { cacheNewMs += performance.now() - t0; }
-  } else BCACHE.delete(b.id);
+  const sig = bcacheSig(b) + '|' + base, k0 = b.id * 16, key = k0 + cacheZk(s);
+  let e = BCACHE.get(key);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
+  if (e) CACHE_STAT.hit++;
+  else {
+    let alt = null, ref = null;   // la tela di un altro zoom, se il disegno è lo stesso (ref: con il disegno fine come questo)
+    for (const zk of CACHE_ALT[s] || []) {
+      const a = BCACHE.get(k0 + zk);
+      if (!a) continue;
+      if (a.sig !== sig) { bcachePx -= a.px; BCACHE.delete(k0 + zk); continue; }
+      if (!alt) alt = a;
+      if (FINE && (zk & 8)) { ref = a; break; }
+    }
+    if (!cacheOver(alt)) {
+      const t0 = performance.now();
+      try { e = bcacheGet(b, x, y, s, base, sig, ref); } finally { cacheNewMs += performance.now() - t0; }
+      if (e) CACHE_STAT.made++;
+    }
+    if (!e) {
+      if (!alt) { CACHE_STAT.live++; return false; }
+      e = alt; CACHE_STAT.alt++;
+    }
+  }
   e.f = CACHE_FRAME;
-  BCACHE.set(b.id, e);   // in fondo = usata da poco
-  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);   // con lo zoom intero = pixel per pixel
+  BCACHE.delete(e.k); BCACHE.set(e.k, e);   // in fondo = usata da poco
+  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);   // con lo zoom giusto = pixel per pixel
   return true;
 }
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
+// lot (anim.js): qualcuno esce o entra dalla porta di questa casa, o un'auto si muove nel parcheggio: l'edificio si
+// disegna dal vivo (non dalla memoria), con la porta aperta e i passanti in ordine con i suoi pezzi
+let DOOR_COLLECT = null, LOT_CUR = null;
 function drawBuildingOn(c, x, y, b) {
-  if (!b.fire) { if (!drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
+  if (b.build && typeof drawConstruction === 'function') { drawConstruction(c, x, y, b); return; }   // cantiere (construction.js)
+  if (b._puff != null && typeof drawConstructionPuff === 'function') {   // appena finito: dal vivo con la polvere
+    const D = dimsOf(b);
+    drawBuildingOn1(c, x, y, b, true);
+    if (x === b.ax + D.w - 1 && y === b.ay + D.h - 1) drawConstructionPuff(c, b);
+    return;
+  }
+  const lot = DETAIL && typeof lotBegin === 'function' ? lotBegin(x, y, b) : null;
+  if (lot) { LOT_CUR = lot; try { drawBuildingOn1(c, x, y, b, true); lotEnd(c, lot); } finally { LOT_CUR = null; } }
+  else drawBuildingOn1(c, x, y, b, false);
+}
+function drawBuildingOn1(c, x, y, b, live) {
+  if (!b.fire) { if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
   c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
   drawBuildingOn0(c, x, y, b);
   c.restore();
   if (last) drawBurning(c, b);
 }
+// BLD_CUR = l'edificio vero che si sta disegnando (null per icone e anteprime): i disegni delle case ci leggono le
+// auto parcheggiate nel vialetto (ownCarParts, parking.js)
 function drawBuildingOn0(c, x, y, b) {
+  const old = BLD_CUR;
+  BLD_CUR = game.buildings.get(b.id) === b ? b : null;
+  try { drawBuildingOn00(c, x, y, b); } finally { BLD_CUR = old; }
+}
+function drawBuildingOn00(c, x, y, b) {
   const def = BUILDINGS[b.kind];
   if (b.kind === 'house') {
     const t = game.map[y][x];
@@ -1097,7 +1551,9 @@ function drawBuildingOn0(c, x, y, b) {
     else drawHouse(c, x, y, t.elev, b.variant, b.rot, b.hlevel || 1);
     return;
   }
+  if (b.kind === 'houseTown') { const t = game.map[y][x]; TOWN_LOOKS[1 + ((b.look | 0) % 4)](c, x, y, t.elev, b.rot || 0); return; }   // casa media = casa del centro
   if (b.kind === 'bakery') { drawBakery(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
+  if (b.kind === 'policeSmall') { drawPoliceSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'fireSmall') { drawFireSmall(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'clinic') { drawClinic(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'shopHouse') { drawShopHouse(c, x, y, game.map[y][x].elev, b.rot || 0, b.look | 0, (b.ax * 7 + b.ay * 13) & 1); return; }   // facciata ocra o rosa secondo il posto
@@ -1113,14 +1569,15 @@ function drawBuildingOn0(c, x, y, b) {
   if (b.kind === 'gasStation') { drawGasStation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   { const D = dimsOf(b); if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return; }
   const base = game.map[b.ay][b.ax].elev;
-  if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
+  if (b.kind === 'airport') drawAirport(c, b.ax, b.ay, base, b.rot || 0, b);
+  else if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'warehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'goodsWarehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0, true);
   else if (b.kind === 'textileMill') drawTextileMill(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingFactory') drawClothingFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingStore') drawClothingStore(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'factory') drawFactory(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'supermarket') drawSupermarket(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'supermarket') drawSupermarket(c, b.ax, b.ay, base, b.rot || 0, game.buildings.get(b.id) === b ? b : null);
   else if (b.kind === 'dairy') drawDairy(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'slaughterhouse') drawSlaughterhouse(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'forestry') drawForestry(c, b.ax, b.ay, base, b.rot || 0);
@@ -1133,7 +1590,7 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
-  else if (b.kind === 'hospital') drawHospital(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hospital') { if (b.small) drawHospitalOld(c, b.ax, b.ay, base, b.rot || 0); else drawHospital(c, b.ax, b.ay, base, b.rot || 0); }   // small = ospedale 3x3 dei salvataggi di prima
   else if (b.kind === 'cemetery') drawCemetery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'landfill') drawLandfill(c, b.ax, b.ay, base, b.rot || 0, Math.min(1, (b.fill || 0) / WASTE.landfillCap), !!b.closed);
   else if (b.kind === 'incinerator') drawIncinerator(c, b.ax, b.ay, base, b.rot || 0);
@@ -1148,161 +1605,18 @@ function drawBuildingOn0(c, x, y, b) {
   else if (b.kind === 'highSchool') drawHighSchool(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'university') drawUniversity(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'park') drawPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
+  else if (b.kind === 'parking') drawParking(c, b.ax, b.ay, base, b.rot || 0, BLD_CUR);
+  else if (b.kind === 'parkingMid') drawParkingMid(c, b.ax, b.ay, base, b.rot || 0, BLD_CUR);
+  else if (b.kind === 'parkingTower') drawParkingTower(c, b.ax, b.ay, base, b.rot || 0, BLD_CUR);
   else if (b.kind === 'pitch') drawPitch(c, b.ax, b.ay, base, b.rot || 0, pitchLook(b), b.players | 0);
   else if (b.kind === 'bigPark') drawBigPark(c, b.ax, b.ay, base, b.rot || 0, parkVariant(b));
   else if (b.kind === 'livestock') drawLivestock(c, b.ax, b.ay, base, b.rot || 0, b.animal || 'cowFarm', b.level || 0);
-  else if (b.kind === 'coalPlant') drawCoalPlant(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'coalPlant') drawCoalPlant(c, b.ax, b.ay, base, b.rot || 0, b.small);   // small = centrale 2x2 dei salvataggi di prima
   else if (b.kind === 'solarPlant') drawSolarPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'windPlant') drawWindPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
-}
-
-// ---------- Allevamenti ----------
-// Recinto di legno sui bordi (con un varco all'entrata), un ricovero sul fondo e gli animali
-const ANIMALS = {
-  cowFarm: { col: { l: '#f2f2f2', r: '#cfcfcf', t: '#ffffff' }, head: '#2b2b33', len: 0.2, wid: 0.1, h: 6, spots: '#2b2b33',
-    at: [[0.55, 1.15], [1.25, 1.0], [1.4, 1.55], [0.85, 1.6]] },
-  chickenFarm: { col: { l: '#f6f6f2', r: '#d8d8d0', t: '#ffffff' }, head: '#d94141', len: 0.06, wid: 0.06, h: 3,
-    at: [[0.5, 1.1], [0.7, 1.35], [1.1, 1.05], [1.3, 1.4], [0.95, 1.65], [1.55, 1.2], [1.6, 1.65], [0.4, 1.6]] },
-  pigFarm: { col: { l: '#f0a0b0', r: '#d0808f', t: '#f8b8c4' }, head: '#e8899a', len: 0.15, wid: 0.09, h: 4,
-    at: [[0.6, 1.2], [1.15, 1.05], [1.4, 1.5], [0.85, 1.6], [1.6, 1.1]] },
-  sheepFarm: { col: { l: '#f4f1e8', r: '#d6d2c6', t: '#fbf9f2' }, head: '#3a3a40', len: 0.14, wid: 0.1, h: 5,
-    at: [[0.5, 1.1], [1.0, 1.0], [1.45, 1.25], [0.75, 1.55], [1.25, 1.65], [1.65, 1.6]] },
-};
-const SHEDS = {
-  cowFarm: { box: [0.1, 0.1, 1.0, 0.7], h: 12, col: { l: '#b5473a', r: '#8f372d', t: '#b5473a' }, roof: { rh: 6, back: '#5a4036', roof: '#6b4a3a', gable: '#8f372d' } },
-  chickenFarm: { box: [0.1, 0.1, 0.85, 0.6], h: 9, col: { l: '#f2f2ee', r: '#cfcfc8', t: '#f2f2ee' }, roof: { rh: 5, back: '#8a2a22', roof: '#b5473a', gable: '#cfcfc8' } },
-  pigFarm: { box: [0.1, 0.1, 1.0, 0.6], h: 8, col: { l: '#b08a5a', r: '#8a6a42', t: '#b08a5a' }, roof: { rh: 4, back: '#5a4036', roof: '#7a5a3a', gable: '#8a6a42' } },
-  sheepFarm: { box: [0.1, 0.1, 0.85, 0.6], h: 9, col: { l: '#a07c4c', r: '#7d5f38', t: '#a07c4c' }, roof: { rh: 5, back: '#4a3a2a', roof: '#6b5a42', gable: '#7d5f38' } },
-};
-function drawLivestock(c, ax, ay, base, r, kind, level = UPGRADE.max) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  const A = ANIMALS[kind];
-  // recinto: lati (senza rotazione) con il varco dell'entrata su v = 2, u da 0 a 1
-  const fence = [[[0, 0], [2, 0]], [[0, 0], [0, 2]], [[2, 0], [2, 2]], [[1, 2], [2, 2]]].map(([a, b]) => [rotUV(...a, r), rotUV(...b, r)]);
-  const isFront = ([a, b]) => (a[0] === 2 && b[0] === 2) || (a[1] === 2 && b[1] === 2);
-  const drawFence = seg => {
-    const [a, b] = seg;
-    for (const z of [2, 4]) line(c, P(a[0], a[1], base + z / STEP), P(b[0], b[1], base + z / STEP), '#7a5230');
-    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3);
-    for (let i = 0; i <= n; i++) {
-      const u = a[0] + (b[0] - a[0]) * i / n, v = a[1] + (b[1] - a[1]) * i / n;
-      line(c, P(u, v, base), P(u, v, base + 5 / STEP), '#5e3c20');
-    }
-  };
-  fence.filter(f => !isFront(f)).forEach(drawFence);
-  groundRect(c, ax, ay, base, [0.3, 1.7, 0.7, 2.0], r, '#a07c4c');      // passaggio dell'entrata
-  const parts = [Object.assign({}, SHEDS[kind])];
-  // più miglioramenti = più animali (mucche: 1 all'inizio, 4 al massimo; gli altri in proporzione)
-  const shown = Math.max(1, Math.ceil(A.at.length * (Math.min(level, UPGRADE.max) + 1) / (UPGRADE.max + 1)));
-  for (const [u, v] of A.at.slice(0, shown)) {
-    parts.push({ box: [u - A.len, v - A.wid, u + A.len, v + A.wid], h: A.h, col: A.col,
-      after(b, top) {
-        // testa sul lato +u (dopo la rotazione su uno dei lati del corpo) e macchie per le mucche
-        const hu = b[2] - b[0] >= b[3] - b[1];
-        const hb = hu ? [b[2], (b[1] + b[3]) / 2 - A.wid * 0.6, b[2] + A.wid * 0.9, (b[1] + b[3]) / 2 + A.wid * 0.6]
-                      : [(b[0] + b[2]) / 2 - A.wid * 0.6, b[3], (b[0] + b[2]) / 2 + A.wid * 0.6, b[3] + A.wid * 0.9];
-        box(c, ax, ay, base + A.h * 0.3 / STEP, ...hb, A.h * 0.6, { l: A.head, r: shade(A.head, -0.2), t: A.head });
-        if (A.spots) poly(c, [P(b[0] + 0.05, b[1] + 0.03, top), P(b[0] + 0.15, b[1] + 0.03, top), P(b[0] + 0.15, b[1] + 0.09, top), P(b[0] + 0.05, b[1] + 0.09, top)], A.spots);
-      } });
-  }
-  drawParts(c, ax, ay, base, r, parts);
-  fence.filter(isFront).forEach(drawFence);
-}
-
-// Caseificio 2x2: edificio bianco con tetto azzurro e due grandi cisterne del latte
-function drawDairy(c, ax, ay, base, r) {
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  const tank = { l: '#d5dade', r: '#aab2ba', t: '#eef2f5' };
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.25, 1.35, 1.45], h: 16, col: { l: '#f2f2ee', r: '#cfcfc8', t: '#f2f2ee' },
-      roof: { rh: 7, back: '#2f55b0', roof: '#3f6fd9', gable: '#cfcfc8' },
-      doors: [{ face: '+v', a: 0.3, b: 0.7, z1: 11, color: '#4a4f5a' }, { face: '+v', a: 0.85, b: 1.2, z0: 7, z1: 12, color: '#9fd3e8' }] },
-    { box: [1.5, 0.2, 1.82, 0.52], h: 28, col: tank },
-    { box: [1.5, 0.68, 1.82, 1.0], h: 28, col: tank },
-    { box: [1.45, 1.3, 1.85, 1.8], h: 8, col: { l: '#e6d9c2', r: '#c0b399', t: '#b0a48c' } },
-  ]);
-}
-
-// Macello e industria della carne 2x2: capannone con fascia rossa e cella frigorifera bianca
-function drawSlaughterhouse(c, ax, ay, base, r) {
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.12, 0.2, 1.3, 1.45], h: 17, col: { l: '#c9c4b8', r: '#a59f91', t: '#7d8590' },
-      doors: [{ face: '+v', a: 0.3, b: 0.72, z1: 11, color: '#4a4f5a' },
-        { face: '+v', a: 0.12, b: 1.3, z0: 13, z1: 16, color: '#c83232' },
-        { face: '+u', a: 0.2, b: 1.45, z0: 13, z1: 16, color: '#c83232' }] },
-    { box: [1.42, 0.25, 1.88, 1.15], h: 14, col: { l: '#e8eef3', r: '#c4ccd4', t: '#f2f5f8' },
-      doors: [{ face: '+v', a: 1.52, b: 1.78, z1: 9, color: '#9fb0c0' }] },
-    { box: [0.95, 0.35, 1.1, 0.5], h: 26, col: { l: '#8a8f96', r: '#6b7077', t: '#5b5f66' } },
-  ]);
-}
-
-// Fabbrica alimentare 2x2: capannone in mattoni con tetto a shed, ciminiera che fuma, cisterna e uffici
-function drawFactory(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.28, 1.45, 0.72, 2.0], r, '#7b7f86');
-  const brick = { l: '#b0603f', r: '#8a4a30', t: '#7d8590' };
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.1, 0.25, 1.5, 1.45], h: 18, col: brick,
-      doors: [{ face: '+v', a: 0.32, b: 0.72, z1: 12, color: '#4a4f5a' },
-        { face: '+v', a: 0.9, b: 1.35, z0: 9, z1: 14, color: '#9fd3e8' },
-        { face: '+u', a: 0.45, b: 1.25, z0: 9, z1: 14, color: '#9fd3e8' }],
-      after(b, top) { // tetto a shed: strisce chiare e scure
-        const alongU = b[2] - b[0] >= b[3] - b[1];
-        for (let i = 0; i < 4; i++) {
-          const f0 = i / 4 + 0.03, f1 = i / 4 + 0.14;
-          const q = alongU
-            ? [P(b[0] + (b[2] - b[0]) * f0, b[1], top), P(b[0] + (b[2] - b[0]) * f1, b[1], top + 0.4), P(b[0] + (b[2] - b[0]) * f1, b[3], top + 0.4), P(b[0] + (b[2] - b[0]) * f0, b[3], top)]
-            : [P(b[0], b[1] + (b[3] - b[1]) * f0, top), P(b[0], b[1] + (b[3] - b[1]) * f1, top + 0.4), P(b[2], b[1] + (b[3] - b[1]) * f1, top + 0.4), P(b[2], b[1] + (b[3] - b[1]) * f0, top)];
-          poly(c, q, '#9fb0c0');
-        }
-      } },
-    { box: [1.62, 0.25, 1.86, 0.49], h: 40, col: brick,
-      after(b, top) { // fumo
-        const [sx, sy] = P((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, top);
-        c.fillStyle = 'rgba(220,220,225,0.7)';
-        for (const [dx, dy, rr] of [[0, -4, 3], [3, -9, 4], [7, -15, 5]]) { c.beginPath(); c.arc(sx + dx, sy + dy, rr, 0, Math.PI * 2); c.fill(); }
-      } },
-    { box: [1.6, 0.7, 1.9, 1.05], h: 16, col: { l: '#c9d2dc', r: '#a5b0bd', t: '#e8eef3' } },
-    { box: [1.0, 1.55, 1.55, 1.9], h: 10, col: { l: '#e6d9c2', r: '#c0b399', t: '#b0a48c' },
-      doors: [{ face: '+v', a: 1.15, b: 1.4, z0: 4, z1: 8, color: '#9fd3e8' }] },
-  ]);
-}
-
-// Supermercato 2x2: negozio bianco con vetrina e fascia blu, parcheggio davanti all'entrata
-function drawSupermarket(c, ax, ay, base, r) {
-  const P = (u, v, h) => iso(ax, ay, u, v, h);
-  groundRect(c, ax, ay, base, [0.08, 1.32, 1.92, 1.96], r, '#55555e');
-  for (const u of [0.85, 1.2, 1.55]) { // strisce dei posti auto
-    const A = rotUV(u, 1.45, r), B = rotUV(u, 1.85, r);
-    line(c, P(A[0], A[1], base), P(B[0], B[1], base), '#e8e8e8');
-  }
-  drawParts(c, ax, ay, base, r, [
-    { box: [0.15, 0.15, 1.85, 1.25], h: 16, col: { l: '#ece8de', r: '#cbc6ba', t: '#9aa3ad' },
-      doors: [{ face: '+v', a: 0.25, b: 1.75, z0: 11, z1: 15, color: '#3f6fd9' },
-        { face: '+u', a: 0.15, b: 1.25, z0: 11, z1: 15, color: '#3f6fd9' },
-        { face: '+v', a: 0.3, b: 1.0, z0: 0, z1: 9, color: '#9fd3e8' },
-        { face: '+v', a: 1.15, b: 1.7, z0: 3, z1: 8, color: '#9fd3e8' }] },
-    { box: [0.85, 0.5, 1.25, 0.7], h: 22, col: { l: '#d94141', r: '#a83030', t: '#e86a6a' } }, // insegna sul tetto
-  ]);
-}
-
-// Panificio 1x1: bottega con tetto a due falde, tenda a strisce e vetrina sul lato della porta
-function drawBakery(c, x, y, base, r) {
-  const P = (u, v, h) => iso(x, y, u, v, h);
-  const top = box(c, x, y, base, 0.14, 0.14, 0.86, 0.86, 12, { l: '#efdcbc', r: '#cdb894', t: '#efdcbc' });
-  gableRoof(c, x, y, top, 0.1, 0.1, 0.9, 0.9, 6, { back: '#6b3a24', roof: '#8a4a2a', gable: '#cdb894', gableL: '#efdcbc' }, (r & 1) === 1);
-  const front = (r & 1) === 0 ? 'v' : 'u';   // lato con porta, vetrina e tenda (sempre uno dei due visibili)
-  const F = (a, z, out) => front === 'v' ? P(a, 0.86 + (out || 0), base + z / STEP) : P(0.86 + (out || 0), a, base + z / STEP);
-  poly(c, [F(0.22, 2), F(0.45, 2), F(0.45, 7), F(0.22, 7)], '#9fd3e8');      // vetrina
-  poly(c, [F(0.55, 0), F(0.72, 0), F(0.72, 7), F(0.55, 7)], '#6b3a24');      // porta
-  for (let i = 0; i < 5; i++) {                                              // tenda a strisce
-    const a0 = 0.16 + i * 0.136, a1 = a0 + 0.136;
-    poly(c, [F(a0, 10), F(a1, 10), F(a1, 8, 0.12), F(a0, 8, 0.12)], i % 2 ? '#f2f5f8' : '#d94141');
-  }
 }
 
 // ---------- Tile ----------
@@ -1317,14 +1631,55 @@ function drawWall(c, x, y, h, d, color, lip) {
   const [ua, va] = CORNERS[ka], [ub, vb] = CORNERS[kb];
   poly(c, [iso(x, y, ua, va, h[ka]), iso(x, y, ub, vb, h[kb]), iso(x, y, ub, vb, bb), iso(x, y, ua, va, ba)], color);
   if (!DETAIL) return;
-  if (FINE) for (let k = 1; h[ka] - k > ba + 0.1 && h[kb] - k > bb + 0.1; k++)               // strati
+  // 08/12 pareti più curate secondo il terreno: terra (sotto l'erba) con lo strato scuro sotto il prato, le
+  // radici e i sassi con la luce; roccia a blocchi con le fratture; sabbia a strati chiari ondulati
+  const tt = inMap(x, y) ? game.map[y][x].type : T.GRASS;
+  const W = (f, z) => iso(x, y, ua + (ub - ua) * f, va + (vb - va) * f, (h[ka] + (h[kb] - h[ka]) * f) - z);   // f lungo la parete, z livelli sotto il bordo
+  const depth = Math.min(h[ka] - ba, h[kb] - bb);
+  const earth = tt === T.GRASS || tt === T.FOREST;
+  if (earth && depth > 0.2) {                                                      // humus scuro sotto il prato
+    const z = Math.min(0.28, depth * 0.5);
+    c.fillStyle = shadeC(color, -0.22); c.beginPath(); c.moveTo(...W(0, 0)); c.lineTo(...W(1, 0)); c.lineTo(...W(1, z)); c.lineTo(...W(0, z)); c.closePath(); c.fill();
+    if (FINE) for (let k = 0; k < 3; k++) {                                       // radici
+      const f = 0.15 + hash(x * 5 + d, y, 140 + k) * 0.7, p = W(f, 0.1), q = W(f + 0.04, 0.1 + 0.25 * hash(x, y * 5 + d, 145 + k));
+      aline(c, p, q, '#3d2a18', 0.7, 0.5);
+    }
+  }
+  if (tt === T.ROCK && depth > 0.3) {                                              // roccia: fratture e blocchi
+    for (let k = 0; k < 3; k++) {
+      const f = 0.15 + hash(x * 3 + d, y, 150 + k) * 0.7, z1 = depth * (0.4 + hash(x, y + d, 155 + k) * 0.6);
+      aline(c, W(f, 0), W(f + (hash(x, y, 160 + k) - 0.5) * 0.1, z1), '#000000', 0.25, 0.7);
+      aline(c, W(f + 0.02, 0.05), W(f + 0.02, z1 * 0.8), '#ffffff', 0.12, 0.6);
+    }
+  }
+  if (tt === T.SNOW && depth > 0.1) {                                              // neve: roccia sotto, strato bianco sopra
+    for (let k = 0; k < 2 && depth > 0.5; k++) {
+      const f = 0.2 + hash(x * 3 + d, y, 170 + k) * 0.6, z1 = depth * (0.5 + hash(x, y + d, 175 + k) * 0.5);
+      aline(c, W(f, 0.3), W(f + (hash(x, y, 180 + k) - 0.5) * 0.1, z1), '#000000', 0.22, 0.7);
+    }
+    // strato di neve sopra la roccia: bordo morbido a cuscini che sporge un po' (niente ghiaccioli, sembravano ghiaccio)
+    const zz = Math.min(0.32, depth * 0.6);
+    const edge = []; for (let j = 0; j <= 10; j++) { const f = j / 10; edge.push(W(f, zz * (0.6 + 0.4 * Math.abs(Math.sin(f * Math.PI * 3 + hash(x, y + d, 185) * 6))))); }
+    c.fillStyle = d === 1 ? '#dedfde' : '#ebebe6'; c.beginPath(); c.moveTo(...W(0, 0)); c.lineTo(...W(1, 0));
+    for (let j = 10; j >= 0; j--) c.lineTo(...edge[j]);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(120,115,125,0.25)'; c.lineWidth = 0.7; c.beginPath();
+    edge.forEach((p, j) => j ? c.lineTo(p[0], p[1] + 0.4) : c.moveTo(p[0], p[1] + 0.4)); c.stroke();
+    aline(c, W(0, 0.02), W(1, 0.02), '#ffffff', 0.7, 0.8);
+  }
+  if (FINE && earth) for (let k = 1; h[ka] - k > ba + 0.1 && h[kb] - k > bb + 0.1; k++)     // strati
     aline(c, iso(x, y, ua, va, h[ka] - k), iso(x, y, ub, vb, h[kb] - k), '#000000', 0.16);
-  if (FINE) for (let k = 0; k < 3; k++) {                                          // sassi nella parete
-    const f = hash(x * 7 + d, y, 110 + k), z = hash(x, y * 3 + d, 120 + k);
-    const za = ba + (h[ka] - ba) * z, zb = bb + (h[kb] - bb) * z;
-    if (h[ka] - ba < 0.6) break;
-    const p = iso(x, y, ua + (ub - ua) * f, va + (vb - va) * f, za + (zb - za) * f);
-    c.fillStyle = shadeC(color, k % 2 ? 0.2 : -0.25); c.fillRect(p[0], p[1], 1, 0.5);
+  if (FINE && tt === T.SAND) for (let k = 1; k <= Math.floor(depth * 3); k++) {              // strati di sabbia ondulati
+    c.strokeStyle = k % 2 ? shadeC(color, 0.14) : shadeC(color, -0.1); c.lineWidth = 0.6; c.beginPath();
+    for (let j = 0; j <= 6; j++) { const f = j / 6, p = W(f, k / 3 + Math.sin(f * 6 + k + x) * 0.04); j ? c.lineTo(...p) : c.moveTo(...p); }
+    c.stroke();
+  }
+  if (FINE && earth && depth >= 0.6) for (let k = 0; k < 3; k++) {                        // qualche sasso nella terra
+    if (hash(x, y * 7 + d, 128 + k) < 0.4) continue;
+    const f = 0.08 + hash(x * 7 + d, y, 110 + k) * 0.84, z = 0.35 + hash(x, y * 3 + d, 120 + k) * (depth - 0.5);
+    const p = W(f, z), r = 0.45 + hash(x, y, 125 + k) * 0.45;
+    c.fillStyle = shadeC(color, -0.28); c.beginPath(); c.ellipse(p[0], p[1], r * 1.3, r, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = shadeC(color, 0.22); c.fillRect(p[0] - r * 0.7, p[1] - r * 0.8, r, 0.35);
   }
   if (lip) { aline(c, iso(x, y, ua, va, h[ka]), iso(x, y, ub, vb, h[kb]), lip, 1, 1.4); }   // bordo d'erba
   aline(c, iso(x, y, ua, va, ba), iso(x, y, ub, vb, bb), '#000000', 0.3);         // ombra alla base
@@ -1360,7 +1715,7 @@ function tint(type, elev, i) {
   const k = (type * 64 + elev) * 3 + i;
   let c = tintCache.get(k);
   if (!c) {
-    c = type === T.WATER ? COLORS[type][i] : shade(COLORS[type][i], Math.max(-0.35, Math.min(0.3, (elev - 3) * 0.05)));
+    c = type === T.WATER ? COLORS[type][i] : shade(COLORS[type][i], Math.max(-0.35, Math.min(type === T.SNOW ? 0.12 : 0.3, (elev - 3) * 0.05)));   // la neve in alto non diventa bianco puro
     tintCache.set(k, c);
   }
   return c;
@@ -1392,53 +1747,99 @@ function tileCacheSig(x, y) {
     const X = x + i, Y = y + j;
     if (!inMap(X, Y)) { s += '#'; continue; }
     const t = game.map[Y][X];
-    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + ',';
+    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + (t.ramp ? 'R' : '') + ',';
   }
   return s;
 }
-function drawTileCached(c, x, y, detail) {
-  const t = game.map[y][x];
-  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building) return false;
-  const T0 = c.getTransform(), s = T0.a;
-  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+// tela del tile (x, y) allo zoom s: disegnata sul foglio di lavoro e tagliata sul disegno; null se non c'è posto
+function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
+  if (ref) {
+    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);
+    if (room < 0) return null;
+    tcachePx = room;
+    const ws = waterSeen, as = animSeen;
+    let e;
+    TILE_NOPROPS = true;
+    try { e = cacheDirect(ref, s, g => drawTile(g, x, y, detail)); } finally { TILE_NOPROPS = false; }
+    waterSeen = ws; animSeen = as;
+    if (!e.cv) return null;
+    e.sig = sig; e.s = s; e.k = key;
+    tcachePx += e.px;
+    TCACHE.set(key, e);
+    return e;
+  }
+  const h = cornerHeights(x, y), top = Math.max(...h);
+  // margini: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
+  const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+  let low = Math.min(...h);
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
+  const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
+  const W = (x1 - x0) * s, H = (y1 - y0) * s;
+  if (W * H > 4e6 || W <= 0 || H <= 0) return null;
+  const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);   // più o meno quanto resta dopo il taglio
+  if (room < 0) return null;
+  tcachePx = room;
+  const g = cacheScratchCtx(W, H);
+  g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  const ws = waterSeen, as = animSeen;
+  let cut;
+  TILE_NOPROPS = true;
+  try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; cut = cacheCut(W, H, s); }
+  waterSeen = ws; animSeen = as;
+  if (!cut) return null;
+  const e = { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, w: cut.w, h: cut.h, px: cut.w * cut.h, sig, s, k: key };
+  tcachePx += e.px;
+  TCACHE.set(key, e);
+  return e;
+}
+// si può tenere in memoria il disegno di questo tile? La firma del disegno (senza lo zoom), null se no
+function tileCacheContent(x, y, t) {
+  if (t.type === T.WATER || t.ramp) return null;
   // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
   let extra = '';
   if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
-  if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return false;   // da lontano un prato è un poligono: copiarlo costa di più
-  if (typeof treeCutState === 'function' && treeCutState(x, y)) return false;   // albero che cade: animato
+  if (t.building) extra += 'B' + (t.building.kind === 'livestock' ? t.building.animal : t.building.kind);   // il suolo sotto l'edificio (colore secondo il tipo)
+  else if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
+  if (typeof treeCutState === 'function' && treeCutState(x, y)) return null;   // albero che cade: animato
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
-  const key = y * game.size + x, sig = tileCacheSig(x, y) + s + (FINE ? 'f' : '') + extra;
+  return tileCacheSig(x, y) + extra;
+}
+function drawTileCached(c, x, y, detail) {
+  const t = game.map[y][x];
+  if (window.TCACHE_OFF || !detail) return false;
+  const sig = tileCacheContent(x, y, t);
+  if (sig === null) return false;
+  const T0 = c.getTransform(), s = T0.a;
+  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+  const k0 = (y * game.size + x) * 16, key = k0 + cacheZk(s);
   let e = TCACHE.get(key);
   if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
-  if (!e) {
-    if (cacheBusy()) return false;
-    const h = cornerHeights(x, y), top = Math.max(...h);
-    // margini piccoli: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
-    const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
-    let low = Math.min(...h);
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
-    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
-    const W = (x1 - x0) * s, H = (y1 - y0) * s;
-    if (W * H > 4e6 || W <= 0 || H <= 0) return false;
-    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, W * H);
-    if (room < 0) return false;
-    tcachePx = room;
-    const t0 = performance.now();
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d');
-    g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
-    const ws = waterSeen, as = animSeen;
-    TILE_NOPROPS = true;
-    try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; }
-    waterSeen = ws; animSeen = as;
-    e = { cv, x0, y0, w: W, h: H, px: W * H, sig };
-    tcachePx += e.px;
-    cacheNewMs += performance.now() - t0;
-  } else TCACHE.delete(key);
+  if (e) CACHE_STAT.hit++;
+  else {
+    let alt = null, ref = null;   // la tela di un altro zoom, se il disegno è lo stesso (ref: con il disegno fine come questo)
+    for (const zk of CACHE_ALT[s] || []) {
+      const a = TCACHE.get(k0 + zk);
+      if (!a) continue;
+      if (a.sig !== sig) { tcachePx -= a.px; TCACHE.delete(k0 + zk); continue; }
+      if (!alt) alt = a;
+      if (FINE && (zk & 8)) { ref = a; break; }
+    }
+    if (!cacheOver(alt)) {
+      const t0 = performance.now();
+      e = tileCacheBuild(x, y, t, s, detail, sig, key, ref);
+      cacheNewMs += performance.now() - t0;
+      if (e) CACHE_STAT.made++;
+    }
+    if (!e) {
+      if (!alt) { CACHE_STAT.live++; return false; }
+      e = alt; CACHE_STAT.alt++;
+    }
+  }
   e.f = CACHE_FRAME;
-  TCACHE.set(key, e);
-  c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
-  if (game.junc && netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  TCACHE.delete(e.k); TCACHE.set(e.k, e);
+  c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
+  if (t.building) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building);   // nella tela c'è solo il suolo sotto
+  else if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
   return true;
 }
 function drawTile(c, x, y, detail, onlyTop) {
@@ -1460,7 +1861,9 @@ function drawTile(c, x, y, detail, onlyTop) {
   else if (t.field) top = SOIL;
   else if (t.building && GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind]) top = GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind];
   else if (detail && t.type !== T.WATER) top = varyTone(top, hash(x, y, 7));   // un po' di variazione: il prato non sembra una scacchiera
-  else if (t.type === T.WATER && detail) {              // l'acqua cambia tono piano piano, a onde
+  if (t.type === T.WATER) top = waterTone(x, y, top);   // più chiara vicino alla riva, più scura al largo
+  if (t.type !== T.WATER || t.path || t.field || t.building) {}
+  else if (detail) {              // l'acqua cambia tono piano piano, a onde
     waterSeen = true;
     const w = Math.sin(animT * 0.8 + x * 0.55 + y * 0.85) + Math.sin(animT * 0.5 - x * 0.3 + y * 0.2) * 0.5;
     top = shadeC(top, Math.round(w * 2) * 0.012);
@@ -1472,6 +1875,18 @@ function drawTile(c, x, y, detail, onlyTop) {
     if (a) top = mixHex(top, '#7a582c', a);
   }
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], top);
+  if (detail && t.type === T.WATER && !t.path) {   // passaggio morbido verso l'acqua accanto più chiara o più scura (prima si vedevano i quadrati)
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (!inMap(nx, ny) || game.map[ny][nx].type !== T.WATER) continue;
+      if (waterDepth(nx, ny) === waterDepth(x, y)) continue;
+      const other = waterTone(nx, ny, col[0]), [A, B] = EDGE_UV[d], inw = INWARD[d];
+      for (const [w0, w1, f] of [[0, 0.12, 0.45], [0.12, 0.26, 0.25], [0.26, 0.4, 0.1]]) {
+        const pts = [P(...uvAt(A, inw, w0)), P(...uvAt(B, inw, w0)), P(...uvAt(B, inw, w1)), P(...uvAt(A, inw, w1))];
+        c.fillStyle = mixHex(top, other, f); c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fill();
+      }
+    }
+  }
   if (detail && t.type === T.WATER) {
     waterDetail(c, x, y, P);
     drawStain(c, x, y, P);
@@ -1492,7 +1907,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   if (!onlyTop && t.type !== T.WATER) {
     c.strokeStyle = 'rgba(20, 24, 30, 0.45)'; c.lineWidth = 1;
     for (const [d, ka, kb] of [[0, 0, 1], [3, 3, 0]]) {
-      if (t.path && (roadLinked(x, y, d) || bridgeFromHead(x, y, d))) continue;   // la strada continua (anche sul ponte): niente riga nera
+      if (t.path && (roadLinked(x, y, d) || bridgeFromHead(x, y, d) || rampArm(x, y, d))) continue;   // la strada continua (anche sul ponte): niente riga nera
       if (neighborCornerHeight(x, y, d, ka) < h[ka] || neighborCornerHeight(x, y, d, kb) < h[kb]) {
         const a = P(...CORNERS[ka]), b = P(...CORNERS[kb]);
         c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
@@ -1502,7 +1917,7 @@ function drawTile(c, x, y, detail, onlyTop) {
 
   if (t.path) {
     // collegato anche verso un ponte che parte da qui
-    const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d) || !!bridgeFromHead(x, y, d));
+    const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d) || !!bridgeFromHead(x, y, d) || rampArm(x, y, d));   // anche verso una rampa fatta a mano (ramps.js)
     if (t.rb) drawRoundabout(c, x, y, P);
     else if (t.path === 'road') drawRoad(c, P, links, x, y, detail);
     else if (t.path === 'oneway') drawOneway(c, P, links, t.dir, x, y, detail);
@@ -1511,16 +1926,18 @@ function drawTile(c, x, y, detail, onlyTop) {
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
     else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
     else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
-    if (detail && netOf(t.path) === 'road' && game.junc && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    if (detail && netOf(t.path) === 'road' && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
+    if (t.ramp) drawRampTile(c, x, y, detail);   // rampa dello svincolo che esce o entra (interchange.js)
     return;
   }
+  if (t.ramp) { drawRampTile(c, x, y, detail); return; }   // rampe dello svincolo sul prato (interchange.js)
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
 
   const sx = (x - y) * TW / 2;
   const sy = (x + y) * TH / 2 - t.elev * STEP;
   if (detail && FINE && !onlyTop && !t.building) terrainDetail(c, x, y, t, P, col);
 
-  if (t.building) { drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }
+  if (t.building) { if (!TILE_NOPROPS) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }   // (TILE_NOPROPS: tela del tile, solo il suolo)
   if (t.type === T.FOREST && !onlyTop) drawForestTile(c, sx, sy, x, y);   // con i tagli dell'azienda forestale (forest.js)
 }
 
@@ -1612,7 +2029,7 @@ function drawTunnelPlanTile(c, x, y, plan, i) {
 function drawBridgePlanTile(c, x, y, plan, i) {
   if (plan.kind === 'tunnel') { drawTunnelPlanTile(c, x, y, plan, i); return; }
   if (plan.ok && i > 0 && i < plan.n) {
-    c.globalAlpha = 0.7;
+    c.globalAlpha = 0.5;   // fantasma: si capisce che non c'è ancora
     drawBridgeSpan(c, x, y, plan, i);
     c.globalAlpha = 1;
     return;
@@ -1634,7 +2051,13 @@ function previewTile() {
 // Tile da ridisegnare in anteprima: per i percorsi anche quelli vicini (possono diventare
 // rampe, rotonde o collegarsi), per gli edifici tutta l'impronta
 function previewTiles(p) {
-  if (BUILDINGS[game.tool]) return footprint(game.tool, p.x, p.y);
+  if (BUILDINGS[game.tool]) {
+    const fp = footprint(game.tool, p.x, p.y);
+    // stazione: anche i 4 tile del binario che verrà messo da solo (09/12, l'utente: nell'anteprima non si vedevano)
+    if (game.tool === 'trainStation' && typeof stationTrackTiles === 'function')
+      for (const [x, y] of stationTrackTiles({ ax: p.x, ay: p.y, rot: game.rotation })) fp.push({ x, y });
+    return fp;
+  }
   const list = [p];
   if (PATHS[game.tool])
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
@@ -1648,7 +2071,7 @@ function withPreview(p, draw) {
   const t = game.map[p.y][p.x];
   const saved = footprint(BUILDINGS[tool] ? tool : 'house', p.x, p.y).map(q => [q, game.map[q.y][q.x].building]);
   const savedField = t.field, savedPipe = t.pipe;
-  const old = { path: t.path, main: t.main, dir: t.dir };
+  const old = { path: t.path, main: t.main, dir: t.dir }, railPrev = [];
   if (PATHS[tool]) {
     if (old.path) t.path = tool; else setPath(p.x, p.y, tool);
     if (PATHS[tool].oneway) t.dir = game.pathDir;
@@ -1660,8 +2083,14 @@ function withPreview(p, draw) {
     const hl = houseToolLevel(tool);
     const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, look: nextLook(tool), variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
     for (const [q] of saved) game.map[q.y][q.x].building = b;
+    // la stazione mostra anche il binario che verrà messo da solo
+    if (tool === 'trainStation' && typeof stationTrackTiles === 'function') for (const [x, y] of stationTrackTiles(b)) {
+      const q = game.map[y][x]; if (q.path || q.building || checkTool('rail', x, y)) continue;
+      q.path = 'rail'; game.pathKeys.add(y * game.size + x); railPrev.push([x, y]);   // senza setPath: niente ricalcolo delle reti a ogni fotogramma
+    }
   }
   try { draw(); } finally {
+    for (const [x, y] of railPrev) { const q = game.map[y][x]; q.path = null; delete q.dir; game.pathKeys.delete(y * game.size + x); }
     if (PATHS[tool]) {
       if (old.path) Object.assign(t, old); else setPath(p.x, p.y, null);
       if (old.dir === undefined) delete t.dir;
@@ -1812,6 +2241,7 @@ function drawFrame() {
   cacheFrameStart();
   const lp = game.map && typeof currentLinePlan === 'function' ? currentLinePlan() : null;
   if (lp) withLinePreview(lp, () => drawFrameInner(lp)); else drawFrameInner(null);
+  if (game.roadEnd && typeof placeRoadAsk === 'function') placeRoadAsk();   // finestrella di conferma della strada
 }
 function drawFrameInner(linePlan) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1824,7 +2254,7 @@ function drawFrameInner(linePlan) {
   ctx.setTransform(z, 0, 0, z, Math.round(cam.x), Math.round(cam.y));
   ctx.imageSmoothingEnabled = false;
   DETAIL = z >= 1; FINE = z >= 2;
-  animT = performance.now() / 1000; waterSeen = false; animSeen = false;
+  animT = performance.now() / 1000; waterSeen = false; animSeen = false; if (typeof airFast !== 'undefined') airFast = false;
 
   const r = visibleRange();
   const detail = z >= 1;
@@ -1839,7 +2269,7 @@ function drawFrameInner(linePlan) {
   const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
   let planKeys = null;   // tile dei ponti in anteprima -> [piano, indice]
-  for (const pl of planList) for (let i = 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
+  for (const pl of planList) for (let i = pl.skip0 ? 1 : 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
 
   // zona visibile in coordinate mondo (con margine per pareti, alberi ed edifici alti)
   const left = -cam.x / z - TW, right = (view.w - cam.x) / z + TW;
@@ -1854,12 +2284,26 @@ function drawFrameInner(linePlan) {
   // grande, aspetta il tile più avanti di quell'edificio (che a sua volta aspetta i suoi tile).
   // Prima la casa accanto alla fattoria veniva coperta dalla fattoria (segnalazione dell'utente).
   const N = game.size;
-  const rowA = y => Math.max(r.x0, Math.floor(y + left / (TW / 2)));
-  const rowB = y => Math.min(r.x1, Math.ceil(y + right / (TW / 2)));
+  // le file si percorrono un po' più larghe: un edificio grande si disegna sul suo tile più avanti, che può stare
+  // fuori dallo schermo mentre l'edificio si vede (09/12: guardando il terminal dell'aeroporto 10x7 da vicino
+  // spariva tutto l'aeroporto). Per i tile normali vale il riquadro stretto di prima.
+  const WIDE = 6;
+  const rowA = y => Math.max(r.x0, Math.floor(y + left / (TW / 2)) - WIDE);
+  const rowB = y => Math.min(r.x1, Math.ceil(y + right / (TW / 2)) + WIDE);
+  const bigSeen = (x, y) => {   // tile più avanti di un edificio grande: si guarda il riquadro di tutto l'edificio
+    const b = game.map[y][x].building;
+    if (!b) return false;
+    const D = dimsOf(b);
+    if (D.w * D.h < 2 || x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return false;
+    const e = game.map[b.ay][b.ax].elev, cs = [iso(b.ax, b.ay, 0, 0, e), iso(b.ax, b.ay, D.w, 0, e), iso(b.ax, b.ay, 0, D.h, e), iso(b.ax, b.ay, D.w, D.h, e)];
+    const xs = cs.map(q => q[0]), ys = cs.map(q => q[1]), up = (BUILDINGS[b.kind].height || 30) + 40;
+    return Math.max(...xs) >= left && Math.min(...xs) <= right && Math.max(...ys) >= topY && Math.min(...ys) - up <= bottomY;
+  };
   const visible = (x, y) => {
     if (y < r.y0 || y > r.y1 || x < rowA(y) || x > rowB(y)) return false;
     const gy = (x + y) * TH / 2;
-    return !(gy - game.map[y][x].elev * STEP > bottomY || gy + TH < topY);
+    const tight = x >= Math.floor(y + left / (TW / 2)) && x <= Math.ceil(y + right / (TW / 2)) && !(gy - game.map[y][x].elev * STEP > bottomY || gy + TH < topY);
+    return tight || bigSeen(x, y);
   };
   // zona dei campi della fattoria (modalità campi, o fattoria in mano): si colora tile per tile alla
   // quota di ogni tile, così segue il terreno (prima una linea sola alla quota della fattoria sembrava
@@ -1868,8 +2312,8 @@ function drawFrameInner(linePlan) {
     const f = game.fieldMode ? game.buildings.get(game.fieldMode) : (game.tool === 'farm' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : null);
     if (f) { const R = FARM.fieldRadius; return { x0: f.ax - R, y0: f.ay - R, x1: f.ax + 1 + R, y1: f.ay + 1 + R }; }
     // azienda forestale: la zona dove prende il legno (in mano o selezionata), in verde (richiesta dell'utente)
-    const po = game.tool === 'police' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'police' ? sel : null;
-    if (po) { const R = POLICE.radius; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + 1 + R, y1: po.ay + 1 + R, elec: true }; }
+    const po = isPoliceSt({ kind: game.tool }) && game.hover ? { ax: game.hover.x, ay: game.hover.y, kind: game.tool } : sel && isPoliceSt(sel) ? sel : null;
+    if (po) { const R = policeRadius(po), S = po.kind === 'policeSmall' ? 0 : 1; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + S + R, y1: po.ay + S + R, elec: true }; }
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
     const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && SVC[sel.kind] ? sel : null;
@@ -1906,7 +2350,9 @@ function drawFrameInner(linePlan) {
   };
   const drawNode = (x, y) => {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
-    if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
+    const lg = LINE_GHOST && LINE_GHOST.get(y * N + x);   // strada in anteprima: trasparente sopra il tile com'è (roadline.js)
+    if (lg) drawGhostLineTile(ctx, x, y, detail, lg);
+    else if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
@@ -1976,11 +2422,15 @@ function drawFrameInner(linePlan) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = GHOST_ALPHA; ctx.drawImage(ghostCanvas, 0, 0); ctx.restore();
     }
   }
-  if (linePlan) drawLineMarks(ctx, linePlan);   // contorni verdi/rossi della strada in anteprima
+  if (linePlan) { drawLineMarks(ctx, linePlan); drawLiftHint(ctx, linePlan); }   // contorni verdi/rossi della strada in anteprima, altezza col ▲
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
+  if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
+  if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)
+  if (game.tool === 'mwRamp' || game.tool === 'roadCurve') drawRampStart(ctx);   // tile del primo clic dell'uscita
+  if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);
   if (game.tool === 'forestry' && game.hover) drawForestPreview(ctx, game.hover);   // quanti alberi nella zona

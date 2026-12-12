@@ -2,8 +2,8 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
-  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'police', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
+const START_TOOLS = ['hand', 'road', 'dirt', 'roadCurve', 'mwRamp', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
 const UNLOCKS = [
@@ -13,15 +13,18 @@ const UNLOCKS = [
   { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
   { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000 },
   // treni (trains.js, richiesta dell'utente del 05/12)
-  { id: 'rail', sector: 'Treni', tools: ['rail', 'trainStation', 'trainDepot'], cost: 5000, desc: 'Binari, stazioni e deposito: treni a vapore e diesel per le merci e la gente.' },
-  { id: 'railEl', sector: 'Treni', tools: ['railEl'], cost: 8000, needs: ['rail'], desc: "Ferrovia elettrificata con la linea aerea: serve all'alta velocità (300 km/h)." },
-  { id: 'railTunnel', sector: 'Treni', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
-  { id: 'tram', sector: 'Treni', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
+  { id: 'rail', sector: 'Trasporti', tools: ['rail', 'trainStation', 'trainDepot'], cost: 5000, desc: 'Binari, stazioni e deposito: treni a vapore e diesel per le merci e la gente.' },
+  { id: 'railEl', sector: 'Trasporti', tools: ['railEl'], cost: 8000, needs: ['rail'], desc: "Ferrovia elettrificata con la linea aerea: serve all'alta velocità (300 km/h)." },
+  { id: 'railTunnel', sector: 'Trasporti', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
+  { id: 'tram', sector: 'Trasporti', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
+  { id: 'airport', sector: 'Trasporti', tools: ['airport'], cost: 40000, desc: 'Aeroporto con la pista: aerei passeggeri e cargo che decollano e atterrano.' },
+  { id: 'parkingTower', sector: 'Strade', tools: ['parkingTower'], cost: 8000, desc: 'Parcheggio a più piani: 48 posti, le case fino a 10 tile lasciano qui la macchina.' },
   { id: 'bus', sector: 'Strade', tools: ['busStop', 'busDepot'], cost: 3000, desc: 'Fermate e deposito dei bus: la gente va a lavorare anche lontano da casa.' },
   { id: 'highSchool', sector: 'Istruzione', tools: ['highSchool'], cost: 6000, desc: 'Scuola superiore: le case vicine sono più felici.' },
   { id: 'university', sector: 'Istruzione', tools: ['university'], cost: 15000, needs: ['highSchool'], desc: 'Università: la usa tutta la città entro 24 tile e chi arriva con il bus.' },
+  { id: 'policeBig', sector: 'Servizi', tools: ['police'], cost: 4000, desc: 'Stazione di polizia 2x2: 4 agenti, protegge fino a 16 tile.' },
   { id: 'fireBig', sector: 'Servizi', tools: ['fireStation'], cost: 5000, desc: 'Caserma dei vigili del fuoco 3x3: fino a 3 camion insieme, protegge fino a 22 tile.' },
-  { id: 'hospital', sector: 'Servizi', tools: ['hospital'], cost: 10000, desc: 'Ospedale 3x3: le ambulanze vanno a prendere chi sta male entro 26 tile.' },
+  { id: 'hospital', sector: 'Servizi', tools: ['hospital'], cost: 10000, desc: 'Ospedale 4x4: le ambulanze vanno a prendere chi sta male entro 26 tile.' },
   { id: 'cemetery', sector: 'Servizi', tools: ['cemetery'], cost: 3000, desc: 'Cimitero 3x4: il carro funebre ci porta chi muore. Serve alle città grandi.' },
   { id: 'recycling', sector: 'Rifiuti', tools: ['recycling'], cost: 6000, desc: 'Centro di riciclaggio 3x3: divide i rifiuti in carta, plastica, vetro e metallo e li vende. Non si riempie mai.' },
   { id: 'incinerator', sector: 'Rifiuti', tools: ['incinerator'], cost: 8000, desc: 'Inceneritore 2x2: brucia i rifiuti e fa corrente. Non si riempie mai.' },
@@ -134,7 +137,7 @@ function markLockedSub(b, id) {
   const locked = toolLocked(id);
   b.classList.toggle('locked', locked);
   const small = b.querySelector('small');
-  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : id === 'condoPop' ? TR('da {c}', { c: money(TOOL_INFO[id].cost) }) : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
+  if (small) small.textContent = locked ? '🔒 ' + money(unlockFor(id).cost) + ' (P)' : (TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '');
 }
 
 // ---------- Finestra Progressi (P) ----------
@@ -150,50 +153,13 @@ function openProgress(focus) {
   progressFocus = focus || null;
   document.getElementById('progress').hidden = false;
   game.hover = null;
+  if (progressFocus) pmCenter = progressFocus;
   renderProgress();
-  const f = progressFocus && document.querySelector('#progress [data-unlock="' + progressFocus + '"]');
-  if (f) f.scrollIntoView({ block: 'center' });
 }
 function closeProgress() { progressOpen = false; document.getElementById('progress').hidden = true; }
 function toggleProgress() { if (progressOpen) closeProgress(); else openProgress(); }
 
-function renderProgress() {
-  const box = document.getElementById('progress-body');
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  box.textContent = '';
-  const done = UNLOCKS.filter(u => isUnlocked(u.id)).length;
-  document.getElementById('progress-sub').textContent = TR('Sbloccati {a} di {b} - Fondi: {m}', { a: done, b: UNLOCKS.length, m: money(game.money) });
-  const start = el('div', 'pg-start');
-  start.append(el('b', null, TR('Già disponibili:') + ' '), document.createTextNode(START_TOOLS.filter(t => TOOL_INFO[t] && t !== 'field')
-    .map(t => TOOL_INFO[t].label.replace(/ \(.*\)$/, '')).join(', ') + '; ' + TR('colture:') + ' ' + START_CROPS.map(c => CROPS[c].name).join(', ') + '.'));
-  box.appendChild(start);
-  for (const sector of [...new Set(UNLOCKS.map(u => u.sector))]) {
-    box.appendChild(el('h3', 'pg-sector', sector));
-    const grid = el('div', 'pg-grid');
-    for (const u of UNLOCKS.filter(x => x.sector === sector)) {
-      const owned = isUnlocked(u.id), miss = missingNeeds(u);
-      const card = el('div', 'pg-card' + (owned ? ' owned' : miss.length ? ' wait' : '') + (progressFocus === u.id ? ' focus' : ''));
-      card.dataset.unlock = u.id;
-      const imgs = el('div', 'pg-imgs');
-      for (const t of u.tools || []) { const i = el('img'); i.src = ICONS[t]; i.alt = ''; imgs.appendChild(i); }
-      if (!u.tools) for (const c of u.crops) { const i = el('img', 'good'); i.src = GOOD_ICONS[c]; i.alt = ''; imgs.appendChild(i); }
-      card.appendChild(imgs);
-      card.appendChild(el('b', null, unlockName(u)));
-      card.appendChild(el('div', 'pg-desc', u.desc || (TOOL_INFO[u.tools[0]].desc || '').split('. ')[0].replace(/\.$/, '') + '.'));
-      if (miss.length) card.appendChild(el('div', 'pg-need', TR('Serve prima: {list}', { list: miss.map(n => unlockName(UNLOCK_BY_ID[n])).join(', ') })));
-      if (owned) card.appendChild(el('div', 'pg-owned', '✓ ' + TR('Sbloccato')));
-      else {
-        const btn = el('button', 'pg-buy', TR('Sblocca - {m}', { m: money(u.cost) }));
-        btn.id = 'unlock-' + u.id;
-        btn.disabled = miss.length > 0 || game.money < u.cost;
-        btn.addEventListener('click', () => { const r = buyUnlock(u.id); toast(r.msg); renderProgress(); });
-        card.appendChild(btn);
-      }
-      grid.appendChild(card);
-    }
-    box.appendChild(grid);
-  }
-}
+function renderProgress() { renderProgressMap(); }   // mappa concettuale (progress-map.js; prima era una lista di schede)
 
 function initProgress() {
   document.getElementById('progress-close').addEventListener('click', closeProgress);

@@ -108,7 +108,7 @@ function renderStats() {
   const mv = k => Math.round(((M || S.cur.money)[k] || 0) * scale);
   const mc = el('div', 'st-cards');
   let tot = 0;
-  for (const [k, label] of [['taxes', TR('Tasse dei negozi')], ['bills', TR('Bollette')], ['export', TR('Corrente venduta')], ['import', TR('Corrente comprata')], ['accidents', TR('Incidenti stradali')], ['thefts', TR('Furti')], ['recycling', TR('Materiali riciclati')], ['trains', TR('Treni (biglietti, merci, manutenzione)')]]) {
+  for (const [k, label] of [['income', TR('Imposte sul lavoro')], ['taxes', TR('Tasse dei negozi')], ['bills', TR('Bollette')], ['export', TR('Corrente venduta')], ['import', TR('Corrente comprata')], ['accidents', TR('Incidenti stradali')], ['thefts', TR('Furti')], ['fires', TR('Riparazioni dopo gli incendi')], ['recycling', TR('Materiali riciclati')], ['trains', TR('Treni (biglietti, merci, manutenzione)')], ['airport', TR('Aeroporto (biglietti, merce venduta, voli)')]]) {
     const v = mv(k); tot += v;
     const c = el('div', 'st-card' + (v < 0 ? ' neg' : v > 0 ? ' pos' : ''));
     c.append(el('span', null, label), el('b', null, (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v))));

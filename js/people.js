@@ -57,7 +57,9 @@ function rebuildPedOrigins() {
 // Percorso a piedi: BFS sulle strade (con le rampe: roadLinked) fino a un edificio vicino a caso
 // weight(edificio) = quanto è probabile come meta (di base pedTarget); minDist = tile minimi di cammino
 function planWalk(o, weight = pedTarget, minDist = 2) {
-  const N = game.size, start = o.doors[Math.floor(Math.random() * o.doors.length)];
+  // da una casa si esce dalla porta (anim.js): il giro dalla porta al marciapiede decide da quale strada si parte
+  const out = typeof homeWalkOut === 'function' && isHome(o.b) ? homeWalkOut(o.b) : null;
+  const N = game.size, start = out ? out.road : o.doors[Math.floor(Math.random() * o.doors.length)];
   const k0 = start.y * N + start.x, par = new Map([[k0, -1]]), dist = new Map([[k0, 0]]);
   const queue = [k0], goals = [];
   while (queue.length) {
@@ -83,7 +85,7 @@ function planWalk(o, weight = pedTarget, minDist = 2) {
   const tiles = [];
   for (let k = goal.k; k !== -1; k = par.get(k)) { const x = k % N; tiles.push([x, (k - x) / N]); }
   tiles.reverse();
-  return { tiles, from: [start.bx, start.by], to: [goal.bx, goal.by], dest: goal.nb };
+  return { tiles, from: [start.bx, start.by], to: [goal.bx, goal.by], dest: goal.nb, src: o.b, out };
 }
 // punti sul marciapiede di destra (come routePoints ma più in fuori), con l'uscita dalla porta
 // dell'edificio di partenza e l'entrata in quello di arrivo
@@ -91,12 +93,17 @@ function pedPoints(walk) {
   const { tiles, from, to } = walk;
   const dirOf = (a, b) => DIRS.findIndex(D => D.dx === b[0] - a[0] && D.dy === b[1] - a[1]);
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
-  const n = tiles.length, pts = [], o = PEDS.side;
+  const n = tiles.length, pts = [], oa = PEDS.side, o = oa * (walk.side || 1);   // side -1 = sul marciapiede di sinistra (dall'auto di casa alla porta senza attraversare, parking.js)
   const P = (mx, my) => pts.push([mx, my, surfaceHeight(mx, my), 1, 0]);
   const dStart = dirOf(from, tiles[0]), dEnd = dirOf(tiles[n - 1], to);
   const S = DIRS[dStart], E = DIRS[dEnd];
-  P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
-  P(tiles[0][0] + 0.5 - S.dx * o, tiles[0][1] + 0.5 - S.dy * o);                  // marciapiede dal lato della porta
+  if (walk.out) {   // esce dalla porta di casa e gira intorno ai muri fino al marciapiede (anim.js)
+    for (const q of walk.out.pts) P(q[0], q[1]);
+    pts.lotOut = { b: walk.src.id, n: walk.out.pts.length - 1, door: walk.out.door };
+  } else {
+    P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
+    P(tiles[0][0] + 0.5 - S.dx * oa, tiles[0][1] + 0.5 - S.dy * oa);                // marciapiede dal lato della porta
+  }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i];
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dStart;
@@ -107,16 +114,30 @@ function pedPoints(walk) {
     if (i < n - 1) { const m = MID_UV[dOut]; P(x + m[0] + ro[0] * o, y + m[1] + ro[1] * o); }
   }
   const [lx, ly] = tiles[n - 1];
-  P(lx + 0.5 + E.dx * o, ly + 0.5 + E.dy * o);                                    // marciapiede dal lato dell'arrivo
+  const inn = typeof homeWalkIn === 'function' && walk.dest && isHome(walk.dest) ? homeWalkIn(walk.dest, lx, ly) : null;
+  if (inn) {   // arriva a una casa: dal marciapiede fino alla porta, che si apre (anim.js)
+    pts.lotIn = { b: walk.dest.id, from: pts.length, door: inn.door };
+    for (let i = inn.pts.length - 1; i >= 0; i--) P(inn.pts[i][0], inn.pts[i][1]);
+    return pts;
+  }
+  P(lx + 0.5 + E.dx * oa, ly + 0.5 + E.dy * oa);                                  // marciapiede dal lato dell'arrivo
   P(to[0] + 0.5 - E.dx * 0.25, to[1] + 0.5 - E.dy * 0.25);                         // dentro la porta
   return pts;
 }
+const PED_DRESS = ['#d94f6b', '#3f8fd9', '#f2b33a', '#7a4fb0', '#2fa37a', '#e8e0d0'];
+const PED_JACKETS = ['#3a4a6a', '#6b4a2e', '#2f2f36', '#7a1f2a', '#556b3a', '#c8b48a'];
+const PED_SHOES = ['#2b2b30', '#5a3a22', '#f2f2f2', '#3a4a7a'];
+const PED_DOGS = ['#c8955a', '#2b2b30', '#f2ead8', '#8a5a32'];
 const PED_PACKS = ['#e0453a', '#3f6fd9', '#f2c230', '#43a85a', '#a05ad9', '#ff8a3d'];
 function newPed(pts) {
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  return { kind: 'ped', pts, seg: 0, s: 0, speed: PEDS.speed * (0.85 + Math.random() * 0.3),
+  return { kind: 'ped', pts, seg: 0, s: 0, speed: PEDS.speed * (0.85 + Math.random() * 0.3), lotOut: pts.lotOut || null, lotIn: pts.lotIn || null,
     shirt: pick(PED_SHIRTS), pants: pick(PED_PANTS), skin: pick(PED_SKIN), hair: pick(PED_HAIR),
-    step: Math.random() * 6, bag: Math.random() < 0.25 };
+    step: Math.random() * 6, bag: Math.random() < 0.25,
+    // 08/12 passanti più curati: pettinatura, vestito o pantaloni, giacca, maniche corte, scarpe, a volte il cane
+    hairStyle: Math.floor(Math.random() * 6), dress: Math.random() < 0.2 ? pick(PED_DRESS) : null,
+    jacket: Math.random() < 0.3 ? pick(PED_JACKETS) : null, short: Math.random() < 0.45, shoes: pick(PED_SHOES),
+    cap: pick(PED_SHIRTS), dog: Math.random() < 0.07 ? pick(PED_DOGS) : null };
 }
 function spawnPed() {
   if (!pedOrigins || !pedOrigins.length) return;
@@ -131,6 +152,7 @@ function spawnPed() {
 }
 function pedsUpdate(dt) {
   if ((pedOriginsTimer -= dt) <= 0) { pedOriginsTimer = 3; rebuildPedOrigins(); }
+  if (typeof doorsUpdate === 'function') doorsUpdate(dt);   // porte che si aprono e si chiudono (anim.js)
   const want = Math.min(PEDS.max, Math.floor((game.population || 0) * PEDS.perResident));
   if ((pedTimer -= dt) <= 0) { pedTimer = PEDS.every; if (peds.length < want) spawnPed(); }
   if (!peds.length) return;
@@ -142,8 +164,10 @@ function pedsUpdate(dt) {
       continue;
     }
     if (p.board && !vehicles.includes(p.board)) continue;   // il bus non c'è più
+    if ((p.lotOut || p.lotIn) && pedDoorStep(p)) { keep.push(p); continue; }   // aspetta che la porta si apra (anim.js)
     p.step += dt * p.speed * 14;
     if (!moveVehicle(p, dt)) { keep.push(p); continue; }
+    if (p.onEnd) p.onEnd();   // arrivato all'auto di casa: si parte (parking.js)
     // arrivato a una fermata servita: aspetta lì (al massimo BUS.maxWait persone), fermo, girato verso la strada
     const s = p.stop != null && !p.board ? game.buildings.get(p.stop) : null;
     if (s && s.depot && peds.filter(q => q.waiting === s.id).length < BUS.maxWait) {
@@ -161,42 +185,93 @@ function pedsOnRoadRemoved(x, y) {
   peds = peds.filter(p => !p.pts.some(q => Math.floor(q[0]) === x && Math.floor(q[1]) === y));
 }
 
-// Omino: ombra, gambe che si muovono, maglietta, braccia, testa con i capelli (eventuale borsa)
+// Passante (08/12, richiesta dell'utente "modifica i passanti"): più alto e proporzionato, con le scarpe, le
+// ginocchia che si piegano, i pantaloni o il vestito, la maglietta con il lato in ombra (a volte la giacca aperta),
+// le braccia con le maniche e le mani, il collo, la testa con gli occhi quando viene verso lo schermo e sei
+// pettinature (corti, lunghi, coda, chignon, calvo, berretto con la visiera verso dove cammina). Borsa della
+// spesa in mano, zaino per gli studenti, a volte un cane al guinzaglio che trotta dietro.
 function drawPed(c, v) {
   if (!DETAIL) return;
   const { mx, my, h } = v.pos;
   const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
   const [x0, y0] = iso(0, 0, mx, my, h);
-  // direzione di marcia sullo schermo
   let sx = ((b[0] - a[0]) - (b[1] - a[1])) * TW / 2, sy = ((b[0] - a[0]) + (b[1] - a[1])) * TH / 2;
   const L = Math.hypot(sx, sy) || 1; sx /= L; sy /= L;
-  const sw = Math.sin(v.step), back = sy < 0;   // di spalle se va verso il fondo
-  c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(x0, y0, 1.6, 0.8, 0, 0, Math.PI * 2); c.fill();
-  const hip = [x0, y0 - 2], k = 0.9 * sw;
+  const sw = Math.sin(v.step), sw2 = Math.cos(v.step), back = sy < 0;
+  const skin = v.skin || '#f1c9a5', hair = v.hair || '#2b1d12', shoes = v.shoes || '#2b2b30';
+  const line = (p, q, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+  const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
   c.lineCap = 'round';
-  c.strokeStyle = v.pants; c.lineWidth = 0.75;
-  c.beginPath(); c.moveTo(hip[0] - 0.35, hip[1]); c.lineTo(x0 - 0.35 + sx * k, y0 - 0.2 + sy * k * 0.5);
-  c.moveTo(hip[0] + 0.35, hip[1]); c.lineTo(x0 + 0.35 - sx * k, y0 - 0.2 - sy * k * 0.5); c.stroke();
-  // braccio dietro, corpo, braccio davanti
-  const arm = (side, s) => {
-    c.strokeStyle = v.skin; c.lineWidth = 0.5;
-    c.beginPath(); c.moveTo(x0 + side * 0.85, y0 - 3.7); c.lineTo(x0 + side * 0.95 + sx * s * 0.7, y0 - 2.2 + sy * s * 0.35); c.stroke();
+  // cane al guinzaglio: dietro, di lato, un po' più indietro (disegnato prima se sta verso il fondo)
+  const dog = () => {
+    const dx = x0 - sx * 3.2 + sy * 1.4, dy = y0 - sy * 1.8 - sx * 0.6, bob = Math.abs(Math.sin(v.step * 2)) * 0.4;
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(dx, dy, 1.6, 0.6, 0, 0, Math.PI * 2); c.fill();
+    for (const k of [-1, 1]) for (const e of [-0.7, 0.7]) line([dx + sx * e, dy + sy * e * 0.5 - 1], [dx + sx * e + sx * k * 0.2 * sw, dy + sy * e * 0.5], v.dog, 0.45);
+    c.fillStyle = v.dog; c.beginPath(); c.ellipse(dx, dy - 1.3 - bob, 1.3, 0.75, Math.atan2(sy * 0.5, sx), 0, Math.PI * 2); c.fill();
+    dot(dx + sx * 1.2, dy + sy * 0.6 - 1.9 - bob, 0.6, v.dog);
+    line([dx - sx * 1.2, dy - sy * 0.6 - 1.4 - bob], [dx - sx * 1.8, dy - sy * 0.9 - 2.2 - bob + sw * 0.3], v.dog, 0.4);   // coda
+    line([dx + sx * 1.2, dy + sy * 0.6 - 2], [x0 - 1.1 - sx * sw * 0.6, y0 - 3.0], 'rgba(60,40,30,0.8)', 0.25);   // guinzaglio alla mano dal lato del cane
   };
+  if (v.dog && back) dog();
+  c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(x0, y0, 1.9, 0.85, 0, 0, Math.PI * 2); c.fill();
+  // gambe: anca -> ginocchio -> piede; la gamba che va avanti si piega
+  const hipY = y0 - 3.1, leg = (side, ph, col) => {
+    const f = ph * 1.1, hx = x0 + side * 0.45;
+    const foot = [hx + sx * f, y0 - 0.25 + sy * f * 0.5], knee = [hx + sx * f * 0.55 + sx * 0.25 * Math.max(0, ph), hipY + 1.5 + sy * f * 0.25 - Math.max(0, ph) * 0.25];
+    line([hx, hipY], knee, col, 0.9); line(knee, foot, v.dress ? skin : col, v.dress ? 0.6 : 0.85);
+    c.fillStyle = shoes; c.beginPath(); c.ellipse(foot[0] + sx * 0.3, foot[1] + 0.1, 0.65, 0.35, Math.atan2(sy * 0.5, sx), 0, Math.PI * 2); c.fill();
+  };
+  const pants = v.dress || v.pants || '#2b3a5c';
+  leg(-1, sw, shadeC(pants, -0.18)); leg(1, -sw, pants);
+  if (v.dress) {                                                                   // gonna del vestito
+    c.fillStyle = v.dress; c.beginPath(); c.moveTo(x0 - 1, hipY - 0.6); c.lineTo(x0 + 1, hipY - 0.6); c.lineTo(x0 + 1.45, hipY + 1.6); c.lineTo(x0 - 1.45, hipY + 1.6); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.moveTo(x0, hipY - 0.6); c.lineTo(x0 + 1, hipY - 0.6); c.lineTo(x0 + 1.45, hipY + 1.6); c.lineTo(x0 + 0.2, hipY + 1.6); c.closePath(); c.fill();
+  }
+  const shY = y0 - 5.6;                                                           // spalle
+  const top = v.dress || v.shirt || '#d94141', sleeve = v.jacket || top;
+  const arm = (side, ph) => {
+    const sh = [x0 + side * 1.05, shY + 0.3], el = [sh[0] + side * 0.15 + sx * ph * 0.55, sh[1] + 1.4 + sy * ph * 0.3], hd = [el[0] + sx * ph * 0.6, el[1] + 1.3 + sy * ph * 0.3];
+    line(sh, el, side < 0 ? shadeC(sleeve, -0.15) : sleeve, 0.7);
+    line(el, hd, v.jacket || !v.short ? (side < 0 ? shadeC(sleeve, -0.15) : sleeve) : skin, 0.6);
+    dot(hd[0], hd[1] + 0.2, 0.38, skin);
+    return hd;
+  };
+  const pack = () => { const px = x0 - sx * 0.9, py = shY + 0.4 - sy * 0.45; c.fillStyle = v.pack; c.fillRect(px - 0.9, py, 1.8, 2.3); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(px, py, 0.9, 2.3); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(px - 0.9, py, 1.8, 0.35); };
+  if (v.pack && !back) pack();
   arm(-1, -sw);
-  const pack = () => { c.fillStyle = v.pack; c.fillRect(x0 - sx * 0.7 - 0.75, y0 - 4 - sy * 0.35, 1.5, 1.9); c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x0 - sx * 0.7, y0 - 4 - sy * 0.35, 0.75, 1.9); };
-  if (v.pack && !back) pack();   // verso lo schermo: lo zaino è dietro il corpo
-  c.fillStyle = v.shirt;
-  c.beginPath(); c.moveTo(x0 - 0.85, y0 - 4.1); c.lineTo(x0 + 0.85, y0 - 4.1); c.lineTo(x0 + 0.75, y0 - 1.9); c.lineTo(x0 - 0.75, y0 - 1.9); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x0, y0 - 4.1, 0.85, 2.2);   // lato in ombra
-  if (v.thief) { c.fillStyle = '#f2f2f2'; c.fillRect(x0 - 0.8, y0 - 3.5, 1.6, 0.4); c.fillRect(x0 - 0.78, y0 - 2.7, 1.56, 0.4); }   // ladro: maglia a righe (city.js)
-  arm(1, sw);
-  if (v.pack && back) pack();    // di spalle: lo zaino si vede sopra la maglietta
-  if (v.bag) { c.fillStyle = '#8a5a3a'; c.fillRect(x0 + 0.9 + sx * sw * 0.7 - 0.5, y0 - 2.4 + sy * sw * 0.35, 1, 1); }
-  c.fillStyle = v.skin; c.beginPath(); c.arc(x0, y0 - 4.85, 0.75, 0, Math.PI * 2); c.fill();
-  c.fillStyle = v.hair; c.beginPath();
-  if (back) c.arc(x0, y0 - 4.85, 0.78, 0, Math.PI * 2);           // di spalle: tutta la nuca
-  else c.arc(x0, y0 - 5.0, 0.78, Math.PI, Math.PI * 2);          // davanti: solo sopra
-  c.fill();
+  // busto: un po' più largo sulle spalle, lato destro in ombra, colletto
+  c.fillStyle = top; c.beginPath(); c.moveTo(x0 - 1.1, shY); c.quadraticCurveTo(x0, shY - 0.45, x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 - 0.9, hipY - 0.2); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.17)'; c.beginPath(); c.moveTo(x0 + 0.2, shY - 0.2); c.lineTo(x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 + 0.2, hipY - 0.2); c.closePath(); c.fill();
+  if (v.jacket) {                                                                  // giacca aperta: due falde ai lati
+    for (const sd of [-1, 1]) { c.fillStyle = sd < 0 ? v.jacket : shadeC(v.jacket, -0.15); c.beginPath(); c.moveTo(x0 + sd * 1.15, shY); c.lineTo(x0 + sd * (back ? 0.05 : 0.4), shY - 0.1); c.lineTo(x0 + sd * (back ? 0.05 : 0.45), hipY + 0.2); c.lineTo(x0 + sd * 0.98, hipY + 0.2); c.closePath(); c.fill(); }
+  } else if (!v.dress) line([x0 - 0.9, hipY - 0.25], [x0 + 0.9, hipY - 0.25], 'rgba(0,0,0,0.35)', 0.35);   // cintura
+  if (v.thief) { c.fillStyle = '#f2f2f2'; c.fillRect(x0 - 0.9, shY + 0.7, 1.8, 0.4); c.fillRect(x0 - 0.88, shY + 1.6, 1.76, 0.4); }   // ladro: maglia a righe (city.js)
+  const hand = arm(1, sw);
+  if (v.pack && back) pack();
+  if (v.bag) {                                                                    // borsa della spesa in mano, con il manico
+    c.fillStyle = '#f2ead8'; c.fillRect(hand[0] - 0.7, hand[1] + 0.4, 1.4, 1.5); c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(hand[0], hand[1] + 0.4, 0.7, 1.5);
+    c.fillStyle = '#4f9a40'; c.fillRect(hand[0] - 0.5, hand[1] + 0.1, 0.4, 0.4); c.fillStyle = '#e04a3a'; c.fillRect(hand[0] + 0.1, hand[1] + 0.05, 0.4, 0.4);
+  }
+  // collo e testa
+  line([x0, shY - 0.2], [x0, shY - 0.7], skin, 0.6);
+  const hx = x0, hy = shY - 1.6, hs = v.hairStyle | 0;
+  if (hs === 1 && !back) { c.fillStyle = hair; c.fillRect(hx - 0.95, hy - 0.2, 1.9, 1.7); }   // capelli lunghi dietro la testa
+  dot(hx, hy, 0.95, skin);
+  dot(hx + 0.35, hy + 0.15, 0.6, 'rgba(0,0,0,0.08)');
+  c.fillStyle = hair; c.beginPath();
+  if (hs === 4) { /* calvo */ }
+  else if (hs === 5) {                                                            // berretto con la visiera
+    c.fillStyle = v.cap || '#3f6fd9'; c.beginPath(); c.arc(hx, hy - 0.1, 1, Math.PI, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(hx + sx * 0.9, hy - 0.05 + sy * 0.3, 0.9, 0.3, Math.atan2(sy * 0.5, sx), 0, Math.PI * 2); c.fill();
+  } else {
+    if (back) c.arc(hx, hy, 1, 0, Math.PI * 2); else c.arc(hx, hy - 0.15, 1, Math.PI * 1.05, Math.PI * 1.95);
+    c.fill();
+    if (hs === 1) { c.fillRect(hx - 1, hy - 0.4, 0.45, 2); c.fillRect(hx + 0.55, hy - 0.4, 0.45, 2); }   // lunghi sui lati
+    if (hs === 2) dot(hx - sx * 1.1, hy + 0.1, 0.45, hair), line([hx - sx * 1.1, hy + 0.1], [hx - sx * 1.5, hy + 1.4 + Math.abs(sw) * 0.2], hair, 0.55);   // coda
+    if (hs === 3) dot(hx - sx * 0.3, hy - 1, 0.55, hair);                             // chignon
+  }
+  if (!back) { c.fillStyle = '#2b2b30'; c.fillRect(hx - 0.45 + sx * 0.3, hy + 0.05, 0.28, 0.28); c.fillRect(hx + 0.2 + sx * 0.3, hy + 0.05, 0.28, 0.28); }   // occhi
+  if (v.dog && !back) dog();
   c.lineCap = 'butt';
   animSeen = true;
 }

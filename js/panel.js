@@ -58,7 +58,8 @@ function panelShapeOf(b) {
   return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : ''].join('|');
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
+    b.fire ? 'fire' : '', b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
 }
 
 function openBuildingPanel(b) {
@@ -79,6 +80,7 @@ function closePanel() {
 function panelIsOpen() { return !document.getElementById('panel').hidden; }
 
 function onBuildingRemoved(b) {
+  if (typeof parkingOnBuildingRemoved === 'function') parkingOnBuildingRemoved(b);
   if (game.selected === b.id) closePanel();
   for (const o of game.buildings.values()) if (o.split && o.dests) { o.dests = o.dests.filter(id => game.buildings.has(id)); cleanSplit(o); }
 }
@@ -88,7 +90,7 @@ const destGroupOpen = new Map();   // gruppi delle destinazioni aperti/chiusi (e
 function destChoices(b) {
   const from = accessTiles(b);
   return [...game.buildings.values()].filter(w => w !== b && destKindsOf(b).includes(w.kind))
-    .map(w => bySea(b, w) ? { w, ok: !!waterRoute(shipStarts(b), dockTiles(w)), sea: true } : { w, ok: !!findRoute(from, accessTiles(w)) });
+    .map(w => { if (bySea(b, w)) return { w, ok: !!waterRoute(shipStarts(b), dockTiles(w)), sea: true }; const ok = !!findRoute(from, accessTiles(w)); return { w, ok, motor: !ok && blockedByMotorway(from, accessTiles(w)) }; });
 }
 
 // ---------- Pannello semplice (richiesta dell'utente: prima era troppo pieno di informazioni) ----------
@@ -124,9 +126,9 @@ function statusHelp(b, st) {
     return TR('Mancano materie prime: mandale qui da una fattoria o mettile in un magazzino.');
   }
   if (st === 'empty') return TR('Scaffali vuoti: mandagli merce o mettila in un magazzino.');
-  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
+  if (st === 'fire') return b._truck ? TR('Brucia: i vigili del fuoco stanno arrivando.') : b.fire && b.fire.noRoad ? TR('Brucia, ma i vigili del fuoco non ci arrivano: collega con una strada la caserma all\'entrata dell\'edificio.') : fireStationsAll(b).length ? TR('Brucia e non lavora. Nessuna caserma copre questa zona: chiama i vigili del fuoco con il pulsante qui sotto (arrivano da lontano) o costruiscine una più vicina.') : TR('Brucia e non lavora. Costruisci i vigili del fuoco entro {n} tile: senza, il fuoco passa agli edifici accanto.', { n: FIRE.radius });
   if (st === 'sick') return b.sick && b.sick.amb ? TR("Qualcuno sta male: l'ambulanza sta arrivando.") : TR("Qualcuno sta male e nessuna ambulanza arriva: costruisci un ospedale entro {n} tile, altrimenti muore.", { n: HEALTH.radius });
-  if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.radius });
+  if (st === 'theft') return b.theftCop ? TR('Un ladro ha colpito qui: la polizia sta arrivando.') : TR('Un ladro ha colpito qui. Costruisci una stazione di polizia vicino (entro {n} tile): i furti calano e i ladri vengono arrestati.', { n: POLICE.smallRadius });
   if (st === 'unhappy') {
     const why = b.happyWhy || {};
     const worst = Object.keys(why).filter(k => why[k] < 0).sort((p, q) => why[p] - why[q]).slice(0, 3).map(k => TR(HAPPY_LABELS[k]).toLowerCase());
@@ -157,6 +159,12 @@ function statusSection(box, b) {
   const help = el('div', 'pnote phelp');
   let open = false;
   const upd = () => {
+    if (b.build) {   // cantiere (construction.js)
+      row.className = 'pstatus warn'; img.hidden = true; fix.hidden = true; help.hidden = true;
+      const t = TR('In costruzione: {p}% (ancora circa {s} s)', { p: Math.floor(buildProgress(b) * 100), s: Math.max(1, Math.ceil(b.build.d - b.build.t)) });
+      if (txt.textContent !== t) txt.textContent = t;
+      return;
+    }
     const st = buildingStatus(b);
     row.className = 'pstatus ' + (st ? 'warn' : 'ok');
     img.hidden = !st; if (st) img.src = statusIcon(st);
@@ -236,7 +244,7 @@ function shipSection(box, b) {
   const choices = destChoices(b);
   const setDests = ids => { b.dests = ids; cleanSplit(b); b.retry = 0; b.status = ''; game.dirty = true; renderPanel(); };
   const distOf = w => Math.round(Math.hypot(w.ax - b.ax, w.ay - b.ay));
-  const whereText = ({ w, ok, sea }) => ok ? TR('{n} tile', { n: distOf(w) }) : sea ? TR("nessuna via d'acqua") : TR('nessuna strada');
+  const whereText = ({ w, ok, sea, motor }) => ok ? TR('{n} tile', { n: distOf(w) }) : sea ? TR("nessuna via d'acqua") : motor ? TR("l'autostrada non si attraversa") : TR('nessuna strada');
   const chosen = b.dests.map(id => choices.find(ch => ch.w.id === id)).filter(Boolean);
   const goods = goodsOut(b), one = goods.length === 1 && b.split && b.split[goods[0]];
   if (!chosen.length) box.appendChild(el('div', 'pnote', TR('Nessuna destinazione: la merce resta qui.')));
@@ -249,6 +257,7 @@ function shipSection(box, b) {
     x.addEventListener('click', () => setDests(b.dests.filter(id => id !== ch.w.id)));
     row.appendChild(x);
     box.appendChild(row);
+    if (ch.motor) box.appendChild(el('div', 'pnote', TR("Per arrivarci bisogna passare dall'altra parte dell'autostrada: trascina una strada sopra l'autostrada (il cavalcavia si fa da solo) oppure passa sotto con un tunnel.")));
   }
   const others = choices.filter(ch => !b.dests.includes(ch.w.id));
   if (others.length) {
@@ -477,6 +486,7 @@ function renderPanel() {
   box.appendChild(head);
 
   statusSection(box, b);
+  if (b.fire) fireCallSection(box, b);   // incendio: chi arriva o il pulsante per chiamare i pompieri da lontano (services.js)
   chipsSection(box, b);
 
   // schede: Produzione (o Scorte) e Spedizioni, solo per chi manda merce da qualche parte
@@ -504,13 +514,15 @@ function renderPanel() {
     if (isShopHome(b)) shopSection(box, b);   // bar, pizzeria... al piano terra (shops.js)
   }
   if (b.kind === 'townHall') townHallSection(box, b);
-  if (b.kind === 'police') policeSection(box, b);
+  if (isPoliceSt(b)) policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
+  if (b.kind === 'airport') airportSection(box, b);   // aerei (airport.js)
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
   if (SPORT[b.kind]) pitchSection(box, b);
+  if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
 
   if (isWarehouse(b)) {
     prod.appendChild(goodsList(() => b.store, TR('Vuoto.')));
@@ -604,6 +616,10 @@ function renderPanel() {
     box.appendChild(barWithLabels(() => sumOf(b.store), cap, () => TR('Scaffali: {a} / {b}', { a: sumOf(b.store), b: cap })));
     box.appendChild(liveText('div', 'pnote', () => TR('Clienti (abitanti entro {r} tile): {n}', { r: S.radius, n: b.customers || 0 })));
     box.appendChild(liveText('div', 'pnote', () => TR('Venduti: {n} - tasse incassate: {m}', { n: b.sold, m: money(b.taxes) })));
+    if (b.kind === 'supermarket') box.appendChild(liveText('div', 'pnote', () => {   // spesa: quanto copre di quello che serve ai clienti (felicità, city.js)
+      const need = (b.customers || 0) * FOOD.need, have = b.sRate || 0;
+      return need ? TR('Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).', { a: Math.round(have * 10) / 10, b: Math.round(need * 10) / 10, p: Math.min(999, Math.round(have / need * 100)) }) : '';
+    }));
     const row = el('div', 'prow pwrapicons', TR('Vende:') + ' ');
     for (const g of Object.keys(GOODS).filter(g => shopOf(g) === b.kind)) row.appendChild(goodImg(g));
     box.appendChild(row);
@@ -623,10 +639,19 @@ function waterBusSection(box, b) {
     box.appendChild(liveText('div', 'prow', () => TR('Acque sporche portate via: {a} / {b}', { a: Math.round(b.flow || 0), b: WATER.sewage })));
 
   }
-  if (b.kind === 'busStop' && b.depot) box.appendChild(el('div', 'pnote', TR('🚌 Servita dal deposito: chi abita entro {n} tile va a lavorare con il bus.', { n: BUS.walk })));
+  if (b.kind === 'busStop') {
+    if (b.depot) box.appendChild(el('div', 'pnote', TR('🚌 Servita dal deposito: chi abita entro {n} tile va a lavorare con il bus.', { n: BUS.walk })));
+    const ls = [];
+    for (const d of game.buildings.values()) if (d.kind === 'busDepot' && d.lines) for (const l of d.lines) if (l.stops.includes(b.id)) ls.push(busLineName(l));
+    box.appendChild(el('div', 'pnote', ls.length ? TR('Linee che ci passano: {l}', { l: ls.join(', ') }) : TR('Nessuna linea ci passa: aggiungila dalle linee del deposito.')));
+  }
   if (b.kind === 'busDepot') {
     box.appendChild(liveText('div', 'prow', () => TR('Fermate servite: {n}', { n: [...game.buildings.values()].filter(s => s.kind === 'busStop' && s.depot === b.id).length })));
-    box.appendChild(liveText('div', 'prow', () => TR('Bus in giro: {a} / {b}', { a: vehicles.filter(v => v.kind === 'bus' && v.from === b.id).length, b: BUS.perDepot })));
+    box.appendChild(liveText('div', 'prow', () => TR('Bus in giro: {a}', { a: vehicles.filter(v => v.kind === 'bus' && v.from === b.id).length })));
+    for (const l of (b.lines || [])) box.appendChild(el('div', 'pnote', '● ' + busLineName(l) + ' — ' + TR('{s} fermate · bus in giro {b}/{m}', { s: l.stops.length, b: vehicles.filter(v => v.kind === 'bus' && v.from === b.id && v.line === l.id).length, m: l.buses || 1 })));
+    const btn = el('button', 'pupgrade', TR('🚌 Linee dei bus'));
+    btn.onclick = () => openBusLines(b);
+    box.appendChild(btn);
   }
   if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));
@@ -698,5 +723,9 @@ function onFarmPlaced(b) { enterFieldMode(b); }
 function initPanel() {
   document.getElementById('rotate-btn').addEventListener('click', e => { rotateTool(); e.target.blur(); });
   document.getElementById('look-btn').addEventListener('click', e => { cycleLook(); e.target.blur(); });
+  const lift = document.getElementById('lift-btns');   // strada alzata ▲ ▼ (roadline.js)
+  lift.querySelector('.lift-up').addEventListener('click', e => { changeRoadLift(1); e.target.blur(); });
+  lift.querySelector('.lift-down').addEventListener('click', e => { changeRoadLift(-1); e.target.blur(); });
+  for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend']) lift.addEventListener(ev, e => e.stopPropagation());
   document.getElementById('fieldbar-done').addEventListener('click', () => exitFieldMode());
 }

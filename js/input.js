@@ -32,7 +32,7 @@ function paintTo(tile) {
       game.pickDeck = p.deck !== undefined ? p.deck : game.demolishCat === 'bridge';
       const what = demolishTarget(p.x, p.y);
       if (!lastTile) game.demolishCat = what;
-      else if (what !== game.demolishCat || what === 'bridge' || what === 'tunnel') { prev = p; continue; }
+      else if (what !== game.demolishCat || what === 'bridge' || what === 'tunnel' || what === 'interchange') { prev = p; continue; }
     }
     if (PATHS[game.tool] && PATHS[game.tool].oneway) {
       // il senso unico va nella direzione in cui si trascina; il primo tile si gira al secondo passo
@@ -63,6 +63,7 @@ function paintTo(tile) {
     const r = useTool(game.tool, p.x, p.y);
     if (r.ok && spacing) game.lastPylon = { x: p.x, y: p.y };
     if (r.ok && PATHS[game.tool] && PATHS[game.tool].pair) { if (game.pairPending) placePartner(game.pairPending); game.pairPending = { x: p.x, y: p.y }; }   // la fila accanto del viale
+    if (r.ok && BUILDINGS[game.tool] && typeof startConstruction === 'function') startConstruction(game.map[p.y][p.x].building);   // cantiere (construction.js)
     if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) })); }
     else if (r.msg) toast(r.msg);
     prev = p;
@@ -73,12 +74,14 @@ function paintTo(tile) {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-let downX = 0, downY = 0, handDown = false;
+let downX = 0, downY = 0, handDown = false, roadDownTile = null;
 
 canvas.addEventListener('mousedown', e => {
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
-  if (e.button === 2 && game.roadDrag) { game.roadDrag = null; setPlanMsg(null); requestDraw(); return; }   // annulla la strada
+  if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
+  if (e.button === 2 && game.rampStart) { game.rampStart = null; game.cloverPlan = null; game.cloverKey = null; setPlanMsg(null); requestDraw(); return; }   // annulla l'uscita
+  if (e.button === 2 && pipeDown) { pipeDown = null; game.pipePlan = null; requestDraw(); return; }   // annulla il tubo
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
     downX = e.clientX; downY = e.clientY; handDown = e.button === 0;
@@ -92,11 +95,49 @@ canvas.addEventListener('mousedown', e => {
     game.bridgePlan = planBridge(bridgeStart, tile, game.tool === 'hwBridge' ? 'highway' : 'road');
     requestDraw();
   } else if (e.button === 0 && PATHS[game.tool]) {
-    // strade e binari: si trascina in linea retta, si costruisce al rilascio (roadline.js)
+    // strade e binari: si preme sul punto di partenza e si trascina (o clic e poi clic sull'arrivo), sempre
+    // dritti; si costruisce solo dopo la conferma nella finestrella (roadline.js, richiesta dell'utente del 07/12)
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
-    game.roadDrag = tile; game.hover = tile;
+    if (game.roadEnd) roadCancel();   // finestra aperta e clic altrove: si ricomincia da qui
+    else if (game.roadDrag) { game.hover = tile; roadAskShow(tile); return; }   // secondo clic = punto di arrivo
+    game.roadDrag = tile; game.hover = tile; roadDownTile = tile;
+    const ob = tile.deck !== false && roadLiftable(game.tool) ? openBridgeAt(tile.x, tile.y, game.tool) : null;
+    if (ob) {   // si riparte dalla punta di un ponte per aria: il livello è quello della punta (poi ▼ per scendere)
+      game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, openBridgeLift(ob))); updateLiftButtons();
+    }
     setPlanMsg(currentLinePlan());
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'pipe') {
+    // tubo (09/12, l'utente): un clic = un tile; si preme e si trascina fino all'arrivo e il gioco sceglie la
+    // strada tra i due punti (pochi dislivelli e poche curve, riusa i tubi che ci sono già)
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    pipeDown = tile; game.pipePlan = planPipe(tile, null);
+    requestDraw();
+  } else if (e.button === 0 && (game.tool === 'mwRamp' || game.tool === 'roadCurve')) {
+    // uscita / entrata e curva (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    if (toolLocked(game.tool)) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
+    const s = game.rampStart, mode = game.tool === 'roadCurve' ? 'curve' : 'ramp';
+    if (!s) {
+      const p0 = planRampTool(tile, null, mode);
+      if (p0 && p0.bad0) { toast(p0.msg); game.cloverPlan = null; setPlanMsg(null); }   // da qui non si può partire
+      else { game.rampStart = tile; game.cloverPlan = p0; setPlanMsg(p0); }
+    }
+    else if (s.x === tile.x && s.y === tile.y) { game.rampStart = null; game.cloverPlan = null; setPlanMsg(null); }
+    else {
+      const plan = planRampTool(s, tile, mode), r = buildRampKit(plan);
+      if (r.ok) {
+        // curva: si riparte dal pezzo appena messo (una curva dopo l'altra si fanno anelli e cerchi)
+        game.rampStart = mode === 'curve' && plan.newRoad ? { x: plan.newRoad[0], y: plan.newRoad[1] } : null;
+        game.cloverPlan = game.rampStart ? planRampTool(game.rampStart, null, mode) : null; setPlanMsg(game.cloverPlan);
+        updateHud(); toast(mode === 'curve' ? TR('Curva costruita ({m})', { m: money(r.cost) }) : TR('Rampa costruita ({m})', { m: money(r.cost) }));
+      }
+      else if (r.msg) toast(r.msg);
+    }
+    game.cloverKey = null;
     requestDraw();
   } else if (e.button === 0 && isTunnelTool(game.tool)) {
     // tunnel: un clic ai piedi della collina; l'anteprima mostra già da dove esce
@@ -128,15 +169,25 @@ addEventListener('mouseup', e => {
   if (handDown && Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) < 5 && !menuIsOpen()) {
     const t = pickTile(e.clientX, e.clientY);
     const b = t && game.map[t.y][t.x].building;
-    if (b) openBuildingPanel(b); else if (panelIsOpen()) closePanel();
+    if (b) { if (!(typeof busLineClick === 'function' && busLineClick(b))) openBuildingPanel(b); }   // con le linee dei bus aperte: aggiunge/toglie la fermata
+    else if (panelIsOpen()) closePanel();
   }
   handDown = false;
-  if (game.roadDrag) {   // strada trascinata: si costruisce tutta la linea (con i ponti)
-    const plan = currentLinePlan();
-    game.roadDrag = null;
-    const r = buildRoadLine(plan);
-    if (r.ok) { updateHud(); } else if (r.msg) toast(r.msg);
-    setPlanMsg(null);
+  if (game.roadDrag && !game.roadEnd && roadDownTile) {   // strada: trascinata = si chiede la conferma; un clic = si aspetta il punto di arrivo
+    const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownTile;
+    roadDownTile = null;
+    if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
+    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: ▼ per scendere (fino ad "A terra"), ▲ per salire, poi clicca più avanti dove deve arrivare'));
+    else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
+  }
+  if (pipeDown) {   // tubo: si costruisce quello dell'anteprima
+    const end = pickTile(e.clientX, e.clientY) || game.hover;
+    const plan = planPipe(pipeDown, end && (end.x !== pipeDown.x || end.y !== pipeDown.y) ? end : null);
+    pipeDown = null;
+    const r = layPipes(plan);
+    if (r.ok) { updateHud(); toast(TR('Tubo posato: {n} tratti ({m})', { n: r.n, m: money(r.cost) })); }
+    else if (r.msg) toast(r.msg);
+    game.pipePlan = game.hover ? planPipe(game.hover, null) : null;
     requestDraw();
   }
   if (bridgeStart && bridgeDown) {
@@ -155,7 +206,7 @@ addEventListener('mouseup', e => {
   canvas.style.cursor = game.tool === 'hand' ? 'grab' : 'crosshair';
 });
 
-let mouseX = 0, mouseY = 0;
+let mouseX = 0, mouseY = 0, pipeDown = null;
 addEventListener('mousemove', e => {
   mouseX = e.clientX; mouseY = e.clientY;
   if (menuIsOpen()) return;
@@ -166,9 +217,11 @@ addEventListener('mousemove', e => {
   game.hover = pickTile(e.clientX, e.clientY);
   if (painting && game.hover) paintTo(game.hover);
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
+  if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
+  if ((game.tool === 'mwRamp' || game.tool === 'roadCurve') && game.rampStart) { const h = game.hover, k = h ? h.x + ',' + h.y + ',' + game.curveDir : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = planRampTool(game.rampStart, h, game.tool === 'roadCurve' ? 'curve' : 'ramp'); setPlanMsg(game.cloverPlan); } }
   if (bridgeStart) setPlanMsg(game.bridgePlan);
-  if (game.roadDrag) setPlanMsg(currentLinePlan());
+  if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());
   updateInfo();
   requestDraw();
 });
@@ -264,8 +317,10 @@ addEventListener('keydown', e => {
   if (panDir(k)) { keysHeld.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }
-  else if (act === 'rotate') rotateTool();
+  else if (act === 'rotate') { if (game.tool === 'mwRamp' || game.tool === 'roadCurve') cycleCurveDir(); else rotateTool(); }
   else if (act === 'look') cycleLook();
+  else if (act === 'liftUp') changeRoadLift(1);     // strada alzata (roadline.js)
+  else if (act === 'liftDown') changeRoadLift(-1);
 });
 addEventListener('keyup', e => keysHeld.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keysHeld.clear()); // la finestra perde il fuoco: niente tasti "incollati"

@@ -6,7 +6,31 @@
 // incrociare l'altra allo stesso livello (autostrada a carreggiate con un'altra strada).
 // La linea si costruisce al rilascio del tasto (buildRoadLine).
 
-const ROADLINE = { maxHeadGap: 4 };   // tile al massimo tra la testa del ponte e l'ostacolo
+const ROADLINE = { maxHeadGap: 4, maxLift: 6 };   // tile al massimo tra la testa del ponte e l'ostacolo; livelli della strada alzata
+
+// ---- strada alzata con ▲ ▼ (11/12, richiesta dell'utente: niente più strumento Ponte) ----
+// game.roadLift = livelli sopra il terreno (0 = a terra). Vale per strade, viali, autostrade, binari e tram.
+function roadLiftable(tool) { return !!PATHS[tool] && tool !== 'dirt'; }
+function roadLiftFor(tool) { return roadLiftable(tool) ? (game.roadLift || 0) : 0; }
+function changeRoadLift(k) {
+  if (!roadLiftable(game.tool)) return false;
+  game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, (game.roadLift || 0) + k));
+  updateLiftButtons();
+  if (game.roadEnd) roadAskShow(game.roadEnd);   // finestrella aperta: costo e messaggio nuovi
+  else if (game.roadDrag) setPlanMsg(currentLinePlan());
+  requestDraw();
+  return true;
+}
+function updateLiftButtons() {
+  const box = document.getElementById('lift-btns');
+  if (!box) return;
+  box.hidden = !roadLiftable(game.tool);
+  const n = game.roadLift || 0;
+  box.querySelector('.lift-val').textContent = n ? TR('Ponte: +{n}', { n }) : TR('A terra');
+  box.classList.toggle('up', n > 0);
+  box.querySelector('.lift-up').title = TR('Alza la strada (ponte)') + ' (' + keyName(keyOf('liftUp')) + ')';
+  box.querySelector('.lift-down').title = TR('Abbassa la strada') + ' (' + keyName(keyOf('liftDown')) + ')';
+}
 
 // la strada `tool` deve passare sopra al tile (x, y)? (convert = la passata trasforma le strade che incontra)
 function lineNeedsBridge(tool, x, y, convert, d) {
@@ -22,12 +46,41 @@ function lineNeedsBridge(tool, x, y, convert, d) {
 }
 
 // Piano della linea da a a b. Restituisce { tool, d, n, rows: [[{x,y,dir,bridge?}]], bridges: [{row, from, to, plan}], cost, ok, msg }
+// Si riparte dalla punta di un ponte che finisce per aria (12/12): a sta sull'impalcato di un ponte aperto dello
+// stesso tipo di strada. Tutte le file (viale e autostrada ne hanno due) continuano dritte fino all'altezza di b:
+// con ▲ ▼ si sceglie il livello d'arrivo, "A terra" = scende fino a terra dove finisce la linea.
+function planRoadExt(tool, a, b, b0) {
+  const P = PATHS[tool], d = b0.d, F = DIRS[d], bp = tool === 'dirt' ? 'road' : tool, lift = roadLiftFor(tool);
+  const plan = { tool, d, n: 0, convert: false, rows: [], bridges: [], cost: 0, ok: true, msg: '', fix: [], ext: true };
+  let list = [b0];
+  if (P.pair) {   // l'altra fila: accanto, a sinistra della fila che va nel senso d (o a destra se si è partiti dall'altra)
+    const head = game.map[b0.y0][b0.x0], side = head.dir === d ? (d + 3) % 4 : (d + 1) % 4;
+    const o = openBridgeAt(a.x + DIRS[side].dx, a.y + DIRS[side].dy, bp);
+    if (o && o.d === d) list.push(o);
+  }
+  const along = (b.x - a.x) * F.dx + (b.y - a.y) * F.dy;   // di quanto si è trascinato in avanti
+  const ia = game.map[a.y][a.x].bridge.i;
+  for (const br of list) {
+    const m = Math.max(ia + along, br.n - 1), p = planBridgeExt(br, m, lift), row = [];
+    for (let i = 1; i < p.tiles.length; i++) row.push({ x: p.tiles[i].x, y: p.tiles[i].y, i, bridge: !(p.land && i === p.tiles.length - 1 && m >= br.n), bad: !p.ok && m >= br.n });
+    if (p.land && m >= br.n && row.length) { const h = game.map[br.y0][br.x0]; if (P.oneway) row[row.length - 1].dir = h.dir; }
+    plan.rows.push(row);
+    plan.bridges.push({ row: plan.rows.length - 1, plan: p, ext: { id: br.id, m }, lift });
+    if (!p.ok) { plan.ok = false; plan.msg = plan.msg || p.msg; } else plan.cost += p.cost - (p.land && !game.map[p.tiles[p.tiles.length - 1].y][p.tiles[p.tiles.length - 1].x].path ? PATHS[bp].cost : 0);
+  }
+  plan.n = Math.max(0, ...plan.rows.map(r => r.length));
+  return roadLineGroundCost(plan, tool, false);
+}
 function planRoadLine(tool, a, b) {
   const P = PATHS[tool];
   let dx = b.x - a.x, dy = b.y - a.y;
   if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;   // sempre dritto
   let n = Math.abs(dx + dy);
   let d = n ? DIRS.findIndex(D => D.dx === Math.sign(dx) && D.dy === Math.sign(dy)) : (P.oneway ? rotationDir() : 1);
+  if (roadLiftable(tool) && a.deck !== false) {
+    const b0 = openBridgeAt(a.x, a.y, tool);
+    if (b0) return planRoadExt(tool, a, b, b0);
+  }
   const convert = !!(netOf(pathAt(a.x, a.y)) === P.net && P.net !== 'tram');
   let fix = [];
   if (P.pair) {   // viale e autostrada a carreggiate: si attaccano a quelli che ci sono già (dritti o in curva)
@@ -63,6 +116,24 @@ function planRoadLine(tool, a, b) {
   }
   const inside = plan.rows.every(r => r.every(p => inMap(p.x, p.y)));
   if (!inside) return Object.assign(plan, { ok: false, msg: TR('Fuori dalla mappa') });
+  const bridgePath = tool === 'dirt' ? 'road' : tool;
+  // strada alzata (▲, 11/12 richiesta dell'utente): tutta la linea è un ponte che sale dalla prima testa, resta
+  // all'altezza scelta e scende all'ultima (anche sopra l'acqua)
+  const lift = roadLiftFor(tool);
+  if (lift > 0 && n >= 1) {
+    // strada alzata: una testa a terra, sale fino al livello scelto e resta lì fino in fondo, per aria (planOpenBridge).
+    // La discesa si fa dopo, ripartendo dalla punta con ▼ (planRoadExt)
+    const plans = plan.rows.map(row => planOpenBridge(row[0], row[n], bridgePath, lift));
+    if (plans.every(p => p.ok)) {
+      for (let i = 1; i <= n; i++) for (const row of plan.rows) row[i].bridge = true;
+      plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: 0, to: n, plan: p, lift, open: true }));
+      plan.cost += plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
+    } else {
+      plan.ok = false; plan.msg = plans.find(p => !p.ok).msg;
+      for (let i = 1; i <= n; i++) for (const row of plan.rows) row[i].bad = true;
+    }
+    return roadLineGroundCost(plan, tool, convert);
+  }
   // tratti da passare con il ponte (su tutte le file insieme)
   const need = [];
   for (let i = 0; i <= n; i++) need[i] = plan.rows.some(r => lineNeedsBridge(tool, r[i].x, r[i].y, convert, d));
@@ -72,7 +143,6 @@ function planRoadLine(tool, a, b) {
     let j = i; while (j + 1 <= n && need[j + 1]) j++;
     runs.push([i, j]); i = j;
   }
-  const bridgePath = tool === 'dirt' ? 'road' : tool;
   const spans = [];
   for (let r = 0; r < runs.length; r++) {
     let [s, e] = runs[r];
@@ -101,7 +171,10 @@ function planRoadLine(tool, a, b) {
     sp.plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: sp.from, to: sp.to, plan: p }));
     plan.cost += sp.plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
   }
-  // costo dei tile a terra (quelli che si possono fare)
+  return roadLineGroundCost(plan, tool, convert);
+}
+// costo dei tile a terra (quelli che si possono fare)
+function roadLineGroundCost(plan, tool, convert) {
   const keep = game.convertRoads; game.convertRoads = convert;
   for (const row of plan.rows) for (const p of row) {
     if (p.bridge || p.bad) continue;
@@ -200,7 +273,12 @@ function buildRoadLine(plan) {
   const bridgePath = plan.tool === 'dirt' ? 'road' : plan.tool;
   for (const br of plan.bridges) {
     const row = plan.rows[br.row];
-    const p = planBridge(row[br.from], row[br.to], bridgePath);
+    if (br.ext) {   // continua un ponte che finiva per aria
+      const eb = game.bridges.get(br.ext.id), r = eb ? buildBridgeExt(planBridgeExt(eb, br.ext.m, br.lift || 0)) : { ok: false };
+      if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
+      continue;
+    }
+    const p = br.open ? planOpenBridge(row[br.from], row[br.to], bridgePath, br.lift) : planBridge(row[br.from], row[br.to], bridgePath, br.lift || 0);
     const r = buildBridge(p);
     if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
   }
@@ -215,7 +293,7 @@ function buildRoadLine(plan) {
   if (plan.convert && PATHS[plan.tool].net === 'rail') {
     const onLine = new Set(plan.rows.flat().map(p => p.y * game.size + p.x));
     for (const b of game.bridges.values()) {
-      if (b.main || PATHS[b.path || 'road'].net !== 'rail' || b.path === plan.tool) continue;
+      if (b.main || b.open || PATHS[b.path || 'road'].net !== 'rail' || b.path === plan.tool) continue;
       const [ax, ay] = bridgeTile(b, 0), [bx, by] = bridgeTile(b, b.n);
       if (onLine.has(ay * game.size + ax) && onLine.has(by * game.size + bx)) { b.path = plan.tool; built++; }
     }
@@ -230,31 +308,69 @@ let lineCache = { key: null, plan: null };
 function currentLinePlan() {
   const tool = game.tool;
   if (!PATHS[tool]) return null;
-  const a = game.roadDrag || game.hover, b = game.hover || game.roadDrag;
+  const a = game.roadDrag || game.hover, b = game.roadEnd || game.hover || game.roadDrag;   // con la conferma aperta la fine resta ferma
   if (!a || !b) return null;
-  const key = [tool, a.x, a.y, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0].join(',');
+  const key = [tool, a.x, a.y, a.deck, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0, roadLiftFor(tool)].join(',');
   if (lineCache.key !== key) lineCache = { key, plan: planRoadLine(tool, a, b) };
   return lineCache.plan;
 }
 
 // ---- anteprima ----
-// tutti i tile della linea come se fossero già fatti (la funzione draw disegna il fotogramma), poi si rimette a posto
+// tutti i tile della linea come se fossero già fatti (la funzione draw disegna il fotogramma), poi si rimette a posto.
+// I tile che cambiano sono "fantasma" (LINE_GHOST, 11/12 richiesta dell'utente: si deve capire che non è ancora
+// costruita): drawNode in render.js disegna prima il tile com'è davvero e sopra la strada nuova trasparente.
+let LINE_GHOST = null;   // tile -> { path, dir, had } com'era prima dell'anteprima
 function withLinePreview(plan, draw) {
-  const saved = [];
-  if (plan) for (const row of plan.rows) for (const p of row) {
-    if (p.bridge || p.bad || p.skip) continue;
-    const t = game.map[p.y][p.x];
+  const saved = [], ghost = new Map();
+  const put = (x, y, dir) => {
+    const t = game.map[y][x];
+    if (t.path === plan.tool && (dir == null || t.dir === dir)) return;   // già così: niente fantasma
     saved.push([t, t.path, t.dir, 'dir' in t]);
+    ghost.set(y * game.size + x, { path: t.path, dir: t.dir, had: 'dir' in t });
     t.path = plan.tool;
-    if (p.dir != null) t.dir = p.dir; else delete t.dir;
-  }
-  if (plan) for (const f of plan.fix || []) {
-    const t = game.map[f.y][f.x];
-    saved.push([t, t.path, t.dir, 'dir' in t]);
-    t.path = plan.tool; t.dir = f.dir;
-  }
+    if (dir != null) t.dir = dir; else delete t.dir;
+  };
+  if (plan) for (const row of plan.rows) for (const p of row) if (!(p.bridge || p.bad || p.skip)) put(p.x, p.y, p.dir);
+  if (plan) for (const f of plan.fix || []) put(f.x, f.y, f.dir);
+  LINE_GHOST = ghost.size ? ghost : null;
   try { draw(); } finally {
+    LINE_GHOST = null;
     for (let i = saved.length - 1; i >= 0; i--) { const [t, path, dir, had] = saved[i]; t.path = path; if (had) t.dir = dir; else delete t.dir; }
+  }
+}
+// tile della linea in anteprima: com'è adesso, poi la strada nuova trasparente sopra
+const GHOST_ROAD_ALPHA = 0.55;
+function drawGhostLineTile(c, x, y, detail, g) {
+  const t = game.map[y][x], np = t.path, nd = t.dir, had = 'dir' in t;
+  t.path = g.path; if (g.had) t.dir = g.dir; else delete t.dir;
+  try { drawTile(c, x, y, detail); } finally { t.path = np; if (had) t.dir = nd; else delete t.dir; }
+  const n0 = JUNC_DEFER ? JUNC_DEFER.length : 0;
+  c.globalAlpha = GHOST_ROAD_ALPHA;
+  drawTile(c, x, y, detail, true);
+  c.globalAlpha = 1;
+  if (JUNC_DEFER) for (let i = n0; i < JUNC_DEFER.length; i++) {   // lampioni e cartelli della strada nuova: trasparenti anche loro
+    const d = JUNC_DEFER[i].draw;
+    JUNC_DEFER[i].draw = () => { const a = c.globalAlpha; c.globalAlpha = GHOST_ROAD_ALPHA; try { d(); } finally { c.globalAlpha = a; } };
+  }
+}
+// strada alzata (▲) col mouse fermo su un tile: piano trasparente all'altezza scelta, con le righe fino a terra
+function drawLiftHint(c, plan) {
+  const lift = roadLiftFor(plan.tool), p = plan.rows[0] && plan.rows[0][0];
+  if (!lift || !p || plan.rows[0].length > 1 || !inMap(p.x, p.y)) return;
+  for (const row of plan.rows) {
+    const q = row[0], h = Math.max(...cornerHeights(q.x, q.y)), top = h + lift;
+    const P = (u, v, z) => iso(q.x, q.y, u, v, z);
+    c.save();
+    c.globalAlpha = 0.5; c.fillStyle = PATHS[plan.tool] && PATHS[plan.tool].motor ? HW_COLORS[0] : ROAD_COLOR;
+    c.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) c.lineTo(...P(u, v, top)); c.closePath(); c.fill();
+    c.globalAlpha = 1; c.strokeStyle = '#5dff7a'; c.lineWidth = 1.4; c.stroke();
+    c.setLineDash([2, 2]); c.lineWidth = 1;
+    for (const [u, v] of [[0, 1], [1, 1], [1, 0]]) { c.beginPath(); c.moveTo(...P(u, v, top)); c.lineTo(...P(u, v, h)); c.stroke(); }
+    c.setLineDash([]);
+    const m = P(0.5, 0.5, top);
+    c.font = 'bold 9px monospace'; c.textAlign = 'center'; c.fillStyle = '#5dff7a';
+    c.fillText('+' + lift, m[0], m[1] - 3);
+    c.restore();
   }
 }
 // contorno verde (si fa) o rosso (non si può) sopra ogni tile della linea
@@ -266,3 +382,77 @@ function drawLineMarks(c, plan) {
     c.beginPath(); c.moveTo(...P(a, a)); c.lineTo(...P(b, a)); c.lineTo(...P(b, b)); c.lineTo(...P(a, b)); c.closePath(); c.stroke();
   }
 }
+
+// ---- Strade con la conferma (richiesta dell'utente del 07/12) ----
+// Si preme sul punto di partenza e si trascina (oppure clic, si sposta il mouse e clic sul punto di arrivo):
+// la strada resta come anteprima, sempre dritta lungo x o y, e una finestrella accanto alla fine chiede
+// "Costruisci" (Invio) o "Annulla" (Esc / tasto destro). Si costruisce solo dopo la conferma.
+// game.roadDrag = inizio, game.roadEnd = fine fissata (finestra aperta).
+function roadAskOpen() { return !!game.roadEnd; }
+function roadCancel() {
+  game.roadDrag = null; game.roadEnd = null;
+  setPlanMsg(null); roadAskHide(); requestDraw();
+}
+function roadAskShow(end) {
+  game.roadEnd = end;
+  const plan = currentLinePlan(), box = document.getElementById('roadask');
+  if (!box) return;
+  const n = plan ? plan.rows.reduce((k, r) => k + r.length, 0) + (plan.fix || []).length : 0;
+  box.querySelector('.ra-text').textContent = !plan ? '' : plan.ok
+    ? TR('{n} tile, costo {m}', { n: Math.max(1, n), m: money(plan.cost) }) : (plan.msg || TR('Qui non si può costruire'));
+  box.querySelector('.ra-yes').disabled = !(plan && plan.ok);
+  box.classList.toggle('bad', !(plan && plan.ok));
+  if (document.body.classList.contains('touch'))   // sul telefono niente tasti tra parentesi
+    for (const btn of box.querySelectorAll('button')) btn.textContent = btn.textContent.replace(/\s*\([^)]*\)\s*$/, '');
+  box.hidden = false;
+  setPlanMsg(plan);
+  placeRoadAsk(); requestDraw();
+}
+function roadAskHide() { const box = document.getElementById('roadask'); if (box) box.hidden = true; }
+function roadConfirm() {
+  if (!game.roadEnd) return;
+  const plan = currentLinePlan();
+  game.roadDrag = null; game.roadEnd = null; roadAskHide();
+  const r = plan ? buildRoadLine(plan) : { ok: false };
+  if (r.ok) { game.dirty = true; updateHud(); } else if (r.msg) toast(r.msg);
+  setPlanMsg(null); requestDraw();
+}
+// la finestrella segue la fine della strada sullo schermo (chiamata a ogni fotogramma)
+function placeRoadAsk() {
+  const box = document.getElementById('roadask');
+  if (!box || box.hidden || !game.roadEnd || !game.map) return;
+  const e = game.roadEnd, t = game.map[e.y] && game.map[e.y][e.x];
+  if (!t) return;
+  // oltre la fine della strada, dalla parte dove la linea andava (così non copre la strada)
+  const z = zoomLevel(), sp = (q, tt) => { const p = iso(q.x, q.y, 0.5, 0.5, (tt && tt.elev) || 0); return [cam.x + p[0] * z, cam.y + p[1] * z]; };
+  const [x, y] = sp(e, t), s = game.roadDrag || e, [sx, sy] = sp(s, game.map[s.y] && game.map[s.y][s.x]);
+  const W = box.offsetWidth || 220, H = box.offsetHeight || 70, gap = 14 + 10 * z;
+  const right = x >= sx, down = y >= sy;
+  let left = right ? x + gap : x - gap - W, top = down ? y + gap * 0.5 : y - gap * 0.5 - H;
+  if (x === sx && y === sy) { left = x - W / 2; top = y - H - 16 * z; }   // un tile solo: sopra
+  const clampL = v => Math.max(6, Math.min(innerWidth - W - 6, v)), clampT = v => Math.max(50, Math.min(innerHeight - H - 90, v));
+  // se, spinta dentro lo schermo, copre la fine o l'inizio della strada, va dall'altra parte (sopra / sotto)
+  const covers = (L, T) => [[x, y], [sx, sy], [(x + sx) / 2, (y + sy) / 2]].some(([px, py]) => px > L - 8 && px < L + W + 8 && py > T - 8 && py < T + H + 8);
+  let L = clampL(left), T = clampT(top);
+  if (covers(L, T)) {
+    const alt = [[L, clampT(down ? y - gap * 0.5 - H : y + gap * 0.5)], [clampL(right ? x - gap - W : x + gap), T], [clampL(x - W / 2), clampT(Math.min(y, sy) - H - 20 * z)], [clampL(x - W / 2), clampT(Math.max(y, sy) + 20 * z)]];
+    const ok = alt.find(([l, tp]) => !covers(l, tp));
+    if (ok) [L, T] = ok;
+  }
+  box.style.left = L + 'px';
+  box.style.top = T + 'px';
+}
+addEventListener('keydown', e => {
+  if (!game.roadEnd || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
+  const c = document.getElementById('confirm');
+  if (c && !c.hidden) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); roadCancel(); }
+}, true);
+addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('roadask');
+  if (!box) return;
+  box.querySelector('.ra-yes').addEventListener('click', e => { e.stopPropagation(); roadConfirm(); });
+  box.querySelector('.ra-no').addEventListener('click', e => { e.stopPropagation(); roadCancel(); });
+  for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(ev, e => e.stopPropagation());
+});

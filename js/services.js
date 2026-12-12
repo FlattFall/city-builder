@@ -202,7 +202,7 @@ function drawClinic(c, x, y, base, r) { withRotSize(1, () => drawClinic1(c, x, y
 function drawClinic1(c, x, y, base, r) {
   const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
   const teal = '#3aa3a0', glass = '#8fc3e0';
-  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#69b058');
+  groundRect(c, x, y, base, [0.04, 0.04, 0.96, 0.96], r, '#5ead49');
   groundRect(c, x, y, base, [0.36, 0.66, 0.66, 0.98], r, '#cfc8ba');                   // vialetto
   const seen = f => { const sg = f[0] === '-' ? -1 : 1, n = rotVec(f[1] === 'u' ? sg : 0, f[1] === 'v' ? sg : 0, r); return (n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0); };
   const cross = (face, cu, cv, z, k) => {   // croce rossa dipinta sulla faccia
@@ -229,8 +229,14 @@ function drawClinic1(c, x, y, base, r) {
     { box: [0.08, 0.08, 0.92, 0.68], h: 1, z: 20, col: { l: '#e8ecf0', r: '#c8ced6', t: '#dfe4ea', plain: true }, after(bx, top) {
       if (!DETAIL) return;
       const p = iso(x, y, ...rotUV(0.5, 0.38, r), top);   // croce rossa sul tetto (dopo la lastra, prima la copriva)
-      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 4.2, 2.4, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#e0342c'; c.fillRect(p[0] - 2.6, p[1] - 0.6, 5.2, 1.2); c.fillRect(p[0] - 0.8, p[1] - 1.7, 1.6, 3.4);
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(p[0], p[1], 3.5, 2.0, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0342c'; c.fillRect(p[0] - 2.2, p[1] - 0.5, 4.4, 1.0); c.fillRect(p[0] - 0.7, p[1] - 1.45, 1.4, 2.9);
+      // condizionatore e pannello solare disegnati qui, sopra la lastra (08/12: come pezzi a parte a volte la lastra li copriva)
+      agSet(c, x, y, base, r);
+      oilPrism(0.1, 0.32, 0.22, 0.44, 21, 23.5, '#d6d9dc', '#e4e6e8');
+      const fan = agP(0.16, 0.38, 23.5); c.strokeStyle = '#5b6068'; c.lineWidth = 0.4; c.beginPath(); c.ellipse(fan[0], fan[1], 1.1, 0.55, 0, 0, Math.PI * 2); c.stroke();
+      oilPrism(0.78, 0.28, 0.9, 0.48, 21, 22.2, '#2f4a7a', '#3f63a3');
+      const a = agP(0.84, 0.28, 22.2), b = agP(0.84, 0.48, 22.2); aline(c, a, b, '#ffffff', 0.4, 0.4);
     } },
     // pensilina dell'entrata con due pilastri
     { group: [
@@ -240,16 +246,23 @@ function drawClinic1(c, x, y, base, r) {
     ] },
     { box: [0.08, 0.72, 0.3, 0.92], h: 1.8, col: { l: '#4f9a3e', r: '#3f7f32', t: '#e86a9a', plain: true } },   // aiuola fiorita
     bench(0.78, 0.84, true),
+    // lampione (08/12, più dettagli)
+    agLampAt(c, x, y, base, r, 0.9, 0.94),
   ]);
 }
+function agLampAt(c, x, y, base, r, u, v) { return { box: [u - 0.02, v - 0.02, u + 0.02, v + 0.02], h: 12, draw() {
+  const P = h => iso(x, y, ...rotUV(u, v, r), base + h / STEP); const a = P(0), b = P(12);
+  c.strokeStyle = '#3a3f47'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke();
+  c.fillStyle = '#ffe9a0'; c.fillRect(b[0] - 1, b[1] - 0.6, 2, 1.2);
+} }; }
 
 // Ospedale 3x3: palazzo bianco di quattro piani con la fascia verde acqua e l'eliporto sul tetto,
 // ala bassa con il pronto soccorso e l'ambulanza, pensilina dell'entrata, parcheggio e alberi
-function drawHospital(c, ax, ay, base, r) { withRotSize(3, () => drawHospital3(c, ax, ay, base, r)); }
+function drawHospitalOld(c, ax, ay, base, r) { withRotSize(3, () => drawHospital3(c, ax, ay, base, r)); }   // 3x3 dei salvataggi di prima (b.small)
 function drawHospital3(c, ax, ay, base, r) {
   const white = { l: '#f4f6f8', r: '#d5dbe2', t: '#b9c1ca' };
   const teal = '#3aa3a0', glass = '#8fc3e0';
-  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#69b058');                  // prato
+  groundRect(c, ax, ay, base, [0.04, 0.04, 2.96, 2.96], r, '#5ead49');                  // prato
   groundRect(c, ax, ay, base, [0.1, 2.12, 1.22, 2.92], r, '#5d6066');                   // parcheggio
   for (const u of [0.38, 0.66, 0.94]) groundLine(c, ax, ay, base, r, [[u, 2.16], [u, 2.5]], '#e8e8e8', 0.6);
   groundRect(c, ax, ay, base, [1.3, 1.9, 1.7, 2.96], r, '#d8d4ca');                     // vialetto all'entrata
@@ -259,8 +272,9 @@ function drawHospital3(c, ax, ay, base, r) {
   const floors = [[5, 10], [14, 19], [23, 28], [32, 37]];
   const rows = (face, list) => floors.flatMap(([a, b]) => winRow(face, list, a, b, 0.14, glass));
   const car = (u, v, col) => ({ box: [u - 0.08, v - 0.14, u + 0.08, v + 0.14], h: 8, draw(b) {
-    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;
-    drawVehicle(c, { kind: 'car', color: col, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
+    const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2, pc = parkedCar(ax, ay, Math.round(u * 50 + v * 7));   // cambiano come negli altri parcheggi
+    if (!pc) return;
+    drawVehicle(c, { kind: 'car', color: pc.color, model: pc.model, pos: { mx, my, h: base }, pts: [[mx, my], [mx + fwd[0], my + fwd[1]]], seg: 0 });
   } });
   drawParts2(c, ax, ay, base, r, [
     // palazzo principale
@@ -396,9 +410,10 @@ function drawCemetery34(c, ax, ay, base, r) {
 // muore anche in ospedale o di vecchiaia. Per ogni morto il cimitero (con personale e posto) manda il carro
 // funebre, che lo porta al cimitero (c.buried). Senza cimitero la città è meno felice.
 const FIRE = { minPop: 30, every: 45, perResident: 0.002, max: 0.5, stationCut: 0.5, radius: 22, fight: 7, spreadEvery: 30,
-  spreadChance: 0.3, trucks: 2, truckSpeed: 2.0, happyNear: 4, happyOwn: -25, happyBurning: -8, burnRadius: 4, damage: 150 };
+  spreadChance: 0.3, trucks: 2, truckSpeed: 2.0, happyNear: 2, happyNone: -6, happyOwn: -25, happyBurning: -8, burnRadius: 4, damage: 150,
+  burnOut: 300, repair: 0.25 };   // senza pompieri dopo burnOut s il fuoco si spegne da solo e si paga la riparazione (parte del costo)
 const HEALTH = { minPop: 20, every: 30, perResident: 0.0035, max: 0.6, radius: 26, wait: 80, dieInHospital: 0.08,
-  oldAge: 0.0008, ambSpeed: 2.0, happy: 6, noHospital: -4, pickup: 3, ambulances: 3 };
+  oldAge: 0.0008, ambSpeed: 2.0, happy: 3, noHospital: -8, pickup: 3, ambulances: 3 };
 const CEMETERY = { cap: 300, minPop: 120, noCemetery: -6, hearseSpeed: 1.1, pickup: 3 };
 // edifici dei servizi, grandi e piccoli (04/12, richiesta dell'utente: presidio dei pompieri e clinica 1x1 per
 // l'inizio, caserma 3x3 e ospedale per dopo): type = fuoco/salute, radius = tile coperti, out = veicoli fuori insieme
@@ -468,7 +483,14 @@ function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
         hold: stay, onHold: () => { if (done) done(); }, arrive() {}, cancel() {} }, extra));
     },
     cancel() { if (done) done(); } }, extra));
-  return true;
+  return go;   // il percorso (vero = partito): serve per sapere quanto ci mette
+}
+// secondi di strada di un veicolo di servizio sul percorso (velocità del veicolo x velocità della strada)
+function svcRouteTime(go, speed) {
+  const pts = routePoints(go, false);
+  let t = 0;
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; t += Math.hypot(b[0] - a[0], b[1] - a[1]) / (speed * ((a[3] || 1) + (b[3] || 1)) / 2); }
+  return t;
 }
 
 // ---- incendi ----
@@ -480,21 +502,96 @@ function igniteBuilding(b, why) {
   const r = sendFireTruck(b);
   toast(r === 'ok' || r === 'busy' ? TR('Incendio a {name}: arrivano i vigili del fuoco.', { name: buildingLabel(b) })
     : r === 'noRoad' ? TR('Incendio a {name}! I vigili del fuoco non ci arrivano: manca una strada che colleghi la caserma all\'entrata.', { name: buildingLabel(b) })
+    : fireStationsAll(b).length ? TR('Incendio a {name}, fuori dalla zona dei vigili del fuoco! Apri l\'edificio e chiamali: arrivano da lontano.', { name: buildingLabel(b) })
     : TR('Incendio a {name}! Senza vigili del fuoco vicini il fuoco si allarga agli edifici accanto.', { name: buildingLabel(b) }));
 }
-function sendFireTruck(b) {
-  if (!b.fire || b._truck) return 'ok';
-  // al massimo SVC.out camion fuori per caserma; se la più vicina non è collegata prova le altre
-  const r = svcDispatch('fire', b, 'fire', st => svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; }, () => {
+// camion dei pompieri dalla caserma st all'edificio b: arriva, spegne e torna; b.fire.eta = quando arriva (tempo di gioco)
+function fireTrip(st, b) {
+  const go = svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; if (b.fire) b.fire.eta = null; }, () => {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
     b.fire = null; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }));
     game.dirty = true; requestDraw();
-  }));
+  });
+  if (go && b.fire) { b.fire.eta = (game.simT || 0) + svcRouteTime(go, FIRE.truckSpeed); b.fire.from = st.id; }
+  return go;
+}
+function sendFireTruck(b) {
+  if (!b.fire || b._truck) return 'ok';
+  // in automatico solo le caserme che coprono la zona (al massimo SVC.out camion fuori per caserma; se la più vicina
+  // non è collegata prova le altre)
+  const r = svcDispatch('fire', b, 'fire', st => fireTrip(st, b));
   if (r === 'ok') b._truck = true;
   b.fire.noRoad = r === 'noRoad';   // per il pannello
   return r;
+}
+// Chiamata a mano (10/12, richiesta dell'utente): se nessuna caserma copre la zona, dal pannello dell'edificio che
+// brucia si chiamano i pompieri della caserma più vicina che ci arriva per strada, anche lontana. Non è automatico:
+// il camion fa tutta la strada e intanto il fuoco può passare agli edifici accanto.
+function fireStationsAll(b) {
+  return [...game.buildings.values()].filter(s => isFireSt(s) && s.workers > 0).sort((a, c) => svcDist(a, b) - svcDist(c, b));
+}
+function sendFireTruckFar(b) {
+  if (!b.fire || b._truck) return 'ok';
+  const all = fireStationsAll(b);
+  if (!all.length) return 'none';
+  const free = all.filter(s => svcOut('fire', s) < SVC[s.kind].out);
+  if (!free.length) return 'busy';
+  for (const s of free) if (fireTrip(s, b)) { b._truck = true; b.fire.noRoad = false; b.fire.far = true; return 'ok'; }
+  b.fire.noRoad = true;
+  return 'noRoad';
+}
+// stima per il pannello: da quale caserma partirebbe e quanti secondi di strada (ricalcolata al massimo ogni 2 s)
+function fireCallGuess(b) {
+  const now = performance.now();
+  if (b._fcg && now - b._fcg.at < 2000) return b._fcg;
+  let g = { at: now, st: null, t: 0, why: 'none' };
+  const all = fireStationsAll(b);
+  if (all.length) {
+    g.why = 'noRoad';
+    const free = all.filter(s => svcOut('fire', s) < SVC[s.kind].out);
+    if (!free.length) g.why = 'busy';
+    for (const s of free) { const go = findRoute(accessTiles(s), accessTiles(b)); if (go) { g = { at: now, st: s, t: svcRouteTime(go, FIRE.truckSpeed), why: 'ok' }; break; } }
+  }
+  b._fcg = g;
+  return g;
+}
+// riga nel pannello dell'edificio che brucia: chi sta arrivando, o il pulsante per chiamare i pompieri da lontano
+function fireCallSection(box, b) {
+  const row = el('div', 'pnote pfire'), txt = el('div'), btn = el('button', 'pupgrade', TR('🚒 Chiama i vigili del fuoco'));
+  btn.addEventListener('click', () => {
+    const r = sendFireTruckFar(b);
+    b._fcg = null;
+    if (r === 'ok') toast(TR('I vigili del fuoco sono partiti ({name}): arrivano tra circa {s} s.', { name: buildingLabel(game.buildings.get(b.fire.from)), s: Math.max(1, Math.round(b.fire.eta - (game.simT || 0))) }));
+    else if (r === 'busy') toast(TR('Tutti i camion dei pompieri sono già fuori: riprova tra poco.'));
+    else if (r === 'noRoad') toast(TR('Nessuna caserma ci arriva per strada: collega l\'entrata con una strada.'));
+    else toast(TR('In città non c\'è nessuna caserma dei vigili del fuoco con i pompieri al lavoro.'));
+    upd();
+  });
+  const upd = () => {
+    if (!b.fire) { row.hidden = true; return; }
+    row.hidden = false;
+    let t, show = false;
+    if (b._fighting > 0) t = TR('🚒 I vigili del fuoco stanno spegnendo l\'incendio.');
+    else if (b._truck) {
+      const s = b.fire.eta != null ? Math.max(0, Math.ceil(b.fire.eta - (game.simT || 0))) : null;
+      t = s != null ? TR('🚒 I vigili del fuoco stanno arrivando: circa {s} s.', { s }) : TR('🚒 I vigili del fuoco stanno arrivando.');
+    } else if (svcList('fire', b).length) t = TR('Una caserma copre questa zona: il camion parte da solo appena ce n\'è uno libero.');
+    else {
+      const g = fireCallGuess(b);
+      show = g.why === 'ok';
+      t = g.why === 'ok' ? TR('Nessuna caserma copre questa zona. Puoi chiamare lo stesso i pompieri ({name}): fanno tutta la strada (circa {s} s) e intanto il fuoco può passare agli edifici accanto.', { name: buildingLabel(g.st), s: Math.max(1, Math.round(g.t)) })
+        : g.why === 'busy' ? TR('Nessuna caserma copre questa zona e tutti i camion sono fuori: riprova tra poco.')
+        : g.why === 'noRoad' ? TR('Nessuna caserma copre questa zona e nessuna ci arriva per strada.')
+        : TR('Nessuna caserma copre questa zona: costruisci i vigili del fuoco (servizi pubblici).');
+    }
+    if (txt.textContent !== t) txt.textContent = t;
+    btn.hidden = !show;
+  };
+  row.append(txt, btn);
+  upd(); panelLive.push(upd);
+  box.appendChild(row);
 }
 function fireTick(dt) {
   const S = svcState();
@@ -503,13 +600,23 @@ function fireTick(dt) {
     b.fire.t += dt; burning.push(b);
     if (b._fighting > 0) b._fighting -= dt;
   }
+  // nessuno arriva: dopo FIRE.burnOut s il fuoco si spegne da solo, l'edificio torna a lavorare ma la riparazione costa
+  // (0.18.0: prima bruciava per sempre e restava fermo se la caserma non aveva pompieri)
+  for (const b of burning) if (!b._truck && b.fire.t >= FIRE.burnOut) {
+    const cost = Math.min(Math.max(0, Math.floor(game.money)), Math.round(buildingCost(b) * FIRE.repair));
+    b.fire = null; svcState().put++;
+    if (cost) { game.money -= cost; noteMoney('fires', -cost); }
+    toast(TR('L\'incendio a {name} si è spento da solo: la riparazione costa {m}. Con i vigili del fuoco vicini non succede.', { name: buildingLabel(b), m: money(cost) }));
+    game.dirty = true; requestDraw(); updateHud();
+  }
   // pompieri costruiti dopo, o camion che non è arrivato: si riprova
-  for (const b of burning) if (!b._truck && (b._retry = (b._retry || 0) - dt) <= 0) { b._retry = 3; sendFireTruck(b); }   // si riprova ogni 3 s
+  for (const b of burning) if (b.fire && !b._truck && (b._retry = (b._retry || 0) - dt) <= 0) { b._retry = 3; sendFireTruck(b); }   // si riprova ogni 3 s
   // senza pompieri il fuoco passa agli edifici attaccati (poco a poco)
   if ((S.spreadT -= dt) <= 0) {
     S.spreadT = FIRE.spreadEvery * (0.7 + Math.random() * 0.6);
     for (const b of burning) {
-      if (b._truck || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
+      // con i pompieri in arrivo si ferma, ma se li si è chiamati da lontano il fuoco si allarga finché non arrivano
+      if (!b.fire || (b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
       const near = [...game.buildings.values()].filter(o => o !== b && !o.fire && canBurn(o) && distToBuilding(o, b.ax, b.ay) <= 1 && distToBuilding(b, o.ax, o.ay) <= 1);
       if (near.length) igniteBuilding(near[Math.floor(Math.random() * near.length)]);
     }
@@ -577,8 +684,9 @@ function personDies(home, place) {
 // felicità: pezzi in più (chiamata da houseHappiness)
 function servicesHappy(h, why, ctx) {
   if (h.fire) why.fire = FIRE.happyOwn;
-  else if (ctx.burning.some(b => distToBuilding(b, h.ax, h.ay) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
+  else if (ctx.burning.some(b => distHome(b, h) <= FIRE.burnRadius)) why.fire = FIRE.happyBurning;
   if (ctx.fireSt.some(s => svcDist(s, h) <= svcRadius(s))) why.fireSafety = FIRE.happyNear;
+  else if (game.population >= FIRE.minPop) why.fireSafety = FIRE.happyNone;   // senza pompieri vicini (0.18.0)
   if (ctx.hospitals.some(s => svcDist(s, h) <= svcRadius(s))) why.health = HEALTH.happy;
   else if (game.population >= HEALTH.minPop * 3) why.health = HEALTH.noHospital;
   if (game.population >= CEMETERY.minPop && !ctx.cemetery) why.cemetery = CEMETERY.noCemetery;
@@ -614,21 +722,88 @@ function drawBurning(c, b) {
     c.beginPath(); c.arc(sx + t * 10 + Math.sin(animT + k) * 2, sy - 6 - t * 34, 3 + t * 8, 0, Math.PI * 2); c.fill();
   }
 }
-// getto d'acqua dal camion dei pompieri fermo davanti all'edificio
+// getto d'acqua dal camion dei pompieri fermo davanti all'edificio: arco dalla lancia sul camion al tetto
+// (il tetto si vede da tutti i lati), alone di nebbiolina, getto pieno che si apre e si rompe in gocce,
+// spruzzi e vapore dove l'acqua colpisce il fuoco
 function drawFireHose(c) {
   if (!DETAIL) return;
   for (const v of vehicles) {
     if (v.kind !== 'fire' || !(v.hold > 0) || !v.pos) continue;
     const t = v.tiles[0], b = [...game.buildings.values()].find(o => o.fire && o._fighting > 0 && distToBuilding(o, t[0], t[1]) <= 1);
     if (!b) continue;
-    const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
-    const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h + 10 / STEP), [x1, y1] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + 14 / STEP);
     animSeen = true;
-    for (let k = 0; k < 10; k++) {
-      const f = (animT * 1.6 + k / 10) % 1, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * 14;
-      c.fillStyle = 'rgba(160,210,255,0.85)'; c.fillRect(x - 1, y - 1, 2, 2);
-    }
+    drawWaterJet(c, v, b);
   }
+}
+function drawWaterJet(c, v, b) {
+  const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
+  const H = Math.max(10, Math.min(60, topHeightPx(b.ax, b.ay, true) - e * STEP));
+  // sul tetto, verso il colmo (in alto al centro) un po' spostato verso il camion: lì c'è sempre il tetto
+  const nu = Math.max(0.3, Math.min(d.w - 0.3, v.pos.mx - b.ax)), nv = Math.max(0.3, Math.min(d.h - 0.3, v.pos.my - b.ay));
+  const cu = d.w / 2 + (nu - d.w / 2) * 0.25, cv = d.h / 2 + (nv - d.h / 2) * 0.25;
+  const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h + 13 / STEP), [x1, y1] = iso(b.ax, b.ay, cu, cv, e + H * 0.88 / STEP);
+  const dist = Math.hypot(x1 - x0, y1 - y0), peak = Math.min(y0, y1) - (5 + dist * 0.12);
+  const cx = (x0 + x1) / 2, cy = 2 * peak - (y0 + y1) / 2;   // punto di controllo: il punto più alto dell'arco = peak
+  const P = f => { const a = (1 - f) * (1 - f), m = 2 * f * (1 - f), q = f * f; return [a * x0 + m * cx + q * x1, a * y0 + m * cy + q * y1]; };
+  const D = f => { const dx = 2 * (1 - f) * (cx - x0) + 2 * f * (x1 - cx), dy = 2 * (1 - f) * (cy - y0) + 2 * f * (y1 - cy), l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const seed = v.id || 1, T = animT, wob = f => Math.sin(T * 8 + seed + f * 5) * 0.5 * f;   // la lancia trema un po'
+  const Q = f => { const [x, y] = P(f); return [x, y + wob(f)]; };
+  const N = 24, END = 0.78;   // fino a END il getto è pieno, poi si rompe in gocce
+  const line = (f0, f1) => { c.beginPath(); const [ax, ay] = Q(f0); c.moveTo(ax, ay); for (let i = 1; i <= 4; i++) { const [x, y] = Q(f0 + (f1 - f0) * i / 4); c.lineTo(x, y); } c.stroke(); };
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  // 1) nebbiolina leggera intorno al getto, più larga verso la fine (passate intere: niente giunte che si vedono)
+  for (const [f0, w, a] of [[0, 2.4, 0.07], [0.3, 4.2, 0.06], [0.55, 6.5, 0.06]]) {
+    c.strokeStyle = `rgba(225,240,255,${a})`; c.lineWidth = w;
+    c.beginPath(); for (let i = 0; i <= 20; i++) { const [x, y] = Q(f0 + (1 - f0) * i / 20); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  }
+  c.lineCap = 'butt';   // i pezzi del getto si toccano senza sovrapporsi
+  // 2) getto: bordo azzurro e anima bianca, sottile, si assottiglia e diventa trasparente verso la fine
+  for (let i = 0; i < N * END; i++) {
+    const f0 = i / N, f1 = Math.min(END, (i + 1) / N), k = f0 / END;
+    c.strokeStyle = `rgba(140,195,245,${(0.8 - 0.35 * k).toFixed(2)})`; c.lineWidth = 2.0 - 0.8 * k;
+    line(f0, f1);
+  }
+  for (let i = 0; i < N * END; i++) {
+    const f0 = i / N, f1 = Math.min(END, (i + 1) / N), k = f0 / END;
+    c.strokeStyle = `rgba(250,253,255,${(0.9 - 0.5 * k).toFixed(2)})`; c.lineWidth = 0.8 - 0.35 * k;
+    line(f0, f1);
+  }
+  c.lineCap = 'round';
+  // 3) perline d'acqua che corrono lungo il getto (si vede che scorre)
+  for (let k = 0; k < 9; k++) {
+    const f = ((T * 1.5 + k / 9) % 1) * END, [x, y] = Q(f);
+    c.fillStyle = `rgba(255,255,255,${(0.7 - 0.4 * f).toFixed(2)})`;
+    c.beginPath(); c.arc(x, y, 0.62 - 0.2 * f, 0, Math.PI * 2); c.fill();
+  }
+  // 4) il getto si rompe in gocce che si allargano a ventaglio
+  for (let k = 0; k < 26; k++) {
+    const h1 = hash(seed, k, 31), h2 = hash(seed, k, 37);
+    const f = END - 0.1 + ((T * 1.7 + h1) % 1) * 0.34;
+    if (f > 1) continue;
+    const [x, y] = Q(f), [nx, ny] = D(f), spread = Math.max(0, f - END + 0.1) * 34 * (h2 - 0.5);
+    c.fillStyle = h2 > 0.5 ? `rgba(240,248,255,${(1 - (f - END + 0.1) * 2).toFixed(2)})` : `rgba(160,208,250,${(0.95 - (f - END + 0.1) * 2).toFixed(2)})`;
+    c.beginPath(); c.arc(x - ny * spread, y + nx * spread, 0.35 + hash(seed, k, 41) * 0.4, 0, Math.PI * 2); c.fill();
+  }
+  // 5) spruzzi dove l'acqua colpisce: gocce che saltano a ventaglio e ricadono
+  for (let k = 0; k < 14; k++) {
+    const ph = (T * 2.4 + hash(seed, k, 53)) % 1, a = -Math.PI * (0.15 + 0.7 * hash(seed, k, 59));
+    const sp = 5 + 6 * hash(seed, k, 61), x = x1 + Math.cos(a) * sp * ph, y = y1 + Math.sin(a) * sp * ph * 0.8 + 10 * ph * ph;
+    c.fillStyle = `rgba(235,246,255,${(0.8 * (1 - ph)).toFixed(2)})`;
+    c.beginPath(); c.arc(x, y, 0.45 + 0.35 * (1 - ph), 0, Math.PI * 2); c.fill();
+  }
+  // 6) vapore bianco che sale piano dal fuoco bagnato
+  for (let k = 0; k < 4; k++) {
+    const ph = (T * 0.4 + k / 4) % 1, sx = x1 + (hash(seed, k, 71) - 0.5) * 8 + Math.sin(T * 1.3 + k) * 2 + ph * 4;
+    const sy = y1 - 2 - ph * 20, rr = 2 + ph * 5;
+    const g = c.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    g.addColorStop(0, `rgba(255,255,255,${(0.38 * (1 - ph)).toFixed(2)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(sx, sy, rr, 0, Math.PI * 2); c.fill();
+  }
+  // lancia: uscita dell'acqua
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  c.beginPath(); c.arc(x0, y0, 1.0, 0, Math.PI * 2); c.fill();
+  c.restore();
 }
 
 // ---- pannelli ----

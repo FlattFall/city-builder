@@ -68,8 +68,8 @@ const path = require('path'); const { chromium } = require('playwright');
     return { stuck: window.__stuck, stuckEnd: vehicles.filter(v => (v.jWait || 0) > 30 || (v.waited || 0) > 30).length, dbg: window.__dbg, avgJWait: +(grantWait / Math.max(1, grants)).toFixed(2), grants, houses: n, pop: game.population, cap: [...game.buildings.values()].filter(isHome).reduce((s, b) => s + houseCap(b), 0), maxStop, tMax, avgStop: +(stopSum / samples).toFixed(1), maxWait: +maxWait.toFixed(1), maxCars, cars: vehicles.length, red: game.traffic && game.traffic.red, modes: m, J };
   }, [KIND, SECS, COUNT]);
   if (process.env.SHOT) {
-    await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
-      const h = [...game.buildings.values()].find(isHome); cam.zi = 2; const z = zoomLevel(); cam.x = view.w / 2 - (h.ax - h.ay) * TW / 2 * z; cam.y = view.h / 2 - ((h.ax + h.ay) * TH / 2 - game.map[h.ay][h.ax].elev * STEP) * z; game.tool = 'hand'; game.hover = null; requestDraw(); drawFrame(); });
+    await page.evaluate(zi => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
+      const h = [...game.buildings.values()].find(isHome); cam.zi = zi; const z = zoomLevel(); cam.x = view.w / 2 - (h.ax - h.ay) * TW / 2 * z; cam.y = view.h / 2 - ((h.ax + h.ay) * TH / 2 - game.map[h.ay][h.ax].elev * STEP) * z; game.tool = 'hand'; game.hover = null; requestDraw(); drawFrame(); }, +(process.env.ZI || 2));
     await page.screenshot({ path: process.env.SHOT });
   }
   console.log(JSON.stringify(r)); if (errs.length) console.log(errs.slice(0, 3));

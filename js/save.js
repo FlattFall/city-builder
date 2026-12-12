@@ -38,12 +38,13 @@ function serializeGame() {
       if (t.pipe) pipes.push(i);
     }
   return {
-    v: 3, seed: game.seed, size: N, money: game.money, nextId: game.nextId,
+    v: 3, seed: game.seed, size: N, tg: game.terrainGen || 1, money: game.money, nextId: game.nextId,
     entries: game.entries, diffs, paths, fields, pipes,
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
-    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined })),
+    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
+    interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
   };
 }
@@ -90,7 +91,8 @@ function loadGame(id) {
   resetBridges();
 
   if (d.v >= 3) {
-    game.map = generateTerrain(d.seed, d.size);
+    game.terrainGen = d.tg || 1;   // partite di prima: il terreno si ricrea con il generatore di allora
+    game.map = generateTerrain(d.seed, d.size, game.terrainGen);
     rememberBaseTerrain();
     for (const [x, y, type, elev] of d.diffs) { game.map[y][x].type = type; game.map[y][x].elev = elev; }
     for (const [x, y, code, main, dir] of d.paths) {
@@ -104,20 +106,27 @@ function loadGame(id) {
       if (b.id >= game.nextBridgeId) game.nextBridgeId = b.id + 1;
     }
     rebuildBridgeIndex();
+    game.interchanges = d.interchanges || []; cloverLoaded();   // svincoli: si rifanno le rampe (interchange.js)
     for (const [x, y, farm] of d.fields) { game.map[y][x].field = true; game.map[y][x].farm = farm || null; }
     for (const i of d.pipes || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].pipe = true; }
     for (const bd of d.buildings) {
       if (LIVESTOCK[bd.kind]) { bd.animal = bd.kind; bd.kind = 'livestock'; }   // allevamenti separati di prima
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
-      if ((bd.kind === 'busDepot' || bd.kind === 'fireStation') && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
+      if (BIGGER.has(bd.kind) && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
+      // 09/12: le case del centro (casa piccola con un aspetto 1-4) sono la Casa media; la casetta tiene solo 3 abitanti
+      if (bd.kind === 'house' && (bd.hlevel || 1) === 1) {
+        if (bd.look) { bd.kind = 'houseTown'; bd.look = bd.look - 1; }
+        else if ((bd.residents || 0) > HOUSE_CAPACITY) bd.residents = HOUSE_CAPACITY;
+      }
       const b = initEconomy(Object.assign({}, bd, isHome(bd) ? { incoming: 0 } : {}));
       for (const p of footprint(b, b.ax, b.ay, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = d.entries || [];
     game.grid = null; game.stats = null;
     game.unlocked = Array.isArray(d.unlocked) ? new Set(d.unlocked) : null;
-    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');   // prima la caserma era sbloccata da subito
+    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');
+    if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato
@@ -128,7 +137,8 @@ function loadGame(id) {
     const elev = d.v >= 2 ? unrle(d.elev) : d.elev;
     const paths = d.v >= 2 ? unrle(d.paths) : d.roads;
     const fields = d.v >= 2 ? unrle(d.fields) : '';
-    game.map = generateTerrain(d.seed, d.size);
+    game.terrainGen = 1;
+    game.map = generateTerrain(d.seed, d.size, 1);
     rememberBaseTerrain();
     let i = 0;
     for (let y = 0; y < d.size; y++)
@@ -142,7 +152,7 @@ function loadGame(id) {
       if (!BUILDINGS[kind]) continue;
       const b = newBuilding(kind, x, y);
       b.variant = variant;
-      if (kind === 'busDepot' || kind === 'fireStation') { delete b.big; b.small = true; }
+      if (BIGGER.has(kind)) { delete b.big; b.small = true; }
       for (const p of footprint(b, x, y, b.rot)) if (inMap(p.x, p.y)) game.map[p.y][p.x].building = b;
     }
     game.entries = [];
@@ -154,6 +164,7 @@ function loadGame(id) {
   game.saveId = id;
   game.dirty = false;
   game.started = true;
+  if (typeof seedParkedCars === 'function') seedParkedCars();   // le auto delle case ai loro posti (non si salvano, parking.js)
   return true;
 }
 
