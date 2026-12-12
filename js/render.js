@@ -1313,10 +1313,22 @@ let bcachePx = 0;
 // Ogni fotogramma (CACHE_FRAME) le memorie non buttano quello che serve allo stesso fotogramma: se tutto quello
 // che si vede non ci sta (schermo grande e zoom vicino) il resto si disegna dal vivo invece di buttare e rifare
 // le tele a ogni fotogramma (02/12, l'utente: "va super male"; a 1920x1080 zoom 3-5 si scendeva a 3-5 fps).
-// E al massimo CACHE_MS millisecondi a fotogramma per fare tele nuove (zoom o mappa che cambia): il resto dal vivo
-// e si finisce nei fotogrammi dopo (prima uno scatto di ~300 ms a ogni cambio di zoom).
+//
+// Cambio di zoom senza scatti (12/12, l'utente: "quando dai un po' di zoom il gioco inizia a laggare"). Prima ogni
+// tile e ogni edificio aveva UNA tela, per lo zoom di adesso: a ogni cambio di zoom si buttava tutto e si rifaceva a
+// 10 ms a fotogramma, e intanto il resto si disegnava dal vivo (100-200 ms a fotogramma per 2-3 secondi; lo stesso
+// tornando a uno zoom già visto). Adesso:
+// - una tela per ZOOM (chiave = cosa x 16 + zoom): tornare a uno zoom già visto non costa niente;
+// - se manca la tela di questo zoom ma c'è quella di un altro (stessa firma = stesso disegno) si copia quella
+//   ingrandita o rimpicciolita (per qualche fotogramma si vede un po' meno nitido) e quelle giuste si fanno a
+//   CACHE_MS millisecondi a fotogramma: il fotogramma costa come a regime;
+// - se non c'è nessuna tela (zona mai vista) si fa subito: farla costa poco più che disegnare dal vivo, ma una volta
+//   sola (fino a CACHE_COLD_MS a fotogramma, poi dal vivo e si continua al fotogramma dopo);
+// Le tele sono tagliate sul disegno (prima ogni tile aveva i margini vuoti intorno: 3-6 volte i pixel che servono),
+// così ci stanno più zoom nella stessa memoria e le copie sono più piccole.
 let CACHE_FRAME = 0, cacheNewMs = 0, cacheBehind = false;
-const CACHE_MS = 10;
+const CACHE_MS = 8, CACHE_COLD_MS = 250;
+const CACHE_STAT = { hit: 0, made: 0, alt: 0, live: 0 };   // per le prove: copie giuste, tele nuove, copie di un altro zoom, dal vivo
 function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } }
 // posto per una tela nuova di px pixel? toglie le più vecchie non usate in questo fotogramma
 function cacheRoom(map, used, max, px) {
@@ -1328,48 +1340,136 @@ function cacheRoom(map, used, max, px) {
   }
   return tot;
 }
-function cacheBusy() { if (cacheNewMs > CACHE_MS) { cacheBehind = true; return true; } return false; }
-function bcacheSig(b, s) {
-  return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', s, FINE ? 1 : 0].join('|');
+// troppo tempo speso a fare tele in questo fotogramma? (alt = c'è la tela di un altro zoom da copiare intanto)
+function cacheOver(alt) { if (cacheNewMs > (alt ? CACHE_MS : CACHE_COLD_MS)) { cacheBehind = true; return true; } return false; }
+// zoom nella chiave: lo zoom intero (1..6) e se il disegno è quello fine (da zoom 2); gli altri zoom da provare
+// quando manca la tela, dal più vicino
+const cacheZk = s => s | (FINE ? 8 : 0);
+const CACHE_ALT = (() => {
+  const zs = [1, 2, 3, 4, 6], out = {};
+  for (const s of zs) out[s] = zs.filter(o => o !== s).sort((p, q) => Math.abs(Math.log(p / s)) - Math.abs(Math.log(q / s)) || q - p).map(o => o | (o >= 2 ? 8 : 0));
+  return out;
+})();
+// Foglio di lavoro: le tele si disegnano qui, si misura il disegno (pixel non trasparenti) e si copia solo quello.
+// sh = quale foglio (i veicoli hanno il loro: un'auto si può disegnare mentre si sta facendo la tela di un edificio)
+const CACHE_SHEET = { cv: null, g: null };
+function cacheScratchCtx(W, H, sh = CACHE_SHEET) {
+  if (!sh.cv) {
+    sh.cv = document.createElement('canvas'); sh.cv.width = Math.max(512, W); sh.cv.height = Math.max(512, H);
+    sh.g = sh.cv.getContext('2d', { willReadFrequently: true });
+  }
+  if (sh.cv.width < W || sh.cv.height < H) { sh.cv.width = Math.max(sh.cv.width, W); sh.cv.height = Math.max(sh.cv.height, H); }
+  const g = sh.g;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  g.save();   // chi disegna può lasciare spessori, trasparenze...: cacheCut rimette tutto com'era (come una tela nuova)
+  return g;
 }
-function bcacheRender(b, x, y, s, base) {
+// riquadro dei pixel non trasparenti del foglio (W x H): [L, T, R, B, pixel letti] o null
+function cacheBounds(W, H, sh = CACHE_SHEET) {
+  const g = sh.g;
+  g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const img = g.getImageData(0, 0, W, H), d = img.data, row = W * 4;
+  let T = 0, B = H - 1, L = W, R = -1;
+  top: for (; T < H; T++) for (let i = T * row + 3, n = i + row; i < n; i += 4) if (d[i]) break top;
+  if (T === H) return null;
+  bot: for (; B > T; B--) for (let i = B * row + 3, n = i + row; i < n; i += 4) if (d[i]) break bot;
+  for (let y = T; y <= B; y++) {
+    const o = y * row + 3;
+    for (let x = 0; x < L; x++) if (d[o + x * 4]) { L = x; break; }
+    for (let x = W - 1; x > R; x--) if (d[o + x * 4]) { R = x; break; }
+  }
+  return [L, T, R, B, img];
+}
+// la parte disegnata del foglio (W x H) in una tela sua: { cv, L, T, w, h } (L, T a passi di s: la copia resta su
+// pixel interi del mondo), null se non c'è niente. I pixel si copiano da quelli già letti (putImageData): con
+// drawImage dal foglio il browser ne terrebbe una copia intera a ogni tela
+function cacheCut(W, H, s, sh = CACHE_SHEET) {
+  const bb = cacheBounds(W, H, sh);
+  if (!bb) return null;
+  const L = Math.floor(bb[0] / s) * s, T = Math.floor(bb[1] / s) * s;
+  const w = bb[2] - L + 1, h = bb[3] - T + 1, cv = document.createElement('canvas');
+  cv.width = w; cv.height = h; cv.getContext('2d').putImageData(bb[4], -L, -T, L, T, w, h);
+  return { cv, L, T, w, h };
+}
+// Tela fatta direttamente (senza foglio di lavoro né misura): se c'è già la tela dello stesso disegno a un altro
+// zoom (ref, con il disegno fine) il riquadro è lo stesso, con un piccolo margine. Avvicinando
+// lo zoom le tele sono grandi e misurarle (leggere tutti i pixel del foglio) costava più che disegnarle.
+function cacheDirect(ref, s, draw) {
+  if (!ref.w) return { cv: null, x0: ref.x0, y0: ref.y0, w: 0, h: 0, px: 1 };
+  const X = Math.floor(ref.x0), Y = Math.floor(ref.y0), m = Math.ceil(s / 2);   // m = margine in pixel dello schermo (mezzo pixel del mondo: qualche sfumatura del bordo)
+  const W = (Math.ceil(ref.x0 + ref.w / ref.s) - X) * s + 2 * m, H = (Math.ceil(ref.y0 + ref.h / ref.s) - Y) * s + 2 * m;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.setTransform(s, 0, 0, s, m - X * s, m - Y * s);
+  draw(g);
+  return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
+}
+function bcacheSig(b) {
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : ''].join('|');
+}
+// riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
+function bcacheBox(b, base) {
   const D = dimsOf(b), def = BUILDINGS[b.kind];
   const cs = [iso(b.ax, b.ay, 0, 0, base), iso(b.ax, b.ay, D.w, 0, base), iso(b.ax, b.ay, 0, D.h, base), iso(b.ax, b.ay, D.w, D.h, base)];
   const up = Math.max(def.height || 30, b.kind === 'condoLux' ? 120 : 0, topHeightPx(b.ax, b.ay, true) - base * STEP) + 80;
-  const x0 = Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1 = Math.ceil(Math.max(...cs.map(p => p[0])) + 26);
-  const y0 = Math.floor(Math.min(...cs.map(p => p[1])) - up), y1 = Math.ceil(Math.max(...cs.map(p => p[1])) + 14);
+  return { x0: Math.floor(Math.min(...cs.map(p => p[0])) - 26), x1: Math.ceil(Math.max(...cs.map(p => p[0])) + 26),
+    y0: Math.floor(Math.min(...cs.map(p => p[1])) - up), y1: Math.ceil(Math.max(...cs.map(p => p[1])) + 14) };
+}
+function bcacheRender(b, x, y, s, base, ref) {
+  if (ref) {
+    const ws = waterSeen, as = animSeen;
+    const e = cacheDirect(ref, s, g => drawBuildingOn0(g, x, y, b));
+    waterSeen = ws; animSeen = as; e.s = s;
+    return e;
+  }
+  const { x0, y0, x1, y1 } = bcacheBox(b, base);
   const W = Math.ceil((x1 - x0) * s), H = Math.ceil((y1 - y0) * s);
   if (W * H > 6e6) return null;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cacheScratchCtx(W, H);
   g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
   const ws = waterSeen, as = animSeen;
-  drawBuildingOn0(g, x, y, b);
+  let cut;
+  try { drawBuildingOn0(g, x, y, b); } finally { cut = cacheCut(W, H, s); }
   waterSeen = ws; animSeen = as;
-  // si taglia il vuoto intorno (meno memoria e copie più piccole)
-  const d = g.getImageData(0, 0, W, H).data;
-  let L = W, R = -1, Tp = H, B = -1;
-  for (let yy = 0; yy < H; yy++) for (let xx = 0, i = yy * W * 4 + 3; xx < W; xx++, i += 4) if (d[i]) { if (xx < L) L = xx; if (xx > R) R = xx; if (yy < Tp) Tp = yy; if (yy > B) B = yy; }
-  if (R < 0) return { cv, x0, y0, px: 1, w: 0, h: 0 };
-  L = Math.floor(L / s) * s; Tp = Math.floor(Tp / s) * s;   // a passi di s: la copia resta su pixel interi del mondo
-  const w = R - L + 1, h = B - Tp + 1, out = document.createElement('canvas');
-  out.width = w; out.height = h; out.getContext('2d').drawImage(cv, -L, -Tp);
-  return { cv: out, x0: x0 + L / s, y0: y0 + Tp / s, px: w * h, w, h };
+  if (!cut) return { cv: null, x0, y0, px: 1, w: 0, h: 0, s };
+  return { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, px: cut.w * cut.h, w: cut.w, h: cut.h, s };
 }
 // l'edificio cambia nel tempo? (si disegna due volte in piccolo con animT diversi e si confrontano i pixel)
+function bcacheAnimKey(b) { return b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0); }
 function bcacheAnimated(b, x, y, base) {
-  const k = b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0);
+  const k = bcacheAnimKey(b);
   if (BCACHE_ANIM.has(k)) return BCACHE_ANIM.get(k);
   const t = animT, as = animSeen;
   animSeen = false; animT = 1.3; const a = bcacheRender(b, x, y, 1, base);
   let anim = animSeen; animT = 7.9; const c2 = bcacheRender(b, x, y, 1, base); animT = t;
   if (!anim && a && c2) {
-    const p = a.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.cv.width, a.cv.height).data;
-    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+    if (a.w !== c2.w || a.h !== c2.h || a.x0 !== c2.x0 || a.y0 !== c2.y0) anim = true;
+    else if (a.w) {
+      const p = a.cv.getContext('2d').getImageData(0, 0, a.w, a.h).data, q = c2.cv.getContext('2d').getImageData(0, 0, a.w, a.h).data;
+      for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) { anim = true; break; }
+    }
   }
   animSeen = as;
   BCACHE_ANIM.set(k, anim);
   return anim;
+}
+// tela dell'edificio b allo zoom s (già in memoria o fatta adesso), null se non si può (animato, niente posto)
+function bcacheGet(b, x, y, s, base, sig, ref) {
+  const key = b.id * 16 + cacheZk(s);
+  let e = BCACHE.get(key);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
+  if (e) return e;
+  if (bcacheAnimated(b, x, y, base)) return null;
+  const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
+  if (room < 0) return null;
+  bcachePx = room;
+  e = bcacheRender(b, x, y, s, base, ref);
+  if (!e) return null;
+  const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
+  if (r2 < 0) return null;
+  bcachePx = r2 + e.px; e.sig = sig; e.k = key;
+  BCACHE.set(key, e);
+  return e;
 }
 function drawBuildingCached(c, x, y, b) {
   if (window.BCACHE_OFF || !DETAIL || !b.id || game.buildings.get(b.id) !== b) return false;
@@ -1379,28 +1479,37 @@ function drawBuildingCached(c, x, y, b) {
   if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
   if (b.kind === 'airport' && airportMoving(b)) return false;   // un aereo si muove dentro l'aeroporto: dal vivo
   if (b._lot && lotLive(b)) return false;                       // auto o persone che si muovono nel parcheggio (anim.js)
+  // animato (fumo, pale, fontane, bandiere...): sempre dal vivo. (12/12: provata una tela per edificio rifatta 15-30
+  // volte al secondo: il disegno costava meno ma copiare una tela appena cambiata costa quanto ridisegnare, e i
+  // fotogrammi diventavano irregolari: nessun guadagno chiaro, lasciato com'era.)
+  if (BCACHE_ANIM.get(bcacheAnimKey(b)) === true) return false;
   const base = game.map[b.ay][b.ax].elev;
-  const sig = bcacheSig(b, s) + '|' + base;
-  let e = BCACHE.get(b.id);
-  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(b.id); e = null; }
-  if (!e) {
-    if (cacheBusy()) return false;
-    const t0 = performance.now();
-    try {
-      if (bcacheAnimated(b, x, y, base)) return false;
-      const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
-      if (room < 0) return false;
-      bcachePx = room;
-      e = bcacheRender(b, x, y, s, base);
-      if (!e) return false;
-      const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
-      if (r2 < 0) return false;
-      bcachePx = r2 + e.px; e.sig = sig;
-    } finally { cacheNewMs += performance.now() - t0; }
-  } else BCACHE.delete(b.id);
+  const sig = bcacheSig(b) + '|' + base, k0 = b.id * 16, key = k0 + cacheZk(s);
+  let e = BCACHE.get(key);
+  if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
+  if (e) CACHE_STAT.hit++;
+  else {
+    let alt = null, ref = null;   // la tela di un altro zoom, se il disegno è lo stesso (ref: con il disegno fine come questo)
+    for (const zk of CACHE_ALT[s] || []) {
+      const a = BCACHE.get(k0 + zk);
+      if (!a) continue;
+      if (a.sig !== sig) { bcachePx -= a.px; BCACHE.delete(k0 + zk); continue; }
+      if (!alt) alt = a;
+      if (FINE && (zk & 8)) { ref = a; break; }
+    }
+    if (!cacheOver(alt)) {
+      const t0 = performance.now();
+      try { e = bcacheGet(b, x, y, s, base, sig, ref); } finally { cacheNewMs += performance.now() - t0; }
+      if (e) CACHE_STAT.made++;
+    }
+    if (!e) {
+      if (!alt) { CACHE_STAT.live++; return false; }
+      e = alt; CACHE_STAT.alt++;
+    }
+  }
   e.f = CACHE_FRAME;
-  BCACHE.set(b.id, e);   // in fondo = usata da poco
-  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);   // con lo zoom intero = pixel per pixel
+  BCACHE.delete(e.k); BCACHE.set(e.k, e);   // in fondo = usata da poco
+  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);   // con lo zoom giusto = pixel per pixel
   return true;
 }
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
@@ -1642,49 +1751,95 @@ function tileCacheSig(x, y) {
   }
   return s;
 }
-function drawTileCached(c, x, y, detail) {
-  const t = game.map[y][x];
-  if (window.TCACHE_OFF || !detail || t.type === T.WATER || t.building || t.ramp) return false;
-  const T0 = c.getTransform(), s = T0.a;
-  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+// tela del tile (x, y) allo zoom s: disegnata sul foglio di lavoro e tagliata sul disegno; null se non c'è posto
+function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
+  if (ref) {
+    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);
+    if (room < 0) return null;
+    tcachePx = room;
+    const ws = waterSeen, as = animSeen;
+    let e;
+    TILE_NOPROPS = true;
+    try { e = cacheDirect(ref, s, g => drawTile(g, x, y, detail)); } finally { TILE_NOPROPS = false; }
+    waterSeen = ws; animSeen = as;
+    if (!e.cv) return null;
+    e.sig = sig; e.s = s; e.k = key;
+    tcachePx += e.px;
+    TCACHE.set(key, e);
+    return e;
+  }
+  const h = cornerHeights(x, y), top = Math.max(...h);
+  // margini: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
+  const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+  let low = Math.min(...h);
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
+  const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
+  const W = (x1 - x0) * s, H = (y1 - y0) * s;
+  if (W * H > 4e6 || W <= 0 || H <= 0) return null;
+  const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);   // più o meno quanto resta dopo il taglio
+  if (room < 0) return null;
+  tcachePx = room;
+  const g = cacheScratchCtx(W, H);
+  g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  const ws = waterSeen, as = animSeen;
+  let cut;
+  TILE_NOPROPS = true;
+  try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; cut = cacheCut(W, H, s); }
+  waterSeen = ws; animSeen = as;
+  if (!cut) return null;
+  const e = { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, w: cut.w, h: cut.h, px: cut.w * cut.h, sig, s, k: key };
+  tcachePx += e.px;
+  TCACHE.set(key, e);
+  return e;
+}
+// si può tenere in memoria il disegno di questo tile? La firma del disegno (senza lo zoom), null se no
+function tileCacheContent(x, y, t) {
+  if (t.type === T.WATER || t.ramp) return null;
   // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
   let extra = '';
   if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
-  if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return false;   // da lontano un prato è un poligono: copiarlo costa di più
-  if (typeof treeCutState === 'function' && treeCutState(x, y)) return false;   // albero che cade: animato
+  if (t.building) extra += 'B' + (t.building.kind === 'livestock' ? t.building.animal : t.building.kind);   // il suolo sotto l'edificio (colore secondo il tipo)
+  else if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
+  if (typeof treeCutState === 'function' && treeCutState(x, y)) return null;   // albero che cade: animato
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
-  const key = y * game.size + x, sig = tileCacheSig(x, y) + s + (FINE ? 'f' : '') + extra;
+  return tileCacheSig(x, y) + extra;
+}
+function drawTileCached(c, x, y, detail) {
+  const t = game.map[y][x];
+  if (window.TCACHE_OFF || !detail) return false;
+  const sig = tileCacheContent(x, y, t);
+  if (sig === null) return false;
+  const T0 = c.getTransform(), s = T0.a;
+  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+  const k0 = (y * game.size + x) * 16, key = k0 + cacheZk(s);
   let e = TCACHE.get(key);
   if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
-  if (!e) {
-    if (cacheBusy()) return false;
-    const h = cornerHeights(x, y), top = Math.max(...h);
-    // margini piccoli: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
-    const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
-    let low = Math.min(...h);
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
-    const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
-    const W = (x1 - x0) * s, H = (y1 - y0) * s;
-    if (W * H > 4e6 || W <= 0 || H <= 0) return false;
-    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, W * H);
-    if (room < 0) return false;
-    tcachePx = room;
-    const t0 = performance.now();
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d');
-    g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
-    const ws = waterSeen, as = animSeen;
-    TILE_NOPROPS = true;
-    try { drawTile(g, x, y, detail); } finally { TILE_NOPROPS = false; }
-    waterSeen = ws; animSeen = as;
-    e = { cv, x0, y0, w: W, h: H, px: W * H, sig };
-    tcachePx += e.px;
-    cacheNewMs += performance.now() - t0;
-  } else TCACHE.delete(key);
+  if (e) CACHE_STAT.hit++;
+  else {
+    let alt = null, ref = null;   // la tela di un altro zoom, se il disegno è lo stesso (ref: con il disegno fine come questo)
+    for (const zk of CACHE_ALT[s] || []) {
+      const a = TCACHE.get(k0 + zk);
+      if (!a) continue;
+      if (a.sig !== sig) { tcachePx -= a.px; TCACHE.delete(k0 + zk); continue; }
+      if (!alt) alt = a;
+      if (FINE && (zk & 8)) { ref = a; break; }
+    }
+    if (!cacheOver(alt)) {
+      const t0 = performance.now();
+      e = tileCacheBuild(x, y, t, s, detail, sig, key, ref);
+      cacheNewMs += performance.now() - t0;
+      if (e) CACHE_STAT.made++;
+    }
+    if (!e) {
+      if (!alt) { CACHE_STAT.live++; return false; }
+      e = alt; CACHE_STAT.alt++;
+    }
+  }
   e.f = CACHE_FRAME;
-  TCACHE.set(key, e);
-  c.drawImage(e.cv, e.x0, e.y0, e.w / s, e.h / s);
-  if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  TCACHE.delete(e.k); TCACHE.set(e.k, e);
+  c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
+  if (t.building) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building);   // nella tela c'è solo il suolo sotto
+  else if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
   return true;
 }
 function drawTile(c, x, y, detail, onlyTop) {
@@ -1782,7 +1937,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   const sy = (x + y) * TH / 2 - t.elev * STEP;
   if (detail && FINE && !onlyTop && !t.building) terrainDetail(c, x, y, t, P, col);
 
-  if (t.building) { drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }
+  if (t.building) { if (!TILE_NOPROPS) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }   // (TILE_NOPROPS: tela del tile, solo il suolo)
   if (t.type === T.FOREST && !onlyTop) drawForestTile(c, sx, sy, x, y);   // con i tagli dell'azienda forestale (forest.js)
 }
 

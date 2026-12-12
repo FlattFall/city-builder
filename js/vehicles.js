@@ -796,10 +796,61 @@ function drawVehicle(c, v) {
   if (v.kind === 'ship') { drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
   if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
+  if (!v._f && !v._slope && drawVehicleSprite(c, v)) return;   // in piano e dritto: un'immagine già pronta
   VEH_POSE = (v._f || v._slope) ? { f: v._f, slope: v._slope || 0 } : null;   // muso girato (golfo) e inclinazione (rampe)
   try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
 }
 let VEH_POSE = null;
+// Veicoli come immagini già pronte (12/12, l'utente: avvicinando lo zoom il gioco andava a scatti). Un veicolo è
+// fatto di 100-200 poligoni con il bordo: con 30 veicoli sullo schermo erano il 40% del tempo di un fotogramma.
+// In piano e con il muso lungo una delle 4 direzioni il disegno è sempre lo stesso, spostato: si fa una volta per
+// tipo, modello, colore, direzione, luci e zoom (tagliato sul disegno) e poi si copia, sui pixel interi dello
+// schermo. Sulle rampe e con il muso girato (golfo del bus, svincoli, parcheggi) si disegna dal vivo come prima.
+const VSPR = new Map(), VSPR_MAX = (typeof CACHE_SMALL !== 'undefined' && CACHE_SMALL) ? 2.5e6 : 7e6, VSPR_SHEET = { cv: null, g: null };
+const VSPR_BOX = { w: 76, h: 64, ox: 38, oy: 46 };   // riquadro in pixel del mondo e dove sta il centro a terra del veicolo
+let vsprPx = 0;
+const VSPR_STAT = { hit: 0, made: 0 };
+function vehSpriteKey(v, d) {
+  const k = v.kind;
+  if (k === 'car') return 'c' + carModel(v) + (v.color || '') + d;
+  if (k === 'van') return v.farm ? 'f' + (v.load > 0 ? v.good || '' : '-') + d : 'v' + (v.stripe || '') + d;
+  if (k === 'police' || k === 'fire' || k === 'ambulance' || k === 'garbage') return k + lightPhase(v) + d;   // le luci che lampeggiano
+  if (k === 'hearse' || k === 'bus') return k + d;
+  return null;
+}
+function drawVehicleSprite(c, v) {
+  if (window.BCACHE_OFF || window.VSPR_OFF) return false;
+  const T = c.getTransform(), s = T.a;
+  if (T.b || T.c || s !== T.d || s !== Math.round(s) || s < 1 || s > 8) return false;
+  const d = vehicleDir(v), k0 = vehSpriteKey(v, d);
+  if (k0 === null) return false;
+  const key = k0 + '|' + (s | (DETAIL ? 16 : 0) | (FINE ? 32 : 0));
+  let e = VSPR.get(key);
+  if (!e) {
+    const B = VSPR_BOX, W = B.w * s, H = B.h * s, F = DIRS[d], o = iso(0, 0, 0, 0, 0);
+    const g = cacheScratchCtx(W, H, VSPR_SHEET);
+    g.setTransform(s, 0, 0, s, (B.ox - o[0]) * s, (B.oy - o[1]) * s);
+    const as = animSeen, pose = VEH_POSE;
+    let cut;
+    VEH_POSE = null;
+    try {
+      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, farm: v.farm, good: v.good, load: v.load, calm: v.calm,
+        pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [F.dx, F.dy]], seg: 0 });
+    } finally { cut = cacheCut(W, H, s, VSPR_SHEET); VEH_POSE = pose; animSeen = as; }
+    e = cut ? { cv: cut.cv, dx: cut.L - B.ox * s, dy: cut.T - B.oy * s, w: cut.w, h: cut.h, px: cut.w * cut.h } : { cv: null, px: 1 };
+    if (vsprPx + e.px > VSPR_MAX) {   // memoria piena: via le più vecchie (metà)
+      for (const [k, o2] of VSPR) { VSPR.delete(k); vsprPx -= o2.px; if (vsprPx < VSPR_MAX / 2) break; }
+    }
+    VSPR.set(key, e); vsprPx += e.px;
+    VSPR_STAT.made++;
+  } else VSPR_STAT.hit++;
+  if (!e.cv) return true;
+  const p = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h);
+  // sui pixel interi dello schermo: l'immagine resta nitida anche mentre il veicolo si muove
+  const X = Math.round(p[0] * s + T.e) + e.dx, Y = Math.round(p[1] * s + T.f) + e.dy;
+  c.drawImage(e.cv, (X - T.e) / s, (Y - T.f) / s, e.w / s, e.h / s);
+  return true;
+}
 // Inclinazione rigida (veicoli e vagoni sulle rampe): slope = livelli a tile; SLOPE_LZ = pixel in verticale che
 // valgono un tile (proiezione con la camera a 30 gradi: 16 x radice di 2 x cos 30 = 19,6), così l'angolo vero è
 // atan(slope x STEP / SLOPE_LZ) e il fondo del veicolo segue la strada come prima.

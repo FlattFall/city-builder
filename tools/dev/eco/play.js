@@ -115,6 +115,14 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
     const H = [...game.buildings.values()].find(isHome); const sb = [...game.buildings.values()].find(b => b.kind === 'sewage'); const py = [...game.buildings.values()].filter(b => b.kind === 'pylon'); const dbg = E.debug ? E.debug() : null;
     return { dbg, log: E.log, acts: E.acts, fail: E.fail, kinds, made: S.total.made, sold: S.total.sold, why, status, err: E.err, crime: game.crime ? { thefts: game.crime.thefts, caught: game.crime.caught, stolen: game.crime.stolen } : null, unlocked: game.unlocked ? [...game.unlocked] : null, tax: taxRate() };
   });
+  // SAVEOUT=file.json: salva la città del bot (per tools/dev/zoom-bench.js)
+  if (process.env.SAVEOUT) {
+    const txt = await page.evaluate(() => {
+      let sx = 0, sy = 0, n = 0; for (const b of game.buildings.values()) if (isHome(b)) { sx += b.ax; sy += b.ay; n++; }
+      saveGame('bot', true); return JSON.stringify({ supplyville: 1, save: readSaves()[0], cam: [Math.round(sx / n), Math.round(sy / n)] });
+    });
+    fs.writeFileSync(process.env.SAVEOUT, txt);
+  }
   out.errs = errs.slice(0, 10); out.wall = (Date.now() - t0) / 1000;
   fs.writeFileSync((process.env.OUT || '/tmp') + `/eco-${STRAT}-${SEED}.json`, JSON.stringify(out, null, 1));
   // riassunto
