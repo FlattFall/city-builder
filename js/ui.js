@@ -9,9 +9,9 @@ const TOOL_INFO = {
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
-  cloverLoop: { label: 'Anello dello svincolo (per tile)', cost: CLOVER.tileCost, desc: "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra): l'anello esce a destra da una, gira e entra a destra nell'altra, per girare a sinistra. Grandezza da 3x3 a 9x9 (tasto V o il pulsante). Se è troppo vicino al cavalcavia si sposta da solo un po' più in fuori." },
+  cloverLoop: { label: 'Anello dello svincolo (per tile)', cost: CLOVER.tileCost, desc: "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra): l'anello esce a destra da una, gira e entra a destra nell'altra, per girare a sinistra. Grandezza da 3x3 a 9x9 (tasto V o il pulsante). Esce ed entra dove le autostrade sono dritte e senza ponti, anche in salita se sono a quote diverse; se la grandezza scelta non ci sta ne prova un'altra." },
   mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Primo clic sull'autostrada a carreggiate dove esce la rampa (sempre a destra), secondo clic dove arriva: un'altra autostrada, una strada o un prato (lì finisce con un tile di strada da continuare). Al contrario (prima la strada, poi l'autostrada) è un'entrata. La curva la disegna il gioco. Tasto destro: annulla." },
-  clover:    { label: 'Svincolo a quadrifoglio (per tile)', cost: CLOVER.tileCost, desc: "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra): si mettono da sole 4 rampe ad anello per girare a sinistra e 4 curve esterne per girare a destra. Si esce e si entra sempre a destra. Costa per ogni tile di prato sotto le rampe; le autostrade devono continuare dritte e in piano per una ventina di tile da ogni parte." },
+  clover:    { label: 'Svincolo a quadrifoglio (per tile)', cost: CLOVER.tileCost, desc: "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra): si mettono da sole 4 rampe ad anello per girare a sinistra e 4 curve esterne per girare a destra. Si esce e si entra sempre a destra. Ogni rampa si mette dove ci sta, anche in salita se le autostrade sono a quote diverse; se un pezzo non ci sta si costruiscono gli altri. Costa per ogni tile di prato sotto le rampe." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
   railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
@@ -779,7 +779,8 @@ function updateHud() {
 function setPlanMsg(plan) {
   const el = document.getElementById('planmsg');
   if (el) el.style.color = plan && plan.ok ? '#a7f070' : '#ff9b6b';
-  if (el) el.textContent = plan && !plan.ok && plan.msg ? plan.msg : plan && plan.ok ? TR('Costo: {m}', { m: money(plan.cost) }) : '';
+  if (el) el.textContent = plan && !plan.ok && plan.msg ? plan.msg : plan && plan.ok ? TR('Costo: {m}', { m: money(plan.cost) }) + (plan.note ? ' · ' + plan.note : '') : '';
+  if (el && plan && plan.ok && plan.note) el.style.color = '#ffd36b';   // si può, ma non tutto (quadrifoglio a metà)
 }
 
 // Direzione del senso unico quando si clicca senza trascinare (cambia con R)

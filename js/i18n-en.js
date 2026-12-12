@@ -1026,7 +1026,7 @@ Object.assign(DICT.en, {
 
 // svincolo a quadrifoglio (interchange.js, 10/12)
 Object.assign(TOOL_TEXT.en, {
-  clover: { label: 'Cloverleaf interchange (per tile)', desc: 'Click where two dual motorways cross (one goes over the other): 4 loop ramps for left turns and 4 outer curves for right turns are placed on their own. You always exit and enter on the right. It costs per grass tile under the ramps; the motorways must go on straight and flat for about twenty tiles on each side.' },
+  clover: { label: 'Cloverleaf interchange (per tile)', desc: 'Click where two dual motorways cross (one goes over the other): 4 loop ramps for left turns and 4 outer curves for right turns are placed on their own. You always exit and enter on the right. Each ramp goes where it fits, sloping too if the motorways are at different heights; if a piece does not fit the others are built. It costs per grass tile under the ramps.' },
 });
 Object.assign(DICT.en, {
   "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Click where two dual motorways cross (one going over the other)',
@@ -1062,7 +1062,7 @@ Object.assign(DICT.en, {
 
 // 0.20.0: uscite, anelli dello svincolo e strada alzata (ramps.js, roadline.js)
 Object.assign(TOOL_TEXT.en, {
-  cloverLoop: { label: 'Interchange loop (per tile)', desc: 'Click in a corner where two dual motorways cross (one goes over the other): the loop leaves one on the right, turns around and joins the other on the right, for left turns. Size from 3x3 to 9x9 (V key or the button). If it is too close to the overpass it moves a bit further out on its own.' },
+  cloverLoop: { label: 'Interchange loop (per tile)', desc: 'Click in a corner where two dual motorways cross (one goes over the other): the loop leaves one on the right, turns around and joins the other on the right, for left turns. Size from 3x3 to 9x9 (V key or the button). It leaves and joins where the motorways are straight and without bridges, sloping too if they are at different heights; if the chosen size does not fit it tries another one.' },
   mwRamp: { label: 'Exit / entrance (per tile)', desc: 'First click on the dual motorway where the ramp leaves (always on the right), second click where it arrives: another motorway, a road or grass (there it ends with a road tile to continue). The other way round (road first, then motorway) it is an entrance. The game draws the curve. Right click: cancel.' },
 });
 Object.assign(DICT.en, {
@@ -1072,6 +1072,10 @@ Object.assign(DICT.en, {
   "Dove finisce la rampa c'è un edificio": 'There is a building where the ramp ends',
   'Dove finisce la rampa il tile deve essere libero': 'The tile where the ramp ends must be free',
   "La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)": 'The ramp must arrive on a normal road, an avenue or grass (or on the dual motorway)',
+  "La rampa sarebbe troppo ripida: i due capi sono a quote troppo diverse": "The ramp would be too steep: the two ends are at heights too different",
+  "{n} rampe su 8: le altre qui non ci stanno ({m})": "{n} ramps out of 8: the others do not fit here ({m})",
+  "Le autostrade devono continuare dritte, in piano e senza ponti vicino all'incrocio": "The motorways must go on straight, flat and without bridges near the crossing",
+  "Vicino all'incrocio le due autostrade sono a quote troppo diverse: prova un altro angolo o livella il terreno": "Near the crossing the two motorways are at heights too different: try another corner or level the ground",
   "La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada": 'The road where the ramp arrives must be flat, at the height of the motorway',
   "Le autostrade devono continuare dritte e in piano vicino all'incrocio": 'The motorways must go on straight and flat near the crossing',
   "Ora clicca sull'autostrada a carreggiate dove entra la rampa": 'Now click on the dual motorway where the ramp joins',

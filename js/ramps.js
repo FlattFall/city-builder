@@ -52,19 +52,47 @@ function rkEnd(B) {
   return [{ x: B.x + 0.5 - D.dx * 0.5, y: B.y + 0.5 - D.dy * 0.5, a }];
 }
 
+// Rampe in salita (12/12): nelle mappe vere le due autostrade (o l'autostrada e la strada) sono spesso a quote
+// diverse. La quota va da e1 (all'inizio) a e2 (alla fine) in modo morbido, piana dove la rampa corre accanto
+// all'autostrada (i primi e gli ultimi 1,6 tile). Sotto la rampa il terreno sta al livello intero più basso che tocca
+// e la rampa ci sta sopra su una scarpata d'erba (drawRampTile).
+const RK_SLOPE = 1 / 3;   // al massimo un livello ogni 3 tile
+function rkSetZ(pts, e1, e2) {
+  let S = 0; const ss = [0];
+  for (let i = 1; i < pts.length; i++) { S += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); ss.push(S); }
+  const a = Math.min(1.6, S * 0.2), b = Math.max(a, S - Math.min(1.6, S * 0.2));
+  for (let i = 0; i < pts.length; i++) {
+    const t = b > a ? Math.max(0, Math.min(1, (ss[i] - a) / (b - a))) : 0, f = t * t * (3 - 2 * t);
+    pts[i] = Object.assign({}, pts[i], { z: e1 + (e2 - e1) * f });
+  }
+  return pts;
+}
+// quota di un punto della rampa (le rampe in piano non hanno z)
+function rkZ(p, ix) { return p.z != null ? p.z : ix.e; }
+// la salita più ripida (livelli per tile)
+function rkSteep(pts) { let m = 0; for (let i = 4; i < pts.length; i += 4) { const d = Math.hypot(pts[i].x - pts[i - 4].x, pts[i].y - pts[i - 4].y); if (d > 1e-6) m = Math.max(m, Math.abs(rkZ(pts[i], { e: 0 }) - rkZ(pts[i - 4], { e: 0 })) / d); } return m; }
+
 // punti della rampa fatta a mano (null se la forma salvata non torna più)
 function rkRampPts(ix) {
   const s = rkStart(ix.A), e = rkEnd(ix.B), p0 = s[s.length - 1], p1 = e[0];
-  const w = airDubinsWords(p0.x, p0.y, p0.a, p1.x, p1.y, p1.a, ix.R).find(o => o[0] === ix.w);
-  if (!w) return null;
-  const mid = rkDubinsPts(p0.x, p0.y, p0.a, w, ix.R);
-  if (mid.length && Math.hypot(mid[mid.length - 1].x - p1.x, mid[mid.length - 1].y - p1.y) > 0.08) return null;
-  if (mid.length) mid.pop();
-  const pts = [...s, ...mid, ...e];
+  // tratto di Dubins da q0 a q1 (parola e raggio salvati), senza l'ultimo punto
+  const leg = (q0, q1, word, R) => {
+    const w = airDubinsWords(q0.x, q0.y, q0.a, q1.x, q1.y, q1.a, R).find(o => o[0] === word);
+    if (!w) return null;
+    const m = rkDubinsPts(q0.x, q0.y, q0.a, w, R);
+    if (m.length && Math.hypot(m[m.length - 1].x - q1.x, m[m.length - 1].y - q1.y) > 0.08) return null;
+    if (m.length) m.pop();
+    return m;
+  };
+  // curva esterna del quadrifoglio: passa da un punto in mezzo (via) per girare larga intorno all'anello
+  const m1 = leg(p0, ix.via || p1, ix.w, ix.R), m2 = ix.via ? leg(ix.via, p1, ix.w2, ix.R2) : [];
+  if (!m1 || !m2) return null;
+  const pts = [...s, ...m1, ...(ix.via ? [Object.assign({}, ix.via)] : []), ...m2, ...e];
   // dove arriva su una strada normale la rampa si stringe come la strada (niente gradino sul marciapiede)
   const taper = (from, to, step) => { let d = 0; for (let i = from; i !== to; i += step) { if (i !== from) d += Math.hypot(pts[i].x - pts[i - step].x, pts[i].y - pts[i - step].y); if (d >= 1) break; pts[i] = Object.assign({}, pts[i], { h: RAMPKIT.endHalf + (CLOVER.HALF - RAMPKIT.endHalf) * d }); } };
   if (!ix.A.mw) taper(0, pts.length, 1);
   if (!ix.B.mw) taper(pts.length - 1, -1, -1);
+  if (ix.e2 != null && ix.e2 !== ix.e) rkSetZ(pts, ix.e, ix.e2);
   return pts;
 }
 
@@ -73,14 +101,15 @@ function rkRampPts(ix) {
 // diagonale: con R = 4 e s = 4 è il cerchio del quadrifoglio, più piccolo diventa una goccia, come tanti svincoli veri)
 // ed entra nell'altra autostrada s tile prima del centro. s lo sceglie planLoop: il più piccolo fuori dal cavalcavia.
 function rkLoopGeom(ix) {
-  const { R, s } = ix;
-  const a = clTurtle(s, 0.7, 0).scurve(0.8, 1.5).pts, b = clTurtle(1.5, s + 1.5, -Math.PI / 2).scurve(-0.8, 1.5).pts;
+  const R = ix.R, s1 = ix.s1 || ix.s, s2 = ix.s2 || ix.s;   // s1 = dove esce, s2 = dove entra (prima uguali: s)
+  const a = clTurtle(s1, 0.7, 0).scurve(0.8, 1.5).pts, b = clTurtle(1.5, s2 + 1.5, -Math.PI / 2).scurve(-0.8, 1.5).pts;
   const p0 = a[a.length - 1], p1 = b[0];
   const w = airDubinsWords(p0.x, p0.y, p0.a, p1.x, p1.y, p1.a, R).find(o => o[0] === 'LSL');
   let mid = w ? rkDubinsPts(p0.x, p0.y, p0.a, w, R) : [];
   if (mid.length) mid.pop();
   const loc = [...a, ...mid, ...b];
   const pts = loc.map(q => { let x = q.x, y = q.y; for (let i = 0; i < ix.k; i++) [x, y] = [-y, x]; return { x: x + ix.cu, y: y + ix.cv, a: q.a + ix.k * Math.PI / 2 }; });
+  if (ix.e2 != null && ix.e2 !== ix.e) rkSetZ(pts, ix.e, ix.e2);
   return { pts, L: 1.5 };
 }
 
@@ -103,26 +132,30 @@ function rampKitMoves(ix) {
 function rkMotorTiles(mv) {
   const out = [];
   if (mv.mwIn) {
-    out.push([...mv.M, mv.din, false]);
+    out.push([...mv.M, mv.din, false, 0]);
     const f = mv.runs[0], D = DIRS[mv.din];
-    for (let j = 0; j < Math.ceil(mv.mwIn - 1e-6); j++) out.push([f.x + D.dx * j, f.y + D.dy * j, mv.din, true]);
+    for (let j = 0; j < Math.ceil(mv.mwIn - 1e-6); j++) out.push([f.x + D.dx * j, f.y + D.dy * j, mv.din, true, 0]);
   }
   if (mv.mwOut) {
-    out.push([...mv.T, mv.dout, false]);
+    out.push([...mv.T, mv.dout, false, 1]);
     const l = mv.runs[mv.runs.length - 1], D = DIRS[mv.dout];
-    for (let j = 0; j < Math.ceil(mv.mwOut - 1e-6); j++) out.push([l.x - D.dx * j, l.y - D.dy * j, mv.dout, true]);
+    for (let j = 0; j < Math.ceil(mv.mwOut - 1e-6); j++) out.push([l.x - D.dx * j, l.y - D.dy * j, mv.dout, true, 1]);
   }
   return out;
 }
 function rkMotorOk(ix, mv) {
-  return rkMotorTiles(mv).every(([x, y, d, strict]) => {
+  return rkMotorTiles(mv).every(([x, y, d, strict, end]) => {
     const t = inMap(x, y) && game.map[y][x];
-    return t && isMw(x, y, d) && t.elev === ix.e && (!strict || (!t.bridge && !bridgesAtHead(x, y).length));
+    return t && isMw(x, y, d) && t.elev === rkEndE(ix, end) && (!strict || (!t.bridge && !bridgesAtHead(x, y).length));
   });
 }
 
+// quota del terreno sotto la rampa nel tile k (il livello intero più basso che la rampa tocca lì)
+function rkGround(g, k, ix) { const v = g.tz && g.tz.get(k); return v != null ? v : ix.e; }
+// quota di un capo della rampa (0 = inizio, 1 = fine)
+function rkEndE(ix, end) { return end && ix.e2 != null ? ix.e2 : ix.e; }
 // Controllo di un pezzo: { ok, msg, ix, bad, cost, land, newRoad }
-function rkCheck(ix) {
+function rkCheck(ix, taken) {
   const g = cloverGeo(ix), N = game.size, bad = [], land = [];
   const plan = { ok: false, msg: null, ix, bad, land, cost: 0, newRoad: null };
   const mv = g.mvs[0];
@@ -131,20 +164,21 @@ function rkCheck(ix) {
   const why = (x, y, m) => { bad.push([x, y]); msg = msg || m; };
   if (mv.pts.some(p => p.x < 0.6 || p.y < 0.6 || p.x > N - 0.6 || p.y > N - 0.6)) msg = TR('Fuori dalla mappa');
   const allowed = new Set();
-  for (const [x, y, d, strict] of rkMotorTiles(mv)) {
+  if (!msg && rkSteep(mv.pts) > RK_SLOPE + 1e-6) msg = TR('La rampa sarebbe troppo ripida: i due capi sono a quote troppo diverse');
+  for (const [x, y, d, strict, end] of rkMotorTiles(mv)) {
     const t = inMap(x, y) && game.map[y][x];
     if (t) allowed.add(y * N + x);
-    if (!(t && isMw(x, y, d) && t.elev === ix.e && (!strict || (!t.bridge && !bridgesAtHead(x, y).length))))
+    if (!(t && isMw(x, y, d) && t.elev === rkEndE(ix, end) && (!strict || (!t.bridge && !bridgesAtHead(x, y).length))))
       why(x, y, TR("Dove esce o entra la rampa l'autostrada deve essere dritta, in piano e senza ponti"));
   }
   let roadCost = 0;
-  for (const [x, y] of [...(mv.roadIn ? [mv.M] : []), ...(mv.roadOut ? [mv.T] : [])]) {   // strade dove la rampa comincia o finisce
+  for (const [x, y, end] of [...(mv.roadIn ? [[...mv.M, 0]] : []), ...(mv.roadOut ? [[...mv.T, 1]] : [])]) {   // strade dove la rampa comincia o finisce
     const t = inMap(x, y) && game.map[y][x];
     if (!t) { msg = msg || TR('Fuori dalla mappa'); continue; }
     allowed.add(y * N + x);
     if (t.path) {
       if (netOf(t.path) !== 'road' || PATHS[t.path].motor || t.path === 'highway' || t.main || t.rb || t.bridge) why(x, y, TR("La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)"));
-      else if (cornerHeights(x, y).some(h => h !== ix.e)) why(x, y, TR("La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada"));
+      else if (cornerHeights(x, y).some(h => h !== rkEndE(ix, end))) why(x, y, TR("La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada"));
     } else {
       if (t.building) why(x, y, TR("Dove finisce la rampa c'è un edificio"));
       else if (t.type === T.WATER) why(x, y, TR("Le rampe non possono andare sull'acqua"));
@@ -156,7 +190,7 @@ function rkCheck(ix) {
   for (const k of g.cover.keys()) {
     if (allowed.has(k)) continue;
     const x = k % N, y = (k - x) / N, t = game.map[y][x];
-    if (t.ramp) why(x, y, TR("C'è già uno svincolo"));
+    if (t.ramp || (taken && taken.has(k))) why(x, y, TR("C'è già uno svincolo"));
     else if (t.building) why(x, y, TR('Sotto le rampe ci sono degli edifici: demoliscili prima'));
     else if (t.path) why(x, y, TR('Sotto le rampe ci sono delle strade: demoliscile prima'));
     else if (t.field) why(x, y, TR('Sotto le rampe ci sono dei campi: demoliscili prima'));
@@ -164,7 +198,7 @@ function rkCheck(ix) {
     else if (t.bridge) why(x, y, TR('Sotto le rampe passa un ponte o un tunnel'));
     else { land.push(k); tiles++; }
   }
-  for (const k of land) { const x = k % N, y = (k - x) / N, t = game.map[y][x]; lev += Math.abs(t.elev - ix.e); if (t.type === T.FOREST) trees++; }
+  for (const k of land) { const x = k % N, y = (k - x) / N, t = game.map[y][x]; lev += Math.abs(t.elev - rkGround(g, k, ix)); if (t.type === T.FOREST) trees++; }
   plan.cost = tiles * CLOVER.tileCost + lev * COSTS.terrain + trees * COSTS.clearForest + roadCost;
   plan.roadCost = roadCost;
   if (!msg && game.money < plan.cost) msg = TR('Fondi insufficienti');
@@ -180,7 +214,7 @@ function planRampTool(a, b) {
     return { ok: false, start: a, msg: rkIsMw(a) ? TR('Ora clicca dove arriva la rampa: un\'altra autostrada, una strada o un prato') : TR("Ora clicca sull'autostrada a carreggiate dove entra la rampa") };
   const mwA = rkIsMw(a), mwB = rkIsMw(b), ta = game.map[a.y][a.x], tb = game.map[b.y][b.x];
   if (!mwA && !mwB) return { ok: false, start: a, msg: TR("Uno dei due clic deve essere su un'autostrada a carreggiate") };
-  const e = (mwA ? ta : tb).elev;
+  const e = ta.elev, e2 = tb.elev;   // i due capi possono stare a quote diverse: la rampa sale piano (rkSetZ)
   const As = mwA ? [{ x: a.x, y: a.y, d: ta.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d, mw: false }));
   const Bs = mwB ? [{ x: b.x, y: b.y, d: tb.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: b.x, y: b.y, d, mw: false }));
   const cand = [];
@@ -195,7 +229,7 @@ function planRampTool(a, b) {
   cand.sort((p, q) => p.score - q.score);
   let first = null;
   for (const c of cand.slice(0, RAMPKIT.tries)) {
-    const ix = { type: 'ramp', A: c.A, B: c.B, R: c.R, w: c.w, e };
+    const ix = { type: 'ramp', A: c.A, B: c.B, R: c.R, w: c.w, e, e2 };
     const p = rkCheck(ix);
     if (p.ok) return Object.assign(p, { start: a });
     if (!first && p.ix) first = p;
@@ -215,21 +249,165 @@ function rkCrossingNear(h) {
   }
   return best;
 }
+// Anello rifatto il 12/12 (l'utente: "ho provato e non vanno, devono essere come l'uscita/entrata"): nelle mappe vere
+// le due autostrade salgono e scendono, e con lo stesso s per l'uscita e l'entrata non si trovava quasi mai un posto in
+// piano alla stessa quota. Adesso uscita (s1) ed entrata (s2) si cercano a parte, sui tratti dritti senza ponti, alla
+// stessa quota, e come l'uscita si prova anche un'altra grandezza se quella scelta non ci sta.
+// tile del quarto k: coordinate locali del quarto 0 (angolo +x +y dell'incrocio) girate come i punti di cloverGeo
+function rkLT(c, k, a, b) { for (let i = 0; i < k; i++) [a, b] = [-b - 1, a]; return [c.cu + a, c.cv + b]; }
+// quota di un pezzo d'autostrada (tile locali [a, b, senza ponti], senso locale dl), -1 se non va
+function rkRunOk(c, k, tiles, dl) {
+  const d = (dl + k) % 4; let e = null;
+  for (const [a, b, st] of tiles) {
+    const [x, y] = rkLT(c, k, a, b), t = inMap(x, y) && game.map[y][x];
+    if (!t || !isMw(x, y, d) || (st && (t.bridge || bridgesAtHead(x, y).length))) return -1;
+    if (e === null) e = t.elev; else if (t.elev !== e) return -1;
+  }
+  return e;
+}
+function rkSizeOrder(pref) { return RAMPKIT.sizes.slice().sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref) || b - a); }
+const RK_MAXS = 14;
+// anello nel quarto k dell'incrocio c: il primo che ci sta (grandezze nell'ordine dato), taken = tile già presi
+function rkLoopPlan(c, k, sizes, taken) {
+  const ex = [], en = [];
+  for (let s = 1; s <= RK_MAXS; s++) {
+    const e1 = rkRunOk(c, k, [[s - 1, 0, 0], [s, 0, 1], [s + 1, 0, 1]], 1); if (e1 >= 0) ex.push([s, e1]);
+    const e2 = rkRunOk(c, k, [[0, s - 1, 0], [0, s, 1], [0, s + 1, 1]], 0); if (e2 >= 0) en.push([s, e2]);
+  }
+  if (!ex.length || !en.length) return { ok: false, msg: TR("Le autostrade devono continuare dritte, in piano e senza ponti vicino all'incrocio") };
+  const pairs = [];
+  for (const [s1, e1] of ex) for (const [s2, e2] of en) if (Math.abs(e1 - e2) <= 3 && Math.abs(s1 - s2) <= 6) pairs.push([s1, s2, e1, e2]);
+  if (!pairs.length) return { ok: false, msg: TR("Vicino all'incrocio le due autostrade sono a quote troppo diverse: prova un altro angolo o livella il terreno") };
+  const pc = p => p[0] + p[1] + Math.abs(p[0] - p[1]) + 3 * Math.abs(p[2] - p[3]);   // meglio vicino e in piano
+  pairs.sort((p, q) => pc(p) - pc(q));
+  let first = null, n = 0;
+  for (const size of sizes) for (const [s1, s2, e, e2] of pairs) {
+    const R = (size - 1) / 2;
+    if (Math.abs(e - e2) > (3 * Math.PI * R / 2 + s1 + s2) * RK_SLOPE) continue;   // troppo ripida anche per l'anello più lungo
+    if (++n > 220) return first || { ok: false, msg: TR('Qui la rampa non ci sta') };
+    const ix = { type: 'loop', cu: c.cu, cv: c.cv, k, R, s: s1, s1, s2, e };
+    if (e2 !== e) ix.e2 = e2;
+    const p = rkCheck(ix, taken);
+    if (p.ok) return Object.assign(p, { size });
+    if (!first && p.ix) first = Object.assign(p, { size });
+  }
+  return first || { ok: false, msg: TR('Qui la rampa non ci sta') };
+}
+function rkQuarter(c, h) { const qx = h.x + 0.5 - c.cu, qy = h.y + 0.5 - c.cv; return qx >= 0 ? (qy >= 0 ? 0 : 3) : (qy >= 0 ? 1 : 2); }
+let RK_LOOP_CACHE = { key: null, plan: null };
 function planLoop(h, size) {
   if (!h) return null;
   const c = rkCrossingNear(h);
   if (!c) return { ok: false, msg: TR("Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra)") };
-  const qx = h.x + 0.5 - c.cu, qy = h.y + 0.5 - c.cv;
-  const k = qx >= 0 ? (qy >= 0 ? 0 : 3) : (qy >= 0 ? 1 : 2);
-  const R = (size - 1) / 2;
-  for (let s = 1; s <= 14; s++) {
-    const ix = { type: 'loop', cu: c.cu, cv: c.cv, k, R, s, e: 0 }, mv = cloverGeo(ix).mvs[0];
-    const tM = inMap(mv.M[0], mv.M[1]) && game.map[mv.M[1]][mv.M[0]];
-    if (!tM) break;
-    ix.e = tM.elev;
-    if (rkMotorOk(ix, mv)) return rkCheck(ix);
+  const k = rkQuarter(c, h);
+  const key = [c.cu, c.cv, k, size, game.pathVer, game.terrVer, (game.interchanges || []).length, game.buildings.size].join(',');
+  if (RK_LOOP_CACHE.key !== key) RK_LOOP_CACHE = { key, plan: rkLoopPlan(c, k, rkSizeOrder(size), null) };
+  const p = RK_LOOP_CACHE.plan;
+  if (p.ok && game.money < p.cost) return Object.assign({}, p, { ok: false, msg: TR('Fondi insufficienti') });
+  return p;
+}
+
+// curva esterna del quadrifoglio nel quarto k (svolta a destra, gira intorno all'anello L dello stesso quarto):
+// esce dall'autostrada che arriva da +y (colonna 0, verso -y) prima dell'entrata dell'anello ed entra in quella
+// che va verso +x (riga 0) dopo la sua uscita
+function rkOuterPlan(c, k, L, taken) {
+  const cand = [];
+  // fin dove arriva l'anello (coordinate del quarto 0): la curva esterna gli gira intorno, come nei quadrifogli veri:
+  // esce, si sposta di lato fino a una corsia parallela fuori dall'anello (punto via), poi curva di 90 gradi ed entra
+  const lp = rkLoopGeom(Object.assign({}, L.ix, { k: 0, cu: 0, cv: 0 })).pts;
+  const lx = Math.max(...lp.map(p => p.x)), ly = Math.max(...lp.map(p => p.y));
+  const W = (x, y, a) => { for (let i = 0; i < k; i++) [x, y] = [-y, x]; return { x: x + c.cu, y: y + c.cv, a: a + k * Math.PI / 2 }; };
+  const okA = [], okB = [];
+  for (let ya = Math.ceil(ly) + 2; ya <= Math.ceil(ly) + 22; ya++) { const e = rkRunOk(c, k, [[0, ya + 1, 0], [0, ya, 1], [0, ya - 1, 1]], 0); if (e >= 0) okA.push([ya, e]); }
+  for (let xb = Math.ceil(lx) + 2; xb <= Math.ceil(lx) + 22; xb++) { const e = rkRunOk(c, k, [[xb + 1, 0, 0], [xb, 0, 1], [xb - 1, 0, 1]], 1); if (e >= 0) okB.push([xb, e]); }
+  const turnSum = w => w[1] + w[3];
+  for (const X of [lx + 0.9, lx + 1.6, lx + 2.6]) for (const R2 of [5, 4, 3, 2.5, 2]) {
+    const Yv = 1.5 + R2, via = W(X, Yv, -Math.PI / 2);
+    for (const [ya, ea] of okA.filter(o => o[0] >= Yv + 2).slice(0, 6)) {
+      const [ax, ay] = rkLT(c, k, 0, ya), A = { x: ax, y: ay, d: k % 4, mw: true };
+      const st = rkStart(A), p0 = st[st.length - 1];
+      for (const R1 of [5, 3.5, 2.5, 2]) for (const w1 of airDubinsWords(p0.x, p0.y, p0.a, via.x, via.y, via.a, R1)) {
+        if (turnSum(w1) > Math.PI * 0.7 || (w1[0] !== 'LSR' && w1[0] !== 'RSL')) continue;   // si sposta di lato e torna dritto, niente giri
+        const l1 = (w1[1] + w1[2] + w1[3]) * R1;
+        for (const [xb, eb] of okB.filter(o => o[0] >= X + R2 + 1).slice(0, 4)) {
+          if (Math.abs(eb - ea) > 3) continue;
+          const [bx, by] = rkLT(c, k, xb, 0), B = { x: bx, y: by, d: (1 + k) % 4, mw: true };
+          const p1 = rkEnd(B)[0];
+          for (const w2 of airDubinsWords(via.x, via.y, via.a, p1.x, p1.y, p1.a, R2)) {
+            if (w2[0] !== 'LSL' || turnSum(w2) > Math.PI * 0.6) continue;
+            const len = l1 + (w2[1] + w2[2] + w2[3]) * R2;
+            if (Math.abs(eb - ea) > (len - 1) * RK_SLOPE) continue;
+            cand.push({ A, B, R: R1, w: w1, p0, via, R2, w2, e: ea, e2: eb, score: len + 6 * (5 / R2 - 1) + 4 * (5 / R1 - 1) + 3 * Math.abs(eb - ea) });
+          }
+        }
+      }
+    }
   }
-  return { ok: false, msg: TR("Le autostrade devono continuare dritte e in piano vicino all'incrocio") };
+  cand.sort((p, q) => p.score - q.score);
+  let first = null, n = 0;
+  const N = game.size;
+  const hits = pts => {   // scarto veloce: passa sopra un tile già preso (l'anello), una strada, un edificio, l'acqua?
+    for (let i = 0; i < pts.length; i += 4) for (const f of [-0.45, 0, 0.45]) {
+      const p = pts[i], x = Math.floor(p.x - Math.sin(p.a) * f), y = Math.floor(p.y + Math.cos(p.a) * f);
+      if (!inMap(x, y)) return true;
+      const t = game.map[y][x];
+      if (taken.has(y * N + x) || t.ramp || t.building || (t.path && !(t.path === 'motorway' && i < 40)) || t.type === T.WATER) return true;
+    }
+    return false;
+  };
+  for (const o of cand) {
+    const ix = Object.assign({ type: 'ramp', A: o.A, B: o.B, R: o.R, w: o.w[0], via: o.via, R2: o.R2, w2: o.w2[0], e: o.e }, o.e2 !== o.e ? { e2: o.e2 } : {});
+    if (hits(rkDubinsPts(o.p0.x, o.p0.y, o.p0.a, o.w, o.R)) || hits(rkDubinsPts(o.via.x, o.via.y, o.via.a, o.w2, o.R2))) {
+      if (!first) first = rkCheck(ix, taken);
+      continue;
+    }
+    if (++n > 80) break;
+    const p = rkCheck(ix, taken);
+    if (p.ok) return p;
+    if (!first && p.ix) first = p;
+  }
+  return first && first.ix ? first : { ok: false, msg: TR("Le autostrade devono continuare dritte, in piano e senza ponti vicino all'incrocio") };
+}
+// quadrifoglio fatto con gli stessi pezzi: 4 anelli + 4 curve esterne, ognuno dove ci sta (come l'uscita/entrata)
+let RK_CLOVER_CACHE = { key: null, plan: null };
+function rkCloverTry(c, order) {
+  const taken = new Set(), parts = [], N = game.size;
+  let fail = null;
+  const cov = (p, into) => { for (const q of cloverGeo(p.ix).cover.keys()) { const x = q % N, y = (q - x) / N; if (!game.map[y][x].path) into.add(q); } return into; };
+  // per ogni quarto l'anello più grande che ci sta insieme alla sua curva esterna; se la curva non ci sta, almeno l'anello
+  for (const k of order) {
+    let got = null, loopOnly = null, err = null;
+    for (const size of [9, 7, 5, 3]) {
+      const L = rkLoopPlan(c, k, [size], taken);
+      if (!L.ok) { err = err || L; continue; }
+      loopOnly = loopOnly || L;
+      const O = rkOuterPlan(c, k, L, cov(L, new Set(taken)));
+      if (O.ok) { got = [L, O]; break; }
+      err = err || O;
+    }
+    if (!got && loopOnly) got = [loopOnly];
+    if (got) for (const p of got) { parts.push(p); cov(p, taken); }
+    if (!got || got.length < 2) fail = fail || err;
+  }
+  return { parts, fail };
+}
+function planCloverKit(c) {
+  const key = [c.cu, c.cv, game.pathVer, game.terrVer, (game.interchanges || []).length, game.buildings.size].join(',');
+  if (RK_CLOVER_CACHE.key === key) return RK_CLOVER_CACHE.plan;
+  let best = null;
+  for (const order of [[0, 1, 2, 3], [1, 2, 3, 0], [2, 3, 0, 1], [3, 0, 1, 2]]) {   // a volte un quarto ci sta solo se si fa prima
+    const r = rkCloverTry(c, order);
+    if (!best || r.parts.length > best.parts.length) best = r;
+    if (r.parts.length === 8) break;
+  }
+  const { parts, fail } = best;
+  const cost = parts.reduce((m, p) => m + p.cost, 0);
+  let plan;
+  if (!parts.length) plan = { ok: false, msg: fail ? fail.msg : TR('Qui la rampa non ci sta'), parts: fail && fail.ix ? [fail] : [], bad: (fail && fail.bad) || [], cost };
+  else plan = { ok: true, msg: null, parts, bad: parts.length < 8 && fail ? fail.bad || [] : [], cost,
+    note: parts.length < 8 ? TR('{n} rampe su 8: le altre qui non ci stanno ({m})', { n: parts.length, m: fail ? fail.msg : '' }) : null };
+  RK_CLOVER_CACHE = { key, plan };
+  return plan;
 }
 
 // ---------- costruzione (tutti e due i pezzi) ----------
@@ -244,7 +422,8 @@ function buildRampKit(plan) {
   ix.cost = plan.cost;
   for (const k of plan.land) {   // prato in piano alla quota dell'autostrada, niente alberi
     const x = k % game.size, y = (k - x) / game.size, t = game.map[y][x];
-    if (t.elev !== ix.e) setElevation(x, y, ix.e);
+    const ge = rkGround(cloverGeo(ix), k, ix);
+    if (t.elev !== ge) setElevation(x, y, ge);
     if (t.type === T.FOREST || t.type === T.SAND || t.type === T.ROCK || t.type === T.SNOW) t.type = T.GRASS;
   }
   if (plan.newRoad) useTool('road', plan.newRoad[0], plan.newRoad[1]);   // dove finisce sul prato: un tile di strada da continuare

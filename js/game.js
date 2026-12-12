@@ -795,7 +795,7 @@ function useTool(tool, x, y) {
     }
     if (demolishTarget(x, y) === 'interchange') {   // svincolo: si riprende metà di quello che era costato
       const ix = interchangeAt(x, y);
-      if (ix) { const back = cloverRefund(ix); removeInterchange(ix); game.money += back; return { ok: true, refund: back }; }
+      if (ix) { let back = 0; for (const o of interchangeGroup(ix)) { back += cloverRefund(o); removeInterchange(o); } game.money += back; return { ok: true, refund: back }; }
     }
     if (demolishTarget(x, y) === 'bridge') removeBridge(bridgeOver(t));
     else if (t.building) {

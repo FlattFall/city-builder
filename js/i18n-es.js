@@ -1024,7 +1024,7 @@ Object.assign(DICT.es, {
 
 // svincolo a quadrifoglio (interchange.js, 10/12)
 Object.assign(TOOL_TEXT.es, {
-  clover: { label: 'Enlace en trébol (por casilla)', desc: 'Haz clic donde se cruzan dos autopistas de doble calzada (una pasa por encima de la otra): se ponen solas 4 rampas en bucle para girar a la izquierda y 4 curvas exteriores para girar a la derecha. Siempre se sale y se entra por la derecha. Cuesta por cada casilla de hierba bajo las rampas; las autopistas deben seguir rectas y llanas unas veinte casillas por cada lado.' },
+  clover: { label: 'Enlace en trébol (por casilla)', desc: 'Haz clic donde se cruzan dos autopistas de doble calzada (una pasa por encima de la otra): se ponen solas 4 rampas en bucle para girar a la izquierda y 4 curvas exteriores para girar a la derecha. Siempre se sale y se entra por la derecha. Cada rampa se pone donde cabe, también en subida si las autopistas están a alturas distintas; si una pieza no cabe se construyen las demás. Cuesta por cada casilla de hierba bajo las rampas.' },
 });
 Object.assign(DICT.es, {
   "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra)": 'Haz clic en el cruce de dos autopistas de doble calzada (una pasa por encima de la otra)',
@@ -1060,7 +1060,7 @@ Object.assign(DICT.es, {
 
 // 0.20.0: salidas, bucles del enlace y carretera elevada (ramps.js, roadline.js)
 Object.assign(TOOL_TEXT.es, {
-  cloverLoop: { label: 'Bucle del enlace (por casilla)', desc: 'Haz clic en una esquina del cruce de dos autopistas de doble calzada (una pasa por encima de la otra): el bucle sale por la derecha de una, gira y entra por la derecha en la otra, para girar a la izquierda. Tamaño de 3x3 a 9x9 (tecla V o el botón). Si está demasiado cerca del paso elevado se aleja un poco solo.' },
+  cloverLoop: { label: 'Bucle del enlace (por casilla)', desc: 'Haz clic en una esquina del cruce de dos autopistas de doble calzada (una pasa por encima de la otra): el bucle sale por la derecha de una, gira y entra por la derecha en la otra, para girar a la izquierda. Tamaño de 3x3 a 9x9 (tecla V o el botón). Sale y entra donde las autopistas son rectas y sin puentes, también en subida si están a alturas distintas; si el tamaño elegido no cabe prueba otro.' },
   mwRamp: { label: 'Salida / entrada (por casilla)', desc: 'Primer clic en la autopista de doble calzada donde sale la rampa (siempre por la derecha), segundo clic donde llega: otra autopista, una carretera o un prado (allí termina con una casilla de carretera para continuar). Al revés (primero la carretera, luego la autopista) es una entrada. La curva la dibuja el juego. Clic derecho: cancelar.' },
 });
 Object.assign(DICT.es, {
@@ -1070,6 +1070,10 @@ Object.assign(DICT.es, {
   "Dove finisce la rampa c'è un edificio": 'Donde termina la rampa hay un edificio',
   'Dove finisce la rampa il tile deve essere libero': 'La casilla donde termina la rampa debe estar libre',
   "La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)": 'La rampa debe llegar a una carretera normal, una avenida o un prado (o a la autopista de doble calzada)',
+  "La rampa sarebbe troppo ripida: i due capi sono a quote troppo diverse": "La rampa sería demasiado empinada: los dos extremos están a alturas muy distintas",
+  "{n} rampe su 8: le altre qui non ci stanno ({m})": "{n} rampas de 8: las demás no caben aquí ({m})",
+  "Le autostrade devono continuare dritte, in piano e senza ponti vicino all'incrocio": "Las autopistas deben seguir rectas, llanas y sin puentes cerca del cruce",
+  "Vicino all'incrocio le due autostrade sono a quote troppo diverse: prova un altro angolo o livella il terreno": "Cerca del cruce las dos autopistas están a alturas muy distintas: prueba otra esquina o nivela el terreno",
   "La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada": 'La carretera donde llega la rampa debe estar llana, a la altura de la autopista',
   "Le autostrade devono continuare dritte e in piano vicino all'incrocio": 'Las autopistas deben seguir rectas y llanas cerca del cruce',
   "Ora clicca sull'autostrada a carreggiate dove entra la rampa": 'Ahora haz clic en la autopista de doble calzada donde entra la rampa',

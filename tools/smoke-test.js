@@ -2233,7 +2233,7 @@ function check(cond, msg) {
     game.tool = 'hand';
     const r = { far: !planClover({ x: 20, y: 20 }).ok };
     const m0 = game.money, b = buildClover(planClover({ x: 46, y: 45 }));
-    r.built = b.ok && game.money < m0 && game.interchanges.length === 1;
+    r.built = b.ok && game.money < m0 && game.interchanges.length === 8 && game.interchanges.every(o => o.grp === game.interchanges[0].grp);
     const L = { Ae: [[14, 45], [82, 45]], Aw: [[82, 44], [14, 44]], Bs: [[45, 14], [45, 82]], Bn: [[46, 82], [46, 14]] };
     let turns = 0, arrived = 0, sent = 0;
     for (const a in L) for (const c in L) {
@@ -2249,7 +2249,7 @@ function check(cond, msg) {
     const mw = [...RAMP.draw.keys()].map(k => [k % game.size, (k / game.size) | 0]).find(([x, y]) => game.map[y][x].path === 'motorway' && game.map[y][x].ramp);
     r.blocked = !!checkTool('house', ...land) && !!checkTool('road', ...mw) && !!checkTool('demolish', ...mw);
     game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
-    r.saved = game.interchanges.length === 1 && !!findRoute([L.Ae[0]], [L.Bn[1]]).some(t => t[2] >= 2);
+    r.saved = game.interchanges.length === 8 && !!findRoute([L.Ae[0]], [L.Bn[1]]).some(t => t[2] >= 2);
     const d = useTool('demolish', ...land);
     r.demolish = d.ok && d.refund > 0 && game.interchanges.length === 0 && !game.map.some(row => row.some(t => t.ramp)) && !findRoute([L.Ae[0]], [L.Bn[1]]);
     return r;
