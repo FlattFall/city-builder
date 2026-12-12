@@ -401,38 +401,47 @@ function buildIcons() {
     }
   });
   ICONS.tunnel = tunnelIcon(false);
-  // svincolo a quadrifoglio: due autostrade che si incrociano e i 4 anelli negli angoli
+  // Icone degli svincoli nello stile di quella dell'uscita (12/12, l'utente: "mi piace quella dell'uscita, gli altri
+  // non vanno bene"): poche cose grandi e pulite. Anello = goccia con la punta verso l'incrocio (stessa rampa grigia
+  // con la riga bianca dell'uscita); autostrada a terra lungo u, l'altra sopra sul cavalcavia (fianco e ombra).
+  const ixTear = (c, R, cx, cy, r, tx, ty, w) => {   // goccia: cerchio di centro (cx, cy) con la punta in (tx, ty)
+    const dx = tx - cx, dy = ty - cy, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx), al = Math.acos(Math.min(1, r / d));
+    const pts = [[tx, ty]];
+    for (let k = 0; k <= 40; k++) { const a = th + al + k / 40 * (2 * Math.PI - 2 * al); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+    pts.push([tx, ty]);
+    const sp = pts.map(p => R(p[0], p[1]));
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = w + 1.4; c.beginPath(); for (const p of sp) c.lineTo(p[0], p[1] + 0.6); c.stroke();
+    c.strokeStyle = HW_COLORS[0]; c.lineWidth = w; c.beginPath(); for (const p of sp) c.lineTo(...p); c.stroke();
+    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath(); for (const p of sp.slice(1, -1)) c.lineTo(...p); c.stroke();
+    c.lineCap = 'butt';
+  };
+  const ixCross = (c, R, a0, a1) => {   // autostrada lungo u (v a0..a1) e quella di traverso lungo v (u a0..a1) che le passa sopra
+    poly(c, [R(0, a0), R(1, a0), R(1, a1), R(0, a1)], HW_COLORS[0]);
+    aline(c, R(0.04, (a0 + a1) / 2), R(0.96, (a0 + a1) / 2), '#d8d8d0', 1, 0.7);
+    const up = 0.9, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
+    poly(c, [R(a1, a0), R(a1, a1), [R(a1, a1)[0] + 1.2, R(a1, a1)[1] + 0.6], [R(a1, a0)[0] + 1.2, R(a1, a0)[1] + 0.6]], 'rgba(0,0,0,0.35)');   // ombra del cavalcavia
+    poly(c, [Q(a0, 0), Q(a1, 0), Q(a1, 1), Q(a0, 1)], HW_COLORS[0]);
+    aline(c, Q(a1, a0 - 0.03), Q(a1, a1 + 0.03), '#c9ced4', 1, 0.6);   // parapetti sul cavalcavia
+    aline(c, Q(a0, a0 - 0.03), Q(a0, a1 + 0.03), '#c9ced4', 1, 0.6);
+    aline(c, Q((a0 + a1) / 2, 0.04), Q((a0 + a1) / 2, 0.96), '#d8d8d0', 1, 0.7);
+  };
+  // svincolo a quadrifoglio: le due autostrade che si incrociano e quattro gocce, una per angolo
   ICONS.clover = tileIcon((c, P) => {
     diamond(c, P, COLORS[T.GRASS][0]);
-    const R = (u, v) => iso(0, 0, u, v, 0);
-    for (const [cu, cv] of [[0.73, 0.73], [0.27, 0.73], [0.27, 0.27], [0.73, 0.27]]) {   // anelli
-      c.strokeStyle = HW_COLORS[0]; c.lineWidth = 2.2; c.beginPath();
-      for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; c.lineTo(...R(cu + Math.cos(a) * 0.17, cv + Math.sin(a) * 0.17)); }
-      c.stroke();
-    }
-    poly(c, [R(0, 0.42), R(1, 0.42), R(1, 0.58), R(0, 0.58)], HW_COLORS[0]);   // autostrada a terra
-    line(c, R(0.04, 0.5), R(0.96, 0.5), '#d8d8d0');
-    const up = 3.5, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
-    poly(c, [R(0.58, 0.42), R(0.58, 0.58), Q(0.58, 0.58), Q(0.58, 0.42)], DECK.r);   // cavalcavia
-    poly(c, [Q(0.42, 0), Q(0.58, 0), Q(0.58, 1), Q(0.42, 1)], HW_COLORS[0]);
-    line(c, Q(0.5, 0.04), Q(0.5, 0.96), '#d8d8d0');
+    const R = (u, v) => iso(0, 0, u, v, 0), a0 = 0.41, a1 = 0.59, r = 0.115, o = 0.27;
+    ixTear(c, R, 0.5 - o, 0.5 - o, r, a0, a0, 2.4);                 // dietro
+    ixTear(c, R, 0.5 + o, 0.5 - o, r, a1, a0, 2.4);                 // a destra
+    ixTear(c, R, 0.5 - o, 0.5 + o, r, a0, a1, 2.4);                 // a sinistra
+    ixTear(c, R, 0.5 + o, 0.5 + o, r, a1, a1, 2.4);                 // davanti
+    ixCross(c, R, a0, a1);
   });
-  // anello dello svincolo: incrocio con il cavalcavia e un anello solo nell'angolo davanti
+  // anello dello svincolo: l'incrocio nell'angolo dietro e una goccia grande davanti
   ICONS.cloverLoop = tileIcon((c, P) => {
     diamond(c, P, COLORS[T.GRASS][0]);
-    const R = (u, v) => iso(0, 0, u, v, 0);
-    c.strokeStyle = HW_COLORS[0]; c.lineWidth = 3.2; c.beginPath();
-    for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2; c.lineTo(...R(0.71 + Math.cos(a) * 0.19, 0.71 + Math.sin(a) * 0.19)); }
-    c.stroke();
-    c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath();
-    for (let k = 0; k <= 32; k++) { const a = k / 32 * Math.PI * 2; c.lineTo(...R(0.71 + Math.cos(a) * 0.19, 0.71 + Math.sin(a) * 0.19)); }
-    c.stroke();
-    poly(c, [R(0, 0.36), R(1, 0.36), R(1, 0.5), R(0, 0.5)], HW_COLORS[0]);   // autostrada a terra
-    line(c, R(0.04, 0.43), R(0.96, 0.43), '#d8d8d0');
-    const up = 3.5, Q = (u, v) => { const p = R(u, v); return [p[0], p[1] - up]; };
-    poly(c, [R(0.5, 0.36), R(0.5, 0.5), Q(0.5, 0.5), Q(0.5, 0.36)], DECK.r);   // cavalcavia
-    poly(c, [Q(0.36, 0), Q(0.5, 0), Q(0.5, 1), Q(0.36, 1)], HW_COLORS[0]);
-    line(c, Q(0.43, 0.04), Q(0.43, 0.96), '#d8d8d0');
+    const R = (u, v) => iso(0, 0, u, v, 0), a0 = 0.12, a1 = 0.36;
+    ixTear(c, R, 0.68, 0.68, 0.21, a1, a1, 3.4);
+    ixCross(c, R, a0, a1);
   });
   // uscita: autostrada dritta e una rampa che si stacca a destra e curva via
   ICONS.mwRamp = tileIcon((c, P) => {

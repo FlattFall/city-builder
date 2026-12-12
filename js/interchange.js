@@ -384,20 +384,43 @@ function drawCloverPlan(c, plan) {
   });
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.globalAlpha = plan.ok ? GHOST_ROAD_ALPHA : 0.35;
+  c.globalAlpha = plan.ok ? 0.68 : 0.4;
   c.drawImage(RAMP_GHOST, 0, 0);
   c.restore();
+  // contorno (12/12, l'utente: "il fantasma deve vedersi bene"): solo sui bordi liberi della rampa (dove esce/entra
+  // dall'autostrada il bordo verso l'autostrada non si disegna: prima faceva ghirigori sopra le corsie), con un
+  // alone largo e una riga sottile; frecce che scorrono al centro della corsia nel senso di marcia
   c.save();
-  for (const mv of g.mvs) {
-    const P = mv.pts, off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
-    c.globalAlpha = 0.9; c.strokeStyle = plan.ok ? '#5dff7a' : '#ff5d5d'; c.lineWidth = 1;
-    for (const sg of [-1, 1]) { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(...off(P[i], sg * ((P[i].h || H) + 0.04))); c.stroke(); }
-    if (P.length > 8) {   // freccia del senso di marcia a metà rampa
-      const mm = P[Math.floor(P.length / 2)], fw = [Math.cos(mm.a), Math.sin(mm.a)], sd = [-fw[1], fw[0]];
-      const A = W(mm.x + fw[0] * 0.3, mm.y + fw[1] * 0.3), B = W(mm.x - fw[0] * 0.2 + sd[0] * 0.2, mm.y - fw[1] * 0.2 + sd[1] * 0.2), C = W(mm.x - fw[0] * 0.2 - sd[0] * 0.2, mm.y - fw[1] * 0.2 - sd[1] * 0.2);
-      c.globalAlpha = 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.fill();
+  const col = plan.ok ? '#5dff7a' : '#ff5d5d';
+  g.mvs.forEach((mv, m) => {
+    const P = mv.pts, Em = E[m], off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o);
+    for (const [sg, f, wf] of [[-1, 0, 2], [1, 1, 3]]) {
+      const runs = []; let cur = null;
+      for (let i = 0; i < P.length; i++) {
+        if (Em[i][f] || Em[i][wf]) { if (!cur) runs.push(cur = []); cur.push(off(P[i], sg * ((P[i].h || H) + 0.03))); }
+        else cur = null;
+      }
+      for (const r of runs) {
+        if (r.length < 3) continue;
+        for (const [w, a] of [[3.2, 0.22], [1, 0.95]]) {
+          c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round';
+          c.beginPath(); for (const q of r) c.lineTo(...q); c.stroke();
+        }
+      }
     }
-  }
+    // frecce a punta (chevron) ogni ~2,2 tile che scorrono piano lungo la rampa
+    const step = 44, sh = Math.floor((animT * 18) % step);
+    for (let i = 12 + sh; i < P.length - 12; i += step) {
+      const p = P[i], fw = [Math.cos(p.a), Math.sin(p.a)], sd = [-fw[1], fw[0]], hw = Math.min(0.2, (p.h || H) * 0.6);
+      const at = (f, s) => W(p.x + fw[0] * f + sd[0] * s, p.y + fw[1] * f + sd[1] * s);
+      const pts = [at(-0.14, -hw), at(0.12, 0), at(-0.14, hw)];
+      for (const [w, cc, a] of [[2.6, 'rgba(20,40,25,0.55)', 1], [1.4, '#ffffff', 0.95]]) {
+        c.globalAlpha = a; c.strokeStyle = cc; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round';
+        c.beginPath(); for (const q of pts) c.lineTo(...q); c.stroke();
+      }
+    }
+  });
+  if (typeof animSeen !== 'undefined') animSeen = true;
   c.globalAlpha = 0.5;
   for (const [x, y] of plan.bad || []) {
     const t = inMap(x, y) && game.map[y][x]; if (!t) continue;
