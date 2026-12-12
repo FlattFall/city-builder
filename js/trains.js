@@ -679,7 +679,7 @@ function trainNeighbors(x, y, L, net, wire) {
   if (L === 1) {
     const b = t.bridge && game.bridges.get(t.bridge.id);
     if (!b) return out;
-    for (const j of [t.bridge.i - 1, t.bridge.i + 1]) { const [nx, ny] = bridgeTile(b, j); out.push([nx, ny, j === 0 || j === b.n ? 0 : 1]); }
+    for (const j of [t.bridge.i - 1, t.bridge.i + 1]) { if (j === b.n && b.open) continue; const [nx, ny] = bridgeTile(b, j); out.push([nx, ny, j === 0 || j === b.n ? 0 : 1]); }
     return out;
   }
   for (let d = 0; d < 4; d++) {

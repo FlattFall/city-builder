@@ -75,6 +75,7 @@ function driveNeighbors(x, y, L) {
     const b = game.bridges.get(t.bridge.id), i = t.bridge.i;
     for (const j of [i - 1, i + 1]) {
       const [nx, ny] = bridgeTile(b, j);
+      if (j === b.n && b.open) continue;   // la punta di un ponte che finisce per aria: non si va oltre
       const head = j === 0 || j === b.n;
       const d = j > i ? b.d : (b.d + 2) % 4;
       if (head && !onewayOk(game.map[ny][nx], d)) continue;
@@ -150,7 +151,7 @@ function nodeOf(k) {
 // 1 / velocità della strada (autostrada 2.2 = conviene anche se più lunga, terra 0.7 = si evita se c'è
 // di meglio). Coda a priorità con un heap binario.
 function nodeSpeed(x, y, L) {
-  if (L >= 2) return CLOVER.speed;
+  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return (nd && nd.speed) || CLOVER.speed; }
   const t = game.map[y][x];
   if (L) { const b = game.bridges.get(t.bridge.id); return b && b.path ? PATHS[b.path].speed : BRIDGE.speed; }
   return (PATHS[t.path] && PATHS[t.path].speed) || 1;
@@ -225,7 +226,7 @@ function routePoints(tiles, fromOutside, toOutside) {
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
   const n = tiles.length, pts = [];
   const info = tiles.map(([x, y, L]) => {
-    if (L >= 2) return { L: 0, ramp: RAMP.nodes[L - 2], off: 0.2, speed: CLOVER.speed };   // rampa dello svincolo: punti suoi
+    if (L >= 2) { const nd = RAMP.nodes[L - 2]; return { L: 0, ramp: nd, off: 0.2, speed: (nd && nd.speed) || CLOVER.speed }; }   // rampa dello svincolo: punti suoi
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
     const P = PATHS[t.path];

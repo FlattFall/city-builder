@@ -1095,3 +1095,38 @@ Object.assign(DICT.en, {
   "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) la alzano: la linea parte con una rampa dalla prima testa, resta in alto come un ponte (anche sopra l'acqua e le altre strade) e scende all'ultima. Il ponte va sempre dritto.": 'With a road selected the <b>▲ ▼</b> buttons ({u} and {d} keys) raise it: the line starts with a ramp from the first end, stays up as a bridge (also over water and other roads) and comes down at the last one. The bridge always goes straight.',
   "Gli svincoli dell'autostrada a carreggiate si possono fare a pezzi: <b>Uscita / entrata</b> (clic sull'autostrada, poi clic dove arriva la rampa: un'altra autostrada, una strada o un prato) e <b>Anello dello svincolo</b> (clic in un angolo dell'incrocio di due autostrade, grandezza da 3x3 a 9x9 con V). Oppure il quadrifoglio intero con un clic.": 'Dual motorway interchanges can be built piece by piece: <b>Exit / entrance</b> (click on the motorway, then click where the ramp arrives: another motorway, a road or grass) and <b>Interchange loop</b> (click in a corner of the crossing of two motorways, size from 3x3 to 9x9 with V). Or the whole cloverleaf with one click.',
 });
+
+// 0.22.0: curva, uscite sulle strade normali, ponte che finisce per aria (ramps.js, bridges.js, roadline.js)
+Object.assign(TOOL_TEXT.en, {
+  mwRamp: { label: 'Exit / entrance (per tile)', desc: "A road that branches off sideways and curves. First click on the road it leaves from: from a dual motorway it leaves on the right, from a normal road it leaves from one side (a junction appears there). Second click where it ends: another road, the motorway or grass (it ends there with a road tile to continue from). Between normal roads it is two-way. The game draws the curve; R: arrival direction on grass. Right click: cancel." },
+  roadCurve: { label: 'Curve (per tile)', desc: "Goes STRAIGHT on from the end of a normal road (or of a motorway carriageway) and then bends to where you click. First click on the end of the road, second click on the destination: grass (it ends with a road tile, and you start the next curve from it right away: that is how you make loops and circles) or another road. Houses and buildings attach to road tiles, not to the curve. From a motorway it costs like a ramp (120 € per tile). R: arrival direction. Right click: cancel." },
+});
+Object.assign(DICT.en, {
+  "Clicca sulla FINE dell'autostrada (per uscire di lato c'è Uscita / entrata)": "Click on the END of the motorway (to leave sideways use Exit / entrance)",
+  "La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate": "A curve starts from the end of a normal road or of a dual motorway",
+  "Clicca sulla FINE di una strada: da lì la curva continua dritta": "Click on the END of a road: the curve goes straight on from there",
+  "automatica": "automatic",
+  "verso nord-est": "towards north-east",
+  "verso sud-est": "towards south-east",
+  "verso sud-ovest": "towards south-west",
+  "verso nord-ovest": "towards north-west",
+  "Ora clicca dove arriva la curva: un prato o un'altra strada": "Now click where the curve ends: grass or another road",
+  "Ora clicca dove arriva: un'altra strada, un prato o l'autostrada": "Now click where it ends: another road, grass or the motorway",
+  "Il primo clic va su una strada": "The first click must be on a road",
+  "Qui l'autostrada non finisce: la curva parte dalla fine di una carreggiata": "The motorway does not end here: a curve starts from the end of a carriageway",
+  "La strada dove comincia o finisce la curva deve essere in piano": "The road where the curve starts or ends must be flat",
+  "Le curve a doppio senso si attaccano solo alle strade normali": "Two-way curves only join normal roads",
+  "Curva costruita ({m})": "Curve built ({m})",
+  "clic sulla strada da cui parte, poi clic dove arriva": "click the road it leaves from, then click where it ends",
+  "clic sulla fine della strada, poi clic dove arriva la curva": "click the end of the road, then click where the curve ends",
+  "R: direzione d'arrivo ({d})": "R: arrival direction ({d})",
+  "{a} {b}: alza o abbassa (per scendere riparti dalla punta del ponte)": "{a} {b}: raise or lower (to come down, start again from the tip of the bridge)",
+  "Sotto il ponte passa una rampa": "A ramp passes under the bridge",
+  "Qui sotto il terreno (o quello che c'è) è più alto del ponte: alza il livello con ▲": "The ground (or what stands on it) is higher than the bridge here: raise the level with ▲",
+  "Trascina in avanti dalla punta del ponte: scende a terra dove lasci": "Drag forward from the tip of the bridge: it comes down to the ground where you release",
+  "Trascina in avanti dalla punta del ponte (▼ per scendere, ▲ per salire)": "Drag forward from the tip of the bridge (▼ to go down, ▲ to go up)",
+  "Per arrivare a terra da qui servono almeno {n} tile: allunga la discesa": "Reaching the ground from here takes at least {n} tiles: make the descent longer",
+  "Dalla punta del ponte: ▼ per scendere (fino ad \"A terra\"), ▲ per salire, poi clicca più avanti dove deve arrivare": "From the tip of the bridge: ▼ to go down (as far as \"On the ground\"), ▲ to go up, then click further ahead where it should end",
+  "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) scelgono a che livello arriva: la linea parte da terra, sale di un livello per tile e resta in alto come un ponte (anche sopra l'acqua e le altre strade) fino in fondo, dove finisce per aria con una transenna. Per continuare clicca sulla punta del ponte e trascina in avanti: con ▼ scende, con ▲ sale, con \"A terra\" arriva fino a terra dove lasci. Il ponte va sempre dritto.": "With a road in hand the <b>▲ ▼</b> buttons (keys {u} and {d}) choose the level it reaches: the line starts on the ground, climbs one level per tile and stays up like a bridge (also over water and other roads) to its end, where it stops in mid-air with a barrier. To continue, click the tip of the bridge and drag forward: ▼ goes down, ▲ goes up, \"On the ground\" brings it down to the ground where you release. A bridge always runs straight.",
+  "Le curve si fanno con due strumenti: <b>Curva</b> continua dritta dalla fine di una strada e poi gira fino a dove clicchi (una curva dopo l'altra si fanno anelli e cerchi), <b>Uscita / entrata</b> si stacca di lato da una strada. Tra strade normali la curva è a doppio senso; dall'autostrada a carreggiate è una rampa a senso unico che esce ed entra a destra. Prima di costruire vedi il fantasma della curva.": "Curves are made with two tools: <b>Curve</b> goes straight on from the end of a road and then bends to where you click (one curve after another makes loops and circles), <b>Exit / entrance</b> branches off the side of a road. Between normal roads the curve is two-way; from a dual motorway it is a one-way ramp that leaves and joins on the right. Before building you see the ghost of the curve.",
+});

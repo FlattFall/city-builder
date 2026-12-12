@@ -102,6 +102,10 @@ canvas.addEventListener('mousedown', e => {
     if (game.roadEnd) roadCancel();   // finestra aperta e clic altrove: si ricomincia da qui
     else if (game.roadDrag) { game.hover = tile; roadAskShow(tile); return; }   // secondo clic = punto di arrivo
     game.roadDrag = tile; game.hover = tile; roadDownTile = tile;
+    const ob = tile.deck !== false && roadLiftable(game.tool) ? openBridgeAt(tile.x, tile.y, game.tool) : null;
+    if (ob) {   // si riparte dalla punta di un ponte per aria: il livello è quello della punta (poi ▼ per scendere)
+      game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, openBridgeLift(ob))); updateLiftButtons();
+    }
     setPlanMsg(currentLinePlan());
     requestDraw();
   } else if (e.button === 0 && game.tool === 'pipe') {
@@ -111,35 +115,26 @@ canvas.addEventListener('mousedown', e => {
     if (!tile) return;
     pipeDown = tile; game.pipePlan = planPipe(tile, null);
     requestDraw();
-  } else if (e.button === 0 && game.tool === 'clover') {
-    // svincolo a quadrifoglio (interchange.js): un clic sull'incrocio di due autostrade a carreggiate
-    const tile = pickTile(e.clientX, e.clientY);
-    const r = buildClover(planClover(tile));
-    if (r.ok) { updateHud(); toast(TR('Svincolo costruito ({m})', { m: money(r.cost) })); }
-    else if (r.msg) toast(r.msg);
-    game.cloverPlan = tile ? planClover(tile) : null; setPlanMsg(game.cloverPlan);
-    requestDraw();
-  } else if (e.button === 0 && game.tool === 'cloverLoop') {
-    // anello dello svincolo (ramps.js): un clic in un angolo dell'incrocio
+  } else if (e.button === 0 && (game.tool === 'mwRamp' || game.tool === 'roadCurve')) {
+    // uscita / entrata e curva (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
-    if (toolLocked('cloverLoop')) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
-    const r = buildRampKit(planLoop(tile, loopSize()));
-    if (r.ok) { updateHud(); toast(TR('Anello costruito ({m})', { m: money(r.cost) })); }
-    else if (r.msg) toast(r.msg);
-    game.cloverKey = null;
-    requestDraw();
-  } else if (e.button === 0 && game.tool === 'mwRamp') {
-    // uscita / entrata (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
-    const tile = pickTile(e.clientX, e.clientY);
-    if (!tile) return;
-    if (toolLocked('mwRamp')) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
-    const s = game.rampStart;
-    if (!s) { game.rampStart = tile; game.cloverPlan = planRampTool(tile, null); setPlanMsg(game.cloverPlan); }
+    if (toolLocked(game.tool)) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
+    const s = game.rampStart, mode = game.tool === 'roadCurve' ? 'curve' : 'ramp';
+    if (!s) {
+      const p0 = planRampTool(tile, null, mode);
+      if (p0 && p0.bad0) { toast(p0.msg); game.cloverPlan = null; setPlanMsg(null); }   // da qui non si può partire
+      else { game.rampStart = tile; game.cloverPlan = p0; setPlanMsg(p0); }
+    }
     else if (s.x === tile.x && s.y === tile.y) { game.rampStart = null; game.cloverPlan = null; setPlanMsg(null); }
     else {
-      const r = buildRampKit(planRampTool(s, tile));
-      if (r.ok) { game.rampStart = null; game.cloverPlan = null; updateHud(); toast(TR('Rampa costruita ({m})', { m: money(r.cost) })); }
+      const plan = planRampTool(s, tile, mode), r = buildRampKit(plan);
+      if (r.ok) {
+        // curva: si riparte dal pezzo appena messo (una curva dopo l'altra si fanno anelli e cerchi)
+        game.rampStart = mode === 'curve' && plan.newRoad ? { x: plan.newRoad[0], y: plan.newRoad[1] } : null;
+        game.cloverPlan = game.rampStart ? planRampTool(game.rampStart, null, mode) : null; setPlanMsg(game.cloverPlan);
+        updateHud(); toast(mode === 'curve' ? TR('Curva costruita ({m})', { m: money(r.cost) }) : TR('Rampa costruita ({m})', { m: money(r.cost) }));
+      }
       else if (r.msg) toast(r.msg);
     }
     game.cloverKey = null;
@@ -182,6 +177,7 @@ addEventListener('mouseup', e => {
     const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownTile;
     roadDownTile = null;
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
+    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: ▼ per scendere (fino ad "A terra"), ▲ per salire, poi clicca più avanti dove deve arrivare'));
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
   }
   if (pipeDown) {   // tubo: si costruisce quello dell'anteprima
@@ -223,9 +219,7 @@ addEventListener('mousemove', e => {
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
   if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
-  if (game.tool === 'clover') { const h = game.hover, k = h ? h.x + ',' + h.y : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = h ? planClover(h) : null; setPlanMsg(game.cloverPlan); } }
-  if (game.tool === 'cloverLoop') { const h = game.hover, k = h ? h.x + ',' + h.y + ',' + loopSize() : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = h ? planLoop(h, loopSize()) : null; setPlanMsg(game.cloverPlan); } }
-  if (game.tool === 'mwRamp' && game.rampStart) { const h = game.hover, k = h ? h.x + ',' + h.y : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = planRampTool(game.rampStart, h); setPlanMsg(game.cloverPlan); } }
+  if ((game.tool === 'mwRamp' || game.tool === 'roadCurve') && game.rampStart) { const h = game.hover, k = h ? h.x + ',' + h.y + ',' + game.curveDir : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = planRampTool(game.rampStart, h, game.tool === 'roadCurve' ? 'curve' : 'ramp'); setPlanMsg(game.cloverPlan); } }
   if (bridgeStart) setPlanMsg(game.bridgePlan);
   if (game.roadDrag && !game.roadEnd) setPlanMsg(currentLinePlan());
   updateInfo();
@@ -323,7 +317,7 @@ addEventListener('keydown', e => {
   if (panDir(k)) { keysHeld.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }
-  else if (act === 'rotate') rotateTool();
+  else if (act === 'rotate') { if (game.tool === 'mwRamp' || game.tool === 'roadCurve') cycleCurveDir(); else rotateTool(); }
   else if (act === 'look') cycleLook();
   else if (act === 'liftUp') changeRoadLift(1);     // strada alzata (roadline.js)
   else if (act === 'liftDown') changeRoadLift(-1);

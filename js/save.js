@@ -43,7 +43,7 @@ function serializeGame() {
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
-    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined })),
+    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
   };

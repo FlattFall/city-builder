@@ -90,19 +90,21 @@ const VW = +(process.env.W || 1400), VH = +(process.env.H || 900);
   // anteprima con lo strumento in mano (uscita a metà: primo clic fatto)
   await page.evaluate(() => { setTool('mwRamp'); game.rampStart = { x: 98, y: 45 }; game.hover = { x: 110, y: 60 }; game.cloverPlan = planRampTool(game.rampStart, game.hover); });
   await shot('9-anteprima-uscita', 104, 52, 2, true);
-  await page.evaluate(() => { setTool('cloverLoop'); game.loopSize = 6; game.hover = { x: 50, y: 52 }; game.cloverPlan = planLoop(game.hover, 6); });
+  await page.evaluate(() => { setTool('mwRamp'); game.rampStart = null; game.hover = { x: 50, y: 52 }; game.cloverPlan = planLoop(game.hover, 6); });   // (lo strumento Anello non c'è più: resta la funzione per i salvataggi)
   await shot('10-anteprima-anello', 49, 50, 2, true);
   // strada alzata: acqua e una strada sotto
   const lift = await page.evaluate(() => {
     for (let y = 70; y < 90; y++) for (let x = 26; x < 31; x++) { setElevation(x, y, 0); }
     buildRoadLine(planRoadLine('road', { x: 36, y: 68 }, { x: 36, y: 90 }));
     setTool('road'); game.roadLift = 3;
-    const p = planRoadLine('road', { x: 14, y: 78 }, { x: 42, y: 78 });
+    // (12/12) il ponte finisce per aria; la discesa si fa ripartendo dalla punta con "A terra"
+    const p = planRoadLine('road', { x: 14, y: 78 }, { x: 38, y: 78 });
     const r = buildRoadLine(p);
+    game.roadLift = 0; buildRoadLine(planRoadLine('road', { x: 38, y: 78 }, { x: 42, y: 78 }));
     game.roadLift = 2; setTool('avenue');
-    const p2 = planRoadLine('avenue', { x: 14, y: 84 }, { x: 42, y: 84 });
+    const p2 = planRoadLine('avenue', { x: 14, y: 84 }, { x: 39, y: 84 });
     const r2 = buildRoadLine(p2);
-    game.roadLift = 0;
+    game.roadLift = 0; buildRoadLine(planRoadLine('avenue', { x: 39, y: 84 }, { x: 42, y: 84 }));
     const routeOver = findRoute([[14, 78]], [[42, 78]]);
     return { road: { ok: p.ok, msg: p.msg, cost: p.cost, built: r.ok, bridges: p.bridges.length }, avenue: { ok: p2.ok, msg: p2.msg, built: r2.ok, bridges: p2.bridges.length }, routeOver: routeOver ? routeOver.filter(t => t[2] === 1).length : -1 };
   });

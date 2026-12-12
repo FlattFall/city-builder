@@ -2269,7 +2269,7 @@ function drawFrameInner(linePlan) {
   const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
   let planKeys = null;   // tile dei ponti in anteprima -> [piano, indice]
-  for (const pl of planList) for (let i = 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
+  for (const pl of planList) for (let i = pl.skip0 ? 1 : 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
 
   // zona visibile in coordinate mondo (con margine per pareti, alberi ed edifici alti)
   const left = -cam.x / z - TW, right = (view.w - cam.x) / z + TW;
@@ -2428,8 +2428,8 @@ function drawFrameInner(linePlan) {
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
-  if ((game.tool === 'clover' || game.tool === 'cloverLoop' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)
-  if (game.tool === 'mwRamp') drawRampStart(ctx);   // tile del primo clic dell'uscita
+  if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)
+  if (game.tool === 'mwRamp' || game.tool === 'roadCurve') drawRampStart(ctx);   // tile del primo clic dell'uscita
   if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);

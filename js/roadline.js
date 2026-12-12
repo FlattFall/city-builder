@@ -46,12 +46,41 @@ function lineNeedsBridge(tool, x, y, convert, d) {
 }
 
 // Piano della linea da a a b. Restituisce { tool, d, n, rows: [[{x,y,dir,bridge?}]], bridges: [{row, from, to, plan}], cost, ok, msg }
+// Si riparte dalla punta di un ponte che finisce per aria (12/12): a sta sull'impalcato di un ponte aperto dello
+// stesso tipo di strada. Tutte le file (viale e autostrada ne hanno due) continuano dritte fino all'altezza di b:
+// con ▲ ▼ si sceglie il livello d'arrivo, "A terra" = scende fino a terra dove finisce la linea.
+function planRoadExt(tool, a, b, b0) {
+  const P = PATHS[tool], d = b0.d, F = DIRS[d], bp = tool === 'dirt' ? 'road' : tool, lift = roadLiftFor(tool);
+  const plan = { tool, d, n: 0, convert: false, rows: [], bridges: [], cost: 0, ok: true, msg: '', fix: [], ext: true };
+  let list = [b0];
+  if (P.pair) {   // l'altra fila: accanto, a sinistra della fila che va nel senso d (o a destra se si è partiti dall'altra)
+    const head = game.map[b0.y0][b0.x0], side = head.dir === d ? (d + 3) % 4 : (d + 1) % 4;
+    const o = openBridgeAt(a.x + DIRS[side].dx, a.y + DIRS[side].dy, bp);
+    if (o && o.d === d) list.push(o);
+  }
+  const along = (b.x - a.x) * F.dx + (b.y - a.y) * F.dy;   // di quanto si è trascinato in avanti
+  const ia = game.map[a.y][a.x].bridge.i;
+  for (const br of list) {
+    const m = Math.max(ia + along, br.n - 1), p = planBridgeExt(br, m, lift), row = [];
+    for (let i = 1; i < p.tiles.length; i++) row.push({ x: p.tiles[i].x, y: p.tiles[i].y, i, bridge: !(p.land && i === p.tiles.length - 1 && m >= br.n), bad: !p.ok && m >= br.n });
+    if (p.land && m >= br.n && row.length) { const h = game.map[br.y0][br.x0]; if (P.oneway) row[row.length - 1].dir = h.dir; }
+    plan.rows.push(row);
+    plan.bridges.push({ row: plan.rows.length - 1, plan: p, ext: { id: br.id, m }, lift });
+    if (!p.ok) { plan.ok = false; plan.msg = plan.msg || p.msg; } else plan.cost += p.cost - (p.land && !game.map[p.tiles[p.tiles.length - 1].y][p.tiles[p.tiles.length - 1].x].path ? PATHS[bp].cost : 0);
+  }
+  plan.n = Math.max(0, ...plan.rows.map(r => r.length));
+  return roadLineGroundCost(plan, tool, false);
+}
 function planRoadLine(tool, a, b) {
   const P = PATHS[tool];
   let dx = b.x - a.x, dy = b.y - a.y;
   if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;   // sempre dritto
   let n = Math.abs(dx + dy);
   let d = n ? DIRS.findIndex(D => D.dx === Math.sign(dx) && D.dy === Math.sign(dy)) : (P.oneway ? rotationDir() : 1);
+  if (roadLiftable(tool) && a.deck !== false) {
+    const b0 = openBridgeAt(a.x, a.y, tool);
+    if (b0) return planRoadExt(tool, a, b, b0);
+  }
   const convert = !!(netOf(pathAt(a.x, a.y)) === P.net && P.net !== 'tram');
   let fix = [];
   if (P.pair) {   // viale e autostrada a carreggiate: si attaccano a quelli che ci sono già (dritti o in curva)
@@ -91,15 +120,17 @@ function planRoadLine(tool, a, b) {
   // strada alzata (▲, 11/12 richiesta dell'utente): tutta la linea è un ponte che sale dalla prima testa, resta
   // all'altezza scelta e scende all'ultima (anche sopra l'acqua)
   const lift = roadLiftFor(tool);
-  if (lift > 0 && n >= 2) {
-    const plans = plan.rows.map(row => planBridge(row[0], row[n], bridgePath, lift));
+  if (lift > 0 && n >= 1) {
+    // strada alzata: una testa a terra, sale fino al livello scelto e resta lì fino in fondo, per aria (planOpenBridge).
+    // La discesa si fa dopo, ripartendo dalla punta con ▼ (planRoadExt)
+    const plans = plan.rows.map(row => planOpenBridge(row[0], row[n], bridgePath, lift));
     if (plans.every(p => p.ok)) {
-      for (let i = 1; i < n; i++) for (const row of plan.rows) row[i].bridge = true;
-      plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: 0, to: n, plan: p, lift }));
+      for (let i = 1; i <= n; i++) for (const row of plan.rows) row[i].bridge = true;
+      plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: 0, to: n, plan: p, lift, open: true }));
       plan.cost += plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
     } else {
       plan.ok = false; plan.msg = plans.find(p => !p.ok).msg;
-      for (let i = 1; i < n; i++) for (const row of plan.rows) row[i].bad = true;
+      for (let i = 1; i <= n; i++) for (const row of plan.rows) row[i].bad = true;
     }
     return roadLineGroundCost(plan, tool, convert);
   }
@@ -242,7 +273,12 @@ function buildRoadLine(plan) {
   const bridgePath = plan.tool === 'dirt' ? 'road' : plan.tool;
   for (const br of plan.bridges) {
     const row = plan.rows[br.row];
-    const p = planBridge(row[br.from], row[br.to], bridgePath, br.lift || 0);
+    if (br.ext) {   // continua un ponte che finiva per aria
+      const eb = game.bridges.get(br.ext.id), r = eb ? buildBridgeExt(planBridgeExt(eb, br.ext.m, br.lift || 0)) : { ok: false };
+      if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
+      continue;
+    }
+    const p = br.open ? planOpenBridge(row[br.from], row[br.to], bridgePath, br.lift) : planBridge(row[br.from], row[br.to], bridgePath, br.lift || 0);
     const r = buildBridge(p);
     if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
   }
@@ -257,7 +293,7 @@ function buildRoadLine(plan) {
   if (plan.convert && PATHS[plan.tool].net === 'rail') {
     const onLine = new Set(plan.rows.flat().map(p => p.y * game.size + p.x));
     for (const b of game.bridges.values()) {
-      if (b.main || PATHS[b.path || 'road'].net !== 'rail' || b.path === plan.tool) continue;
+      if (b.main || b.open || PATHS[b.path || 'road'].net !== 'rail' || b.path === plan.tool) continue;
       const [ax, ay] = bridgeTile(b, 0), [bx, by] = bridgeTile(b, b.n);
       if (onLine.has(ay * game.size + ax) && onLine.has(by * game.size + bx)) { b.path = plan.tool; built++; }
     }
@@ -274,7 +310,7 @@ function currentLinePlan() {
   if (!PATHS[tool]) return null;
   const a = game.roadDrag || game.hover, b = game.roadEnd || game.hover || game.roadDrag;   // con la conferma aperta la fine resta ferma
   if (!a || !b) return null;
-  const key = [tool, a.x, a.y, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0, roadLiftFor(tool)].join(',');
+  const key = [tool, a.x, a.y, a.deck, b.x, b.y, game.pathVer || 0, game.rotation, game.bridges.size, game.nextBridgeId, game.money >= 0, roadLiftFor(tool)].join(',');
   if (lineCache.key !== key) lineCache = { key, plan: planRoadLine(tool, a, b) };
   return lineCache.plan;
 }

@@ -95,7 +95,10 @@ function pickTile(mx, my) {
   for (let dy = 0; dy <= maxDy; dy++) {
     const p = tileFromWorld(wx, wy + dy);
     if (!inMap(p.x, p.y)) continue;
-    const t = game.map[p.y][p.x], over = withBuildings && bridgeOver(t);
+    // con una strada in mano si può cliccare anche l'impalcato di un ponte che finisce per aria (da lì si continua: roadline.js)
+    const t = game.map[p.y][p.x];
+    let over = withBuildings && bridgeOver(t);
+    if (!withBuildings && t.bridge && PATHS[game.tool] && roadLiftable(game.tool)) { const ob = bridgeOver(t); if (ob && ob.open) over = ob; }
     let deck;
     if (over) {
       const i = t.bridge.i;

@@ -9,9 +9,8 @@ const TOOL_INFO = {
   hwBridge:  { label: 'Ponte autostrada (per tile)', cost: BRIDGE.hwCostPerTile, desc: "Come il ponte, ma sopra c'è un'autostrada: le auto ci vanno veloci come in autostrada. Clicca una sponda e poi l'altra (o trascina)." },
   bridge:    { label: 'Ponte / cavalcavia (per tile)', cost: BRIDGE.costPerTile, desc: "Per far passare una strada sopra un'altra strada (cavalcavia), una valle o le case basse. Clicca da una parte e poi dall'altra (o trascina): sale da solo quanto serve. Sull'acqua il ponte si fa da solo con la strada." },
   tunnel:    { label: 'Tunnel (per tile)', cost: TUNNEL.costPerTile, desc: "Passa sotto colline e montagne, sempre dritto. Metti il mouse ai piedi della collina: vedi già dove esce (in azzurro)." },
-  cloverLoop: { label: 'Anello dello svincolo (per tile)', cost: CLOVER.tileCost, desc: "Clicca in un angolo dell'incrocio di due autostrade a carreggiate (una passa sopra l'altra): l'anello esce a destra da una, gira e entra a destra nell'altra, per girare a sinistra. Grandezza da 3x3 a 9x9 (tasto V o il pulsante). Esce ed entra dove le autostrade sono dritte e senza ponti, anche in salita se sono a quote diverse; se la grandezza scelta non ci sta ne prova un'altra." },
-  mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Primo clic sull'autostrada a carreggiate dove esce la rampa (sempre a destra), secondo clic dove arriva: un'altra autostrada, una strada o un prato (lì finisce con un tile di strada da continuare). Al contrario (prima la strada, poi l'autostrada) è un'entrata. La curva la disegna il gioco. Tasto destro: annulla." },
-  clover:    { label: 'Svincolo a quadrifoglio (per tile)', cost: CLOVER.tileCost, desc: "Clicca sull'incrocio di due autostrade a carreggiate (una passa sopra l'altra): si mettono da sole 4 rampe ad anello per girare a sinistra e 4 curve esterne per girare a destra. Si esce e si entra sempre a destra. Ogni rampa si mette dove ci sta, anche in salita se le autostrade sono a quote diverse; se un pezzo non ci sta si costruiscono gli altri. Costa per ogni tile di prato sotto le rampe." },
+  mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Una strada che si stacca di lato e curva. Primo clic sulla strada da cui parte: dall'autostrada a carreggiate esce a destra, da una strada normale parte da un lato (lì nasce un incrocio). Secondo clic dove arriva: un'altra strada, l'autostrada o un prato (lì finisce con un tile di strada da continuare). Tra strade normali è a doppio senso. La curva la disegna il gioco; R: direzione d'arrivo sul prato. Tasto destro: annulla." },
+  roadCurve: { label: 'Curva (per tile)', cost: CLOVER.roadTileCost, desc: "Continua DRITTO dalla fine di una strada normale (o di una carreggiata dell'autostrada) e poi curva fino a dove clicchi. Primo clic sulla fine della strada, secondo clic sull'arrivo: un prato (ci finisce con un tile di strada, da cui riparti subito con un'altra curva: così si fanno anelli e cerchi) o un'altra strada. Case ed edifici si attaccano ai tile di strada, non alla curva. Dall'autostrada costa come una rampa (120 € per tile). R: direzione d'arrivo. Tasto destro: annulla." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
   railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
@@ -94,7 +93,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'mwRamp', 'cloverLoop', 'clover', 'dirt'] },   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'roadCurve', 'mwRamp', 'dirt'] },   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
@@ -454,6 +453,16 @@ function buildIcons() {
     c.strokeStyle = HW_COLORS[0]; c.lineWidth = 3.4; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
     c.strokeStyle = '#e9e9e2'; c.lineWidth = 0.6; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke();
   });
+  // curva: la strada continua dritta dalla fine e poi gira (ramps.js)
+  ICONS.roadCurve = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const R = (u, v) => iso(0, 0, u, v, 0), pts = [];
+    for (let k = 0; k <= 10; k++) pts.push(R(0.02 + 0.3 * k / 10, 0.3));
+    for (let k = 1; k <= 24; k++) { const a = Math.PI / 2 * k / 24; pts.push(R(0.32 + 0.42 * Math.sin(a), 0.72 - 0.42 * Math.cos(a))); }
+    for (let k = 1; k <= 6; k++) pts.push(R(0.74, 0.72 + 0.26 * k / 6));
+    const st = (col, w, dash) => { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); c.setLineDash([]); };
+    st(SIDEWALK, 5.2); st(ROAD_COLOR, 3.6); st('#e8c84a', 0.6, [1.6, 1.4]);
+  });
   ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
@@ -726,7 +735,7 @@ function setTool(id, groupId) {
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   game.tool = id;
   game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
-  if (id !== 'mwRamp') game.rampStart = null;     // uscita a metà (ramps.js): si lascia perdere
+  if (id !== game.tool) game.rampStart = null;    // uscita o curva a metà (ramps.js): si lascia perdere
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria
   if (g) groupChoice[g.id] = id;
   if (g && g.parent) TOOL_PARENTS[g.parent].section = g.id;
@@ -745,16 +754,17 @@ function setTool(id, groupId) {
   if (isDir) game.pathDir = rotationDir();
   const hint = isDir ? '  |  ' + TR('trascina in linea retta nel senso di marcia, R: gira la freccia')
     : isBridgeTool(id) ? '  |  ' + TR("trascina (o clicca) da una sponda all'altra")
-    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') + (roadLiftable(id) ? '  |  ' + TR('{a} {b}: alza o abbassa la strada', { a: keyName(keyOf('liftUp')), b: keyName(keyOf('liftDown')) }) : '')
-    : id === 'mwRamp' ? '  |  ' + TR("clic sull'autostrada, poi clic dove arriva la rampa") : id === 'cloverLoop' ? '  |  ' + TR('{k}: grandezza', { k: keyName(keyOf('look')) }) : rotatable ? '  |  ' + TR('R: ruota') : '';
+    : isTunnelTool(id) ? '  |  ' + TR('clicca ai piedi della collina (R: direzione)') : PATHS[id] ? '  |  ' + TR('trascina in linea retta: i ponti si fanno da soli') + (roadLiftable(id) ? '  |  ' + TR('{a} {b}: alza o abbassa (per scendere riparti dalla punta del ponte)', { a: keyName(keyOf('liftUp')), b: keyName(keyOf('liftDown')) }) : '')
+    : id === 'mwRamp' ? '  |  ' + TR('clic sulla strada da cui parte, poi clic dove arriva') + '  |  ' + TR("R: direzione d'arrivo ({d})", { d: curveDirName() })
+    : id === 'roadCurve' ? '  |  ' + TR('clic sulla fine della strada, poi clic dove arriva la curva') + '  |  ' + TR("R: direzione d'arrivo ({d})", { d: curveDirName() })
+    : rotatable ? '  |  ' + TR('R: ruota') : '';
   const lk = lookInfo(id);
   const tn = document.getElementById('toolname');
   tn.textContent = toolLabel(id) + hint + (lk ? '  |  ' + TR('{k}: cambia aspetto ({n}/{m})', { k: keyName(keyOf('look')), n: lk.n, m: lk.m }) : '');
   const pm = document.createElement('span'); pm.id = 'planmsg'; tn.appendChild(pm);
   document.getElementById('rotate-btn').hidden = !rotatable;
   const lb = document.getElementById('look-btn');
-  lb.hidden = !lk && id !== 'cloverLoop';
-  if (id === 'cloverLoop') lb.textContent = '⭕ ' + loopSize() + 'x' + loopSize() + ' (' + keyName(keyOf('look')) + ')';   // grandezza dell'anello (ramps.js)
+  lb.hidden = !lk;
   updateLiftButtons();
   if (lk) lb.textContent = '🏠 ' + lk.name + ' ' + lk.n + '/' + lk.m + ' (' + keyName(keyOf('look')) + ')';   // il nome dell'aspetto sta nel pulsante
   canvas.style.cursor = id === 'hand' ? 'grab' : 'crosshair';
@@ -805,7 +815,6 @@ function lookInfo(tool) {
 }
 function cycleLook() {
   const tool = game.tool;
-  if (tool === 'cloverLoop') { cycleLoopSize(); return true; }   // anello dello svincolo: cambia la grandezza
   if (!(HOME_LOOKS[tool] > 1)) return false;
   game.lookNext[tool] = (nextLook(tool) + 1) % HOME_LOOKS[tool];
   setTool(tool, groupOf(tool).id);

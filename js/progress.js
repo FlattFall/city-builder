@@ -2,7 +2,7 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+const START_TOOLS = ['hand', 'road', 'dirt', 'roadCurve', 'mwRamp', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
   'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
@@ -10,7 +10,7 @@ const UNLOCKS = [
   // strade
   { id: 'oneway', sector: 'Strade', tools: ['oneway'], cost: 1500 },
   { id: 'avenue', sector: 'Strade', tools: ['avenue'], cost: 2500, desc: 'Viale a 2 corsie per senso: il doppio delle auto, semafori agli incroci tra viali.' },
-  { id: 'motorway', sector: 'Strade', tools: ['motorway', 'clover', 'cloverLoop', 'mwRamp'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
+  { id: 'motorway', sector: 'Strade', tools: ['motorway'], cost: 9000, desc: 'Autostrada a carreggiate: 2 corsie per senso, niente incroci, si entra e si esce dalle rampe.' },
   { id: 'tunnel', sector: 'Strade', tools: ['tunnel'], cost: 7000 },
   // treni (trains.js, richiesta dell'utente del 05/12)
   { id: 'rail', sector: 'Trasporti', tools: ['rail', 'trainStation', 'trainDepot'], cost: 5000, desc: 'Binari, stazioni e deposito: treni a vapore e diesel per le merci e la gente.' },

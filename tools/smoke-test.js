@@ -719,7 +719,8 @@ function check(cond, msg) {
     useTool('house', c + 30, c + 15);
     const lonely = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === c + 30);
     const linked = [...game.buildings.values()].find(b => b.kind === 'house' && b.ax === c - 13);
-    r.noRoad = buildingStatus(lonely) === 'noRoad' && buildingStatus(linked) === 'noPower';   // collegata alla strada: c'è solo l'icona della corrente (nessuna centrale)
+    r.noRoad = buildingStatus(lonely) === 'noRoad' && buildingStatus(linked) === 'noPower';
+    r.noRoadWhy = buildingStatus(lonely) + '/' + buildingStatus(linked);   // collegata alla strada: c'è solo l'icona della corrente (nessuna centrale)
     // strada vicina ma non collegata alla principale: dopo un po' il simbolo resta
     for (let y = c + 10; y <= c + 15; y++) useTool('road', c + 31, y);
     for (let i = 0; i < 100; i++) simUpdate(0.1);
@@ -736,7 +737,7 @@ function check(cond, msg) {
   check(an.wool > 0, `le pecore fanno la lana: ${an.wool}`);
   check(S.tomato && an.sold > 0 && an.taxes > 0, `supermercato con verdure dalla fattoria, carne e latticini: ${an.sold} venduti, ${an.taxes} € di tasse`);
   check(an.sheepMountain, 'pecore anche in montagna, mucche no');
-  check(an.noRoad && an.island, 'simbolo "non collegata" sulle case senza strada o scollegate');
+  check(an.noRoad && an.island, `simbolo "non collegata" sulle case senza strada o scollegate (${an.noRoad}, ${an.island}, ${an.noRoadWhy})`);
   check(an.migrate, 'vecchi salvataggi: destinazione singola convertita');
 
   // 28. magazzino con uscita: manda le scorte alle destinazioni scelte; niente giro tra due magazzini
@@ -2280,13 +2281,26 @@ function check(cond, msg) {
     r.saved = game.interchanges.length === 4 && !!findRoute([[93, 44]], [[76, 30]]);
     for (let y = 60; y < 80; y++) for (let x = 20; x < 24; x++) setElevation(x, y, 0);
     setTool('road'); changeRoadLift(3);
-    const p = planRoadLine('road', { x: 14, y: 70 }, { x: 30, y: 70 }), b = buildRoadLine(p);
+    // strada alzata (12/12): il ponte finisce per aria; ripartendo dalla punta con "A terra" scende e si può passare
+    const p = planRoadLine('road', { x: 14, y: 70 }, { x: 26, y: 70 }), b = buildRoadLine(p);
+    r.open = p.ok && b.ok && !!bridgeAt(22, 70) && bridgeAt(22, 70).open === true && !findRoute([[14, 70]], [[27, 70]]);
     changeRoadLift(-9);
-    r.lift = p.ok && b.ok && !!bridgeAt(22, 70) && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]);
+    r.tooShort = planRoadLine('road', { x: 26, y: 70 }, { x: 28, y: 70 }).ok === false;
+    const p2 = planRoadLine('road', { x: 26, y: 70 }, { x: 30, y: 70 }), b2 = buildRoadLine(p2);
+    r.lift = p2.ok && b2.ok && !bridgeAt(22, 70).open && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]) && !!findRoute([[30, 70]], [[14, 70]]);
     r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
+    // curva (12/12): continua dritta dalla fine di una strada normale, a doppio senso; non parte da metà strada
+    buildRoadLine(planRoadLine('road', { x: 60, y: 60 }, { x: 66, y: 60 }));
+    const c1 = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve');
+    r.curve = c1.ok && c1.ix.two === true && buildRampKit(c1).ok && game.map[66][72].path === 'road';
+    r.curveBoth = !!findRoute([[60, 60]], [[72, 66]]) && !!findRoute([[72, 66]], [[60, 60]]);
+    r.curveMid = planRampTool({ x: 63, y: 60 }, { x: 64, y: 66 }, 'curve').bad0 === true;
+    const c2 = planRampTool({ x: 62, y: 60 }, { x: 58, y: 66 }, 'ramp');   // uscita di lato tra strade normali
+    r.side = c2.ok && c2.ix.two === true && buildRampKit(c2).ok && !!findRoute([[58, 66]], [[66, 60]]);
+    r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && TOOL_GROUPS[1].tools.includes('roadCurve');
     return r;
   });
-  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata) e strada alzata con ▲: ' + JSON.stringify(rk));
+  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende: ' + JSON.stringify(rk));
   // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
   // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
   const anim1 = await page.evaluate(() => {

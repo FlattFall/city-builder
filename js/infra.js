@@ -58,8 +58,8 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
     aline(c, Pd(...A, DECK_T), Pd(...B, DECK_T), BRG.drip, 0.8, 1);
     aline(c, Pd(...A, 0.12), Pd(...A, DECK_T), '#000000', 0.12, 0.6);   // giunto tra un tratto e l'altro
   }
-  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway';
-  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); return; }   // ponte dei binari o del tram
+  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway', openEnd = b.open && i === b.n - 1;
+  if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); if (openEnd) brgOpenEnd(c, P, Pd, b.d); return; }   // ponte dei binari o del tram
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
@@ -81,6 +81,20 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
     aline(c, m, [m[0], m[1] - 15], BRG.lamp, 1, 1.1);
     aline(c, [m[0], m[1] - 15], [m[0] + dx, m[1] - 15 + dy], BRG.lamp, 1, 0.9);
     c.fillStyle = '#fff3b0'; c.fillRect(m[0] + dx - 1.1, m[1] - 15 + dy, 2.2, 0.9);
+  }
+  if (openEnd) brgOpenEnd(c, P, Pd, b.d);
+}
+// punta di un ponte che finisce per aria (strada alzata, bridges.js): la testata dell'impalcato e una transenna
+// bianca e rossa, così si capisce che lì la strada non continua ancora
+function brgOpenEnd(c, P, Pd, d) {
+  const [A, B] = d === 1 ? [[1, 0], [1, 1]] : d === 3 ? [[0, 0], [0, 1]] : d === 2 ? [[0, 1], [1, 1]] : [[0, 0], [1, 0]];
+  if (d === 1 || d === 2) poly(c, [P(...A), P(...B), Pd(...B, DECK_T), Pd(...A, DECK_T)], d === 2 ? BRG.fasciaL : BRG.fasciaR);   // la testata, se guarda verso lo schermo
+  const a = P(...A), b = P(...B), n = 6, at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  for (const t of [0.06, 0.5, 0.94]) { const p = at(t); aline(c, p, [p[0], p[1] - 4.4], '#3d4249', 1, 0.9); }
+  for (let k = 0; k < n; k++) {
+    const p = at(0.04 + 0.92 * k / n), q = at(0.04 + 0.92 * (k + 1) / n);
+    c.fillStyle = k % 2 ? '#f4f4ef' : '#d8402f';
+    c.beginPath(); c.moveTo(p[0], p[1] - 4.6); c.lineTo(q[0], q[1] - 4.6); c.lineTo(q[0], q[1] - 2.2); c.lineTo(p[0], p[1] - 2.2); c.closePath(); c.fill();
   }
 }
 // parapetto tra due punti dell'impalcato: montanti scuri, traversa e corrimano chiaro con l'ombra

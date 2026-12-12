@@ -554,7 +554,7 @@ function drawTrafficOverlay(c) {
     if (isTunnel(br)) continue;
     const k = br.y0 * N + br.x0, col = trafficLevelColor(tr ? tr.lvl[k] : 0);
     c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.85; c.beginPath();
-    for (let s = 0; s <= 2 * br.n; s++) {
+    for (let s = 0; s <= 2 * br.n - (br.open ? 1 : 0); s++) {
       const mx = br.x0 + 0.5 + DIRS[br.d].dx * s / 2, my = br.y0 + 0.5 + DIRS[br.d].dy * s / 2;
       const p = iso(0, 0, mx, my, deckHeight(br, mx, my));
       if (s) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]);

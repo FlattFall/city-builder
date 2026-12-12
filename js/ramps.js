@@ -11,7 +11,10 @@
 // Sono svincoli come il quadrifoglio (game.interchanges, type 'ramp' / 'loop'): rampe a terra a una corsia, stessi
 // nodi del traffico e stesso disegno (interchange.js). Nei salvataggi ci sono i numeri per rifare la stessa forma.
 
-const RAMPKIT = { radii: [5, 4.5, 4, 3.5, 3, 2.5, 2], sizes: [3, 4, 5, 6, 7, 8, 9], endHalf: 0.34, tries: 90 };
+const RAMPKIT = { radii: [5, 4.5, 4, 3.5, 3, 2.5, 2], roadRadii: [4, 3.5, 3, 2.5, 2, 1.5], sizes: [3, 4, 5, 6, 7, 8, 9], endHalf: 0.34, tries: 90 };
+// Strada normale curva a doppio senso (12/12, l'utente: "metti lo svincolo anche per le strade normali"): larga come un
+// tile di strada (marciapiede 0,15 + asfalto), una corsia per senso a 0,19 dal centro (come sui tile: 0,18-0,2)
+const RK_ROAD = { half: 0.5, asphalt: 0.35, lane: 0.19 };
 
 const rkAng = d => Math.atan2(DIRS[d].dy, DIRS[d].dx);
 const rkRight = d => DIRS[(d + 1) % 4];
@@ -90,8 +93,8 @@ function rkRampPts(ix) {
   const pts = [...s, ...m1, ...(ix.via ? [Object.assign({}, ix.via)] : []), ...m2, ...e];
   // dove arriva su una strada normale la rampa si stringe come la strada (niente gradino sul marciapiede)
   const taper = (from, to, step) => { let d = 0; for (let i = from; i !== to; i += step) { if (i !== from) d += Math.hypot(pts[i].x - pts[i - step].x, pts[i].y - pts[i - step].y); if (d >= 1) break; pts[i] = Object.assign({}, pts[i], { h: RAMPKIT.endHalf + (CLOVER.HALF - RAMPKIT.endHalf) * d }); } };
-  if (!ix.A.mw) taper(0, pts.length, 1);
-  if (!ix.B.mw) taper(pts.length - 1, -1, -1);
+  if (!ix.two && !ix.A.mw && !ix.A.st) taper(0, pts.length, 1);
+  if (!ix.two && !ix.B.mw && !ix.B.st) taper(pts.length - 1, -1, -1);
   if (ix.e2 != null && ix.e2 !== ix.e) rkSetZ(pts, ix.e, ix.e2);
   return pts;
 }
@@ -122,10 +125,23 @@ function rampKitMoves(ix) {
   }
   const pts = rkRampPts(ix);
   if (!pts) return [];
+  if (ix.two) {   // strada a doppio senso: una svolta per senso, ognuna nella sua corsia (a destra)
+    const o = RK_ROAD.lane;
+    const fw = pts.map(p => Object.assign({}, p, { x: p.x - Math.sin(p.a) * o, y: p.y + Math.cos(p.a) * o }));
+    const bk = pts.slice().reverse().map(p => Object.assign({}, p, { x: p.x + Math.sin(p.a) * o, y: p.y - Math.cos(p.a) * o, a: p.a + Math.PI }));
+    return [fw, bk].map(l => Object.assign(cloverMove(l, 'ramp'), { mwIn: 0, mwOut: 0, roadIn: true, roadOut: true }));
+  }
   const mv = cloverMove(pts, 'ramp');
   mv.mwIn = ix.A.mw ? 1.5 : 0; mv.mwOut = ix.B.mw ? 1.5 : 0;
   mv.roadIn = !ix.A.mw; mv.roadOut = !ix.B.mw;
   return [mv];
+}
+
+// banda da disegnare della strada a doppio senso: la linea di mezzo, larga come una strada
+function rampKitBands(ix) {
+  const pts = rkRampPts(ix);
+  if (!pts) return [];
+  return [Object.assign(cloverMove(pts.map(p => Object.assign({}, p, { h: RK_ROAD.half })), 'road'), { style: 'road' })];
 }
 
 // tile d'autostrada dove la rampa esce o entra: [x, y, senso, deve essere dritta e senza ponti]
@@ -176,14 +192,21 @@ function rkCheck(ix, taken) {
     const t = inMap(x, y) && game.map[y][x];
     if (!t) { msg = msg || TR('Fuori dalla mappa'); continue; }
     allowed.add(y * N + x);
+    const E = end ? ix.B : ix.A;
     if (t.path) {
-      if (netOf(t.path) !== 'road' || PATHS[t.path].motor || t.path === 'highway' || t.main || t.rb || t.bridge) why(x, y, TR("La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)"));
-      else if (cornerHeights(x, y).some(h => h !== rkEndE(ix, end))) why(x, y, TR("La strada dove arriva la rampa deve essere in piano, alla quota dell'autostrada"));
+      if (E.st) {   // dritti dalla fine (o nell'inizio) di una carreggiata dell'autostrada
+        if (t.path !== 'motorway' || t.dir !== E.d || t.main || t.bridge) why(x, y, TR("Qui l'autostrada non finisce: la curva parte dalla fine di una carreggiata"));
+        else if (cornerHeights(x, y).some(h => h !== rkEndE(ix, end))) why(x, y, TR('La strada dove comincia o finisce la curva deve essere in piano'));
+      }
+      else if (netOf(t.path) !== 'road' || PATHS[t.path].motor || t.path === 'highway' || t.main || t.rb || t.bridge) why(x, y, TR("La rampa deve arrivare su una strada normale, un viale o un prato (o sull'autostrada a carreggiate)"));
+      else if (ix.two && t.path !== 'road') why(x, y, TR('Le curve a doppio senso si attaccano solo alle strade normali'));
+      else if (cornerHeights(x, y).some(h => h !== rkEndE(ix, end))) why(x, y, TR('La strada dove comincia o finisce la curva deve essere in piano'));
     } else {
       if (t.building) why(x, y, TR("Dove finisce la rampa c'è un edificio"));
       else if (t.type === T.WATER) why(x, y, TR("Le rampe non possono andare sull'acqua"));
       else if (t.bridge || t.ramp || t.field) why(x, y, TR("Dove finisce la rampa il tile deve essere libero"));
-      else { plan.newRoad = [x, y]; roadCost = PATHS.road.cost; land.push(y * N + x); }
+      else if (!end && ix.two) why(x, y, TR('Il primo clic va su una strada'));
+      else { plan.newRoad = [x, y]; plan.newPath = E.st ? 'motorway' : 'road'; plan.newDir = E.d; roadCost = PATHS[plan.newPath].cost; land.push(y * N + x); }
     }
   }
   let lev = 0, trees = 0, tiles = 0;
@@ -199,28 +222,76 @@ function rkCheck(ix, taken) {
     else { land.push(k); tiles++; }
   }
   for (const k of land) { const x = k % N, y = (k - x) / N, t = game.map[y][x]; lev += Math.abs(t.elev - rkGround(g, k, ix)); if (t.type === T.FOREST) trees++; }
-  plan.cost = tiles * CLOVER.tileCost + lev * COSTS.terrain + trees * COSTS.clearForest + roadCost;
+  plan.cost = tiles * (ix.two ? CLOVER.roadTileCost : CLOVER.tileCost) + lev * COSTS.terrain + trees * COSTS.clearForest + roadCost;
   plan.roadCost = roadCost;
   if (!msg && game.money < plan.cost) msg = TR('Fondi insufficienti');
   plan.ok = !msg; plan.msg = msg;
   return plan;
 }
 
-// ---------- uscita / entrata: piano tra il primo e il secondo clic ----------
+// ---------- uscita / entrata e curva: piano tra il primo e il secondo clic ----------
+// (12/12, l'utente: via l'anello e il quadrifoglio; "una funzione che permette di fare cerchi un po' come uscita /
+// entrata però invece di crearlo al lato lo fa andando dritto, e metti lo svincolo anche per le strade normali")
+// - mode 'ramp' (Uscita / entrata): dall'autostrada esce di lato a destra; da una strada normale parte da un lato
+//   qualsiasi del tile (lì nasce un incrocio).
+// - mode 'curve' (Curva): continua DRITTO dalla fine della strada (o della carreggiata dell'autostrada) e poi curva
+//   fino al secondo clic. Sul prato finisce con un tile di strada (o d'autostrada) da cui si può ripartire: una curva
+//   dopo l'altra si fanno anelli e cerchi. R = direzione d'arrivo (game.curveDir).
+// Tra due strade normali la curva è una strada normale a doppio senso (ix.two); se un capo è l'autostrada è una
+// rampa a senso unico come prima.
 function rkIsMw(p) { const t = p && inMap(p.x, p.y) && game.map[p.y][p.x]; return !!(t && t.path === 'motorway'); }
-function planRampTool(a, b) {
+function rkLinks(x, y) { return [0, 1, 2, 3].filter(d => roadLinked(x, y, d) || bridgeFromHead(x, y, d) || rampArm(x, y, d)); }
+// da dove può partire la curva dal tile a: elenco di capi, o { msg }
+function rkCurveStarts(a) {
+  const t = game.map[a.y][a.x];
+  if (t.path === 'motorway') {
+    const D = DIRS[t.dir], nx = a.x + D.dx, ny = a.y + D.dy;
+    if (t.main || (inMap(nx, ny) && game.map[ny][nx].path === 'motorway') || rampArm(a.x, a.y, t.dir)) return { msg: TR("Clicca sulla FINE dell'autostrada (per uscire di lato c'è Uscita / entrata)") };
+    return [{ x: a.x, y: a.y, d: t.dir, st: true }];
+  }
+  if (t.path !== 'road' || t.main || t.rb || t.bridge) return { msg: TR("La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate") };
+  const L = rkLinks(a.x, a.y);
+  if (!L.length) return [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d }));
+  const out = L.map(d => (d + 2) % 4).filter(d => !L.includes(d));   // dritti rispetto a un braccio, dove la strada non continua
+  return out.length ? out.map(d => ({ x: a.x, y: a.y, d })) : { msg: TR('Clicca sulla FINE di una strada: da lì la curva continua dritta') };
+}
+function curveDirName() { return game.curveDir == null ? TR('automatica') : [TR('verso nord-est'), TR('verso sud-est'), TR('verso sud-ovest'), TR('verso nord-ovest')][game.curveDir]; }
+function cycleCurveDir() {
+  game.curveDir = game.curveDir == null ? 0 : game.curveDir === 3 ? null : game.curveDir + 1;
+  game.cloverKey = null;
+  setTool(game.tool);
+  return true;
+}
+function planRampTool(a, b, mode) {
   if (!a) return null;
+  mode = mode || 'ramp';
+  const curve = mode === 'curve';
+  const ta = game.map[a.y][a.x], mwA = ta.path === 'motorway';
+  let As;
+  if (curve) {
+    if (!ta.path) return { ok: false, start: a, bad0: true, msg: TR("La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate") };
+    As = rkCurveStarts(a);
+    if (As.msg) return { ok: false, start: a, bad0: true, msg: As.msg };
+  } else As = mwA ? [{ x: a.x, y: a.y, d: ta.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d }));
   if (!b || (a.x === b.x && a.y === b.y))
-    return { ok: false, start: a, msg: rkIsMw(a) ? TR('Ora clicca dove arriva la rampa: un\'altra autostrada, una strada o un prato') : TR("Ora clicca sull'autostrada a carreggiate dove entra la rampa") };
-  const mwA = rkIsMw(a), mwB = rkIsMw(b), ta = game.map[a.y][a.x], tb = game.map[b.y][b.x];
-  if (!mwA && !mwB) return { ok: false, start: a, msg: TR("Uno dei due clic deve essere su un'autostrada a carreggiate") };
+    return { ok: false, start: a, msg: curve ? TR('Ora clicca dove arriva la curva: un prato o un\'altra strada') : mwA ? TR('Ora clicca dove arriva la rampa: un\'altra autostrada, una strada o un prato') : ta.path ? TR('Ora clicca dove arriva: un\'altra strada, un prato o l\'autostrada') : TR("Ora clicca sull'autostrada a carreggiate dove entra la rampa") };
+  const tb = game.map[b.y][b.x], mwB = tb.path === 'motorway';
+  if (!curve && !ta.path && !mwB) return { ok: false, start: a, msg: TR('Il primo clic va su una strada') };
+  const two = !mwA && !mwB;   // tra strade normali: strada a doppio senso
+  let Bs = [];
+  if (mwB) {
+    const Db = DIRS[tb.dir], px = b.x - Db.dx, py = b.y - Db.dy, behind = inMap(px, py) && game.map[py][px];
+    if (curve && !(behind && (behind.path || behind.ramp))) Bs.push({ x: b.x, y: b.y, d: tb.dir, st: true });   // dentro l'inizio della carreggiata, dritti
+    Bs.push({ x: b.x, y: b.y, d: tb.dir, mw: true });
+  } else {
+    Bs = [0, 1, 2, 3].map(d => ({ x: b.x, y: b.y, d, st: !tb.path && mwA && curve ? true : undefined }));
+    if (!tb.path && game.curveDir != null) Bs = Bs.filter(B => B.d === game.curveDir);   // direzione d'arrivo scelta con R
+  }
   const e = ta.elev, e2 = tb.elev;   // i due capi possono stare a quote diverse: la rampa sale piano (rkSetZ)
-  const As = mwA ? [{ x: a.x, y: a.y, d: ta.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d, mw: false }));
-  const Bs = mwB ? [{ x: b.x, y: b.y, d: tb.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: b.x, y: b.y, d, mw: false }));
   const cand = [];
   for (const A of As) for (const B of Bs) {
     const s = rkStart(A), en = rkEnd(B), p0 = s[s.length - 1], p1 = en[0], dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-    for (const R of RAMPKIT.radii) for (const w of airDubinsWords(p0.x, p0.y, p0.a, p1.x, p1.y, p1.a, R)) {
+    for (const R of two ? RAMPKIT.roadRadii : RAMPKIT.radii) for (const w of airDubinsWords(p0.x, p0.y, p0.a, p1.x, p1.y, p1.a, R)) {
       const len = (w[1] + w[2] + w[3]) * R;
       if (len > dist * 2.2 + 3 * Math.PI * R) continue;   // giri inutili
       cand.push({ A, B, R, w: w[0], score: len + 7 * (5 / R - 1) });   // curve larghe: più belle e si va più forte
@@ -230,6 +301,7 @@ function planRampTool(a, b) {
   let first = null;
   for (const c of cand.slice(0, RAMPKIT.tries)) {
     const ix = { type: 'ramp', A: c.A, B: c.B, R: c.R, w: c.w, e, e2 };
+    if (two) ix.two = true;
     const p = rkCheck(ix);
     if (p.ok) return Object.assign(p, { start: a });
     if (!first && p.ix) first = p;
@@ -426,12 +498,18 @@ function buildRampKit(plan) {
     if (t.elev !== ge) setElevation(x, y, ge);
     if (t.type === T.FOREST || t.type === T.SAND || t.type === T.ROCK || t.type === T.SNOW) t.type = T.GRASS;
   }
-  if (plan.newRoad) useTool('road', plan.newRoad[0], plan.newRoad[1]);   // dove finisce sul prato: un tile di strada da continuare
+  if (plan.newRoad) {   // dove finisce sul prato: un tile di strada (o d'autostrada, con il suo senso) da continuare
+    const keep = game.pathDir;
+    if (plan.newPath === 'motorway') game.pathDir = plan.newDir;
+    useTool(plan.newPath || 'road', plan.newRoad[0], plan.newRoad[1]);
+    game.pathDir = keep;
+  }
   game.interchanges.push(ix);
   markClover(ix, ix.id);
   rampRebuild();
   game.terrVer = (game.terrVer || 0) + 1;
   game.pathVer = (game.pathVer || 0) + 1;
+  game.elecVer = (game.elecVer || 0) + 1;   // cavi e tubi passano anche sotto la curva
   game.dirty = true;
   return { ok: true, cost: plan.cost };
 }
@@ -447,10 +525,15 @@ function cycleLoopSize() {
 
 // anteprima: il tile del primo clic (verde) mentre si sceglie il secondo
 function drawRampStart(c) {
-  const a = game.rampStart;
-  if (game.tool !== 'mwRamp' || !a || !inMap(a.x, a.y)) return;
+  if (game.tool !== 'mwRamp' && game.tool !== 'roadCurve') return;
+  let a = game.rampStart, col = '#5dff7a';
+  // curva, prima del primo clic: la fine di strada sotto il mouse in verde (da lì si può partire) o in rosso
+  if (!a && game.tool === 'roadCurve' && game.hover && inMap(game.hover.x, game.hover.y) && game.map[game.hover.y][game.hover.x].path) {
+    a = game.hover; if (rkCurveStarts(a).msg) col = '#ff5d5d';
+  }
+  if (!a || !inMap(a.x, a.y)) return;
   const P = surface(a.x, a.y), m = 0.06, k = 1 - m;
-  c.save(); c.strokeStyle = '#5dff7a'; c.lineWidth = 2;
+  c.save(); c.strokeStyle = col; c.lineWidth = 2;
   c.beginPath(); c.moveTo(...P(m, m)); c.lineTo(...P(k, m)); c.lineTo(...P(k, k)); c.lineTo(...P(m, k)); c.closePath(); c.stroke();
   c.restore();
 }

@@ -1093,3 +1093,38 @@ Object.assign(DICT.es, {
   "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) la alzano: la linea parte con una rampa dalla prima testa, resta in alto come un ponte (anche sopra l'acqua e le altre strade) e scende all'ultima. Il ponte va sempre dritto.": 'Con una carretera seleccionada, los botones <b>▲ ▼</b> (teclas {u} y {d}) la elevan: la línea empieza con una rampa en el primer extremo, sigue arriba como un puente (también sobre el agua y otras carreteras) y baja en el último. El puente siempre va recto.',
   "Gli svincoli dell'autostrada a carreggiate si possono fare a pezzi: <b>Uscita / entrata</b> (clic sull'autostrada, poi clic dove arriva la rampa: un'altra autostrada, una strada o un prato) e <b>Anello dello svincolo</b> (clic in un angolo dell'incrocio di due autostrade, grandezza da 3x3 a 9x9 con V). Oppure il quadrifoglio intero con un clic.": 'Los enlaces de la autopista de doble calzada se pueden hacer por piezas: <b>Salida / entrada</b> (clic en la autopista, luego clic donde llega la rampa: otra autopista, una carretera o un prado) y <b>Bucle del enlace</b> (clic en una esquina del cruce de dos autopistas, tamaño de 3x3 a 9x9 con V). O el trébol entero con un clic.',
 });
+
+// 0.22.0: curva, uscite sulle strade normali, ponte che finisce per aria (ramps.js, bridges.js, roadline.js)
+Object.assign(TOOL_TEXT.es, {
+  mwRamp: { label: 'Salida / entrada (por casilla)', desc: "Una calle que se separa de lado y hace una curva. Primer clic en la calle de la que sale: de la autopista de doble calzada sale por la derecha, de una calle normal sale por un lado (ahí nace un cruce). Segundo clic donde llega: otra calle, la autopista o un prado (ahí termina con una casilla de calle para continuar). Entre calles normales es de doble sentido. La curva la dibuja el juego; R: dirección de llegada en el prado. Botón derecho: cancelar." },
+  roadCurve: { label: 'Curva (por casilla)', desc: "Sigue RECTO desde el final de una calle normal (o de una calzada de la autopista) y luego gira hasta donde hagas clic. Primer clic en el final de la calle, segundo clic en la llegada: un prado (termina con una casilla de calle, desde la que sales enseguida con otra curva: así se hacen bucles y círculos) u otra calle. Las casas y los edificios se unen a las casillas de calle, no a la curva. Desde la autopista cuesta como una rampa (120 € por casilla). R: dirección de llegada. Botón derecho: cancelar." },
+});
+Object.assign(DICT.es, {
+  "Clicca sulla FINE dell'autostrada (per uscire di lato c'è Uscita / entrata)": "Haz clic en el FINAL de la autopista (para salir de lado está Salida / entrada)",
+  "La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate": "La curva sale del final de una calle normal o de una autopista de doble calzada",
+  "Clicca sulla FINE di una strada: da lì la curva continua dritta": "Haz clic en el FINAL de una calle: desde ahí la curva sigue recta",
+  "automatica": "automática",
+  "verso nord-est": "hacia el noreste",
+  "verso sud-est": "hacia el sureste",
+  "verso sud-ovest": "hacia el suroeste",
+  "verso nord-ovest": "hacia el noroeste",
+  "Ora clicca dove arriva la curva: un prato o un'altra strada": "Ahora haz clic donde llega la curva: un prado u otra calle",
+  "Ora clicca dove arriva: un'altra strada, un prato o l'autostrada": "Ahora haz clic donde llega: otra calle, un prado o la autopista",
+  "Il primo clic va su una strada": "El primer clic va sobre una calle",
+  "Qui l'autostrada non finisce: la curva parte dalla fine di una carreggiata": "Aquí la autopista no termina: la curva sale del final de una calzada",
+  "La strada dove comincia o finisce la curva deve essere in piano": "La calle donde empieza o termina la curva tiene que ser llana",
+  "Le curve a doppio senso si attaccano solo alle strade normali": "Las curvas de doble sentido solo se unen a las calles normales",
+  "Curva costruita ({m})": "Curva construida ({m})",
+  "clic sulla strada da cui parte, poi clic dove arriva": "clic en la calle de la que sale, luego clic donde llega",
+  "clic sulla fine della strada, poi clic dove arriva la curva": "clic en el final de la calle, luego clic donde llega la curva",
+  "R: direzione d'arrivo ({d})": "R: dirección de llegada ({d})",
+  "{a} {b}: alza o abbassa (per scendere riparti dalla punta del ponte)": "{a} {b}: sube o baja (para bajar vuelve a empezar desde la punta del puente)",
+  "Sotto il ponte passa una rampa": "Debajo del puente pasa una rampa",
+  "Qui sotto il terreno (o quello che c'è) è più alto del ponte: alza il livello con ▲": "Aquí el terreno (o lo que hay encima) es más alto que el puente: sube el nivel con ▲",
+  "Trascina in avanti dalla punta del ponte: scende a terra dove lasci": "Arrastra hacia delante desde la punta del puente: baja al suelo donde sueltes",
+  "Trascina in avanti dalla punta del ponte (▼ per scendere, ▲ per salire)": "Arrastra hacia delante desde la punta del puente (▼ para bajar, ▲ para subir)",
+  "Per arrivare a terra da qui servono almeno {n} tile: allunga la discesa": "Para llegar al suelo desde aquí hacen falta al menos {n} casillas: alarga la bajada",
+  "Dalla punta del ponte: ▼ per scendere (fino ad \"A terra\"), ▲ per salire, poi clicca più avanti dove deve arrivare": "Desde la punta del puente: ▼ para bajar (hasta \"A ras de suelo\"), ▲ para subir, luego haz clic más adelante donde tiene que llegar",
+  "Con una strada in mano i pulsanti <b>▲ ▼</b> (tasti {u} e {d}) scelgono a che livello arriva: la linea parte da terra, sale di un livello per tile e resta in alto come un ponte (anche sopra l'acqua e le altre strade) fino in fondo, dove finisce per aria con una transenna. Per continuare clicca sulla punta del ponte e trascina in avanti: con ▼ scende, con ▲ sale, con \"A terra\" arriva fino a terra dove lasci. Il ponte va sempre dritto.": "Con una calle en la mano los botones <b>▲ ▼</b> (teclas {u} y {d}) eligen a qué nivel llega: la línea sale del suelo, sube un nivel por casilla y se queda en alto como un puente (también sobre el agua y las otras calles) hasta el final, donde termina en el aire con una valla. Para continuar haz clic en la punta del puente y arrastra hacia delante: con ▼ baja, con ▲ sube, con \"A ras de suelo\" llega hasta el suelo donde sueltes. El puente va siempre recto.",
+  "Le curve si fanno con due strumenti: <b>Curva</b> continua dritta dalla fine di una strada e poi gira fino a dove clicchi (una curva dopo l'altra si fanno anelli e cerchi), <b>Uscita / entrata</b> si stacca di lato da una strada. Tra strade normali la curva è a doppio senso; dall'autostrada a carreggiate è una rampa a senso unico che esce ed entra a destra. Prima di costruire vedi il fantasma della curva.": "Las curvas se hacen con dos herramientas: <b>Curva</b> sigue recta desde el final de una calle y luego gira hasta donde hagas clic (una curva tras otra se hacen bucles y círculos), <b>Salida / entrada</b> se separa de lado de una calle. Entre calles normales la curva es de doble sentido; desde la autopista de doble calzada es una rampa de sentido único que sale y entra por la derecha. Antes de construir ves el fantasma de la curva.",
+});
