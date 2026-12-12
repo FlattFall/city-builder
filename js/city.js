@@ -1235,8 +1235,8 @@ function midHouse2(c, x, y, base, r) {   // villa moderna con la piscina
     { box: [0.15, 1.1, 1.35, 1.14], h: 3, z: 11, col: hflat('rgba(0,0,0,0)', 'rgba(0,0,0,0)'), draw() { if (!DETAIL) return; for (const [a, b] of [[0.15, 1.35]]) { const p = [agP(a, 1.12, 11), agP(b, 1.12, 11), agP(b, 1.12, 14), agP(a, 1.12, 14)]; sbFill(R_C, p, 'rgba(200,230,245,0.35)'); aline(R_C, p[3], p[2], '#e8ecef', 1, 0.7); } } },   // parapetto di vetro della terrazza
     ...ownCarParts([agVehicle('car', 1.7, 1.55, true, '#2b2b30')]),
     { box: [0.3, 1.5, 0.42, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') }, { box: [0.55, 1.5, 0.67, 1.6], h: 2.5, col: hflat('#ffffff', '#dddddd') },
-    partTree(c, x, y, base, 1.7, 1.35, x * 2), partTree(c, x, y, base, 0.2, 0.15, y * 2),
-    hedge(1.42, 1.92, 1.95, 1.97, 3), hedge(0.03, 1.95, 1.42, 1.98, 3),
+    partTree(c, x, y, base, 0.2, 0.15, y * 2),   // (12/12, l'utente: l'auto deve parcheggiare bene) niente albero nel vialetto
+    hedge(0.03, 1.95, 1.47, 1.98, 3),   // siepe aperta davanti al vialetto (u 1.5..1.9)
   ]);
 }
 function midHouse3(c, x, y, base, r) {   // villa mediterranea con il pergolato, gli ulivi e la piscina

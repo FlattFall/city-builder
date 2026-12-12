@@ -457,13 +457,18 @@ function lotPose(path, s) {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, hu / L, hv / L];
 }
 // Manovra d'entrata (coordinate del parcheggio): dal punto e con il muso h fino al posto di centro us
-function lotApproach(P, e, h, us) {
+function lotApproach(P, e, h, us, tight) {
   const pts = [[e[0], e[1], h[0], h[1]]];
   if (Math.abs(h[0]) > 0.7) {   // arriva lungo la strada: dritto nella corsia, poi un quarto di giro verso il posto
-    const hu = Math.sign(h[0]), near = e[1] < P.edge + 0.5, R = near ? e[1] - (P.edge + 0.02) : LOT.RF;
+    const hu = Math.sign(h[0]), near = e[1] < P.edge + 0.5;
+    let R = near ? e[1] - (P.edge + 0.02) : LOT.RF;
+    // tight (12/12): il posto è subito dopo il bordo del tile e si arriva girando l'angolo (vialetto della villa): la curva
+    // parte subito, più stretta se serve (prima nessun posto andava bene e l'auto spariva all'arrivo)
+    const D = (us - e[0]) * hu;
+    if (tight && D - R < 0.02) { if (D < 0.2) return null; R = Math.min(R, D); }
     const A = [us - hu * R, e[1]];
-    if ((A[0] - e[0]) * hu < 0.02) return null;   // troppo vicino: non ci gira
-    pts.push([A[0], A[1], hu, 0]);
+    if ((A[0] - e[0]) * hu < (tight ? -1e-6 : 0.02)) return null;   // troppo vicino: non ci gira
+    if ((A[0] - e[0]) * hu > 0.01) pts.push([A[0], A[1], hu, 0]);
     for (let k = 1; k <= 8; k++) { const a = k / 8 * Math.PI / 2; pts.push([A[0] + hu * R * Math.sin(a), e[1] - R + R * Math.cos(a), hu * Math.cos(a), -Math.sin(a)]); }
   } else {                      // arriva di fronte (strada che finisce davanti al supermercato): una curva morbida
     const G = [us, P.edge + 0.05], d = Math.hypot(G[0] - e[0], G[1] - e[1]), k = d * 0.4;
@@ -508,6 +513,10 @@ function lotReserve(b, route, pts) {
     const e2 = pts[pts.length - 4];
     e = lotL(b, e2[0], e2[1]); drop = 3;
     cand = free.map(i => ({ i, path: lotApproach(P, e, h, P.spots[i]) })).filter(o => o.path);
+  }
+  if (!cand.length && Math.abs(h[0]) > 0.7) {   // ultima prova: dal bordo del tile con la curva subito (vedi lotApproach)
+    e = lotL(b, ew[0], ew[1]); drop = 1;
+    cand = free.map(i => ({ i, path: lotApproach(P, e, h, P.spots[i], true) })).filter(o => o.path);
   }
   if (!cand.length) return null;
   const pick = Math.abs(h[0]) > 0.7 ? cand[Math.floor(Math.random() * cand.length)] : cand.sort((x, y) => Math.abs(P.spots[x.i] - e[0]) - Math.abs(P.spots[y.i] - e[0]))[0];
