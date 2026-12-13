@@ -69,7 +69,9 @@ function flowerStrip(c, ax, ay, base, r, u0, v0, u1, v1, seed) {
   for (const [q, k] of pts) gnFlower(c, q, GN_FLOWERS[(seed + Math.floor(k / 7)) % GN_FLOWERS.length], k);
 }
 // specchio d'acqua: riva, acqua più scura in mezzo, sassi, canne, ninfee e cerchi
-function pond(c, ax, ay, base, r, cu, cv, ru, rv, seed) {
+// (a strati, layers.js: un segmento a parte, così il resto del prato intorno non si ridisegna a ogni fotogramma)
+function pond(c, ax, ay, base, r, cu, cv, ru, rv, seed) { layerCut(c); pond0(c, ax, ay, base, r, cu, cv, ru, rv, seed); layerCut(c); }
+function pond0(c, ax, ay, base, r, cu, cv, ru, rv, seed) {
   groundPoly(c, ax, ay, base, r, ellipsePts(cu, cv, ru + 0.07, rv + 0.07, 28, 0.06), '#c9b98e');
   groundPoly(c, ax, ay, base, r, ellipsePts(cu, cv, ru, rv, 28, 0.06), PARK_WATER, '#2f7fb0');
   groundPoly(c, ax, ay, base, r, ellipsePts(cu, cv, ru * 0.62, rv * 0.62, 24, 0.08), '#3f96cc');
@@ -99,7 +101,9 @@ function pond(c, ax, ay, base, r, cu, cv, ru, rv, seed) {
   });
 }
 // anatre: corpo, coda, testa col becco (le marroni col collo verde)
-function ducks(c, ax, ay, base, r, cu, cv, ru, rv, n) {
+// (a strati, layers.js: un segmento a parte, così il resto del prato intorno non si ridisegna a ogni fotogramma)
+function ducks(c, ax, ay, base, r, cu, cv, ru, rv, n) { layerCut(c); ducks0(c, ax, ay, base, r, cu, cv, ru, rv, n); layerCut(c); }
+function ducks0(c, ax, ay, base, r, cu, cv, ru, rv, n) {
   if (!DETAIL) return;
   animSeen = true;
   for (let k = 0; k < n; k++) {
@@ -322,7 +326,9 @@ function gazebo(c, ax, ay, u0, v0, s) {
   ] };
 }
 // barchetta coi remi e chi rema
-function rowboat(c, ax, ay, base, r, cu, cv, ru, rv) {
+// (a strati, layers.js: un segmento a parte, così il resto del prato intorno non si ridisegna a ogni fotogramma)
+function rowboat(c, ax, ay, base, r, cu, cv, ru, rv) { layerCut(c); rowboat0(c, ax, ay, base, r, cu, cv, ru, rv); layerCut(c); }
+function rowboat0(c, ax, ay, base, r, cu, cv, ru, rv) {
   if (!DETAIL) return;
   animSeen = true;
   const t = animT * 0.05, p = rotUV(cu + Math.cos(t) * ru, cv + Math.sin(t) * rv, r), [x, y] = iso(ax, ay, p[0], p[1], base);

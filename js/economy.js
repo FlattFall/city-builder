@@ -461,11 +461,25 @@ function updateShop(b, dt) {
   sellToCustomers(b, S);
 }
 // Clienti = abitanti entro S.radius; ne compra S.buyRate per volta; solo le merci che `ok` accetta
+// Clienti di un negozio = abitanti delle case entro il raggio (i ricchi contano doppio). 13/12: ogni negozio guardava
+// tutti gli edifici della città a ogni vendita; ora le case vicine si ricordano per CUST_KEEP secondi di gioco (o finché
+// non cambia il numero degli edifici) e si rilegge solo quanti ci abitano.
+const CUST_KEEP = 5;
+function customersNear(b, radius) {
+  let m = b._cust;
+  const t = game.simT || 0;
+  if (!m || m.r !== radius || m.n !== game.buildings.size || t - m.t > CUST_KEEP || t < m.t) {
+    const homes = [];
+    for (const h of game.buildings.values()) if (isHome(h) && distHome(b, h) <= radius) homes.push(h);
+    m = b._cust = { r: radius, n: game.buildings.size, t, homes };
+  }
+  let c = 0;
+  for (const h of m.homes) c += (h.residents || 0) * luxBuy(h);
+  return c;
+}
 function sellToCustomers(b, S, ok) {
   b.sold = b.sold || 0; b.taxes = b.taxes || 0;
-  let customers = 0;
-  for (const h of game.buildings.values())
-    if (isHome(h) && distHome(b, h) <= S.radius) customers += (h.residents || 0) * luxBuy(h);   // i ricchi comprano il doppio
+  const customers = customersNear(b, S.radius);   // i ricchi comprano il doppio
   b.customers = customers;
   let buys = Math.ceil(customers * S.buyRate * (typeof happyBuy === 'function' ? happyBuy() : 1));   // gente felice compra di più (city.js)
   const goods = Object.keys(b.store).filter(g => !ok || ok(g));
@@ -652,10 +666,17 @@ function systemOf(b) {
   const k = b.kind === 'pylon' ? 'H' + b.hv : b.lv != null ? 'L' + b.lv : b.hv != null ? 'H' + b.hv : null;
   return k ? game.elec.systems.get(game.elec.sysOf.get(k)) || null : null;
 }
+const GRID_EVERY = 0.3;
 function updateGrid(gen, dt) {
   if (!game.elec || game.elec.ver !== (game.elecVer || 0) || (game.elec.timer -= dt) <= 0) {   // ogni 2 s (case e strade nuove) o se cambia la rete
-    buildElecNets(); game.elec.timer = 2;
+    buildElecNets(); game.elec.timer = 2; game.gridAcc = null;
   }
+  // 13/12: il conto di chi ha la corrente (tutti gli edifici, a ogni passo) si rifà ogni GRID_EVERY secondi di gioco, o
+  // subito se cambiano la rete, gli edifici o la modalità prova: nel frattempo valgono i valori di prima
+  const A = game.gridAcc;
+  if (A && A.n === game.buildings.size && A.fp === !!game.freePeople && A.map === game.map && (A.dt += dt) < GRID_EVERY) return;
+  dt = A && A.map === game.map ? A.dt : dt;
+  game.gridAcc = { n: game.buildings.size, fp: !!game.freePeople, map: game.map, dt: 0 };
   const E = game.elec, par = new Map();
   const find = k => { let r = k; while (par.has(r) && par.get(r) !== r) r = par.get(r); par.set(k, r); return r; };
   const all = [...game.buildings.values()];

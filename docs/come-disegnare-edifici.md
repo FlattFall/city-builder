@@ -173,3 +173,24 @@ Tutti i veicoli di strada sono in `js/vehicles.js` e si disegnano a mano con lo 
 8. **Controllo:** `NODE_PATH=/opt/npm-tools/node_modules node tools/dev/car-sheet.js foto.png [scala]` = tutti i veicoli
    nelle 4 direzioni (aggiungere lì la riga del veicolo nuovo); guardare anche la grandezza vera (scala 4-5). Per un
    veicolo nuovo o rifatto: prima UNA immagine di prova e aspettare il sì dell'utente.
+
+## 11. Animazioni: cosa si ridisegna a ogni fotogramma (edifici a strati, js/layers.js)
+
+Un edificio con qualcosa che si muove NON si ridisegna più tutto a ogni fotogramma: la parte ferma è una tela in
+memoria e dal vivo si eseguono solo i SEGMENTI animati (trovati da soli confrontando il disegno a tempi diversi).
+Perché funzioni bene con un edificio nuovo:
+
+- Un segmento è: ogni pezzo di `drawParts2` (i pezzi di un `group` uno per uno), il suo `after`, e il codice diretto
+  prima / tra / dopo le chiamate a `drawParts2`. Metti la cosa animata (bandiera, fumo, luce, fontana) in un pezzo
+  suo o nell'`after` di un pezzo piccolo, non dentro un pezzo `draw` enorme né in mezzo al codice diretto del suolo.
+- Se una cosa animata sta per forza nel codice diretto (lo stagno, le anatre), chiama `layerCut(c)` prima e dopo:
+  taglia il segmento, così prato e vialetti intorno non si rieseguono.
+- All'inizio di ogni segmento il canvas deve essere "a posto": niente `save()` lasciati aperti e niente trasformazioni
+  (translate/scale/rotate) a cavallo di due pezzi. Dentro un pezzo fai quello che vuoi, basta richiudere.
+- L'animazione deve dipendere solo da `animT` (e mettere `animSeen = true`). Se dipende da uno stato dell'edificio
+  (lavora o no, pieno o vuoto), quello stato va nella firma `bcacheSig` (render.js).
+- Un pezzo il cui riquadro a terra si sposta nel tempo (i ragazzi del campetto) funziona, ma costa di più: meglio
+  pezzi fermi che si animano sul posto.
+- Controllo: `NODE_PATH=/opt/npm-tools/node_modules ONLY=<tipo> FAST=1 node tools/dev/layer-check.js` deve dire `ok`
+  nelle 4 rotazioni, con poche operazioni "a strati" (se restano centinaia: c'è un segmento animato troppo grande).
+

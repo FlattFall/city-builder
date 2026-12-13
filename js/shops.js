@@ -303,9 +303,7 @@ function updateShopHome(b, dt) {
   if (b.sellT < SHOP_CFG.tick) return;
   b.sellT -= SHOP_CFG.tick;
   const A = SHOP_ACTS[shopAct(b)], staff = staffOf(b);
-  let customers = 0;
-  for (const h of game.buildings.values())
-    if (isHome(h) && distHome(b, h) <= SHOP_CFG.serve) customers += (h.residents || 0) * luxBuy(h);
+  const customers = customersNear(b, SHOP_CFG.serve);
   b.customers = customers;
   let meals = staff > 0 ? Math.ceil(customers * SHOP_CFG.buyRate * staff * (typeof happyBuy === 'function' ? happyBuy() : 1)) : 0;
   const have = Object.keys(b.pantry).filter(g => b.pantry[g] > 0);

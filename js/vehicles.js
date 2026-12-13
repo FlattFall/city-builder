@@ -65,7 +65,17 @@ function pairMoveOk(x, y, d, nx, ny) {
 
 // Vicini raggiungibili in auto dal tile (x, y) al livello L (0 = a terra, 1 = sul ponte).
 // Restituisce [nx, ny, livello]
+// Durante la simulazione i vicini di ogni nodo si ricordano (NB_MEMO, insieme a LINK_MEMO: vedi simUpdate): il calcolo
+// dei percorsi (un viaggio di ogni auto) li chiedeva da capo ogni volta ed era un quinto del tempo nelle città grandi.
+let NB_MEMO = null;
 function driveNeighbors(x, y, L) {
+  if (!NB_MEMO) return driveNeighbors0(x, y, L);
+  const k = nodeKey(x, y, L);
+  let r = NB_MEMO.get(k);
+  if (!r) { r = driveNeighbors0(x, y, L); NB_MEMO.set(k, r); }
+  return r;
+}
+function driveNeighbors0(x, y, L) {
   const out = [];
   if (L >= 2) { const nd = RAMP.nodes[L - 2]; return nd && nd.next ? [nd.next] : out; }   // rampa dello svincolo (interchange.js): avanti e basta (niente dopo la punta di una strada alzata)
   const t = game.map[y][x];
@@ -405,10 +415,12 @@ function checkHouseLinks() {
 const FAMILY_SIZES = [1, 2, 2, 3, 3, 3, 4, 4];
 const ARRIVE_MAX = 8;   // auto di nuovi abitanti in strada insieme (con 20 case nuove partiva una fila senza fine)
 function spawnResident() {
+  // prima di tutto (13/12): con le strade piene di auto in arrivo si usciva prima di guardare quali case sono collegate,
+  // e il simbolo "non collegata" restava sbagliato finché le auto non diminuivano (la prova falliva ogni tanto per questo)
+  checkHouseLinks();
   if (vehicles.length >= MAX_CARS) return;
   let arriving = 0; for (const v of vehicles) if (v.arrival) arriving++;
   if (arriving >= ARRIVE_MAX) return;
-  checkHouseLinks();
   const houses = [...game.buildings.values()].filter(b => isHome(b) && b.residents + b.incoming < houseCap(b) && !happyBlocksArrival(b));
   if (!houses.length) return;
   const entries = entryTiles();
@@ -520,10 +532,17 @@ function blockedAhead(v) {
 }
 function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
+// Collegamenti tra strade e vicini di ogni nodo: si ricordano finché strade, terreno, ponti e svincoli restano gli stessi
+// (13/12; prima solo dentro un passo). Per sicurezza si rifanno comunque ogni SIM_MEMO_STEPS passi. Valgono solo dentro
+// la simulazione: il disegno (anteprime che costruiscono per finta) non li usa.
+const SIM_MEMO = { key: '', map: null, links: null, nbs: null, n: 0 }, SIM_MEMO_STEPS = 30;
+function simMemoKey() { return (game.pathVer || 0) + ':' + (game.terrVer || 0) + ':' + game.bridges.size + ':' + (game.nextBridgeId || 0) + ':' + RAMP.ver + ':' + (game.interchanges || []).length + ':' + game.size; }
 function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
-  LINK_MEMO = new Map();
-  try { simUpdate0(dt); } finally { LINK_MEMO = null; }
+  const key = simMemoKey();
+  if (SIM_MEMO.map !== game.map || SIM_MEMO.key !== key || ++SIM_MEMO.n > SIM_MEMO_STEPS) { SIM_MEMO.map = game.map; SIM_MEMO.key = key; SIM_MEMO.links = new Map(); SIM_MEMO.nbs = new Map(); SIM_MEMO.n = 0; }
+  LINK_MEMO = SIM_MEMO.links; NB_MEMO = SIM_MEMO.nbs;
+  try { simUpdate0(dt); } finally { LINK_MEMO = null; NB_MEMO = null; if (simMemoKey() !== key) SIM_MEMO.map = null; }   // la simulazione ha cambiato le strade (raro): da capo
 }
 function simUpdate0(dt) {
   dt = Math.min(dt, 0.1);

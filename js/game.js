@@ -408,10 +408,14 @@ function withRotRect(W, H, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = W;
 // edifici ingranditi: quelli dei salvataggi di prima (`small`) restano com'erano (2x2, l'ospedale 3x3)
 const BIGGER = new Set(['busDepot', 'fireStation', 'coalPlant', 'hospital']);
 const smallDim = b => b.kind === 'hospital' ? 3 : 2;
+// (13/12: si chiede migliaia di volte a fotogramma e a passo; il risultato è un oggetto già pronto per ogni grandezza,
+// non uno nuovo ogni volta. NON si modifica: è congelato.)
+const DIMS_MEMO = [];
+function dimsWH(w, h) { const k = w * 32 + h; return DIMS_MEMO[k] || (DIMS_MEMO[k] = Object.freeze({ w, h })); }
 function dimsOf(kind, r) {
-  if (typeof kind === 'object') { if (kind.small) { const s = smallDim(kind); return { w: s, h: s }; } r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
+  if (typeof kind === 'object') { if (kind.small) { const s = smallDim(kind); return dimsWH(s, s); } r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
   const d = BUILDINGS[kind];
-  return (r & 1) && d.w !== d.h ? { w: d.h, h: d.w } : { w: d.w, h: d.h };
+  return (r & 1) && d.w !== d.h ? dimsWH(d.h, d.w) : dimsWH(d.w, d.h);
 }
 
 // Fattoria e magazzino hanno una sola entrata: il tile dell'impronta da cui si entra e il tile
@@ -538,21 +542,30 @@ function recount() {
 // Ogni attività prende i lavoratori tra gli abitanti delle case vicine (entro JOB_RADIUS).
 // Chi abita in città ma non lavora è disoccupato.
 function updateJobs() {
+  // 13/12: era il pezzo più lento della simulazione nelle città grandi (ogni azienda guardava la distanza da OGNI casa,
+  // anche da quelle dove lavorano già tutti). Stesso risultato di prima, nello stesso ordine: le case si tengono in
+  // elenchi di numeri (riquadro e posti liberi) e la distanza si guarda solo se nella casa c'è ancora qualcuno senza lavoro.
   const all = [...game.buildings.values()];
-  const houses = all.filter(b => isHome(b));
-  for (const h of houses) h.employed = 0;
-  let total = 0;
+  const houses = [];
+  for (const b of all) if (isHome(b)) { b.employed = 0; houses.push(b); }
+  const n = houses.length, X0 = new Int16Array(n), Y0 = new Int16Array(n), X1 = new Int16Array(n), Y1 = new Int16Array(n), free = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const h = houses[i], e = dimsOf(h); X0[i] = h.ax; Y0[i] = h.ay; X1[i] = h.ax + e.w - 1; Y1[i] = h.ay + e.h - 1; free[i] = h.residents || 0; }
+  const linked = typeof busLinked === 'function';
+  let total = 0, first = 0;   // first = prima casa con qualcuno ancora senza lavoro
   for (const b of all.sort((a, c) => a.id - c.id)) {
     const need = jobsOf(b);
     if (!need) continue;
     b.workers = 0;
     if (b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
-    for (const h of houses) {
+    const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind);
+    while (first < n && free[first] <= 0) first++;
+    for (let i = first; i < n; i++) {
       if (b.workers >= need) break;
-      if (distHome(b, h) > jobRadiusOf(b.kind) && !(typeof busLinked === 'function' && busLinked(h, b))) continue;   // vicino, o con il bus
-      const take = Math.min((h.residents || 0) - h.employed, need - b.workers);
-      if (take <= 0) continue;
-      h.employed += take; b.workers += take; total += take;
+      if (free[i] <= 0) continue;
+      const dx = Math.max(bx0 - X1[i], 0, X0[i] - bx1), dy = Math.max(by0 - Y1[i], 0, Y0[i] - by1);
+      if ((dx > dy ? dx : dy) > R && !(linked && busLinked(houses[i], b))) continue;   // vicino, o con il bus
+      const take = Math.min(free[i], need - b.workers);
+      free[i] -= take; houses[i].employed += take; b.workers += take; total += take;
     }
   }
   game.employed = total;
