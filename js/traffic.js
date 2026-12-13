@@ -573,6 +573,7 @@ let JUNC_DEFER = null;
 // tre tile sul marciapiede, con il braccio sopra la strada; messi da parte come i cartelli (in ordine con le auto)
 function drawStreetLamps(c, x, y, P) {
   const t = game.map[y][x];
+  if (t.air) return;   // sotto una strada alzata in curva (elevated.js) i lampioni bucherebbero l'impalcato
   if (t.path === 'motorway' && !t.bridge) return drawMotorwayLamp(c, x, y, P, t);
   if (!['road', 'oneway', 'avenue'].includes(t.path) || t.bridge || t.rb) return;
   const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d));

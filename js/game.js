@@ -583,6 +583,8 @@ function checkTool(tool, x, y) {
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
   if (tool === 'mwRamp' || tool === 'roadCurve') return null;   // uscita e curva: due clic (ramps.js, input.js)
+  if (t.air && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe' && !(PATHS[tool] && !t.ramp && skyClear(x, y) >= BRIDGE.clearPath))   // sotto una strada alzata in curva (elevated.js): solo strade e binari, se ci sono 2 livelli liberi
+    return { msg: PATHS[tool] ? TR('Sopra passa una strada alzata troppo bassa: qui sotto non ci sta') : TR('Sopra passa una strada alzata: qui sotto non si costruisce') };
   if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe')   // sotto e accanto alle rampe dello svincolo non si costruisce
     return { msg: t.path ? (t.path === 'motorway' ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR('Qui arriva una rampa: questa strada non si cambia')) : TR("Qui c'è lo svincolo: demoliscilo prima") };
   if (PATHS[tool]) {
@@ -655,6 +657,7 @@ function checkTool(tool, x, y) {
     for (const p of footprint(tool, x, y)) {
       if (!inMap(p.x, p.y)) return { msg: TR('Fuori dalla mappa') };
       const q = game.map[p.y][p.x];
+      if (q.air) return { msg: TR('Sopra passa una strada alzata: qui sotto non si costruisce') };
       const over = bridgeOver(q);   // sotto un ponte ci stanno solo le case basse (1x1)
       if (over && (b.w > 1 || deckMin(over, q.bridge.i) < q.elev + buildingClear(tool))) return { msg: TR('Sotto il ponte non c\'è abbastanza spazio') };
       if (q.building || q.path || q.field || !isBuildable(q))
@@ -689,6 +692,7 @@ function demolishTarget(x, y) {
   if (!inMap(x, y)) return null;
   const t = game.map[y][x];
   if (game.underground) return t.pipe ? 'pipe' : null;   // vista del sottosuolo: la ruspa toglie SOLO i tubi (anche sotto gli edifici), niente in superficie
+  if (game.pickAir && t.air) return 'interchange';   // il mouse è su una strada alzata in curva (elevated.js): si toglie quel pezzo
   if (bridgeOver(t) && game.pickDeck !== false) return 'bridge';
   if (t.ramp && !t.path) return 'interchange';   // rampe dello svincolo (interchange.js): si toglie tutto lo svincolo
   if (t.building) return 'building';
@@ -792,6 +796,8 @@ function useTool(tool, x, y) {
       return { ok: true };
     }
     if (demolishTarget(x, y) === 'interchange') {   // svincolo: si riprende metà di quello che era costato
+      const ap = game.pickAir && t.air ? skyPieceAt(x, y) : null;
+      if (ap) { const back = skyRemoveTree(ap); game.money += back; return { ok: true, refund: back }; }   // curva alzata e quelle che partono dalla sua punta
       const ix = interchangeAt(x, y);
       if (ix) { let back = 0; for (const o of interchangeGroup(ix)) { back += cloverRefund(o); removeInterchange(o); } game.money += back; return { ok: true, refund: back }; }
     }

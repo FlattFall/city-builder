@@ -67,7 +67,7 @@ function pairMoveOk(x, y, d, nx, ny) {
 // Restituisce [nx, ny, livello]
 function driveNeighbors(x, y, L) {
   const out = [];
-  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return nd ? [nd.next] : out; }   // rampa dello svincolo (interchange.js): avanti e basta
+  if (L >= 2) { const nd = RAMP.nodes[L - 2]; return nd && nd.next ? [nd.next] : out; }   // rampa dello svincolo (interchange.js): avanti e basta (niente dopo la punta di una strada alzata)
   const t = game.map[y][x];
   const ramps = RAMP.from.size ? RAMP.from.get(nodeKey(x, y, L)) : null;   // da qui parte una rampa dello svincolo
   if (ramps) out.push(...ramps);
@@ -264,8 +264,10 @@ function routePoints(tiles, fromOutside, toOutside) {
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i], I = info[i], J = info[i + 1];
     if (I.ramp) {   // rampa: in mezzo al tile e sul bordo verso il prossimo (il 6° valore = sulla rampa, per girare il muso)
-      pts.push([...I.ramp.mid, I.speed, 0, 1]);
-      if (i < n - 1) pts.push([...I.ramp.exit, (I.speed + J.speed) / 2, 0, 1]);
+      // strada alzata (elevated.js): livello 1 come sui ponti (si disegna dopo l'impalcato); a terra solo l'ultimo bordo
+      const up = I.ramp.air ? 1 : 0;
+      pts.push([...I.ramp.mid, I.speed, up, 1]);
+      if (i < n - 1) pts.push([...I.ramp.exit, (I.speed + J.speed) / 2, up && ((J.ramp && J.ramp.air) || J.L) ? 1 : 0, 1]);
       continue;
     }
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dFirst;
@@ -765,7 +767,7 @@ function vehiclesByTile() {
     }
     if (v.kind === 'ped' && v._strip && (v.lotOut || v.lotIn)) { tx = v._strip[0]; ty = v._strip[1]; own = true; }   // ultimi passi del lotto di casa (anim.js)
     // dentro un tunnel non si vedono
-    const inT = p.layer && bridgeAt(Math.floor(p.mx), Math.floor(p.my));
+    const inT = p.layer && !(v.pts && v.pts[v.seg] && v.pts[v.seg][5]) && bridgeAt(Math.floor(p.mx), Math.floor(p.my));   // (non chi passa su una strada alzata sopra il tunnel)
     if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) continue;
     const k = nodeKey(tx, ty, p.layer);   // quelli sul ponte si disegnano dopo l'impalcato
     if (!m.has(k)) m.set(k, []);

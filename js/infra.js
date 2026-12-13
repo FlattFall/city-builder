@@ -58,7 +58,7 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
     aline(c, Pd(...A, DECK_T), Pd(...B, DECK_T), BRG.drip, 0.8, 1);
     aline(c, Pd(...A, 0.12), Pd(...A, DECK_T), '#000000', 0.12, 0.6);   // giunto tra un tratto e l'altro
   }
-  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway', openEnd = b.open && i === b.n - 1;
+  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway', openEnd = b.open && i === b.n - 1 && !RAMP.tips.has(b.id);   // niente transenna se dalla punta parte una curva (elevated.js)
   if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); if (openEnd) brgOpenEnd(c, P, Pd, b.d); return; }   // ponte dei binari o del tram
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);

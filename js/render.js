@@ -2380,6 +2380,7 @@ function drawFrameInner(linePlan) {
       if (isTunnel(br) && tb.i === br.n - 1) drawPortal(ctx, x, y, br.d, br.e[br.n - 1]);  // e verso l'altra
     }
     if (planKeys && planKeys.has(y * N + x)) { const [pl, i] = planKeys.get(y * N + x); drawBridgePlanTile(ctx, x, y, pl, i); }
+    if (RAMP.air.size) drawSkyTile(ctx, x, y, detail);   // strade alzate in curva (elevated.js), prima delle auto che ci passano sopra
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
     if (tb) { const br = game.bridges.get(tb.id); if (br && !isTunnel(br)) {

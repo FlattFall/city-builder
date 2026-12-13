@@ -2298,9 +2298,31 @@ function check(cond, msg) {
     const c2 = planRampTool({ x: 62, y: 60 }, { x: 58, y: 66 }, 'ramp');   // uscita di lato tra strade normali
     r.side = c2.ok && c2.ix.two === true && buildRampKit(c2).ok && !!findRoute([[58, 66]], [[66, 60]]);
     r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && TOOL_GROUPS[1].tools.includes('roadCurve');
+    // curve alzate (13/12): dalla punta di una strada alzata la Curva resta per aria, poi con "A terra" scende
+    setTool('road'); game.roadLift = 2;
+    buildRoadLine(planRoadLine('road', { x: 14, y: 88 }, { x: 24, y: 88 }));
+    const sj = skyJoints().find(j => j.x === 24 && j.y === 88);
+    game.tool = 'roadCurve'; game.roadLift = 2; game.curveDir = 2;
+    const s1 = planRampTool({ x: 24, y: 88, air: true }, { x: 30, y: 94 }, 'curve');
+    r.sky = !!sj && sj.e - sj.ref === 2 && s1.ok && s1.ix.air === true && s1.ix.B.air === true && buildRampKit(s1).ok && RAMP.tips.size === 1 && openBridgeAt(24, 88) === null;
+    const sj2 = skyJoints().find(j => j.ix && !j.used) || { x: 0, y: 0 };
+    r.skyNoRoute = !findRoute([[14, 88]], [[sj2.x, sj2.y + 1]]);
+    const under = [...cloverGeo(s1.ix).cover.keys()].map(k => [k % game.size, Math.floor(k / game.size)]).find(([x, y]) => game.map[y][x].air && !game.map[y][x].bridge && !(x === sj2.x && y === sj2.y)) || [0, 0];
+    r.skyUnder = !!checkTool('house', under[0], under[1]) && !checkTool('road', under[0], under[1]);
+    game.roadLift = 0; game.curveDir = 2;
+    r.skyShort = planRampTool({ x: sj2.x, y: sj2.y, air: true }, { x: sj2.x, y: sj2.y + 2 }, 'curve').ok === false;
+    game.curveDir = 1;
+    const s2 = planRampTool({ x: sj2.x, y: sj2.y, air: true }, { x: sj2.x + 6, y: sj2.y + 5 }, 'curve');
+    r.skyDown = s2.ok && buildRampKit(s2).ok && game.map[sj2.y + 5][sj2.x + 6].path === 'road' && skyJoints().every(j => j.used);
+    r.skyBoth = !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]) && !!findRoute([[sj2.x + 6, sj2.y + 5]], [[14, 88]]);
+    game.curveDir = null; game.roadLift = 0; game.tool = 'hand';
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.skySaved = game.interchanges.filter(o => o.air).length === 2 && RAMP.tips.size === 1 && !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]);
+    const sFirst = game.interchanges.find(o => o.air && o.A.x === 24 && o.A.y === 88);
+    r.skyRemove = !!sFirst && skyRemoveTree(sFirst) > 0 && !game.interchanges.some(o => o.air) && RAMP.tips.size === 0 && !!openBridgeAt(24, 88) && game.map.every(row => row.every(t => !t.air));
     return r;
   });
-  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende: ' + JSON.stringify(rk));
+  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende, curve alzate: ' + JSON.stringify(rk));
   // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
   // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
   const anim1 = await page.evaluate(() => {

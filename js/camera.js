@@ -63,7 +63,7 @@ function pickTileExact(mx, my) {
   const maxDy = (game.maxElev + 10) * STEP + 48, seen = new Set(), cands = [];
   for (let dy = 0; dy <= maxDy; dy++) {
     const p = tileFromWorld(wx, wy + dy);
-    if (!inMap(p.x, p.y) || topHeightPx(p.x, p.y, true) + 8 < dy) continue;
+    if (!inMap(p.x, p.y) || Math.max(topHeightPx(p.x, p.y, true), skyTopPx(p.x, p.y)) + 8 < dy) continue;
     const k = p.y * game.size + p.x;
     if (!seen.has(k)) { seen.add(k); cands.push(p); }
   }
@@ -77,6 +77,7 @@ function pickTileExact(mx, my) {
   cands.sort((a, b) => (b.y - a.y) || (b.x - a.x));   // dal più avanti (disegnato per ultimo)
   for (const p of cands) {
     const t = game.map[p.y][p.x], over = bridgeOver(t);
+    if (t.air && RAMP.air.has(p.y * game.size + p.x) && pixelHit(mx, my, c => drawSkyTile(c, p.x, p.y, false))) return { x: p.x, y: p.y, air: true };   // strada alzata in curva (elevated.js)
     if (over && pixelHit(mx, my, c => drawBridgeSpan(c, p.x, p.y, over, t.bridge.i))) return { x: p.x, y: p.y, deck: true };
     if (pixelHit(mx, my, c => drawTile(c, p.x, p.y, false))) return over ? { x: p.x, y: p.y, deck: false } : { x: p.x, y: p.y };
   }
@@ -98,11 +99,14 @@ function pickTile(mx, my) {
     // con una strada in mano si può cliccare anche l'impalcato di un ponte che finisce per aria (da lì si continua: roadline.js)
     const t = game.map[p.y][p.x];
     let over = withBuildings && bridgeOver(t);
-    if (!withBuildings && t.bridge && PATHS[game.tool] && roadLiftable(game.tool)) { const ob = bridgeOver(t); if (ob && ob.open) over = ob; }
+    const curve = game.tool === 'roadCurve';   // con la Curva si clicca anche la punta di una strada alzata (elevated.js)
+    if (!withBuildings && t.bridge && ((PATHS[game.tool] && roadLiftable(game.tool)) || curve)) { const ob = bridgeOver(t); if (ob && ob.open) over = ob; }
+    const aj = !over && curve && t.air ? skyJoints().find(j => j.ix && j.x === p.x && j.y === p.y) : null;   // la punta di una curva alzata
+    if (aj) over = aj;
     let deck;
     if (over) {
-      const i = t.bridge.i;
-      const low = Math.min(over.e[i - 1], over.e[i]) * STEP - 4, top = Math.max(over.e[i - 1], over.e[i]) * STEP + 4;
+      const i = aj ? 0 : t.bridge.i;
+      const low = (aj ? aj.e : Math.min(over.e[i - 1], over.e[i])) * STEP - 4, top = (aj ? aj.e : Math.max(over.e[i - 1], over.e[i])) * STEP + 4;
       const ground = Math.max(...cornerHeights(p.x, p.y)) * STEP + (t.building ? BUILDINGS[t.building.kind].height : 0);
       if (dy >= low && dy <= top) deck = true;
       else if (dy <= ground) deck = false;
