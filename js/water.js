@@ -81,7 +81,7 @@ function updateWater(dt) {
   for (const b of game.buildings.values()) {
     if (!isWaterUser(b)) continue;
     const n = b.wnet != null ? nets.get(b.wnet) : null;
-    b.watered = n ? n.cover : 0;
+    b.watered = game.freePeople ? 1 : n ? n.cover : 0;   // modalità prova: acqua ovunque
   }
   W.nets = nets;
   game.waterSum = { supply, demand, cover: demand ? covered / demand : 0 };
@@ -106,7 +106,7 @@ function updateWater(dt) {
 function waterNetOf(b) { return game.water && b.wnet != null ? game.water.nets.get(b.wnet) || null : null; }
 // icona "senza acqua" (come quella della corrente)
 function waterStatus(b) {
-  if (!WATER.required) return null;
+  if (!WATER.required || game.freePeople) return null;
   if (b.kind === 'sewage') return b.wnet == null ? 'noWater' : null;
   if (b.kind === 'waterWell' || b.kind === 'waterPlant') return b.wnet == null ? 'noWater' : null;
   if (!isWaterUser(b)) return null;

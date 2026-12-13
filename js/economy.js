@@ -687,7 +687,7 @@ function updateGrid(gen, dt) {
   let allDemand = 0;
   for (const b of all) if (isConsumer(b)) {
     const s = b.lv != null ? systems.get(sysOf.get('L' + b.lv)) : null;
-    b.powered = s ? s.cover : 0;
+    b.powered = game.freePeople ? 1 : s ? s.cover : 0;   // modalità prova: corrente ovunque
     allDemand += consumerDemand(b);
   }
   td = allDemand;
@@ -710,7 +710,18 @@ function updateGrid(gen, dt) {
   }
 }
 
+// Modalità prova (codice segreto, progress.js): ogni casa finita è subito piena, acqua e corrente ovunque
+function freePeopleTick() {
+  for (const b of game.buildings.values()) {
+    if (!isHome(b)) { if (isConsumer(b)) b.powered = 1; if (typeof isWaterUser === 'function' && isWaterUser(b)) b.watered = 1; continue; }
+    b.powered = 1; b.watered = 1;
+    if (b.build) continue;
+    const add = houseCap(b) - (b.residents || 0) - (b.incoming || 0);
+    if (add > 0) { b.residents = (b.residents || 0) + add; game.population += add; b.unreachable = false; }
+  }
+}
 function economyUpdate(dt) {
+  if (game.freePeople) freePeopleTick();
   incomeTaxTick(dt);
   if (typeof constructionTick === 'function') constructionTick(dt);
   let gen = 0;
@@ -746,6 +757,7 @@ function economyUpdate(dt) {
 // c'è ancora nessuna rete, così il giocatore vede subito che case e attività vanno collegate.
 function gridExists() { const E = game.elec; return !!E && (E.hvNets.size > 0 || E.lvWires.length > 0 || (game.grid && game.grid.gen > 0)); }
 function powerStatus(b) {
+  if (game.freePeople) return null;   // modalità prova: niente icone della corrente
   if (POWER[b.kind]) return b.lv == null ? 'noPower' : null;   // centrale non attaccata a strade o pali
   if (b.kind === 'substation') return b.lv == null || b.hv == null ? 'noPower' : null;
   if (isConsumer(b)) return (b.powered || 0) < 0.5 ? 'noPower' : null;

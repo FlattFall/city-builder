@@ -65,7 +65,7 @@ DICT.es = {
   'Pozzo petrolifero (e magazzino merci).': 'Pozo petrolífero (y almacén de mercancías).',
   'Già sbloccato': 'Ya desbloqueado', 'Prima sblocca: {list}': 'Primero desbloquea: {list}', 'Fondi insufficienti (servono {m})': 'Fondos insuficientes (hacen falta {m})',
   'Sbloccato: {x}': 'Desbloqueado: {x}', 'Sbloccati {a} di {b} - Fondi: {m}': 'Desbloqueados {a} de {b} - Fondos: {m}', 'Già disponibili:': 'Ya disponibles:', 'colture:': 'cultivos:',
-  'Serve prima: {list}': 'Necesita antes: {list}', 'Sbloccato': 'Desbloqueado', 'Sblocca - {m}': 'Desbloquear - {m}', 'Tutto sbloccato e 10 milioni di fondi': 'Todo desbloqueado y 10 millones de fondos',
+  'Serve prima: {list}': 'Necesita antes: {list}', 'Sbloccato': 'Desbloqueado', 'Sblocca - {m}': 'Desbloquear - {m}', 'Modalità prova: case subito piene, acqua e corrente ovunque': 'Modo de prueba: casas llenas al instante, agua y luz en todas partes', 'Modalità prova spenta: servono di nuovo acqua e corrente': 'Modo de prueba desactivado: vuelven a hacer falta agua y luz', 'Tutto sbloccato e 10 milioni di fondi': 'Todo desbloqueado y 10 millones de fondos',
   'Bloccato: sbloccalo nei Progressi (P)': 'Bloqueado: desbloquéalo en Progreso (P)',
   // mensajes de construcción y carreteras
   'Fondi insufficienti': 'Fondos insuficientes', 'Fuori dalla mappa': 'Fuera del mapa', "C'è già un binario": 'Ya hay vías de tren', "C'è già una strada": 'Ya hay una carretera',

@@ -41,7 +41,8 @@ function serializeGame() {
     v: 3, seed: game.seed, size: N, tg: game.terrainGen || 1, money: game.money, nextId: game.nextId,
     entries: game.entries, diffs, paths, fields, pipes,
     buildings: [...game.buildings.values()].map(buildingData),
-    unlocked: game.unlocked ? [...game.unlocked] : undefined,   // assente = tutto sbloccato
+    unlocked: game.unlocked ? [...game.unlocked] : undefined,
+    fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
@@ -128,6 +129,7 @@ function loadGame(id) {
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
+    game.freePeople = !!d.fp;
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato
     game.nextId = d.nextId || 1;

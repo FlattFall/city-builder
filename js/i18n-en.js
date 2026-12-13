@@ -65,7 +65,7 @@ DICT.en = {
   'Pozzo petrolifero (e magazzino merci).': 'Oil well (and goods warehouse).',
   'Già sbloccato': 'Already unlocked', 'Prima sblocca: {list}': 'Unlock first: {list}', 'Fondi insufficienti (servono {m})': 'Not enough funds ({m} needed)',
   'Sbloccato: {x}': 'Unlocked: {x}', 'Sbloccati {a} di {b} - Fondi: {m}': 'Unlocked {a} of {b} - Funds: {m}', 'Già disponibili:': 'Already available:', 'colture:': 'crops:',
-  'Serve prima: {list}': 'Needs first: {list}', 'Sbloccato': 'Unlocked', 'Sblocca - {m}': 'Unlock - {m}', 'Tutto sbloccato e 10 milioni di fondi': 'Everything unlocked and 10 million in funds',
+  'Serve prima: {list}': 'Needs first: {list}', 'Sbloccato': 'Unlocked', 'Sblocca - {m}': 'Unlock - {m}', 'Modalità prova: case subito piene, acqua e corrente ovunque': 'Test mode: homes full right away, water and power everywhere', 'Modalità prova spenta: servono di nuovo acqua e corrente': 'Test mode off: water and power are needed again', 'Tutto sbloccato e 10 milioni di fondi': 'Everything unlocked and 10 million in funds',
   'Bloccato: sbloccalo nei Progressi (P)': 'Locked: unlock it in Progress (P)',
   // building and road messages
   'Fondi insufficienti': 'Not enough funds', 'Fuori dalla mappa': 'Outside the map', "C'è già un binario": 'There is already a railway', "C'è già una strada": 'There is already a road',

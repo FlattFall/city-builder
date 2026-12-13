@@ -467,7 +467,7 @@ function newGame(seed, size) {
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
   game.grid = null; game.elec = null; game.stats = null;
-  game.taxRate = null; game.happy = null; game.crime = null;   // tasse di partenza, felicità e furti (city.js)
+  game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false;   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
   game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
   game.speed = 1;   // velocità normale

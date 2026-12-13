@@ -69,14 +69,28 @@ function unlockAll() { game.unlocked = new Set(UNLOCKS.map(u => u.id)); refreshL
 // per provare il gioco senza accumulare soldi. Prima era il tasto I, ma i giocatori lo premevano per sbaglio
 // (richiesta dell'utente). Il codice non è scritto da nessuna parte nel gioco.
 const CHEAT_CODE = 'makemoney';
+// Secondo codice (13/12, richiesta dell'utente, per le prove): scritto in partita accende/spegne le "persone senza
+// bisogni": acqua e corrente ovunque, case subito piene, nessuno che non arriva o se ne va per la felicità
+// (game.freePeople, salvato; freePeopleTick in economy.js). Anche questo non è scritto da nessuna parte nel gioco.
+const CHEAT_CODES = { [CHEAT_CODE]: () => cheatUnlockAll(), people: () => cheatFreePeople() };
+const CHEAT_LEN = Math.max(...Object.keys(CHEAT_CODES).map(c => c.length));
 let cheatBuf = '';
 function cheatTyped(k) {
   if (k.length !== 1) return false;
-  cheatBuf = (cheatBuf + k.toLowerCase()).slice(-CHEAT_CODE.length);
-  if (cheatBuf !== CHEAT_CODE) return false;
+  cheatBuf = (cheatBuf + k.toLowerCase()).slice(-CHEAT_LEN);
+  const code = Object.keys(CHEAT_CODES).find(c => cheatBuf.endsWith(c));
+  if (!code) return false;
   cheatBuf = '';
-  cheatUnlockAll();
+  CHEAT_CODES[code]();
   return true;
+}
+function cheatFreePeople() {
+  if (!game.started) return;
+  game.freePeople = !game.freePeople;
+  game.dirty = true;
+  if (game.freePeople) freePeopleTick();
+  updateHud(); requestDraw();
+  toast(game.freePeople ? TR('Modalità prova: case subito piene, acqua e corrente ovunque') : TR('Modalità prova spenta: servono di nuovo acqua e corrente'));
 }
 function cheatUnlockAll() {
   if (!game.started) return;
