@@ -1531,10 +1531,47 @@ function drawBuildingOn(c, x, y, b) {
 function drawBuildingOn1(c, x, y, b, live) {
   if (!b.fire) { if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
-  c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
-  drawBuildingOn0(c, x, y, b);
-  c.restore();
+  if (last && drawBurnedSprite(c, x, y, b)) { drawBurning(c, b); return; }
+  if (DETAIL) {   // troppo grande per una tela (aeroporto allo zoom più vicino): disegno normale senza il filtro, che è lentissimo
+    if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b);
+  } else {        // da lontano si disegna una volta sola nella piastrella: lì il filtro va bene
+    c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
+    drawBuildingOn0(c, x, y, b);
+    c.restore();
+  }
   if (last) drawBurning(c, b);
+}
+// Edificio in fiamme come immagine (13/12, l'utente: con un aeroporto in fiamme il gioco era lentissimo): prima si
+// ridisegnava TUTTO l'edificio a ogni fotogramma con c.filter, e il filtro si applica a ogni singolo poligono (un
+// aeroporto = 12 secondi a fotogramma senza scheda video). Ora l'edificio si disegna una volta in una tela, il colore
+// bruciato si dà una volta sola a tutta la tela e a ogni fotogramma si copia; sopra, dal vivo, solo fiamme e fumo.
+const FIRE_SPR = new Map();   // id x 16 + zoom -> { cv, x0, y0, w, h, s, sig }
+function drawBurnedSprite(c, x, y, b) {
+  if (window.BCACHE_OFF || !b.id || game.buildings.get(b.id) !== b) return false;
+  const T = c.getTransform(), s = T.a;
+  if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  const base = game.map[b.ay][b.ax].elev, key = b.id * 16 + cacheZk(s), sig = bcacheSig(b) + '|' + base;
+  let e = FIRE_SPR.get(key);
+  if (!e || e.sig !== sig) {
+    const t0 = performance.now();
+    const src = bcacheRender(b, x, y, s, base);   // anche se è animato: fermo com'è adesso
+    if (!src) return false;
+    e = { cv: null, x0: src.x0, y0: src.y0, w: src.w, h: src.h, s, sig };
+    if (src.w) {
+      const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
+      const g = cv.getContext('2d');
+      if ('filter' in g) { g.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)'; g.drawImage(src.cv, 0, 0); g.filter = 'none'; }
+      else {   // Safari non ha c.filter: velo scuro e caldo solo dove c'è l'edificio
+        g.drawImage(src.cv, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(46,28,14,0.55)'; g.fillRect(0, 0, src.w, src.h);
+      }
+      e.cv = cv;
+    }
+    if (FIRE_SPR.size > 40) FIRE_SPR.delete(FIRE_SPR.keys().next().value);
+    FIRE_SPR.set(key, e);
+    cacheNewMs += performance.now() - t0;
+  }
+  if (e.cv) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
+  return true;
 }
 // BLD_CUR = l'edificio vero che si sta disegnando (null per icone e anteprime): i disegni delle case ci leggono le
 // auto parcheggiate nel vialetto (ownCarParts, parking.js)

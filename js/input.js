@@ -65,6 +65,7 @@ function paintTo(tile) {
     if (r.ok && spacing) game.lastPylon = { x: p.x, y: p.y };
     if (r.ok && PATHS[game.tool] && PATHS[game.tool].pair) { if (game.pairPending) placePartner(game.pairPending); game.pairPending = { x: p.x, y: p.y }; }   // la fila accanto del viale
     if (r.ok && BUILDINGS[game.tool] && typeof startConstruction === 'function') startConstruction(game.map[p.y][p.x].building);   // cantiere (construction.js)
+    if (r.ok && game.tool === 'airport' && typeof onAirportPlaced === 'function') onAirportPlaced(game.map[p.y][p.x].building);   // finestra degli aerei, come il deposito dei treni
     if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) })); }
     else if (r.msg) toast(r.msg);
     prev = p;
@@ -326,7 +327,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && act === 'underground') { toggleUnderground(); return; }
   if (!e.repeat && act === 'traffic') { toggleTrafficView(); return; }
   if (!e.repeat && act === 'pause' && game.started) { e.preventDefault(); togglePause(); return; }   // pausa
-  if (manualIsOpen() || progressIsOpen() || statsIsOpen() || (typeof depotIsOpen === 'function' && depotIsOpen())) return;   // con manuale o progressi aperti il resto è fermo
+  if (manualIsOpen() || progressIsOpen() || statsIsOpen() || (typeof depotIsOpen === 'function' && depotIsOpen()) || (typeof airWinOpen === 'function' && airWinOpen())) return;   // con manuale o progressi aperti il resto è fermo
   if (panDir(k)) { keysHeld.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }

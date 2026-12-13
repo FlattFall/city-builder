@@ -33,7 +33,7 @@ function constructionTick(dt) {
     if (!b.build) continue;
     b.build.t += dt;
     if (b.build.t < b.build.d) continue;
-    delete b.build;
+    delete b.build; delete b._site;
     b._puff = animT;   // nuvola di polvere (solo disegno)
     game.dirty = true;
     if (!isHome(b) && typeof toast === 'function') toast(TR('{name}: lavori finiti, è pronto.', { name: buildingLabel(b) }));
@@ -142,7 +142,51 @@ function siteCut(g, P, W, H, z, below) {
   g.moveTo(L[0] - 80, L[1]); g.lineTo(L[0], L[1]); g.lineTo(M[0], M[1]); g.lineTo(R[0], R[1]); g.lineTo(R[0] + 80, R[1]);
   g.lineTo(R[0] + 80, M[1] + far); g.lineTo(L[0] - 80, M[1] + far); g.closePath();
 }
+// 13/12 (l'utente: gioco lento; 16 cantieri = 9 fotogrammi al secondo): prima l'edificio vero si ridisegnava TUTTO a
+// ogni fotogramma per ogni cantiere. Ora (siteRiseFast) l'edificio si disegna una volta in una tela (b._site.src) e il
+// grezzo che sale si rifà solo quando cambia di mezzo pixel (b._site.cv); negli altri fotogrammi si copia.
+function siteRiseFast(c, x, y, b, P, W, H, zr, zc, zmax, flat, clean) {
+  const M = c.getTransform(), s = M.a;
+  if (window.BCACHE_OFF || s < 1 || s > 6.01 || M.b || M.c || s !== Math.round(s) || game.buildings.get(b.id) !== b) return false;
+  const base = game.map[b.ay][b.ax].elev, sig = bcacheSig(b) + '|' + base + '|' + s;
+  let S = b._site;
+  if (!S || S.sig !== sig) {
+    const old = b.build; b.build = null;
+    let src; try { src = bcacheRender(b, x, y, s, base); } finally { b.build = old; }
+    agSet(c, b.ax, b.ay, base, 0);   // il disegno dell'edificio cambia i riferimenti: si rimettono quelli del cantiere
+    if (!src) return false;
+    S = b._site = { sig, src, cv: null, key: '' };
+  }
+  const src = S.src;
+  if (!src.w) return true;
+  const pad = 14 * s, w = src.w + 2 * pad, h = src.h + 2 * pad, X0 = src.x0 - pad / s, Y0 = src.y0 - pad / s;
+  const key = Math.round(zr * 2) + '|' + Math.round(zc * 2) + '|' + Math.round(clean * 20);
+  if (!S.cv || S.key !== key) {
+    if (!S.cv) { S.cv = document.createElement('canvas'); S.cv.width = w; S.cv.height = h; }
+    const g = S.cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+    g.drawImage(src.cv, pad, pad);   // a. l'edificio vero intero
+    g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
+    agSet(g, b.ax, b.ay, base, 0);
+    if (zr < zmax - 0.5) { g.save(); g.globalCompositeOperation = 'destination-out'; siteCut(g, P, W, H, zr, false); g.fill(); g.restore(); }
+    if (zc < zmax - 0.5) {
+      g.save(); siteCut(g, P, W, H, zc, false); g.clip();
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = flat ? 'rgba(150,128,96,0.78)' : 'rgba(178,175,166,0.84)'; g.fillRect(-1e5, -1e5, 2e5, 2e5);
+      if (!flat) {
+        g.save(); siteCut(g, P, W, H, zr - 2.2, false); g.clip(); g.fillStyle = 'rgba(96,92,86,0.85)'; g.fillRect(-1e5, -1e5, 2e5, 2e5); g.restore();
+        siteScaffold(g, P, W, H, 0.12, zmax, 1 - clean, zr);
+      }
+      g.restore();
+    }
+    agSet(c, b.ax, b.ay, base, 0);
+    S.key = key;
+  }
+  c.drawImage(S.cv, X0, Y0, w / s, h / s);
+  return true;
+}
 function siteRise(c, x, y, b, P, W, H, zr, zc, zmax, flat, clean) {
+  if (siteRiseFast(c, x, y, b, P, W, H, zr, zc, zmax, flat, clean)) return;
   const def = BUILDINGS[b.kind], M = c.getTransform();
   // riquadro sullo schermo (pixel veri) di tutto l'edificio
   const top = P(0, 0, def.height * 1.6 + 40), lft = P(0, H, 0), rgt = P(W, 0, 0), bot = P(W, H, 0);

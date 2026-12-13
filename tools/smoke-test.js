@@ -2453,7 +2453,9 @@ function check(cond, msg) {
     r.home = A.planes.every(p => AIR_RUN.get(p.id).at === A.id);
     r.inside = !(window.__apOut > 0);   // non esce mai dalla mappa
     r.cargo = (B.store[g] || 0) === 30;
-    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Destinazione:') && t.includes('✓ ' + buildingName(B)) && t.includes('Giro sopra la città'); })();
+    // finestra dell'aeroporto (13/12): aereo scelto, destinazioni in ordine, percorso seguito
+    r.text = (() => { openAirWin(A); const t = document.getElementById('air-win').textContent, ok = t.includes('Destinazioni') && t.includes(buildingName(B)) && t.includes('Giro sopra la città') && A.planes[0].route.length === 1 && A.planes[0].route[0] === B.id;
+      document.querySelectorAll('#air-win .vw-row.add')[1].click(); const two = A.planes[0].route.length === 2 && A.planes[0].route[1] === 'giro' && airWinOpen(); closeAirWin(); A.planes[0].route = [B.id]; return ok && two && !airWinOpen(); })();
     return r;
   });
   check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));

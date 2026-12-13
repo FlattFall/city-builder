@@ -1084,12 +1084,13 @@ function openDepot(d, trainId) {
   if (!d) return;
   const t = trainId != null ? game.trains.find(o => o.id === trainId) : null;
   const net = depotNet(d);
-  TC = { depot: d.id, edit: t ? t.id : null, loco: t ? t.loco : net === 'tram' ? 'tram' : 'diesel', wagons: t ? t.wagons.slice() : [], stops: t ? t.stops.slice() : [], tab: 'freight' };
+  const view = TC && TC.depot === d.id ? TC.view : null;
+  TC = { depot: d.id, edit: t ? t.id : null, loco: t ? t.loco : net === 'tram' ? 'tram' : 'diesel', wagons: t ? t.wagons.slice() : [], stops: t ? t.stops.slice() : [], tab: 'freight', view: t ? view || 'train' : 'train' };
   if (!t) TC.tab = TC.loco === 'tram' ? 'pass' : 'freight';
   let w = document.getElementById('train-win');
   if (!w) {
     w = document.createElement('div'); w.id = 'train-win'; w.className = 'overlay';
-    w.innerHTML = '<div class="ov-box wide"><div class="ov-head"><h2 id="tw-title"></h2><span id="tw-sub" class="ov-sub"></span><button id="tw-close" class="ov-close">✕</button></div><div id="tw-body" class="ov-body"></div></div>';
+    w.innerHTML = '<div class="ov-box wide vw-box"><div class="ov-head"><h2 id="tw-title"></h2><span id="tw-sub" class="ov-sub"></span><button id="tw-close" class="ov-close">✕</button></div><div id="tw-body" class="ov-body"></div></div>';
     document.body.appendChild(w);
     w.querySelector('#tw-close').onclick = closeDepot;
     w.addEventListener('mousedown', e => { if (e.target === w) closeDepot(); });
@@ -1108,149 +1109,177 @@ function tcCost() {   // quanto costa: treno nuovo = tutto; treno cambiato = i p
   return cost;
 }
 function renderDepot() {
+  // finestra semplificata (13/12, richiesta dell'utente: "fai più semplice il menù della stazione"): a sinistra i treni
+  // del deposito, a destra due schede (Treno = locomotiva + vagoni, Fermate = percorso), in fondo riepilogo e pulsanti
   const d = TC && game.buildings.get(TC.depot);
   if (!d) { closeDepot(); return; }
   const body = document.getElementById('tw-body');
   document.getElementById('tw-title').textContent = '🚂 ' + buildingName(d);
-  document.getElementById('tw-sub').textContent = TC.edit != null ? TR('Cambi {t}', { t: trainName(game.trains.find(o => o.id === TC.edit)) }) : TR('Nuovo treno');
+  document.getElementById('tw-sub').textContent = TC.edit != null ? trainName(game.trains.find(o => o.id === TC.edit)) : TR('Nuovo treno');
   body.innerHTML = '';
   const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const net = depotNet(d);
-  if (net !== 'rail' && net !== 'tram') body.appendChild(E('div', 'tw-warn', TR('Davanti al portone del deposito serve un binario o la via del tram: senza, i treni non escono.')));
+  const net = depotNet(d), L = LOCOS[TC.loco], fake = { loco: TC.loco, wagons: TC.wagons }, tnet = trainNetOf(fake);
+  const wrap = E('div', 'vw'), side = E('div', 'vw-side'), main = E('div', 'vw-main');
+  wrap.append(side, main); body.appendChild(wrap);
   // treni del deposito
-  const mine = trainsOfDepot(d);
-  const list = E('div', 'tw-trains');
-  for (const t of mine) {
-    const r = TRAIN_RUN.get(t.id), b = E('div', 'tw-tchip' + (t.id === TC.edit ? ' on' : ''));
-    const img = E('img'); img.src = carIcon(t.loco, 90, 44, 1.8); b.appendChild(img);
-    const info = E('div'); info.appendChild(E('b', null, trainName(t)));
-    info.appendChild(E('div', 'small', r ? (r.msg || (r.state === 'dwell' ? TR('Fermo in stazione') : r.state === 'run' ? TR('In viaggio') : '')) : TR('Esce dal deposito…')));
-    b.appendChild(info);
-    b.onclick = () => openDepot(d, t.id);
-    list.appendChild(b);
+  for (const t of trainsOfDepot(d)) {
+    const it = E('div', 'vw-item' + (t.id === TC.edit ? ' on' : ''));
+    const img = E('img'); img.src = carIcon(t.loco, 90, 44, 1.8); it.appendChild(img);
+    const tx = E('div'); tx.appendChild(E('b', null, trainName(t)));
+    tx.appendChild(vwLive(E('div', 'small'), () => { const r = TRAIN_RUN.get(t.id); return !t.stops.length ? TR('Senza fermate') : r ? (r.msg || (r.state === 'dwell' ? TR('Fermo in stazione') : r.state === 'run' ? TR('In viaggio') : '')) : TR('Esce dal deposito…'); }));
+    it.appendChild(tx);
+    it.onclick = () => openDepot(d, t.id);
+    side.appendChild(it);
   }
-  const nb = E('button', 'tw-btn', TR('+ Nuovo treno')); nb.onclick = () => openDepot(d);
-  list.appendChild(nb);
-  if (mine.length) body.appendChild(list);
-  else body.appendChild(E('div', 'small', TR('Componi qui il primo treno: poi puoi riaprire il deposito (clic con la Mano) per cambiarlo o comprarne altri. Un treno cambiato torna al deposito e riparte.')));
-  // 1. locomotiva
-  body.appendChild(E('div', 'tw-lbl', TR('1. Scegli la locomotiva')));
-  const locos = E('div', 'tw-locos');
-  for (const [k, L] of Object.entries(LOCOS)) {
-    const ok = (L.tram ? net === 'tram' : net !== 'tram');
-    const card = E('div', 'tw-card' + (k === TC.loco ? ' on' : '') + (ok ? '' : ' off'));
-    const img = E('img'); img.src = carIcon(k, 160, 70, 2.3); card.appendChild(img);
-    card.appendChild(E('b', null, TR(L.name)));
-    const bar = E('div', 'tw-bar'), fill = E('i'); fill.style.width = Math.round(L.kmh / 300 * 100) + '%'; bar.appendChild(fill); card.appendChild(bar);
-    card.appendChild(E('div', 'small', TR('{v} km/h · fino a {n} vagoni · {c}', { v: L.kmh, n: L.wagons, c: money(L.cost) })));
-    card.appendChild(E('div', 'small', L.tram ? TR('Solo sulla via del tram') : L.wire ? TR('Solo sulla ferrovia elettrificata') : TR('Su tutti i binari')));
-    if (ok) card.onclick = () => { TC.loco = k; TC.wagons = TC.wagons.filter(w => wagonAllowed(k, w)).slice(0, L.wagons); if (k === 'tram') TC.tab = 'pass'; TC.stops = TC.stops.filter(id => { const s = game.buildings.get(id); return s && stopNet(s) === trainNetOf({ loco: k }); }); renderDepot(); };
-    locos.appendChild(card);
+  const nb = E('button', 'vw-new' + (TC.edit == null ? ' on' : ''), TR('+ Nuovo treno')); nb.onclick = () => openDepot(d);
+  side.appendChild(nb);
+  if (net !== 'rail' && net !== 'tram') main.appendChild(E('div', 'tw-warn', TR('Davanti al portone del deposito serve un binario o la via del tram: senza, i treni non escono.')));
+  // schede
+  const tabs = E('div', 'vw-tabs');
+  for (const [k, name] of [['train', TR('Treno')], ['stops', TR('Fermate ({n})', { n: TC.stops.length })]]) {
+    const tb = E('button', 'vw-tab' + ((TC.view || 'train') === k ? ' on' : ''), name); tb.onclick = () => { TC.view = k; renderDepot(); }; tabs.appendChild(tb);
   }
-  body.appendChild(locos);
-  // 2. vagoni
-  const L = LOCOS[TC.loco];
-  body.appendChild(E('div', 'tw-lbl', TR('2. Aggiungi i vagoni')));
-  const tabs = E('div', 'tw-tabs');
-  for (const [k, name] of [['freight', TR('Merci')], ['pass', TR('Passeggeri')]]) {
-    const tb = E('button', 'tw-tab' + (TC.tab === k ? ' on' : ''), name); tb.onclick = () => { TC.tab = k; renderDepot(); }; tabs.appendChild(tb);
-  }
-  body.appendChild(tabs);
-  const wg = E('div', 'tw-wagons');
-  for (const [k, W] of Object.entries(WAGONS)) {
-    if (W.kind !== TC.tab) continue;
-    const ok = wagonAllowed(TC.loco, k), full = TC.wagons.length >= L.wagons;
-    const card = E('div', 'tw-card tw-wag' + (ok && !full ? '' : ' off'));
-    card.appendChild(E('span', 'tw-plus', '+'));
-    const img = E('img'); img.src = carIcon(k, 160, 60, 2.2); card.appendChild(img);
-    card.appendChild(E('b', null, TR(W.name)));
-    card.appendChild(E('div', 'small', W.kind === 'pass' ? TR('{n} posti · {c}', { n: W.cap, c: money(W.cost) }) : TR('{n} pezzi · {c}', { n: W.cap, c: money(W.cost) })));
-    if (W.cargo) card.appendChild(E('div', 'small', TR(W.cargo)));
-    if (!ok) card.appendChild(E('div', 'small', W.only ? TR('Solo con: {l}', { l: TR(LOCOS[W.only].name) }) : TR('Non con questa locomotiva')));
-    if (ok && !full) card.onclick = () => { TC.wagons.push(k); renderDepot(); };
-    wg.appendChild(card);
-  }
-  if (!wg.children.length) wg.appendChild(E('div', 'small', TR('Con questa locomotiva niente vagoni di questo tipo.')));
-  body.appendChild(wg);
-  // 3. il treno
-  body.appendChild(E('div', 'tw-lbl', TR('3. Il tuo treno (trascina o usa ◀ ▶ per cambiare l\'ordine) — {a}/{b} vagoni', { a: TC.wagons.length, b: L.wagons })));
-  const strip = E('div', 'tw-strip');
-  const cars = [TC.loco, ...TC.wagons];
-  let dragFrom = null;
-  cars.forEach((k, i) => {
-    const car = E('div', 'tw-car' + (i === 0 ? ' loco' : ''));
-    const img = E('img'); img.src = carIcon(k); img.draggable = false; car.appendChild(img);
-    if (i === 0) car.appendChild(E('div', 'tw-mv', TR('locomotiva')));
-    else {
-      const rm = E('span', 'tw-rm', '✕'); rm.onclick = () => { TC.wagons.splice(i - 1, 1); renderDepot(); }; car.appendChild(rm);
-      const mv = E('div', 'tw-mv');
-      const lt = E('button', null, '◀'), rt = E('button', null, '▶');
-      lt.disabled = i === 1; rt.disabled = i === cars.length - 1;
-      lt.onclick = () => { const a = TC.wagons; [a[i - 2], a[i - 1]] = [a[i - 1], a[i - 2]]; renderDepot(); };
-      rt.onclick = () => { const a = TC.wagons; [a[i], a[i - 1]] = [a[i - 1], a[i]]; renderDepot(); };
-      mv.append(lt, rt); car.appendChild(mv);
-      car.draggable = true;
-      car.addEventListener('dragstart', e => { dragFrom = i - 1; e.dataTransfer.effectAllowed = 'move'; });
-      car.addEventListener('dragover', e => e.preventDefault());
-      car.addEventListener('drop', e => { e.preventDefault(); if (dragFrom == null) return; const a = TC.wagons, [x] = a.splice(dragFrom, 1); a.splice(i - 1, 0, x); dragFrom = null; renderDepot(); });
+  main.appendChild(tabs);
+  if ((TC.view || 'train') === 'train') {
+    main.appendChild(E('div', 'vw-lbl', TR('Locomotiva')));
+    const locos = E('div', 'vw-opts');
+    for (const [k, Lk] of Object.entries(LOCOS)) {
+      const ok = (Lk.tram ? net === 'tram' : net !== 'tram');
+      if (!ok) continue;   // quelle che qui non vanno non si mostrano
+      const card = E('div', 'tw-card vw-opt' + (k === TC.loco ? ' on' : ''));
+      const img = E('img'); img.src = carIcon(k, 160, 70, 2.3); card.appendChild(img);
+      card.appendChild(E('b', null, TR(Lk.name)));
+      card.appendChild(E('div', 'small', TR('{v} km/h · {c}', { v: Lk.kmh, c: money(Lk.cost) })));
+      card.title = Lk.tram ? TR('Solo sulla via del tram') : Lk.wire ? TR('Solo sulla ferrovia elettrificata') : TR('Su tutti i binari');
+      card.onclick = () => { TC.loco = k; TC.wagons = TC.wagons.filter(w => wagonAllowed(k, w)).slice(0, Lk.wagons); if (k === 'tram') TC.tab = 'pass'; TC.stops = TC.stops.filter(id => { const s = game.buildings.get(id); return s && stopNet(s) === trainNetOf({ loco: k }); }); renderDepot(); };
+      locos.appendChild(card);
     }
-    strip.appendChild(car);
-  });
-  if (TC.wagons.length < L.wagons) strip.appendChild(E('div', 'tw-empty', '+'));
-  if (trainPair(TC.loco)) {   // locomotiva in coda, girata: va avanti e indietro senza girare il treno
-    const car = E('div', 'tw-car loco'), img = E('img'); img.src = carIcon(TC.loco, 130, 64, 2.4, true); img.draggable = false;
-    car.append(img, E('div', 'tw-mv', TR('locomotiva in coda'))); strip.appendChild(car);
+    main.appendChild(locos);
+    const wl = E('div', 'vw-lbl', TR('Vagoni ({a}/{b}) — clic per aggiungere', { a: TC.wagons.length, b: L.wagons }));
+    for (const [k, name] of [['freight', TR('Merci')], ['pass', TR('Passeggeri')]]) {
+      const tb = E('button', 'vw-mini' + (TC.tab === k ? ' on' : ''), name); tb.onclick = () => { TC.tab = k; renderDepot(); }; wl.appendChild(tb);
+    }
+    main.appendChild(wl);
+    const wg = E('div', 'vw-opts');
+    for (const [k, W] of Object.entries(WAGONS)) {
+      if (W.kind !== TC.tab || !wagonAllowed(TC.loco, k)) continue;
+      const full = TC.wagons.length >= L.wagons;
+      const card = E('div', 'tw-card vw-opt' + (full ? ' off' : ''));
+      card.appendChild(E('span', 'tw-plus', '+'));
+      const img = E('img'); img.src = carIcon(k, 160, 60, 2.2); card.appendChild(img);
+      card.appendChild(E('b', null, TR(W.name)));
+      card.appendChild(E('div', 'small', W.kind === 'pass' ? TR('{n} posti · {c}', { n: W.cap, c: money(W.cost) }) : TR('{n} pezzi · {c}', { n: W.cap, c: money(W.cost) })));
+      if (W.cargo) card.title = TR(W.cargo);
+      if (!full) card.onclick = () => { TC.wagons.push(k); renderDepot(); };
+      wg.appendChild(card);
+    }
+    if (!wg.children.length) wg.appendChild(E('div', 'small', TR('Con questa locomotiva niente vagoni di questo tipo.')));
+    main.appendChild(wg);
+    main.appendChild(E('div', 'vw-lbl', TR('Il tuo treno (✕ toglie, ◀ ▶ o trascina per l\'ordine)')));
+    const strip = E('div', 'tw-strip');
+    const cars = [TC.loco, ...TC.wagons];
+    let dragFrom = null;
+    cars.forEach((k, i) => {
+      const car = E('div', 'tw-car' + (i === 0 ? ' loco' : ''));
+      const img = E('img'); img.src = carIcon(k); img.draggable = false; car.appendChild(img);
+      if (i === 0) car.appendChild(E('div', 'tw-mv', TR('locomotiva')));
+      else {
+        const rm = E('span', 'tw-rm', '✕'); rm.onclick = () => { TC.wagons.splice(i - 1, 1); renderDepot(); }; car.appendChild(rm);
+        const mv = E('div', 'tw-mv');
+        const lt = E('button', null, '◀'), rt = E('button', null, '▶');
+        lt.disabled = i === 1; rt.disabled = i === cars.length - 1;
+        lt.onclick = () => { const a = TC.wagons; [a[i - 2], a[i - 1]] = [a[i - 1], a[i - 2]]; renderDepot(); };
+        rt.onclick = () => { const a = TC.wagons; [a[i], a[i - 1]] = [a[i - 1], a[i]]; renderDepot(); };
+        mv.append(lt, rt); car.appendChild(mv);
+        car.draggable = true;
+        car.addEventListener('dragstart', e => { dragFrom = i - 1; e.dataTransfer.effectAllowed = 'move'; });
+        car.addEventListener('dragover', e => e.preventDefault());
+        car.addEventListener('drop', e => { e.preventDefault(); if (dragFrom == null) return; const a = TC.wagons, [x] = a.splice(dragFrom, 1); a.splice(i - 1, 0, x); dragFrom = null; renderDepot(); });
+      }
+      strip.appendChild(car);
+    });
+    if (TC.wagons.length < L.wagons) strip.appendChild(E('div', 'tw-empty', '+'));
+    if (trainPair(TC.loco)) {   // locomotiva in coda, girata: va avanti e indietro senza girare il treno
+      const car = E('div', 'tw-car loco'), img = E('img'); img.src = carIcon(TC.loco, 130, 64, 2.4, true); img.draggable = false;
+      car.append(img, E('div', 'tw-mv', TR('locomotiva in coda'))); strip.appendChild(car);
+    }
+    main.appendChild(strip);
+    if (trainWire(fake)) main.appendChild(E('div', 'small', TR("L'alta velocità va solo sulla ferrovia elettrificata: anche davanti al deposito e alle stazioni.")));
+  } else {
+    // fermate: a sinistra il percorso in ordine, a destra quelle che si possono aggiungere
+    const avail = [...game.buildings.values()].filter(s => isTrainStop(s) && stopNet(s) === tnet);
+    vwRoute(main, {
+      title: TR('Percorso (dopo l\'ultima torna alla prima)'),
+      empty: TR('Nessuna fermata: aggiungile dalla lista a destra.'),
+      list: TC.stops.map(id => game.buildings.get(id)).filter(Boolean).map(s => ({ id: s.id, name: buildingName(s) })),
+      addTitle: tnet === 'tram' ? TR('Fermate del tram') : TR('Stazioni'),
+      addEmpty: tnet === 'tram' ? TR('Costruisci le fermate del tram accanto alla via del tram.') : TR('Costruisci le stazioni con il binario davanti.'),
+      add: avail.map(s => ({ id: s.id, name: buildingName(s) + (stopTilesOf(s, tnet, trainWire(fake)).length ? '' : ' ⚠'), note: TR('{n} tile', { n: Math.round(Math.hypot(s.ax - d.ax, s.ay - d.ay)) }) })),
+      set: ids => { TC.stops = ids; renderDepot(); },
+    });
   }
-  body.appendChild(strip);
-  // riepilogo
-  const fake = { loco: TC.loco, wagons: TC.wagons };
-  const sum = E('div', 'tw-sum'), cost = tcCost();
-  for (const [lbl, val] of [[TR('Velocità'), L.kmh + ' km/h'], [TR('Merci'), TR('{n} pezzi', { n: trainFreight(fake) })], [TR('Posti'), String(trainSeats(fake))],
-    [TR('Manutenzione'), TR('{m} al minuto', { m: money(TRAIN.upkeep[TC.loco]) })], [cost < 0 ? TR('Ti ridanno') : TR('Costo'), money(Math.abs(cost))]]) {
-    const ch = E('div', 'tw-chip'); ch.appendChild(document.createTextNode(lbl)); ch.appendChild(E('b', null, val)); sum.appendChild(ch);
-  }
-  body.appendChild(sum);
-  // 4. fermate
-  const tnet = trainNetOf(fake);
-  body.appendChild(E('div', 'tw-lbl', TR('4. Fermate (clicca nell\'ordine in cui il treno ci passa; dopo l\'ultima torna alla prima)')));
-  const route = E('div', 'tw-route');
-  TC.stops.forEach((id, i) => {
-    const s = game.buildings.get(id);
-    if (!s) return;
-    const ch = E('span', 'tw-stop on', (i + 1) + '. ' + buildingName(s) + ' ✕');
-    ch.onclick = () => { TC.stops.splice(i, 1); renderDepot(); };
-    route.appendChild(ch);
-  });
-  if (!TC.stops.length) route.appendChild(E('span', 'small', TR('Nessuna fermata scelta.')));
-  body.appendChild(route);
-  const avail = [...game.buildings.values()].filter(s => isTrainStop(s) && stopNet(s) === tnet);
-  const pick = E('div', 'tw-route');
-  for (const s of avail) {
-    const dist = Math.round(Math.hypot(s.ax - d.ax, s.ay - d.ay));
-    const ch = E('span', 'tw-stop', '+ ' + buildingName(s) + ' (' + TR('{n} tile', { n: dist }) + ')' + (stopTilesOf(s, tnet, trainWire(fake)).length ? '' : ' ⚠'));
-    ch.onclick = () => { TC.stops.push(s.id); renderDepot(); };
-    pick.appendChild(ch);
-  }
-  if (!avail.length) pick.appendChild(E('span', 'small', tnet === 'tram' ? TR('Costruisci le fermate del tram accanto alla via del tram.') : TR('Costruisci le stazioni con il binario davanti.')));
-  body.appendChild(pick);
-  if (trainWire(fake)) body.appendChild(E('div', 'small', TR("L'alta velocità va solo sulla ferrovia elettrificata: anche davanti al deposito e alle stazioni.")));
-  // pulsanti
+  // riepilogo e pulsanti
+  const foot = E('div', 'vw-foot'), cost = tcCost();
+  foot.appendChild(E('div', 'vw-sum', TR('{v} km/h · merci {f} · posti {p} · manutenzione {m}/min', { v: L.kmh, f: trainFreight(fake), p: trainSeats(fake), m: money(TRAIN.upkeep[TC.loco]) })));
   const btns = E('div', 'tw-btns');
   if (TC.edit != null) {
-    const sell = E('button', 'tw-btn', TR('Vendi il treno (ti ridanno {m})', { m: money(Math.round(trainCost(...(t => [t.loco, t.wagons])(game.trains.find(o => o.id === TC.edit))) * TRAIN.sellBack)) }));
+    const sell = E('button', 'tw-btn', TR('Vendi ({m})', { m: money(Math.round(trainCost(...(t => [t.loco, t.wagons])(game.trains.find(o => o.id === TC.edit))) * TRAIN.sellBack)) }));
     sell.onclick = () => { sellTrain(TC.edit); openDepot(d); };
     btns.appendChild(sell);
   }
-  const cancel = E('button', 'tw-btn', TR('Chiudi')); cancel.onclick = closeDepot; btns.appendChild(cancel);
   const go = E('button', 'tw-btn go', TC.edit != null ? (cost > 0 ? TR('Cambia il treno ({m})', { m: money(cost) }) : TR('Cambia il treno')) : TR('Compra e fai partire ({m})', { m: money(cost) }));
   go.onclick = () => {
+    if (!TC.stops.length && (TC.view || 'train') === 'train') { TC.view = 'stops'; renderDepot(); toast(TR('Scegli le fermate del treno')); return; }
     const r = confirmTrain();
     if (r.msg) toast(r.msg);
-    if (r.ok) { closeDepot(); if (typeof renderPanel === 'function' && panelIsOpen()) renderPanel(); }
+    if (r.ok) { const id = TC.edit; openDepot(d, id != null ? id : game.trains[game.trains.length - 1].id); if (typeof renderPanel === 'function' && panelIsOpen()) renderPanel(); }
   };
   btns.appendChild(go);
-  body.appendChild(btns);
+  foot.appendChild(btns);
+  body.appendChild(foot);
 }
+// Elenco a due colonne per treni e aerei: percorso in ordine (↑ ↓ ✕) e cose da aggiungere (+)
+function vwRoute(box, o) {
+  const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const cols = E('div', 'vw-cols'), a = E('div', 'vw-col'), b = E('div', 'vw-col');
+  a.appendChild(E('div', 'vw-lbl', o.title));
+  const ids = o.list.map(x => x.id);
+  if (!o.list.length) a.appendChild(E('div', 'small', o.empty));
+  o.list.forEach((x, i) => {
+    const row = E('div', 'vw-row on');
+    row.appendChild(E('span', 'vw-n', String(i + 1)));
+    row.appendChild(E('span', 'vw-name', x.name));
+    const up = E('button', 'vw-ic', '↑'), dn = E('button', 'vw-ic', '↓'), rm = E('button', 'vw-ic rm', '✕');
+    up.disabled = i === 0; dn.disabled = i === o.list.length - 1;
+    up.onclick = () => { const c = ids.slice(); [c[i - 1], c[i]] = [c[i], c[i - 1]]; o.set(c); };
+    dn.onclick = () => { const c = ids.slice(); [c[i + 1], c[i]] = [c[i], c[i + 1]]; o.set(c); };
+    rm.onclick = () => { const c = ids.slice(); c.splice(i, 1); o.set(c); };
+    row.append(up, dn, rm);
+    a.appendChild(row);
+  });
+  b.appendChild(E('div', 'vw-lbl', o.addTitle));
+  if (!o.add.length) b.appendChild(E('div', 'small', o.addEmpty));
+  for (const x of o.add) {
+    const row = E('div', 'vw-row add');
+    row.appendChild(E('span', 'vw-plus', '+'));
+    row.appendChild(E('span', 'vw-name', x.name));
+    if (x.note) row.appendChild(E('span', 'small', x.note));
+    row.onclick = () => o.set(ids.concat([x.id]));
+    b.appendChild(row);
+  }
+  cols.append(a, b);
+  box.appendChild(cols);
+}
+// testi che cambiano nelle finestre di treni e aerei (aggiornati ogni mezzo secondo finché la finestra è aperta)
+const VW_LIVE = [];
+function vwLive(el, fn) { el.textContent = fn(); VW_LIVE.push([el, fn]); return el; }
+setInterval(() => {
+  for (let i = VW_LIVE.length - 1; i >= 0; i--) {
+    const [el, fn] = VW_LIVE[i];
+    if (!el.isConnected) { VW_LIVE.splice(i, 1); continue; }
+    try { const t = fn(); if (el.textContent !== t) el.textContent = t; } catch (e) { VW_LIVE.splice(i, 1); }
+  }
+}, 500);
 function confirmTrain() {
   const d = game.buildings.get(TC.depot);
   if (!d) return { msg: TR('Il deposito non c\'è più') };
