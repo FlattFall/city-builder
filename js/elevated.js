@@ -192,6 +192,7 @@ function planSkyCurve(a, b) {
   const J = skyJointAt(a.x, a.y);
   if (!J) return { ok: false, start: a, bad0: true, msg: TR('Clicca sulla PUNTA della strada alzata: da lì la curva continua') };
   if (J.used) return { ok: false, start: a, bad0: true, msg: TR('Da questa punta parte già una curva') };
+  if (typeof MW_ONLY !== 'undefined' && MW_ONLY && J.path !== 'motorway' && J.path !== 'highway') return { ok: false, start: a, bad0: true, msg: TR("Le curve alzate si fanno solo con l'autostrada: questa strada alzata può solo andare dritta o scendere") };
   if (!b || (a.x === b.x && a.y === b.y))
     return { ok: false, start: a, air: true, msg: TR("Ora clicca dove arriva la curva. {a} {b}: livello d'arrivo (\"A terra\" = scende fino al suolo)", { a: keyName(keyOf('liftDown')), b: keyName(keyOf('liftUp')) }) };
   const lift = game.roadLift || 0, land = lift <= 0, tb = game.map[b.y][b.x];

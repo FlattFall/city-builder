@@ -245,6 +245,7 @@ function rkCheck(ix, taken) {
 function rkIsMw(p) { const t = p && inMap(p.x, p.y) && game.map[p.y][p.x]; return !!(t && t.path === 'motorway'); }
 function rkLinks(x, y) { return [0, 1, 2, 3].filter(d => roadLinked(x, y, d) || bridgeFromHead(x, y, d) || rampArm(x, y, d)); }
 // da dove può partire la curva dal tile a: elenco di capi, o { msg }
+var MW_ONLY = true;     // false = curve e uscite anche tra strade normali (come in 0.22/0.23; i pezzi già costruiti restano)
 function rkCurveStarts(a) {
   const t = game.map[a.y][a.x];
   if (t.path === 'motorway') {
@@ -252,6 +253,8 @@ function rkCurveStarts(a) {
     if (t.main || (inMap(nx, ny) && game.map[ny][nx].path === 'motorway') || rampArm(a.x, a.y, t.dir)) return { msg: TR("Clicca sulla FINE dell'autostrada (per uscire di lato c'è Uscita / entrata)") };
     return [{ x: a.x, y: a.y, d: t.dir, st: true }];
   }
+  // 13/12 (richiesta dell'utente): curve e uscite solo per l'autostrada a carreggiate (sulle strade normali stonavano col resto)
+  if (MW_ONLY) return { msg: TR("La curva si fa solo con l'autostrada a carreggiate: clicca sulla FINE di una carreggiata") };
   if (t.path !== 'road' || t.main || t.rb || t.bridge) return { msg: TR("La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate") };
   const L = rkLinks(a.x, a.y);
   if (!L.length) return [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d }));
@@ -273,14 +276,16 @@ function planRampTool(a, b, mode) {
   const ta = game.map[a.y][a.x], mwA = ta.path === 'motorway';
   let As;
   if (curve) {
-    if (!ta.path) return { ok: false, start: a, bad0: true, msg: TR("La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate") };
+    if (!ta.path) return { ok: false, start: a, bad0: true, msg: MW_ONLY ? TR("La curva si fa solo con l'autostrada a carreggiate: clicca sulla FINE di una carreggiata") : TR("La curva parte dalla fine di una strada normale o di un'autostrada a carreggiate") };
     As = rkCurveStarts(a);
     if (As.msg) return { ok: false, start: a, bad0: true, msg: As.msg };
   } else As = mwA ? [{ x: a.x, y: a.y, d: ta.dir, mw: true }] : [0, 1, 2, 3].map(d => ({ x: a.x, y: a.y, d }));
+  if (!curve && MW_ONLY && !mwA && ta.path && netOf(ta.path) !== 'road') return { ok: false, start: a, bad0: true, msg: TR("Uscite ed entrate solo per l'autostrada a carreggiate: un clic va sull'autostrada") };
   if (!b || (a.x === b.x && a.y === b.y))
     return { ok: false, start: a, msg: curve ? TR('Ora clicca dove arriva la curva: un prato o un\'altra strada') : mwA ? TR('Ora clicca dove arriva la rampa: un\'altra autostrada, una strada o un prato') : ta.path ? TR('Ora clicca dove arriva: un\'altra strada, un prato o l\'autostrada') : TR("Ora clicca sull'autostrada a carreggiate dove entra la rampa") };
   const tb = game.map[b.y][b.x], mwB = tb.path === 'motorway';
   if (!curve && !ta.path && !mwB) return { ok: false, start: a, msg: TR('Il primo clic va su una strada') };
+  if (MW_ONLY && !mwA && !mwB) return { ok: false, start: a, msg: curve ? TR("La curva si fa solo con l'autostrada a carreggiate: clicca sulla FINE di una carreggiata") : TR("Uscite ed entrate solo per l'autostrada a carreggiate: un clic va sull'autostrada") };
   const two = !mwA && !mwB;   // tra strade normali: strada a doppio senso
   let Bs = [];
   if (mwB) {

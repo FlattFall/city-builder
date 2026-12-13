@@ -610,7 +610,7 @@ function check(cond, msg) {
   await page.evaluate(() => { newGame(2, 128); cam.zi = 2; centerCamera(); });
   const k0 = await page.evaluate(() => ({ x: cam.x, y: cam.y }));
   await page.keyboard.down('w'); await page.keyboard.down('a');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);   // 400 ms a volte non bastavano con la macchina carica (si muoveva di 42 px)
   const k1 = await page.evaluate(() => ({ x: cam.x, y: cam.y }));
   await page.keyboard.up('a');
   await page.waitForTimeout(6000);                 // tenendo W a lungo si arriva al bordo
@@ -2290,7 +2290,10 @@ function check(cond, msg) {
     r.lift = p2.ok && b2.ok && !bridgeAt(22, 70).open && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]) && !!findRoute([[30, 70]], [[14, 70]]);
     r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
     // curva (12/12): continua dritta dalla fine di una strada normale, a doppio senso; non parte da metà strada
+    // (dal 13/12 curve e uscite solo per l'autostrada: MW_ONLY; qui si spegne per provare i pezzi dei salvataggi di prima)
     buildRoadLine(planRoadLine('road', { x: 60, y: 60 }, { x: 66, y: 60 }));
+    r.mwOnly = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve').bad0 === true && !planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }).ok;
+    MW_ONLY = false;
     const c1 = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve');
     r.curve = c1.ok && c1.ix.two === true && buildRampKit(c1).ok && game.map[66][72].path === 'road';
     r.curveBoth = !!findRoute([[60, 60]], [[72, 66]]) && !!findRoute([[72, 66]], [[60, 60]]);
@@ -2320,6 +2323,8 @@ function check(cond, msg) {
     r.skySaved = game.interchanges.filter(o => o.air).length === 2 && RAMP.tips.size === 1 && !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]);
     const sFirst = game.interchanges.find(o => o.air && o.A.x === 24 && o.A.y === 88);
     r.skyRemove = !!sFirst && skyRemoveTree(sFirst) > 0 && !game.interchanges.some(o => o.air) && RAMP.tips.size === 0 && !!openBridgeAt(24, 88) && game.map.every(row => row.every(t => !t.air));
+    MW_ONLY = true;
+    r.skyMwOnly = planRampTool({ x: 24, y: 88, air: true }, { x: 30, y: 94 }, 'curve').bad0 === true;   // da una strada normale alzata non si gira più
     return r;
   });
   check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende, curve alzate: ' + JSON.stringify(rk));
