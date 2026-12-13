@@ -446,10 +446,10 @@ function placeRoadAsk() {
   box.style.top = T + 'px';
 }
 addEventListener('keydown', e => {
-  if (!game.roadEnd || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
+  if (!(game.roadEnd || game.roadDrag) || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
   const c = document.getElementById('confirm');
   if (c && !c.hidden) return;
-  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
+  if (e.key === 'Enter' && game.roadEnd) { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
   else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); roadCancel(); }
 }, true);
 addEventListener('DOMContentLoaded', () => {

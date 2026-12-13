@@ -139,6 +139,23 @@ function openBridgeAt(x, y, path) {
   const t = inMap(x, y) && game.map[y][x], b = t && t.bridge && game.bridges.get(t.bridge.id);
   return b && b.open && !isTunnel(b) && bridgePath(b) === (path || 'road') && !RAMP.tips.has(b.id) ? b : null;   // non se dalla punta parte già una curva alzata (elevated.js)
 }
+// clic con una strada in mano vicino alla punta di un ponte per aria (13/12, l'utente: "voglio riprendere da dove l'avevo
+// lasciato e non va"): sotto la punta (deck false) o sul prato subito dopo la transenna vale come un clic sulla punta
+function openBridgeTipNear(tile, path) {
+  if (!tile || !inMap(tile.x, tile.y)) return null;
+  const t = game.map[tile.y][tile.x];
+  const tipOf = b => ({ x: b.x0 + DIRS[b.d].dx * (b.n - 1), y: b.y0 + DIRS[b.d].dy * (b.n - 1) });
+  if (tile.deck === false && t.bridge) {
+    const b = openBridgeAt(tile.x, tile.y, path), p = b && tipOf(b);
+    if (p && p.x === tile.x && p.y === tile.y) return { x: p.x, y: p.y, deck: true };
+  }
+  if (t.path || t.bridge || t.building || t.ramp || t.air) return null;
+  for (let d = 0; d < 4; d++) {
+    const x = tile.x - DIRS[d].dx, y = tile.y - DIRS[d].dy, b = openBridgeAt(x, y, path);
+    if (b && b.d === d) { const p = tipOf(b); if (p.x === x && p.y === y) return { x, y, deck: true }; }
+  }
+  return null;
+}
 // quanti livelli sopra la prima testa sta la punta
 function openBridgeLift(b) { return b.e[b.n - 1] - b.e[0]; }
 // Continua il ponte b dalla punta fino al tile di indice m (lungo il ponte, dalla prima testa): con lift > 0 arriva a

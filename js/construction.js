@@ -11,7 +11,7 @@
 // Nei test useTool non avvia il cantiere (lo fa solo il giocatore), così le prove vecchie restano come prima.
 
 const CONSTRUCT = {
-  on: !(typeof window !== 'undefined' && window.__noConstruct), base: 8, perSide: 4,   // durata = base + perSide x radice dell'area (1x1 12 s, 2x2 16 s, 3x3 20 s)
+  on: !(typeof window !== 'undefined' && window.__noConstruct), base: 4, perSide: 2.5, home: 0.7,   // durata = base + perSide x radice dell'area (1x1 6,5 s, 2x2 9 s, 3x3 11,5 s), le case x home (casa piccola ~4,5 s); 13/12 l'utente: prima era tanto lenta (12/16/20 s)
   skip: new Set(['pylon', 'pole', 'busStop', 'tramStop', 'oilPlatform']),
   // senza scheletro (parchi, parcheggi, piazzali): ruspa e operai a terra; la gru solo se c'è qualcosa di alto
   flat: new Set(['garden', 'park', 'bigPark', 'pitch', 'parking', 'parkingMid', 'solarPlant', 'landfill', 'cemetery', 'sewage', 'airport', 'windPlant']),
@@ -21,7 +21,7 @@ const SITE = {
   dirt: '#9c7b55', dirtD: '#7f6243', slab: '#b9b6ad', rebar: '#9a4f2a',
   crane: '#f2b519', craneD: '#c48c0c', pole: '#9ea7ae', plank: '#b98a52', net: 'rgba(64,158,92,0.30)',
 };
-function constructDur(b) { const D = dimsOf(b); return CONSTRUCT.base + CONSTRUCT.perSide * Math.sqrt(D.w * D.h); }
+function constructDur(b) { const D = dimsOf(b); return (CONSTRUCT.base + CONSTRUCT.perSide * Math.sqrt(D.w * D.h)) * (isHome(b) ? CONSTRUCT.home : 1); }
 function startConstruction(b) {
   if (!CONSTRUCT.on || !b || b.build || CONSTRUCT.skip.has(b.kind) || !BUILDINGS[b.kind]) return;
   b.build = { t: 0, d: Math.round(constructDur(b) * 10) / 10 };

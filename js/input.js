@@ -75,7 +75,7 @@ function paintTo(tile) {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-let downX = 0, downY = 0, handDown = false, roadDownTile = null;
+let downX = 0, downY = 0, handDown = false, roadDownTile = null, roadDownRaw = null;
 
 canvas.addEventListener('mousedown', e => {
   closeSubmenu();
@@ -102,10 +102,14 @@ canvas.addEventListener('mousedown', e => {
     if (!tile) return;
     if (game.roadEnd) roadCancel();   // finestra aperta e clic altrove: si ricomincia da qui
     else if (game.roadDrag) { game.hover = tile; roadAskShow(tile); return; }   // secondo clic = punto di arrivo
-    game.roadDrag = tile; game.hover = tile; roadDownTile = tile;
-    const ob = tile.deck !== false && roadLiftable(game.tool) ? openBridgeAt(tile.x, tile.y, game.tool) : null;
+    let tile2 = tile;
+    if (roadLiftable(game.tool) && !(tile.deck !== false && openBridgeAt(tile.x, tile.y, game.tool))) tile2 = openBridgeTipNear(tile, game.tool === 'dirt' ? 'road' : game.tool) || tile;   // poco fuori dalla punta del ponte: vale la punta
+    game.roadDrag = tile2; game.hover = tile; roadDownTile = tile2; roadDownRaw = tile;
+    const ob = tile2.deck !== false && roadLiftable(game.tool) ? openBridgeAt(tile2.x, tile2.y, game.tool) : null;
     if (ob) {   // si riparte dalla punta di un ponte per aria: il livello è quello della punta (poi ▼ per scendere)
-      game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, openBridgeLift(ob))); updateLiftButtons();
+      // al massimo il livello della punta: se prima si è scelto più in basso (o "A terra") resta quello (13/12, l'utente:
+      // abbassava il livello e poi cliccava sulla punta, e il clic lo rimetteva in alto)
+      game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, openBridgeLift(ob), game.roadLift | 0)); updateLiftButtons();
     }
     setPlanMsg(currentLinePlan());
     requestDraw();
@@ -183,8 +187,8 @@ addEventListener('mouseup', e => {
   }
   handDown = false;
   if (game.roadDrag && !game.roadEnd && roadDownTile) {   // strada: trascinata = si chiede la conferma; un clic = si aspetta il punto di arrivo
-    const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownTile;
-    roadDownTile = null;
+    const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownRaw || roadDownTile;
+    roadDownTile = null; roadDownRaw = null;
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
     else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: ▼ per scendere (fino ad "A terra"), ▲ per salire, poi clicca più avanti dove deve arrivare. Per girare restando per aria usa la Curva'));
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
