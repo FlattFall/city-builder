@@ -1211,8 +1211,10 @@ function midHouse1(c, x, y, base, r) {   // villetta americana
   drawParts2(c, x, y, base, r, [
     { box: [0.2, 0.3, 1.3, 1.12], h: 21, col: wall, roof, chimney: { box: [1.0, 0.42, 1.08, 0.5], over: 3, col: hflat('#9c5b45', '#7d4637', '#5a3a30') }, doors: [ hDoor('+v', 0.68, 0.82, 9, s.door),
       ...HWS('+v', [0.3, 1.0], 2.5, 8, 0.16, '#55667e', { sw: 0.22 }), ...HWS('+v', [0.3, 0.68, 1.0], 12.5, 18, 0.16, '#55667e', { sw: 0.22 }), hPipe('+v', 0.22, 20), hAC('+u', 0.66, 3), ...hFaces([0.45, 0.8], 2.5, 8, 0.16, [0.4, 0.8, 1.1]), ...hFaces([0.45, 0.8], 12.5, 18, 0.16, [0.4, 0.8, 1.1])] },
-    { group: [ { box: [0.2, 1.12, 1.3, 1.38], h: 1.2, col: white }, { box: [0.24, 1.33, 0.28, 1.37], h: 8.5, z: 1.2, col: white }, { box: [1.22, 1.33, 1.26, 1.37], h: 8.5, z: 1.2, col: white },
-      { box: [0.2, 1.12, 1.3, 1.4], h: 1.4, z: 9.7, col: hflat(s.roof, s.back) } ] },
+    // portico in pezzi separati (14/12, l'utente: chi esce di casa spariva sotto il pavimento del portico, che come
+    // gruppo unico veniva disegnato tutto dopo di lui): pavimento basso, colonne, tettoia sopra
+    { box: [0.2, 1.12, 1.3, 1.38], h: 1.2, col: white }, { box: [0.24, 1.33, 0.28, 1.37], h: 8.5, z: 1.2, col: white }, { box: [1.22, 1.33, 1.26, 1.37], h: 8.5, z: 1.2, col: white },
+    { box: [0.2, 1.12, 1.3, 1.4], h: 1.4, z: 9.7, col: hflat(s.roof, s.back) },
     { box: [1.38, 0.42, 1.9, 1.1], h: 12, col: wall, roof: { rh: 6, back: s.back, roof: s.roof, gable: s.l }, doors: [ { face: '+v', a: 1.44, b: 1.84, z1: 9, color: '#f2f2ee' }, ...HW('+u', [0.6], 3, 8), ...HW('-v', [1.6], 3, 8)] },
     hFence(0.05, 1.92, 0.65, 1.95), hFence(0.85, 1.92, 1.35, 1.95), hFence(0.05, 0.05, 0.08, 1.92), hFence(0.05, 0.05, 1.95, 0.08),
     { box: [1.25, 1.82, 1.3, 1.87], h: 4.5, col: hflat('#3a5a8a', '#2c466c', '#4a6aa0') },

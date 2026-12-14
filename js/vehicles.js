@@ -43,7 +43,7 @@ function pairMoveOk(x, y, d, nx, ny) {
   if (pt && pt.pair && pn && pn.pair && t.path === n.path && n.dir === (t.dir + 2) % 4 && d % 2 !== t.dir % 2) {
     // tra le due file si passa SOLO dove una strada attraversa il viale (richiesta dell'utente: niente
     // inversioni a metà strada o in fondo per arrivare alle case dall'altra parte)
-    if (pt.motor) return false;   // autostrada: niente inversioni né attraversamenti
+    if (pt.motor) return d === (t.dir + 3) % 4 && motorTurnEnd(x, y);   // autostrada: niente attraversamenti, inversione solo in fondo (14/12)
     const bx = x - DIRS[d].dx, by = y - DIRS[d].dy, fx = nx + DIRS[d].dx, fy = ny + DIRS[d].dy;
     // c'è una strada che attraversa il viale; anche un altro viale di traverso: dove due viali si incrociano
     // il quadrato in mezzo è come una strada normale e ci si può girare (richiesta dell'utente)

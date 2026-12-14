@@ -107,10 +107,9 @@ canvas.addEventListener('mousedown', e => {
     if (roadLiftable(game.tool) && !(tile.deck !== false && openBridgeAt(tile.x, tile.y, game.tool))) tile2 = openBridgeTipNear(tile, game.tool === 'dirt' ? 'road' : game.tool) || tile;   // poco fuori dalla punta del ponte: vale la punta
     game.roadDrag = tile2; game.hover = tile; roadDownTile = tile2; roadDownRaw = tile;
     const ob = tile2.deck !== false && roadLiftable(game.tool) ? openBridgeAt(tile2.x, tile2.y, game.tool) : null;
-    if (ob) {   // si riparte dalla punta di un ponte per aria: il livello è quello della punta (poi ▼ per scendere)
-      // al massimo il livello della punta: se prima si è scelto più in basso (o "A terra") resta quello (13/12, l'utente:
-      // abbassava il livello e poi cliccava sulla punta, e il clic lo rimetteva in alto)
-      game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, openBridgeLift(ob), game.roadLift | 0)); updateLiftButtons();
+    if (ob) {   // si riparte dalla punta di un ponte per aria: di base "A terra" = trascinando in avanti scende subito
+      // (14/12, l'utente: riprendere un ponte a metà per fare la discesa deve essere più semplice); con ▲ si resta in alto
+      game.roadLift = 0; updateLiftButtons();
     }
     setPlanMsg(currentLinePlan());
     requestDraw();
@@ -191,7 +190,7 @@ addEventListener('mouseup', e => {
     const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownRaw || roadDownTile;
     roadDownTile = null; roadDownRaw = null;
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
-    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: ▼ per scendere (fino ad "A terra"), ▲ per salire, poi clicca più avanti dove deve arrivare'));
+    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: trascina avanti e il ponte scende fino a terra; con ▲ resta in alto'));
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
   }
   if (pipeDown) {   // tubo: si costruisce quello dell'anteprima

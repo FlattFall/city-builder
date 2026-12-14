@@ -2325,6 +2325,11 @@ function check(cond, msg) {
     r.skyDown = s2.ok && buildRampKit(s2).ok && game.map[sj2.y + 5][sj2.x + 6].path === 'road' && skyJoints().every(j => j.used);
     r.skyBoth = !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]) && !!findRoute([[sj2.x + 6, sj2.y + 5]], [[14, 88]]);
     game.curveDir = null; game.roadLift = 0; game.tool = 'hand';
+    // ponte che finisce in mezzo all'acqua anche "A terra" (14/12): sale di un livello dalla riva e resta per aria
+    const pw = (game.roadLift = 0, planRoadLine('road', { x: 14, y: 74 }, { x: 22, y: 74 })), bw = buildRoadLine(pw);
+    r.halfWater = pw.ok && bw.ok && !!bridgeAt(21, 74) && bridgeAt(21, 74).open === true;
+    // inversione in fondo all'autostrada a carreggiate (14/12)
+    r.uturn = [[95, 45], [95, 44], [10, 45], [10, 44], [95, 46], [10, 46]].filter(([x, y]) => motorTurnEnd(x, y)).length === 2 && !!findRoute([[20, 45]], [[20, 44]]) && !!findRoute([[20, 44]], [[20, 45]]);
     game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
     r.skySaved = game.interchanges.filter(o => o.air).length === 2 && RAMP.tips.size === 1 && !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]);
     const sFirst = game.interchanges.find(o => o.air && o.A.x === 24 && o.A.y === 88);

@@ -168,12 +168,22 @@ function planRoadLine(tool, a, b) {
     // troppo vicino al ponte di prima: un ponte solo che passa sopra a tutti e due
     if (found === 'overlap' || (!found && spans.length && s - spans[spans.length - 1].to <= ROADLINE.maxHeadGap * 2)) { const p = spans.pop(); s = p.runStart; found = search(s); }
     if (found === 'overlap') found = null;
+    // la linea finisce sopra l'acqua (14/12, l'utente: "posso costruire un ponte a metà dell'acqua"): ponte che
+    // sale di un livello dall'ultima sponda e finisce per aria; si continua dopo dalla punta
+    if (!found && e === n && s > 0 && !plan.rows.some(r => r.slice(s, n + 1).some(q => { const t = game.map[q.y][q.x]; return t.path || t.bridge || t.type !== T.WATER; }))) {
+      for (let k = 1; k <= ROADLINE.maxHeadGap && !found; k++) {
+        const hA = s - k;
+        if (hA < 0 || need[hA] || (spans.length && hA < spans[spans.length - 1].to)) break;
+        const plans = plan.rows.map(row => planOpenBridge(row[hA], row[n], bridgePath, 1));
+        if (plans.every(p => p.ok)) found = { from: hA, to: n, runStart: s, plans, open: true };
+      }
+    }
     if (found) spans.push(found);
     else { plan.ok = false; plan.msg = s === 0 || e === n ? TR('Il ponte deve finire sulla terraferma: trascina fino all\'altra sponda') : TR('Qui il ponte non ci sta: allunga la strada di qualche tile prima e dopo'); for (let i = s; i <= e; i++) for (const row of plan.rows) row[i].bad = true; }
   }
   for (const sp of spans) {
-    for (let i = sp.from + 1; i < sp.to; i++) for (const row of plan.rows) row[i].bridge = true;
-    sp.plans.forEach((p, ri) => plan.bridges.push({ row: ri, from: sp.from, to: sp.to, plan: p }));
+    for (let i = sp.from + 1; i < sp.to + (sp.open ? 1 : 0); i++) for (const row of plan.rows) row[i].bridge = true;
+    sp.plans.forEach((p, ri) => plan.bridges.push(sp.open ? { row: ri, from: sp.from, to: sp.to, plan: p, lift: 1, open: true } : { row: ri, from: sp.from, to: sp.to, plan: p }));
     plan.cost += sp.plans.reduce((s, p) => s + (p.n - 1) * bridgeTileCost(bridgePath), 0);
   }
   return roadLineGroundCost(plan, tool, convert);

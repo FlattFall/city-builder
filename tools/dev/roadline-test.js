@@ -62,9 +62,9 @@ function check(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
       drive: !!findRoute([[c - 1, c + 4, 0]], [[c + 14, c + 4]]), back: !!findRoute([[c + 14, c + 3, 0]], [[c - 1, c + 3]]), noJunction: !junctionData().byTile.get((c + 4) * game.size + c + 4) };
   }, c);
   check(p3 && p3.rows === 2 && p3.ok && r3.over && r3.over2 && r3.roadBelow && r3.drive && r3.back && r3.rows[0] === 'motorway' && r3.rows[1] === 'motorway', 'autostrada: anteprima su 2 file, ponte sopra strada e binario: ' + JSON.stringify({ p3, r3 }));
-  // 4. una strada che finisce nell'acqua: niente ponte (rosso)
-  const p4 = await page.evaluate(c => { setTool('road'); game.roadDrag = { x: c - 8, y: c - 10 }; game.hover = { x: c - 3, y: c - 10 }; const p = currentLinePlan(); game.roadDrag = null; return { ok: p.ok, msg: p.msg }; }, c);
-  check(!p4.ok && /terraferma/.test(p4.msg), 'strada che finisce in acqua: rossa con il messaggio: ' + JSON.stringify(p4));
+  // 4. una strada che finisce nell'acqua: dal 14/12 un ponte che resta per aria sopra l'acqua (si continua dopo dalla punta)
+  const p4 = await page.evaluate(c => { setTool('road'); game.roadDrag = { x: c - 8, y: c - 10 }; game.hover = { x: c - 3, y: c - 10 }; const p = currentLinePlan(); game.roadDrag = null; return { ok: p.ok, msg: p.msg, open: p.bridges.some(b => b.open) }; }, c);
+  check(p4.ok && p4.open, 'strada che finisce in acqua: ponte che resta per aria: ' + JSON.stringify(p4));
   // 5. autostrada a carreggiate collegata a T alla strada principale (anche lei a carreggiate): dalla carreggiata
   //    accanto si esce a destra e ci si entra a destra; dall'altra carreggiata no (si dovrebbe attraversare)
   const r5 = await page.evaluate(() => {

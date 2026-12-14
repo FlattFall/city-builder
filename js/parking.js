@@ -148,7 +148,7 @@ function pkRemove(car) {
 }
 function streetCar(x, y, d, k, g, home, color, model) {
   const e = game.map[y][x].elev + STREET.lift / STEP, F = DIRS[g.h];
-  return { id: pk().seq++, type: 'street', home, x, y, d, k, key: slotKey(x, y, d, k), mx: g.mx, my: g.my, dir: g.h, color, model, state: 'parked',
+  return { id: pk().seq++, type: 'street', home, x, y, d, k, key: slotKey(x, y, d, k), mx: g.mx, my: g.my, dir: g.h, color, model, state: 'parked', t0: game.simT || 0,
     v: { kind: 'car', parked: true, color, model, pts: [[g.mx, g.my, e, 1, 0], [g.mx + F.dx * 0.01, g.my + F.dy * 0.01, e, 1, 0]], seg: 0, s: 0 } };
 }
 // l'auto vera è arrivata al posto: diventa un'auto parcheggiata e la gente scende
@@ -165,6 +165,10 @@ function homeLotArrived(b, lc) {
   if (lc.home == null || !game.buildings.has(lc.home)) return;
   const car = { id: pk().seq++, type: 'lot', home: lc.home, b: b.id, lc, color: lc.color, model: lc.model, state: 'parked' };
   pkRegister(car);
+  if (LOT_KINDS.has(b.kind) && !lc.seeded) {   // si paga il parcheggio (14/12): soldi alla città
+    const f = lotFee(b);
+    if (f > 0) { game.money += f; noteMoney('parking', f); b.paid = (b.paid || 0) + f; }
+  }
   if (lc.people > 0 && !lc.seeded) { car.arr = { n: Math.min(lc.people, 4), sent: 0, t: parkOf(b).tower ? 2.4 : 0.3 }; pk().busy.push(car); }   // dal multipiano si esce dalle scale: un po' dopo
 }
 // le auto di una casa che sono davvero ancora al loro posto
@@ -178,9 +182,28 @@ function homeCarList(h) {
 // ---------- dove va a parcheggiare chi torna a casa ----------
 const LOT_KINDS = new Set(['parking', 'parkingMid', 'parkingTower']);   // edifici parcheggio per le case vicine
 const lotRadiusOf = l => (PARK[l.kind] && PARK[l.kind].radius) || STREET.lotRadius;
+// Prezzo del parcheggio (14/12, richiesta dell'utente: "si può decidere quanto far pagare il parking"): b.fee euro a
+// ogni auto che ci parcheggia. Più è caro, meno gente lo sceglie (le altre auto restano in strada, gratis).
+// Fino a `cheap` euro lo prendono tutti; sopra, ogni casa decide (sempre allo stesso modo per quel prezzo: hash) se
+// pagare o lasciare l'auto in strada.
+const PARK_FEE = { def: 1, cheap: 1, max: 10, step: 1 };
+const lotFee = b => (b.fee == null ? PARK_FEE.def : b.fee);
+function lotAcceptP(b) { const f = lotFee(b); return f <= PARK_FEE.cheap ? 1 : Math.max(0.05, 1 - (f - PARK_FEE.cheap) / (PARK_FEE.max - PARK_FEE.cheap + 1)); }
+function lotAccept(b, h) { return (h ? hash(h.id, b.id, 77) : Math.random()) < lotAcceptP(b); }
+// il Parcheggio più vicino alla casa con un posto libero (entro il suo raggio): { type: 'lot', b, goals } o null
+function lotGoalFor(h) {
+  let best = null, bd = 1e9;
+  for (const l of parkingLots()) {
+    if (!game.buildings.has(l.id) || l.build) continue;
+    const d = distHome(l, h);
+    if (d <= lotRadiusOf(l) && d < bd) { const g = lotFrontTiles(l, true); if (g.length) { bd = d; best = { type: 'lot', b: l, goals: g }; } }
+  }
+  return best;
+}
 function parkingLots() {
   const S = pk();
-  if (!S.lots || game.simT - S.lotsT > 2 || game.simT < S.lotsT) { S.lotsT = game.simT; S.lots = [...game.buildings.values()].filter(b => LOT_KINDS.has(b.kind)); }
+  const now = game.simT || 0;   // (simT può non esserci ancora: con undefined l'elenco restava vuoto per sempre)
+  if (!S.lots || !(now - S.lotsT <= 2) || now < S.lotsT) { S.lotsT = now; S.lots = [...game.buildings.values()].filter(b => LOT_KINDS.has(b.kind)); }
   return S.lots;
 }
 // { type: 'own' | 'lot' | 'street', b (dove), goals (tile di strada dove deve arrivare il percorso) } o null (la casa ha
@@ -191,13 +214,8 @@ function homeParkGoal(h) {
   for (const v of vehicles) if (v.parkHome === h.id) n++;
   if (n >= (HOME_CARS[h.kind] || 1)) return null;
   if (parkOf(h)) { const g = lotFrontTiles(h, true); if (g.length) return { type: 'own', b: h, goals: g }; }
-  let best = null, bd = 1e9;
-  for (const l of parkingLots()) {
-    if (!game.buildings.has(l.id)) continue;
-    const d = distHome(l, h);
-    if (d <= lotRadiusOf(l) && d < bd) { const g = lotFrontTiles(l, true); if (g.length) { bd = d; best = { type: 'lot', b: l, goals: g }; } }
-  }
-  return best || { type: 'street', goals: accessTiles(h) };
+  const best = lotGoalFor(h);
+  return (best && lotAccept(best.b, h)) ? best : { type: 'street', goals: accessTiles(h) };
 }
 // Chiamata da spawnCommute / spawnResident prima di fare i punti del percorso. route = tile fino a casa (o fino al
 // parcheggio). Restituisce { route, apply(pts), arrived(v, people), reserve(v) } o null (niente parcheggio).
@@ -364,8 +382,10 @@ function homeCarTrip(h, dest, people) {
   return true;
 }
 // auto in strada che riparte: si stacca dal marciapiede nella corsia (o fa inversione se deve andare dall'altra parte)
-function streetDepart(car, h, dest, people) {
-  const route = findRoute([[car.x, car.y]], accessTiles(dest));
+function streetDepart(car, h, dest, people, move) {
+  const goals = move ? lotFrontTiles(move.b, true) : accessTiles(dest);
+  if (move && !goals.length) return null;
+  const route = findRoute([[car.x, car.y]], goals);
   if (!route || route.length < 2) return null;
   const r = pkDir(route[0], route[1]);
   if (r < 0 || r % 2 !== car.dir % 2) return null;
@@ -392,12 +412,13 @@ function streetDepart(car, h, dest, people) {
   }
   if (skip >= rp.length) return null;
   for (const [q, rad] of clear) if (!spotFree(q, rad)) return false;   // passa qualcuno: aspetta
-  if (!spawnCommute(h, dest, h, false, people, { route, pre, skip, color: car.color, model: car.model, park: true })) return null;
+  // move = la macchina va dalla strada al Parcheggio di casa: arriva come chi torna a casa (posto nel parcheggio, poi a piedi)
+  if (!spawnCommute(h, dest, h, !!move, people, { route, pre, skip, color: car.color, model: car.model, park: !move, hp: move ? { type: 'lot', b: move.b, goals } : null })) return null;
   pkRemove(car);
   return true;
 }
-function carDepart(car, h, dest, people) {
-  if (car.type === 'street') return streetDepart(car, h, dest, people);
+function carDepart(car, h, dest, people, move) {
+  if (car.type === 'street') return streetDepart(car, h, dest, people, move);
   const b = game.buildings.get(car.b), lc = car.lc;
   if (!b || !b._lot || !b._lot.cars.includes(lc) || lc.state !== 'parked') return null;
   lc.back = { to: dest.id, home: h.id }; lc.trip = true; lc.people = people; lc.state = 'ready'; lc.t = 9;
@@ -409,6 +430,7 @@ function carDepart(car, h, dest, people) {
 function parkingUpdate(dt) {
   const S = pk(), cv = (game.pathVer || 0) * 100003 + game.buildings.size;
   if (S.cv !== cv) { S.cv = cv; parkingCheck(); }
+  parkingMoveTick(dt);
   if (!S.busy.length) return;
   for (const car of S.busy) {
     const h = game.buildings.get(car.home);
@@ -429,11 +451,33 @@ function parkingUpdate(dt) {
     if (c.here < c.n && c.age < 60) continue;       // stanno ancora arrivando
     if ((c.go -= dt) > 0) continue;
     c.go = 0.4;
-    const r = carDepart(car, h, dest, c.n);
+    const r = carDepart(car, h, dest, c.n, c.move);
     if (r) { car.call = null; continue; }
-    if (r === null || ++c.tries > 40) { car.call = null; if (car.state !== 'gone') car.state = 'parked'; }   // non si può partire: resta lì
+    if (r === null || ++c.tries > 40) { car.call = null; car.t0 = game.simT; if (car.state !== 'gone') car.state = 'parked'; }   // non si può partire: resta lì
   }
   S.busy = S.busy.filter(c => c.state !== 'gone' && (c.arr || c.call));
+}
+
+// Le auto lasciate in strada (all'inizio non c'era il Parcheggio, o era pieno) dopo un po' vengono spostate nel
+// Parcheggio vicino se c'è posto (14/12, richiesta dell'utente): qualcuno esce di casa, va all'auto, la porta nel
+// parcheggio e torna a casa a piedi; da lì poi la riprende per i suoi giri (carDepart, tipo 'lot')
+const PK_MOVE = { every: 3, wait: 25 };
+function parkingMoveTick(dt) {
+  const S = pk();
+  if ((S.moveT = (S.moveT || 0) - dt) > 0) return;
+  S.moveT = PK_MOVE.every;
+  if (!parkingLots().length) return;
+  if (vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return;
+  const now = game.simT || 0, cand = S.list.filter(c => c.type === 'street' && c.state === 'parked' && !c.arr && !c.call && now - (c.t0 || 0) > PK_MOVE.wait);
+  if (!cand.length) return;
+  const car = cand[Math.floor(Math.random() * cand.length)], h = game.buildings.get(car.home);
+  if (!h) return;
+  car.t0 = now;   // se non va ci si riprova più tardi
+  const g = lotGoalFor(h);
+  if (!g || !lotAccept(g.b, h)) return;
+  car.state = 'call';
+  car.call = { to: h.id, move: g, n: 1, sent: 0, here: 0, t: 0, age: 0, go: 0, tries: 0 };
+  S.busy.push(car);
 }
 
 // ---------- quando cambia la città ----------
@@ -569,6 +613,16 @@ function parkingSection(box, b) {
   box.appendChild(liveText('div', 'pnote', () => TR('Posti occupati: {n} su {t}.', { n: used(), t: tot })));
   box.appendChild(liveText('div', 'pnote', () => TR('Le {n} case entro {r} tile lasciano qui la macchina invece che in strada.', { n: homes(), r: rad })));
   box.appendChild(el('div', 'pnote', TR('Serve la strada davanti; non servono lavoratori. Quando è pieno le altre auto restano lungo il marciapiede.')));
+  // prezzo (14/12)
+  box.appendChild(el('div', 'plabel', TR('Prezzo del parcheggio')));
+  const row = el('div', 'ptax');
+  const minus = el('button', 'pstep', '−'), plus = el('button', 'pstep', '+');
+  const set = d => { b.fee = Math.max(0, Math.min(PARK_FEE.max, lotFee(b) + d)); game.dirty = true; renderPanel(); };
+  minus.addEventListener('click', () => set(-PARK_FEE.step)); plus.addEventListener('click', () => set(PARK_FEE.step));
+  row.append(minus, el('b', 'ptax-v', lotFee(b) ? money(lotFee(b)) : TR('Gratis')), plus);
+  box.appendChild(row);
+  box.appendChild(el('div', 'pnote', TR('Lo sceglie circa {p}% di chi abita vicino: più è caro, più gente lascia l\'auto in strada.', { p: Math.round(lotAcceptP(b) * 100) })));
+  box.appendChild(liveText('div', 'pnote', () => TR('Incassato finora: {m}', { m: money(b.paid || 0) })));
 }
 
 // ---------- Parcheggi col cancello: medio (4x2) e a più piani (3x3) ----------

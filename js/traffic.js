@@ -47,6 +47,24 @@ function pairedSide(x, y, d) {
   const t = game.map[y][x], n = game.map[ny][nx], pt = PATHS[t.path];
   return !!(pt && pt.pair && t.path === n.path && n.dir === (t.dir + 2) % 4 && d % 2 !== t.dir % 2);
 }
+// Fine di un'autostrada a carreggiate con lo spazio per fare inversione (14/12, l'utente: "nell'autostrada si può
+// fare inversione, si crea già lo spazio per far girare la macchina"): (x, y) è l'ultimo tile della sua carreggiata e
+// quello accanto a sinistra (senso opposto) è il primo dell'altra; lì niente spartitraffico e si passa da una all'altra
+function motorTurnEnd(x, y) {
+  const t = game.map[y][x];
+  if (t.path !== 'motorway' || t.main || t.bridge || t.ramp || t.air) return false;
+  const L = (t.dir + 3) % 4, nx = x + DIRS[L].dx, ny = y + DIRS[L].dy;
+  if (!inMap(nx, ny)) return false;
+  const n = game.map[ny][nx];
+  if (n.path !== 'motorway' || n.dir !== (t.dir + 2) % 4 || n.main || n.bridge || n.ramp || n.air || !roadLinked(x, y, L)) return false;
+  const f = t.dir;
+  const open = (a, b) => {   // dopo (nel senso f) non continua niente
+    const ax = a + DIRS[f].dx, ay = b + DIRS[f].dy;
+    if (!inMap(ax, ay)) return true;
+    return !roadLinked(a, b, f) && !(typeof bridgeFromHead === 'function' && bridgeFromHead(a, b, f));
+  };
+  return open(x, y) && open(nx, ny);
+}
 function juncLink(x, y, d) {
   if (typeof bridgeFromHead === 'function' && bridgeFromHead(x, y, d)) return true;
   const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
@@ -451,7 +469,7 @@ function spawnCommute(from, to, home, back, people = 1, opt) {
   // rallentava ne partivano sempre di nuove e l'ingorgo cresceva, segnalazione dell'utente del 01/12)
   if (!opt && vehicles.length >= Math.min(TRIPS.maxCars, TRIPS.carsBase + (game.population || 0) * TRIPS.carsPerRes)) return false;
   // chi torna a casa lascia l'auto nel posto di casa, in un Parcheggio vicino o in strada (parking.js)
-  const hp = back && typeof homeParkGoal === 'function' ? homeParkGoal(home) : null;
+  const hp = back && typeof homeParkGoal === 'function' ? ((opt && opt.hp) || homeParkGoal(home)) : null;
   const starts = accessTiles(from), goals = hp ? hp.goals : accessTiles(to);
   if (!opt && (!starts.length || !goals.length)) return false;
   let route = opt ? opt.route : findRoute(starts, goals);

@@ -530,7 +530,10 @@ function drawHighway(c, P, links, x, y, detail) {
 function pairDividers(x, y, t) {
   const out = [false, false, false, false];
   for (let e = 0; e < 4; e++) {
-    if (pairedSide(x, y, e)) { out[e] = true; continue; }
+    if (pairedSide(x, y, e)) {   // in fondo all'autostrada con l'inversione niente spartitraffico tra le due carreggiate
+      if (!(PATHS[t.path].motor && (motorTurnEnd(x, y) || motorTurnEnd(x + DIRS[e].dx, y + DIRS[e].dy)))) out[e] = true;
+      continue;
+    }
     if (!PATHS[t.path].motor) continue;
     const nx = x + DIRS[e].dx, ny = y + DIRS[e].dy;
     if (!inMap(nx, ny)) continue;
