@@ -610,7 +610,7 @@ function check(cond, msg) {
   await page.evaluate(() => { newGame(2, 128); cam.zi = 2; centerCamera(); });
   const k0 = await page.evaluate(() => ({ x: cam.x, y: cam.y }));
   await page.keyboard.down('w'); await page.keyboard.down('a');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);   // 400 ms a volte non bastavano con la macchina carica (si muoveva di 42 px)
   const k1 = await page.evaluate(() => ({ x: cam.x, y: cam.y }));
   await page.keyboard.up('a');
   await page.waitForTimeout(6000);                 // tenendo W a lungo si arriva al bordo
@@ -2290,7 +2290,10 @@ function check(cond, msg) {
     r.lift = p2.ok && b2.ok && !bridgeAt(22, 70).open && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]) && !!findRoute([[30, 70]], [[14, 70]]);
     r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
     // curva (12/12): continua dritta dalla fine di una strada normale, a doppio senso; non parte da metà strada
+    // (dal 13/12 curve e uscite solo per l'autostrada: MW_ONLY; qui si spegne per provare i pezzi dei salvataggi di prima)
     buildRoadLine(planRoadLine('road', { x: 60, y: 60 }, { x: 66, y: 60 }));
+    r.mwOnly = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve').bad0 === true && !planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }).ok;
+    MW_ONLY = false;
     const c1 = planRampTool({ x: 66, y: 60 }, { x: 72, y: 66 }, 'curve');
     r.curve = c1.ok && c1.ix.two === true && buildRampKit(c1).ok && game.map[66][72].path === 'road';
     r.curveBoth = !!findRoute([[60, 60]], [[72, 66]]) && !!findRoute([[72, 66]], [[60, 60]]);
@@ -2298,9 +2301,33 @@ function check(cond, msg) {
     const c2 = planRampTool({ x: 62, y: 60 }, { x: 58, y: 66 }, 'ramp');   // uscita di lato tra strade normali
     r.side = c2.ok && c2.ix.two === true && buildRampKit(c2).ok && !!findRoute([[58, 66]], [[66, 60]]);
     r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && TOOL_GROUPS[1].tools.includes('roadCurve');
+    // curve alzate (13/12): dalla punta di una strada alzata la Curva resta per aria, poi con "A terra" scende
+    setTool('road'); game.roadLift = 2;
+    buildRoadLine(planRoadLine('road', { x: 14, y: 88 }, { x: 24, y: 88 }));
+    const sj = skyJoints().find(j => j.x === 24 && j.y === 88);
+    game.tool = 'roadCurve'; game.roadLift = 2; game.curveDir = 2;
+    const s1 = planRampTool({ x: 24, y: 88, air: true }, { x: 30, y: 94 }, 'curve');
+    r.sky = !!sj && sj.e - sj.ref === 2 && s1.ok && s1.ix.air === true && s1.ix.B.air === true && buildRampKit(s1).ok && RAMP.tips.size === 1 && openBridgeAt(24, 88) === null;
+    const sj2 = skyJoints().find(j => j.ix && !j.used) || { x: 0, y: 0 };
+    r.skyNoRoute = !findRoute([[14, 88]], [[sj2.x, sj2.y + 1]]);
+    const under = [...cloverGeo(s1.ix).cover.keys()].map(k => [k % game.size, Math.floor(k / game.size)]).find(([x, y]) => game.map[y][x].air && !game.map[y][x].bridge && !(x === sj2.x && y === sj2.y)) || [0, 0];
+    r.skyUnder = !!checkTool('house', under[0], under[1]) && !checkTool('road', under[0], under[1]);
+    game.roadLift = 0; game.curveDir = 2;
+    r.skyShort = planRampTool({ x: sj2.x, y: sj2.y, air: true }, { x: sj2.x, y: sj2.y + 2 }, 'curve').ok === false;
+    game.curveDir = 1;
+    const s2 = planRampTool({ x: sj2.x, y: sj2.y, air: true }, { x: sj2.x + 6, y: sj2.y + 5 }, 'curve');
+    r.skyDown = s2.ok && buildRampKit(s2).ok && game.map[sj2.y + 5][sj2.x + 6].path === 'road' && skyJoints().every(j => j.used);
+    r.skyBoth = !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]) && !!findRoute([[sj2.x + 6, sj2.y + 5]], [[14, 88]]);
+    game.curveDir = null; game.roadLift = 0; game.tool = 'hand';
+    game.saveId = null; saveGame(); loadGame(game.saveId); game.started = true;
+    r.skySaved = game.interchanges.filter(o => o.air).length === 2 && RAMP.tips.size === 1 && !!findRoute([[14, 88]], [[sj2.x + 6, sj2.y + 5]]);
+    const sFirst = game.interchanges.find(o => o.air && o.A.x === 24 && o.A.y === 88);
+    r.skyRemove = !!sFirst && skyRemoveTree(sFirst) > 0 && !game.interchanges.some(o => o.air) && RAMP.tips.size === 0 && !!openBridgeAt(24, 88) && game.map.every(row => row.every(t => !t.air));
+    MW_ONLY = true;
+    r.skyMwOnly = planRampTool({ x: 24, y: 88, air: true }, { x: 30, y: 94 }, 'curve').bad0 === true;   // da una strada normale alzata non si gira più
     return r;
   });
-  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende: ' + JSON.stringify(rk));
+  check(Object.values(rk).every(v => v === true), 'svincoli a pezzi (anelli, uscita, entrata), curva, strada alzata che finisce per aria e poi scende, curve alzate: ' + JSON.stringify(rk));
   // animazioni nei dettagli (10/12): chi esce di casa apre la porta (e chi arriva pure), l'auto di chi va al supermercato
   // entra nel parcheggio, la gente scende e va alle porte, torna e l'auto riparte in retromarcia
   const anim1 = await page.evaluate(() => {
@@ -2426,7 +2453,9 @@ function check(cond, msg) {
     r.home = A.planes.every(p => AIR_RUN.get(p.id).at === A.id);
     r.inside = !(window.__apOut > 0);   // non esce mai dalla mappa
     r.cargo = (B.store[g] || 0) === 30;
-    r.text = (() => { game.selected = A.id; renderPanel(); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Destinazione:') && t.includes('✓ ' + buildingName(B)) && t.includes('Giro sopra la città'); })();
+    // finestra dell'aeroporto (13/12): aereo scelto, destinazioni in ordine, percorso seguito
+    r.text = (() => { openAirWin(A); const t = document.getElementById('air-win').textContent, ok = t.includes('Destinazioni') && t.includes(buildingName(B)) && t.includes('Giro sopra la città') && A.planes[0].route.length === 1 && A.planes[0].route[0] === B.id;
+      document.querySelectorAll('#air-win .vw-row.add')[1].click(); const two = A.planes[0].route.length === 2 && A.planes[0].route[1] === 'giro' && airWinOpen(); closeAirWin(); A.planes[0].route = [B.id]; return ok && two && !airWinOpen(); })();
     return r;
   });
   check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));

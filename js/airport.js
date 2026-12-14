@@ -203,7 +203,14 @@ function airOthers(b) {
   return [...game.buildings.values()].filter(d => d.kind === 'airport' && d !== b)
     .sort((x, y) => Math.hypot(x.ax - b.ax, x.ay - b.ay) - Math.hypot(y.ax - b.ax, y.ay - b.ay));
 }
+// percorso dell'aereo (13/12, finestra dell'aeroporto): elenco di destinazioni (id di un aeroporto o 'giro'); a ogni
+// partenza da casa va alla prossima (p.ri). Senza percorso vale p.dest come prima.
+function airRoute(b, p) {
+  return (p.route || []).filter(x => x === 'giro' || (game.buildings.get(x) && game.buildings.get(x).kind === 'airport' && x !== b.id));
+}
 function airDest(b, p) {
+  const R = airRoute(b, p);
+  if (R.length) { const x = R[(p.ri || 0) % R.length]; return x === 'giro' ? null : game.buildings.get(x); }
   if (p.dest === 'giro') return null;
   const d = p.dest != null ? game.buildings.get(p.dest) : null;
   if (d && d.kind === 'airport' && d !== b) return d;
@@ -239,6 +246,7 @@ function airPlaneUpdate(home, p, r, dt) {
       if (load < need && !(to && r.wait > AIR.patience)) { r.msg = p.type === 'pax' ? 'pax' : 'cargo'; break; }
       r.msg = null; r.wait = 0;
       airBoard(A, p, T, to);
+      if (!visiting && (p.route || []).length) p.ri = ((p.ri || 0) + 1) % 1000;   // la prossima volta la destinazione dopo
       r.to = to ? to.id : A.id; r.giro = !to;   // giro: torna qui
       A._tok = p.id;
       const us = AIR.stands[r.stand];
@@ -928,45 +936,114 @@ function airLoaderParts(c, st) {
 
 // ---------- pannello ----------
 function airportSection(box, b) {
+  // pannello corto (13/12): gli aerei si comprano e si mandano in giro nella finestra dell'aeroporto (airWinOpen)
   if (!b.planes) b.planes = [];
   const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   box.appendChild(liveText('div', 'pnote', () => TR('Passeggeri in attesa: {n} · merce da spedire: {m}', { n: Math.floor(b.waiting || 0), m: sumOf(b.outbox) })));
-  if (!b.planes.length) box.appendChild(E('div', 'pnote', TR('Nessun aereo: compra un aereo passeggeri o cargo e mettilo in viaggio.')));
-  const others = [...game.buildings.values()].filter(d => d.kind === 'airport' && d !== b);
+  if (!b.planes.length) box.appendChild(E('div', 'pnote', TR('Nessun aereo: apri l\'aeroporto per comprarne uno.')));
+  for (const p of b.planes) box.appendChild(liveText('div', 'pnote', () => (p.type === 'pax' ? '✈️ ' : '📦 ') + airPlaneName(p) + ' — ' + airPlaneText(b, p)));
+  const btn = E('button', 'pupgrade', TR('✈️ Apri l\'aeroporto (aerei)'));
+  btn.onclick = () => openAirWin(b);
+  box.appendChild(btn);
+}
+// ---------- finestra dell'aeroporto (13/12, richiesta dell'utente: "come per i treni": scegli l'aereo e le destinazioni) ----------
+let AW = null;   // { ap: id dell'aeroporto, sel: id dell'aereo scelto }
+const AIR_ICONS = {};
+function airPlaneName(p) { return TR(PLANES[p.type].name) + ' ' + p.num; }
+function airIcon(type, w = 150, h = 84, k = 3.1) {
+  const key = type + w + 'x' + h;
+  if (AIR_ICONS[key]) return AIR_ICONS[key];
+  const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
+  const c = cv.getContext('2d'), keep = [DETAIL, FINE];
+  DETAIL = true; FINE = true;
+  try {
+    c.scale(2, 2); c.translate(w / 2, h * 0.6); c.scale(k, k);
+    agSet(c, 0, 0, 0, 0);
+    const a = iso(0, 0, 0, 0, 0); c.translate(-a[0], -a[1]);
+    drawPlane(c, type, { u: 0, v: 0, zt: 0, yaw: 0, pitch: 0, roll: 0 }, {});
+  } catch (e) {} finally { [DETAIL, FINE] = keep; }
+  return (AIR_ICONS[key] = cv.toDataURL());
+}
+function airWinOpen() { const w = document.getElementById('air-win'); return !!w && !w.hidden; }
+function closeAirWin() { const w = document.getElementById('air-win'); if (w) w.hidden = true; AW = null; }
+function onAirportPlaced(b) { setTimeout(() => openAirWin(b), 50); }
+function openAirWin(b, planeId) {
+  if (!b) return;
+  if (!b.planes) b.planes = [];
+  AW = { ap: b.id, sel: planeId != null ? planeId : AW && AW.ap === b.id && b.planes.some(p => p.id === AW.sel) ? AW.sel : b.planes.length ? b.planes[0].id : null };
+  let w = document.getElementById('air-win');
+  if (!w) {
+    w = document.createElement('div'); w.id = 'air-win'; w.className = 'overlay';
+    w.innerHTML = '<div class="ov-box wide vw-box"><div class="ov-head"><h2 id="aw-title"></h2><span id="aw-sub" class="ov-sub"></span><button id="aw-close" class="ov-close">✕</button></div><div id="aw-body" class="ov-body"></div></div>';
+    document.body.appendChild(w);
+    w.querySelector('#aw-close').onclick = closeAirWin;
+    w.addEventListener('mousedown', e => { if (e.target === w) closeAirWin(); });
+  }
+  w.hidden = false;
+  renderAirWin();
+}
+function renderAirWin() {
+  const b = AW && game.buildings.get(AW.ap);
+  if (!b || b.kind !== 'airport') { closeAirWin(); return; }
+  const body = document.getElementById('aw-body');
+  document.getElementById('aw-title').textContent = '✈️ ' + buildingName(b);
+  vwLive(document.getElementById('aw-sub'), () => TR('Passeggeri in attesa: {n} · merce da spedire: {m}', { n: Math.floor(b.waiting || 0), m: sumOf(b.outbox) }));
+  body.innerHTML = '';
+  const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const wrap = E('div', 'vw'), side = E('div', 'vw-side'), main = E('div', 'vw-main');
+  wrap.append(side, main); body.appendChild(wrap);
+  const again = () => { game.dirty = true; updateHud(); renderAirWin(); requestDraw(); if (typeof renderPanel === 'function' && panelIsOpen()) renderPanel(); };
+  // aerei dell'aeroporto
   for (const p of b.planes) {
-    const row = E('div', 'pdest-row');
-    row.style.flexWrap = 'wrap';   // il testo sopra, i pulsanti sotto
-    const name = liveText('span', null, () => (p.type === 'pax' ? '✈️ ' : '📦 ') + TR(PLANES[p.type].name) + ' ' + p.num + ' — ' + airPlaneText(b, p) + ' · ' + TR('voli: {n}', { n: p.flights || 0 }));
-    name.style.flex = '1 1 100%'; name.style.marginBottom = '3px';
-    row.appendChild(name);
-    const go = E('button', 'pbuy', p.active ? TR('⏸ Ferma') : TR('▶ Metti in viaggio'));
-    go.onclick = () => { p.active = !p.active; game.dirty = true; renderPanel(); };
-    // destinazione: gli altri aeroporti (con la distanza) o il giro sopra la città; quella scelta ha la ✓
-    const d = airDest(b, p), dests = E('div', null);
-    dests.style.flex = '1 1 100%'; dests.style.margin = '2px 0 4px';
-    dests.appendChild(E('span', 'psr-label', TR('Destinazione:') + ' '));
-    const pick = (label, val, on, title) => {
-      const bt = E('button', 'pbuy', (on ? '✓ ' : '') + label);
-      if (on) { bt.style.outline = '2px solid #6fd46f'; bt.style.fontWeight = 'bold'; }
-      if (title) bt.title = title;
-      bt.onclick = () => { p.dest = val; game.dirty = true; renderPanel(); requestDraw(); };
-      dests.appendChild(bt);
-    };
-    for (const o of airOthers(b)) pick(TR('{n} ({t} tile)', { n: buildingName(o), t: Math.round(Math.hypot(o.ax - b.ax, o.ay - b.ay)) }), o.id, d === o,
-      TR('Vola sopra la mappa fino a questo aeroporto, scarica e carica, poi torna.'));
-    pick(TR('Giro sopra la città'), 'giro', !d, TR('Vola sopra la città e torna qui: biglietti venduti e merce venduta alla partenza.'));
-    row.appendChild(dests);
-    const sell = E('button', 'pbuy', TR('Vendi'));
-    sell.title = TR('Vendi l\'aereo (metà prezzo): solo quando è al gate');
-    sell.onclick = () => { if (airportSell(b, p)) { updateHud(); renderPanel(); } else toast(TR('Puoi vendere un aereo solo quando è al gate.')); };
-    row.append(go, sell);
-    box.appendChild(row);
+    const it = E('div', 'vw-item' + (p.id === AW.sel ? ' on' : ''));
+    const img = E('img'); img.src = airIcon(p.type); it.appendChild(img);
+    const tx = E('div'); tx.appendChild(E('b', null, airPlaneName(p)));
+    tx.appendChild(vwLive(E('div', 'small'), () => airPlaneText(b, p)));
+    it.appendChild(tx);
+    it.onclick = () => { AW.sel = p.id; renderAirWin(); };
+    side.appendChild(it);
   }
   if (b.planes.length < AIR.max) for (const type of ['pax', 'cargo']) {
-    const btn = E('button', 'pupgrade', TR('+ {name} ({c})', { name: TR(PLANES[type].name), c: money(PLANES[type].cost) }));
-    btn.onclick = () => { if (airportBuy(b, type)) { updateHud(); renderPanel(); requestDraw(); } };
-    box.appendChild(btn);
+    const nb = E('button', 'vw-new', TR('+ {name} ({c})', { name: TR(PLANES[type].name), c: money(PLANES[type].cost) }));
+    nb.title = type === 'pax' ? TR('Fino a {p} passeggeri per volo, biglietto {t} € a testa. Ogni volo costa {a} €.', { p: PLANES.pax.cap, t: PLANES.pax.ticket, a: PLANES.pax.flight })
+      : TR('Fino a {q} pezzi di merce per volo (mandala qui con i furgoni). Ogni volo costa {a} €.', { q: PLANES.cargo.cap, a: PLANES.cargo.flight });
+    nb.onclick = () => { if (airportBuy(b, type)) { AW.sel = b.planes[b.planes.length - 1].id; again(); } };
+    side.appendChild(nb);
+  } else side.appendChild(E('div', 'small', TR('Al massimo {n} aerei per aeroporto.', { n: AIR.max })));
+  const p = b.planes.find(q => q.id === AW.sel);
+  if (!p) {
+    main.appendChild(E('div', 'vw-lbl', TR('Come funziona')));
+    main.appendChild(E('div', null, TR('1. Compra un aereo (a sinistra). 2. Scegli dove vola. 3. Mettilo in viaggio.')));
+    main.appendChild(E('div', 'small', TR('Passeggeri: biglietti da {t} € a persona (fino a {p} per volo). Cargo: manda qui la merce con i furgoni, l\'aereo la porta all\'altro aeroporto o, con il giro sopra la città, la vende (fino a {q} per volo). Ogni volo costa {a} € (passeggeri) o {b} € (cargo).', { t: PLANES.pax.ticket, p: PLANES.pax.cap, q: PLANES.cargo.cap, a: PLANES.pax.flight, b: PLANES.cargo.flight })));
+    return;
   }
-  box.appendChild(E('div', 'pnote', TR('Passeggeri: biglietti da {t} € a persona (fino a {p} per volo). Cargo: manda qui la merce con i furgoni, l\'aereo la porta all\'altro aeroporto o, con il giro sopra la città, la vende (fino a {q} per volo). Ogni volo costa {a} € (passeggeri) o {b} € (cargo).', { t: PLANES.pax.ticket, p: PLANES.pax.cap, q: PLANES.cargo.cap, a: PLANES.pax.flight, b: PLANES.cargo.flight })));
-  box.appendChild(E('div', 'pnote', TR('Tra due aeroporti: la merce arriva nel deposito dell\'altro aeroporto, che la manda con i furgoni alle sue destinazioni (scheda Spedizioni).')));
+  // l'aereo scelto
+  const T = PLANES[p.type], head = E('div', 'vw-head'), img = E('img'), info = E('div');
+  img.src = airIcon(p.type); head.appendChild(img);
+  info.appendChild(E('b', null, airPlaneName(p)));
+  info.appendChild(vwLive(E('div', 'vw-st'), () => airPlaneText(b, p)));
+  info.appendChild(vwLive(E('div', 'small'), () => (p.type === 'pax' ? TR('{p} posti · biglietto {t} € · volo {a} €', { p: T.cap, t: T.ticket, a: T.flight }) : TR('{q} pezzi di merce · volo {a} €', { q: T.cap, a: T.flight }))
+    + ' · ' + TR('voli: {n}', { n: p.flights || 0 }) + ' · ' + TR('guadagno: {m}', { m: money(p.earned || 0) })));
+  const acts = E('div', 'vw-acts');
+  const go = E('button', 'tw-btn' + (p.active ? '' : ' go'), p.active ? TR('⏸ Ferma') : TR('▶ Metti in viaggio'));
+  go.onclick = () => { p.active = !p.active; again(); };
+  const sell = E('button', 'tw-btn', TR('Vendi ({m})', { m: money(Math.round(T.cost / 2)) }));
+  sell.title = TR('Vendi l\'aereo (metà prezzo): solo quando è al gate');
+  sell.onclick = () => { if (airportSell(b, p)) { AW.sel = b.planes.length ? b.planes[0].id : null; again(); } else toast(TR('Puoi vendere un aereo solo quando è al gate.')); };
+  acts.append(go, sell); info.appendChild(acts);
+  head.appendChild(info); main.appendChild(head);
+  // destinazioni: percorso in ordine a sinistra, da aggiungere a destra
+  if (!p.route) p.route = p.dest != null ? [p.dest] : [];
+  const R = airRoute(b, p), nameOf = x => x === 'giro' ? TR('Giro sopra la città') : buildingName(game.buildings.get(x));
+  vwRoute(main, {
+    title: TR('Destinazioni (una per volo, in ordine; poi torna qui)'),
+    empty: airOthers(b).length ? TR('Nessuna scelta: vola all\'aeroporto più vicino. Aggiungile dalla lista a destra.') : TR('Nessuna scelta: fa il giro sopra la città. Con un altro aeroporto può volare fin lì.'),
+    list: R.map(x => ({ id: x, name: nameOf(x) })),
+    addTitle: TR('Aggiungi'),
+    addEmpty: '',
+    add: airOthers(b).map(o => ({ id: o.id, name: buildingName(o), note: TR('{n} tile', { n: Math.round(Math.hypot(o.ax - b.ax, o.ay - b.ay)) }) })).concat([{ id: 'giro', name: TR('Giro sopra la città'), note: TR('torna qui') }]),
+    set: ids => { p.route = ids; p.ri = 0; p.dest = ids.length ? ids[0] : null; again(); },
+  });
+  main.appendChild(E('div', 'small', p.type === 'pax' ? TR('Verso un altro aeroporto porta i passeggeri là e torna con quelli che aspettano. Nel giro sopra la città vende i biglietti alla partenza.')
+    : TR('Verso un altro aeroporto la merce arriva nel suo deposito, che la manda con i furgoni alle sue destinazioni (scheda Spedizioni). Nel giro sopra la città la merce è venduta alla partenza.')));
 }

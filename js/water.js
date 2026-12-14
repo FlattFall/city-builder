@@ -54,7 +54,12 @@ function buildWaterNets() {
 }
 
 function updateWater(dt) {
-  if (!game.water || game.water.ver !== (game.elecVer || 0) || (game.water.timer -= dt) <= 0) buildWaterNets();
+  if (!game.water || game.water.ver !== (game.elecVer || 0) || (game.water.timer -= dt) <= 0) { buildWaterNets(); game.waterAcc = null; }
+  // come la corrente (13/12): il conto si rifà ogni GRID_EVERY secondi di gioco o subito se cambia qualcosa
+  const A = game.waterAcc;
+  if (A && A.n === game.buildings.size && A.fp === !!game.freePeople && A.map === game.map && (A.dt += dt) < GRID_EVERY) return;
+  dt = A && A.map === game.map ? A.dt : dt;
+  game.waterAcc = { n: game.buildings.size, fp: !!game.freePeople, map: game.map, dt: 0 };
   const W = game.water, nets = new Map();
   const net = k => { if (!nets.has(k)) nets.set(k, { supply: 0, demand: 0, sewer: 0, outlets: [], cover: 0 }); return nets.get(k); };
   for (const b of game.buildings.values()) {
@@ -81,7 +86,7 @@ function updateWater(dt) {
   for (const b of game.buildings.values()) {
     if (!isWaterUser(b)) continue;
     const n = b.wnet != null ? nets.get(b.wnet) : null;
-    b.watered = n ? n.cover : 0;
+    b.watered = game.freePeople ? 1 : n ? n.cover : 0;   // modalità prova: acqua ovunque
   }
   W.nets = nets;
   game.waterSum = { supply, demand, cover: demand ? covered / demand : 0 };
@@ -106,7 +111,7 @@ function updateWater(dt) {
 function waterNetOf(b) { return game.water && b.wnet != null ? game.water.nets.get(b.wnet) || null : null; }
 // icona "senza acqua" (come quella della corrente)
 function waterStatus(b) {
-  if (!WATER.required) return null;
+  if (!WATER.required || game.freePeople) return null;
   if (b.kind === 'sewage') return b.wnet == null ? 'noWater' : null;
   if (b.kind === 'waterWell' || b.kind === 'waterPlant') return b.wnet == null ? 'noWater' : null;
   if (!isWaterUser(b)) return null;

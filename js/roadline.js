@@ -12,10 +12,13 @@ const ROADLINE = { maxHeadGap: 4, maxLift: 6 };   // tile al massimo tra la test
 // game.roadLift = livelli sopra il terreno (0 = a terra). Vale per strade, viali, autostrade, binari e tram.
 function roadLiftable(tool) { return !!PATHS[tool] && tool !== 'dirt'; }
 function roadLiftFor(tool) { return roadLiftable(tool) ? (game.roadLift || 0) : 0; }
+// curva alzata in corso (elevated.js): ▲ ▼ scelgono il livello d'arrivo
+function curveLift() { return game.tool === 'roadCurve' && !!(game.rampStart && game.rampStart.air); }
 function changeRoadLift(k) {
-  if (!roadLiftable(game.tool)) return false;
+  if (!roadLiftable(game.tool) && !curveLift()) return false;
   game.roadLift = Math.max(0, Math.min(ROADLINE.maxLift, (game.roadLift || 0) + k));
   updateLiftButtons();
+  if (curveLift()) { game.cloverKey = null; game.cloverPlan = planRampTool(game.rampStart, game.hover, 'curve'); setPlanMsg(game.cloverPlan); requestDraw(); return true; }
   if (game.roadEnd) roadAskShow(game.roadEnd);   // finestrella aperta: costo e messaggio nuovi
   else if (game.roadDrag) setPlanMsg(currentLinePlan());
   requestDraw();
@@ -24,7 +27,7 @@ function changeRoadLift(k) {
 function updateLiftButtons() {
   const box = document.getElementById('lift-btns');
   if (!box) return;
-  box.hidden = !roadLiftable(game.tool);
+  box.hidden = !roadLiftable(game.tool) && !curveLift();
   const n = game.roadLift || 0;
   box.querySelector('.lift-val').textContent = n ? TR('Ponte: +{n}', { n }) : TR('A terra');
   box.classList.toggle('up', n > 0);
@@ -443,10 +446,10 @@ function placeRoadAsk() {
   box.style.top = T + 'px';
 }
 addEventListener('keydown', e => {
-  if (!game.roadEnd || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
+  if (!(game.roadEnd || game.roadDrag) || (typeof menuIsOpen === 'function' && menuIsOpen())) return;
   const c = document.getElementById('confirm');
   if (c && !c.hidden) return;
-  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
+  if (e.key === 'Enter' && game.roadEnd) { e.preventDefault(); e.stopImmediatePropagation(); roadConfirm(); }
   else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); roadCancel(); }
 }, true);
 addEventListener('DOMContentLoaded', () => {

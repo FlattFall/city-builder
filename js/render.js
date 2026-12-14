@@ -1157,6 +1157,8 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
+  // edificio a strati (layers.js): si sta ridisegnando solo intorno a un passante o a una porta: le finestre lontane no
+  if (LAYER_CULL && c === LGATE && !layerQuadHit(q, d.paint ? 12 : 6)) return;
   if (DETAIL && (d.win || d.paint)) {   // finestre e dettagli delle case: senza il bordo di poly (sulle finestre piccole le allargava)
     const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
     if (d.win) drawHouseWindow(c, q, d, lerp); else d.paint(c, (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz), q);
@@ -1276,12 +1278,19 @@ function sortParts(items) {
   // Due pezzi che non si coprono (uno è dietro sull'asse u, l'altro sull'asse v) non creano un
   // vincolo: prima davano un ordine per indice che poteva chiudere un giro (corpo -> antenna ->
   // volante -> corpo) e allora il primo pezzo finiva disegnato a caso (la volante sopra il muro).
+  // 13/12: stesso ordine di prima, ma i confronti tra i pezzi si fanno una volta sola (prima si rifacevano a ogni
+  // pezzo scelto: con 40-60 pezzi erano centinaia di migliaia di confronti a ogni edificio disegnato dal vivo).
+  const n = items.length;
+  if (n < 2) return items.slice();
   const e = 1e-6, free = (a, b) => (a.b[2] <= b.b[0] + e || a.b[3] <= b.b[1] + e) && (b.b[2] <= a.b[0] + e || b.b[3] <= a.b[1] + e);
-  const left = items.slice(), out = [];
-  while (left.length) {
-    let k = left.findIndex(a => !left.some(b => b !== a && !free(a, b) && partBefore(b, a)));
-    if (k < 0) { k = 0; for (let j = 1; j < left.length; j++) if (left[j].depth < left[k].depth) k = j; }   // giro: il più lontano
-    out.push(left.splice(k, 1)[0]);
+  const M = new Uint8Array(n * n), inc = new Int32Array(n), gone = new Uint8Array(n), out = [];   // M[b * n + a] = b va prima di a
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b && !free(items[a], items[b]) && partBefore(items[b], items[a])) { M[b * n + a] = 1; inc[a]++; }
+  for (let left = n; left > 0; left--) {
+    let k = -1;
+    for (let a = 0; a < n; a++) if (!gone[a] && inc[a] === 0) { k = a; break; }
+    if (k < 0) for (let a = 0; a < n; a++) if (!gone[a] && (k < 0 || items[a].depth < items[k].depth)) k = a;   // giro: il più lontano
+    gone[k] = 1; out.push(items[k]);
+    for (let a = 0, r = k * n; a < n; a++) if (M[r + a]) inc[a]--;
   }
   return out;
 }
@@ -1405,7 +1414,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : ''].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : ''].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1416,9 +1425,14 @@ function bcacheBox(b, base) {
     y0: Math.floor(Math.min(...cs.map(p => p[1])) - up), y1: Math.ceil(Math.max(...cs.map(p => p[1])) + 14) };
 }
 function bcacheRender(b, x, y, s, base, ref) {
+  const lc = LOT_CUR; LOT_CUR = null;   // nella tela mai chi cammina nel lotto né le porte aperte (anim.js)
+  try { return bcacheRender0(b, x, y, s, base, ref); } finally { LOT_CUR = lc; }
+}
+function bcacheRender0(b, x, y, s, base, ref) {
   if (ref) {
     const ws = waterSeen, as = animSeen;
-    const e = cacheDirect(ref, s, g => drawBuildingOn0(g, x, y, b));
+    const sp = typeof LAYER_SPRITE !== 'undefined' ? LAYER_SPRITE : null;
+    const e = cacheDirect(ref, s, g => { if (sp) { try { LGATE.start(g, 5, sp); drawBuildingOn0(LGATE, x, y, b); } finally { LGATE.finish(); } } else drawBuildingOn0(g, x, y, b); });
     waterSeen = ws; animSeen = as; e.s = s;
     return e;
   }
@@ -1429,7 +1443,10 @@ function bcacheRender(b, x, y, s, base, ref) {
   g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
   const ws = waterSeen, as = animSeen;
   let cut;
-  try { drawBuildingOn0(g, x, y, b); } finally { cut = cacheCut(W, H, s); }
+  try {
+    if (typeof LAYER_SPRITE !== 'undefined' && LAYER_SPRITE) { try { LGATE.start(g, 5, LAYER_SPRITE); drawBuildingOn0(LGATE, x, y, b); } finally { LGATE.finish(); } }   // senza i pezzi che si spostano (layers.js)
+    else drawBuildingOn0(g, x, y, b);
+  } finally { cut = cacheCut(W, H, s); }
   waterSeen = ws; animSeen = as;
   if (!cut) return { cv: null, x0, y0, px: 1, w: 0, h: 0, s };
   return { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, px: cut.w * cut.h, w: cut.w, h: cut.h, s };
@@ -1454,12 +1471,12 @@ function bcacheAnimated(b, x, y, base) {
   return anim;
 }
 // tela dell'edificio b allo zoom s (già in memoria o fatta adesso), null se non si può (animato, niente posto)
-function bcacheGet(b, x, y, s, base, sig, ref) {
+function bcacheGet(b, x, y, s, base, sig, ref, force) {   // force (layers.js): anche se è animato (la tela è la parte ferma)
   const key = b.id * 16 + cacheZk(s);
   let e = BCACHE.get(key);
   if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
   if (e) return e;
-  if (bcacheAnimated(b, x, y, base)) return null;
+  if (!force && bcacheAnimated(b, x, y, base)) return null;
   const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
   if (room < 0) return null;
   bcachePx = room;
@@ -1479,12 +1496,18 @@ function drawBuildingCached(c, x, y, b) {
   if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
   if (b.kind === 'airport' && airportMoving(b)) return false;   // un aereo si muove dentro l'aeroporto: dal vivo
   if (b._lot && lotLive(b)) return false;                       // auto o persone che si muovono nel parcheggio (anim.js)
-  // animato (fumo, pale, fontane, bandiere...): sempre dal vivo. (12/12: provata una tela per edificio rifatta 15-30
-  // volte al secondo: il disegno costava meno ma copiare una tela appena cambiata costa quanto ridisegnare, e i
-  // fotogrammi diventavano irregolari: nessun guadagno chiaro, lasciato com'era.)
+  // animato (fumo, pale, fontane, bandiere...): non da qui (lo fa drawBuildingLayered in layers.js: tela ferma + solo
+  // le zone che si muovono dal vivo)
   if (BCACHE_ANIM.get(bcacheAnimKey(b)) === true) return false;
   const base = game.map[b.ay][b.ax].elev;
-  const sig = bcacheSig(b) + '|' + base, k0 = b.id * 16, key = k0 + cacheZk(s);
+  const e = bcacheEntry(b, x, y, s, base, bcacheSig(b) + '|' + base, false);
+  if (!e) return false;
+  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);   // con lo zoom giusto = pixel per pixel
+  return true;
+}
+// la tela dell'edificio allo zoom s (quella giusta, o intanto quella di un altro zoom), null = non si può adesso
+function bcacheEntry(b, x, y, s, base, sig, force) {
+  const k0 = b.id * 16, key = k0 + cacheZk(s);
   let e = BCACHE.get(key);
   if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
   if (e) CACHE_STAT.hit++;
@@ -1499,18 +1522,17 @@ function drawBuildingCached(c, x, y, b) {
     }
     if (!cacheOver(alt)) {
       const t0 = performance.now();
-      try { e = bcacheGet(b, x, y, s, base, sig, ref); } finally { cacheNewMs += performance.now() - t0; }
+      try { e = bcacheGet(b, x, y, s, base, sig, ref, force); } finally { cacheNewMs += performance.now() - t0; }
       if (e) CACHE_STAT.made++;
     }
     if (!e) {
-      if (!alt) { CACHE_STAT.live++; return false; }
+      if (!alt) { CACHE_STAT.live++; return null; }
       e = alt; CACHE_STAT.alt++;
     }
   }
   e.f = CACHE_FRAME;
   BCACHE.delete(e.k); BCACHE.set(e.k, e);   // in fondo = usata da poco
-  if (e.w) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);   // con lo zoom giusto = pixel per pixel
-  return true;
+  return e;
 }
 // Edificio in fiamme (services.js): disegnato con i colori bruciati, poi le fiamme e il fumo sopra
 // lot (anim.js): qualcuno esce o entra dalla porta di questa casa, o un'auto si muove nel parcheggio: l'edificio si
@@ -1529,12 +1551,53 @@ function drawBuildingOn(c, x, y, b) {
   else drawBuildingOn1(c, x, y, b, false);
 }
 function drawBuildingOn1(c, x, y, b, live) {
-  if (!b.fire) { if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b); return; }
+  if (!b.fire) {
+    if (!live && drawBuildingCached(c, x, y, b)) return;
+    if (typeof drawBuildingLayered === 'function' && drawBuildingLayered(c, x, y, b, live)) return;   // tela ferma + solo le zone vive (layers.js)
+    drawBuildingOn0(c, x, y, b); return;
+  }
   const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
-  c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
-  drawBuildingOn0(c, x, y, b);
-  c.restore();
+  if (last && drawBurnedSprite(c, x, y, b)) { drawBurning(c, b); return; }
+  if (DETAIL) {   // troppo grande per una tela (aeroporto allo zoom più vicino): disegno normale senza il filtro, che è lentissimo
+    if (live || !drawBuildingCached(c, x, y, b)) drawBuildingOn0(c, x, y, b);
+  } else {        // da lontano si disegna una volta sola nella piastrella: lì il filtro va bene
+    c.save(); c.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)';
+    drawBuildingOn0(c, x, y, b);
+    c.restore();
+  }
   if (last) drawBurning(c, b);
+}
+// Edificio in fiamme come immagine (13/12, l'utente: con un aeroporto in fiamme il gioco era lentissimo): prima si
+// ridisegnava TUTTO l'edificio a ogni fotogramma con c.filter, e il filtro si applica a ogni singolo poligono (un
+// aeroporto = 12 secondi a fotogramma senza scheda video). Ora l'edificio si disegna una volta in una tela, il colore
+// bruciato si dà una volta sola a tutta la tela e a ogni fotogramma si copia; sopra, dal vivo, solo fiamme e fumo.
+const FIRE_SPR = new Map();   // id x 16 + zoom -> { cv, x0, y0, w, h, s, sig }
+function drawBurnedSprite(c, x, y, b) {
+  if (window.BCACHE_OFF || !b.id || game.buildings.get(b.id) !== b) return false;
+  const T = c.getTransform(), s = T.a;
+  if (s < 1 || s > 6.01 || T.b || T.c || s !== Math.round(s)) return false;
+  const base = game.map[b.ay][b.ax].elev, key = b.id * 16 + cacheZk(s), sig = bcacheSig(b) + '|' + base;
+  let e = FIRE_SPR.get(key);
+  if (!e || e.sig !== sig) {
+    const t0 = performance.now();
+    const src = bcacheRender(b, x, y, s, base);   // anche se è animato: fermo com'è adesso
+    if (!src) return false;
+    e = { cv: null, x0: src.x0, y0: src.y0, w: src.w, h: src.h, s, sig };
+    if (src.w) {
+      const cv = document.createElement('canvas'); cv.width = src.w; cv.height = src.h;
+      const g = cv.getContext('2d');
+      if ('filter' in g) { g.filter = 'brightness(0.55) sepia(0.45) saturate(0.7)'; g.drawImage(src.cv, 0, 0); g.filter = 'none'; }
+      else {   // Safari non ha c.filter: velo scuro e caldo solo dove c'è l'edificio
+        g.drawImage(src.cv, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(46,28,14,0.55)'; g.fillRect(0, 0, src.w, src.h);
+      }
+      e.cv = cv;
+    }
+    if (FIRE_SPR.size > 40) FIRE_SPR.delete(FIRE_SPR.keys().next().value);
+    FIRE_SPR.set(key, e);
+    cacheNewMs += performance.now() - t0;
+  }
+  if (e.cv) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
+  return true;
 }
 // BLD_CUR = l'edificio vero che si sta disegnando (null per icone e anteprime): i disegni delle case ci leggono le
 // auto parcheggiate nel vialetto (ownCarParts, parking.js)
@@ -1741,15 +1804,28 @@ function mixHex(a, b, f) {   // colore tra a e b (f = 0..1), con memoria
 // Semafori e stop si disegnano sempre dal vivo (cambiano colore). window.TCACHE_OFF = true per come prima.
 const TCACHE = new Map(), TCACHE_MAX = CACHE_SMALL ? 8e6 : 28e6;
 let tcachePx = 0, TILE_NOPROPS = false;
+// (13/12: era una stringa lunga rifatta per ogni tile a ogni fotogramma, 10-15 ms a fotogramma a zoom 2: ora due numeri
+// mescolati dagli stessi campi dei 25 tile intorno; se cambia un campo cambia la firma)
+const TILE_PATH_NUM = {};
 function tileCacheSig(x, y) {
-  let s = '';
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
-    const X = x + i, Y = y + j;
-    if (!inMap(X, Y)) { s += '#'; continue; }
-    const t = game.map[Y][X];
-    s += (t.path ? t.path[0] + t.path.length : '-') + (t.dir ?? '') + t.elev + t.type + (t.bridge ? 'b' + t.bridge.id : '') + (t.building ? 'h' : '') + (t.rb ? 'r' : '') + (t.main ? 'm' : '') + (t.ramp ? 'R' : '') + ',';
+  if (!TILE_PATH_NUM.road) { let n = 1; for (const k in PATHS) TILE_PATH_NUM[k] = n++; }
+  const N = game.size, map = game.map;
+  let h1 = 0x811c9dc5 | 0, h2 = 0x1234567;
+  for (let j = -2; j <= 2; j++) {
+    const Y = y + j, row = Y >= 0 && Y < N ? map[Y] : null;
+    for (let i = -2; i <= 2; i++) {
+      const X = x + i;
+      let v = -1, w = 0;
+      if (row && X >= 0 && X < N) {
+        const t = row[X];
+        v = (t.path ? TILE_PATH_NUM[t.path] | 0 : 0) | (((t.dir ?? 7) & 7) << 5) | ((t.elev & 255) << 8) | ((t.type & 31) << 16) | (t.building ? 1 << 21 : 0) | (t.rb ? 1 << 22 : 0) | (t.main ? 1 << 23 : 0) | (t.ramp ? 1 << 24 : 0);
+        w = t.bridge ? t.bridge.id + 1 : 0;
+      }
+      h1 = Math.imul(h1 ^ v, 16777619); h1 = Math.imul(h1 ^ w, 16777619);
+      h2 = (Math.imul(h2, 0x9E3779B1) + v + Math.imul(w, 40503)) | 0; h2 ^= h2 >>> 15;
+    }
   }
-  return s;
+  return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + '|';
 }
 // tela del tile (x, y) allo zoom s: disegnata sul foglio di lavoro e tagliata sul disegno; null se non c'è posto
 function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
@@ -1804,13 +1880,17 @@ function tileCacheContent(x, y, t) {
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
   return tileCacheSig(x, y) + extra;
 }
+const TC_SCALE = { f: -1, s: 0 };
 function drawTileCached(c, x, y, detail) {
   const t = game.map[y][x];
   if (window.TCACHE_OFF || !detail) return false;
   const sig = tileCacheContent(x, y, t);
   if (sig === null) return false;
-  const T0 = c.getTransform(), s = T0.a;
-  if (s < 1 || s > 6.01 || T0.b || T0.c || s !== Math.round(s)) return false;
+  // lo zoom del canvas: per la tela del gioco si chiede una volta a fotogramma (getTransform crea un oggetto ogni volta)
+  let s;
+  if (c === ctx && TC_SCALE.f === CACHE_FRAME) s = TC_SCALE.s;
+  else { const T0 = c.getTransform(); s = T0.b || T0.c ? 0 : T0.a; if (c === ctx) { TC_SCALE.f = CACHE_FRAME; TC_SCALE.s = s; } }
+  if (s < 1 || s > 6.01 || s !== Math.round(s)) return false;
   const k0 = (y * game.size + x) * 16, key = k0 + cacheZk(s);
   let e = TCACHE.get(key);
   if (e && e.sig !== sig) { tcachePx -= e.px; TCACHE.delete(key); e = null; }
@@ -1836,7 +1916,7 @@ function drawTileCached(c, x, y, detail) {
     }
   }
   e.f = CACHE_FRAME;
-  TCACHE.delete(e.k); TCACHE.set(e.k, e);
+  if (!(CACHE_FRAME - e.r < 30)) { e.r = CACHE_FRAME; TCACHE.delete(e.k); TCACHE.set(e.k, e); }   // in fondo = usata da poco (basta ogni tanto: le tele in uso non si buttano comunque)
   c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
   if (t.building) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building);   // nella tela c'è solo il suolo sotto
   else if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
@@ -2380,6 +2460,7 @@ function drawFrameInner(linePlan) {
       if (isTunnel(br) && tb.i === br.n - 1) drawPortal(ctx, x, y, br.d, br.e[br.n - 1]);  // e verso l'altra
     }
     if (planKeys && planKeys.has(y * N + x)) { const [pl, i] = planKeys.get(y * N + x); drawBridgePlanTile(ctx, x, y, pl, i); }
+    if (RAMP.air.size) drawSkyTile(ctx, x, y, detail);   // strade alzate in curva (elevated.js), prima delle auto che ci passano sopra
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
     if (tb) { const br = game.bridges.get(tb.id); if (br && !isTunnel(br)) {
@@ -2601,12 +2682,18 @@ const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e87
   noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
+  // 13/12: prima per OGNI edificio della città, a ogni fotogramma, si calcolava lo stato (strade intorno, acqua,
+  // corrente...) e si disegnava l'icona anche fuori dallo schermo. Ora solo per quelli che si vedono, e lo stato si
+  // ricalcola al massimo 4 volte al secondo.
+  const z = zoomLevel(), x0 = -cam.x / z - 14, x1 = (view.w - cam.x) / z + 14, y0 = -cam.y / z - 18, y1 = (view.h - cam.y) / z + 12;   // l'icona sta da 10 sopra a 16 sotto il suo punto
+  const now = performance.now();
   for (const b of game.buildings.values()) {
-    const st = buildingStatus(b);
-    if (!st) continue;
     const d = dimsOf(b), e = game.map[b.ay][b.ax].elev;
     const [x, y] = iso(b.ax, b.ay, d.w / 2, d.h / 2, e + (BUILDINGS[b.kind].height + 10) / STEP);
-    drawStatusIconCached(c, st, x, y);
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    let m = b._stat;
+    if (!m || now - m.t > 250 || now < m.t) m = b._stat = { t: now - (b.id % 16) * 8, st: buildingStatus(b) };   // non tutti nello stesso fotogramma
+    if (m.st) drawStatusIconCached(c, m.st, x, y);
   }
 }
 // icone di stato già disegnate (una tela per tipo e zoom): sopra una città grande ce ne sono centinaia

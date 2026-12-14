@@ -154,7 +154,7 @@ function houseHappiness(h, ctx) {
   h.happyWhy = why;
   h.happy = Math.max(0, Math.min(100, v));
 }
-function happyBlocksArrival(h) { return game.population >= HAPPY.grace && h.happy != null && h.happy < HAPPY.noArrive; }
+function happyBlocksArrival(h) { return !game.freePeople && game.population >= HAPPY.grace && h.happy != null && h.happy < HAPPY.noArrive; }
 // ---- scuole ----
 function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }
 function schoolReach(s, h) { return distHome(s, h) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
@@ -203,7 +203,7 @@ function updateHappiness() {
     houseLevelTick(h, HAPPY.every);
     sum += h.happy * (h.residents || 0); n += h.residents || 0;
     // gente infelice: ogni tanto una famiglia se ne va (in auto, fuori dalla mappa)
-    if (game.population >= HAPPY.grace && h.happy < HAPPY.leave && h.residents > 0 && Math.random() < HAPPY.leaveChance) {
+    if (!game.freePeople && game.population >= HAPPY.grace && h.happy < HAPPY.leave && h.residents > 0 && Math.random() < HAPPY.leaveChance) {
       h.residents--; game.population--;
       const starts = accessTiles(h);
       if (starts.length) leaveMap({ kind: 'car', color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] }, starts);

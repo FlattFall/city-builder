@@ -17,7 +17,10 @@ function loop(now) {
   lastTime = now || performance.now();
   panWithKeys(Math.min(dt, 0.05));
   // velocità del gioco: 0 = fermo, 1 normale, 2 veloce, 5 super rapido (a passi piccoli, così i veicoli non saltano)
-  let left = dt * (game.speed ?? 1);
+  // al massimo un quarto di secondo di gioco per fotogramma (13/12): tornando alla scheda dopo averla lasciata, o dopo un
+  // fotogramma molto lento, prima si recuperava TUTTO il tempo passato in una volta (migliaia di passi: il gioco si
+  // bloccava per secondi, e più era lento più passi faceva)
+  let left = Math.min(dt, 0.25) * (game.speed ?? 1);
   while (left > 1e-6) { const st = Math.min(left, 0.1); simUpdate(st); left -= st; }
   panelUpdate(dt);
   statsUpdate(dt);

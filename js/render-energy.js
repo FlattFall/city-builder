@@ -57,6 +57,9 @@ function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (r
     const zr = hs.every(h => h != null) ? { z: z0, h: Math.max(...p.group.map(q => (q.z || 0) + q.h)) - z0 } : {};
     flat.push({ box: [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))], group: p.group, ...zr });
   }
+  // edificio a strati (layers.js): i pezzi sono segmenti del cancello; nel disegno vero si fanno solo quelli che toccano una zona viva
+  const G = typeof LGATE !== 'undefined' && c === LGATE && LGATE.mode && !LGATE.lvl ? LGATE : null;
+  const call = G ? G.partsBegin(flat.length, ax, ay, base) : 0;
   const items = flat.map((p, i) => { const b = rb(p.box); return { p, b, i, depth: b[2] + b[3] }; });
   // cose del giardino (anim.js): chi esce di casa ci gira intorno (fontane, panchine, siepi, auto, il tronco degli alberi)
   if (DOOR_COLLECT && !one) for (const p of parts) for (const q of (p.group || [p])) {
@@ -66,14 +69,20 @@ function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (r
   }
   // passanti che escono o entrano dalla porta (anim.js): pezzi come gli altri, così muri, alberi e siepi davanti li coprono
   if (LOT_CUR && !LOT_CUR.used && !one && LOT_CUR.b.ax === ax && LOT_CUR.b.ay === ay) lotParts(c, LOT_CUR, items, ax, ay);
-  for (const it of sortParts(items)) {
-    if (!it.p.group) { drawPart2(c, ax, ay, base, r, it.p, it.b); continue; }
-    const subs = it.p.group.map(q => { const b = rb(q.box); return { q, b, z: q.z || 0, depth: b[2] + b[3] }; })
-      .sort((x, y) => x.z - y.z || x.depth - y.depth);
-    for (const sub of subs) drawPart2(c, ax, ay, base, r, sub.q, sub.b);
+  if (G && G.mode === 4) { G.collect(call, items, flat.length); G.partsEnd(); return; }   // solo per sapere dove sono i pezzi che si spostano
+  for (const it of (G && (G.mode >= 2 || G.fast) && !G.failed ? layerOrder(G, call, items, flat.length) : sortParts(items))) {
+    if (G) G.itemBegin(call, it.i < flat.length ? it.i : -1, it.b, it.p);
+    if (!it.p.group) drawPart2(c, ax, ay, base, r, it.p, it.b, G);
+    else {
+      const subs = it.p.group.map((q, n) => { const b = rb(q.box); return { q, b, n, z: q.z || 0, depth: b[2] + b[3] }; })
+        .sort((x, y) => x.z - y.z || x.depth - y.depth);
+      for (const sub of subs) if (!G || G.sub(sub.n)) drawPart2(c, ax, ay, base, r, sub.q, sub.b, G);   // a strati: ogni pezzo del gruppo è un segmento
+    }
+    if (G) G.itemEnd();
   }
+  if (G) G.partsEnd();
 }
-function drawPart2(c, ax, ay, base, r, p, b) {
+function drawPart2(c, ax, ay, base, r, p, b, G) {   // G = cancello degli edifici a strati (layers.js), se il pezzo è un suo segmento
   const z0 = base + (p.z || 0) / STEP;
   let top;
   if (p.draw) { p.draw(b, z0); return; }   // pezzo disegnato a mano (es. un veicolo parcheggiato)
@@ -89,7 +98,7 @@ function drawPart2(c, ax, ay, base, r, p, b) {
     if (chim && !chim.back) chim.draw();
   }
   if (p.doors) for (const d of p.doors) drawDoor(c, ax, ay, z0, r, p.box, d);
-  if (p.after) p.after(b, top);
+  if (p.after) { if (G) G.after(); p.after(b, top); }   // le decorazioni a mano (bandiere, fumo, insegne): segmento a parte
 }
 
 // Camino su un tetto a due falde (richiesta dell'utente del 01/12: i camini erano sospesi o sbucavano davanti al colmo):
@@ -209,7 +218,10 @@ function drawPowerLines(c) {
   const E = game.elec;
   if (!E) return;
   const elevOf = b => game.map[b.ay][b.ax].elev + (b.kind === 'pylon' && game.map[b.ay][b.ax].type === T.WATER ? 3 / STEP : 0);
+  // fili tutti fuori dallo schermo: non si disegnano (13/12: prima si tracciavano sempre tutti i fili della città)
+  const T0 = c.getTransform(), vz = T0.a || 1, vx0 = -T0.e / vz - 4, vx1 = (c.canvas.width - T0.e) / vz + 4, vy0 = -T0.f / vz - 4, vy1 = (c.canvas.height - T0.f) / vz + 4;
   const sag = (p, q) => {
+    if ((p[0] < vx0 && q[0] < vx0) || (p[0] > vx1 && q[0] > vx1) || (p[1] < vy0 - 24 && q[1] < vy0 - 24) || (p[1] > vy1 && q[1] > vy1)) return;
     const d = Math.hypot(q[0] - p[0], q[1] - p[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 3 + d * 0.06];
     c.beginPath(); c.moveTo(...p); c.quadraticCurveTo(...m, ...q); c.stroke();
   };

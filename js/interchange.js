@@ -22,7 +22,7 @@ const CLOVER = {
   roadTileCost: 25, // lo stesso per le curve di strada normale (ramps.js, ix.two)
 };
 
-let RAMP = { nodes: [], from: new Map(), draw: new Map(), arms: new Map(), ver: 0 };
+let RAMP = { nodes: [], from: new Map(), draw: new Map(), arms: new Map(), air: new Map(), tips: new Set(), ver: 0 };   // air = strade alzate per tile, tips = ponti con una curva attaccata alla punta (elevated.js)
 // la strada normale (x, y) ha un braccio verso d perché lì comincia o finisce una rampa (uscita fatta a mano)
 function rampArm(x, y, d) { const a = RAMP.arms.size && RAMP.arms.get(y * game.size + x); return !!(a && a[d]); }
 
@@ -102,18 +102,21 @@ function cloverGeo(ix) {
   // tile coperti dall'asfalto (per svolta: primo e ultimo punto che lo toccano, per disegnarlo)
   // bande da disegnare: di solito una per svolta; la strada curva a doppio senso (ramps.js, ix.two) ha due svolte
   // (una corsia per senso) ma UNA banda sola, larga come una strada normale
-  const bands = ix.type === 'ramp' && ix.two ? rampKitBands(ix) : mvs;
+  const bands = ix.type === 'ramp' && (ix.two || ix.air) ? rampKitBands(ix) : mvs;
   const cover = new Map();   // chiave tile -> Map(banda -> [i0, i1])
-  const N = game.size, tz = new Map();   // tz: quota del terreno sotto le rampe in salita (ramps.js)
+  const N = game.size, tz = new Map(), zr = new Map();   // tz: quota del terreno sotto le rampe in salita (ramps.js); zr: quota più bassa e più alta della banda nel tile
   bands.forEach((mv, m) => {
-    const wide = mv.style === 'road' ? RK_ROAD.half / 0.45 : 1;
+    // strada larga un tile: fino a 0,49 dal centro (con 0,5 un rettilineo lungo i tile "toccava" anche la fila accanto,
+    // che restava segnata e bloccata senza motivo)
+    const wide = mv.style === 'road' || mv.air ? 0.49 / 0.45 : 1, last = mv.pts.length - 1;
     mv.pts.forEach((p, i) => {
+      if (mv.air && (i === 0 || i === last)) return;   // strada alzata: i due punti sui bordi stanno a cavallo di due tile
       for (const o0 of [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45]) {
         const o = o0 * wide;
         const x = Math.floor(p.x - Math.sin(p.a) * o), y = Math.floor(p.y + Math.cos(p.a) * o);
         if (x < 0 || y < 0 || x >= N || y >= N) continue;
         const k = y * N + x;
-        if (p.z != null) { const f = Math.floor(p.z + 1e-6); if (!tz.has(k) || f < tz.get(k)) tz.set(k, f); }
+        if (p.z != null) { const f = Math.floor(p.z + 1e-6); if (!tz.has(k) || f < tz.get(k)) tz.set(k, f); const r = zr.get(k); if (r) { r[0] = Math.min(r[0], p.z); r[1] = Math.max(r[1], p.z); } else zr.set(k, [p.z, p.z]); }
         if (!cover.has(k)) cover.set(k, new Map());
         const r = cover.get(k).get(m);
         if (r) { r[0] = Math.min(r[0], i); r[1] = Math.max(r[1], i); } else cover.get(k).set(m, [i, i]);
@@ -122,7 +125,7 @@ function cloverGeo(ix) {
   });
   const extra = [];   // strade normali dove comincia o finisce una rampa fatta a mano: segnate anche loro (non si cambiano)
   for (const mv of mvs) { if (mv.roadIn && inMap(...mv.M)) extra.push(mv.M[1] * N + mv.M[0]); if (mv.roadOut && inMap(...mv.T)) extra.push(mv.T[1] * N + mv.T[0]); }
-  ix._geo = { mvs, bands, cover, extra, tz };
+  ix._geo = { mvs, bands, cover, extra, tz, zr };
   return ix._geo;
 }
 
@@ -131,6 +134,7 @@ function cloverGeo(ix) {
 function cloverEdges(ix) {
   const g = cloverGeo(ix);
   if (g.edges) return g.edges;
+  if (ix.air) return g.edges = g.bands.map(mv => mv.pts.map(() => [true, true, true, true]));   // strada alzata: sopra a tutto
   const grid = new Map(), gk = (x, y) => Math.floor(x * 2) + ',' + Math.floor(y * 2);
   g.bands.forEach((mv, m) => mv.pts.forEach(p => { const k = gk(p.x, p.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([p.x, p.y, m]); }));
   const free = (x, y, m) => {
@@ -202,6 +206,11 @@ function buildClover(plan) {
 function markClover(ix, id) {
   const N = game.size;
   const g = cloverGeo(ix);
+  if (ix.air) {   // strada alzata (elevated.js): sotto resta il terreno com'è, i tile sono segnati t.air
+    for (const k of g.cover.keys()) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].air = id; else delete game.map[y][x].air; }
+    for (const k of g.extra || []) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].ramp = id; else delete game.map[y][x].ramp; }
+    return;
+  }
   for (const k of [...g.cover.keys(), ...(g.extra || [])]) { const x = k % N, y = (k - x) / N; if (id) game.map[y][x].ramp = id; else delete game.map[y][x].ramp; }
 }
 function interchangeAt(x, y) { const t = inMap(x, y) && game.map[y][x]; return t && t.ramp ? (game.interchanges || []).find(o => o.id === t.ramp) : null; }
@@ -227,37 +236,68 @@ function interchangeGroup(ix) { return ix.grp ? (game.interchanges || []).filter
 
 // ---------- rete delle rampe (vehicles.js la usa in driveNeighbors / nodeOf / routePoints) ----------
 function rampRebuild() {
-  const nodes = [], from = new Map(), draw = new Map(), arms = new Map();
+  const nodes = [], from = new Map(), draw = new Map(), arms = new Map(), air = new Map(), tips = new Set(), airMv = [];
   const arm = (x, y, d) => { const k = y * game.size + x; if (!arms.has(k)) arms.set(k, [false, false, false, false]); arms.get(k)[d] = true; };
+  const enter = (k, j) => { if (!from.has(k)) from.set(k, []); from.get(k).push([nodes[j].x, nodes[j].y, nodes[j].L]); };
   for (const ix of game.interchanges || []) {
     const g = cloverGeo(ix);
     g.mvs.forEach((mv, m) => {
       const first = nodes.length;
       mv.runs.forEach((r, j) => {
         const mid = mv.pts[Math.round((r.i0 + r.i1) / 2)], ex = mv.pts[j === mv.runs.length - 1 ? mv.pts.length - 1 : r.i1];
-        nodes.push({ ix, m, x: r.x, y: r.y, L: nodes.length + 2, speed: ix.two ? PATHS.road.speed || 1 : CLOVER.speed,
+        nodes.push({ ix, m, x: r.x, y: r.y, L: nodes.length + 2, air: !!ix.air, speed: ix.air ? skySpeed(ix) : ix.two ? PATHS.road.speed || 1 : CLOVER.speed,
           mid: [mid.x, mid.y, mid.z != null ? mid.z : ix.e], exit: [ex.x, ex.y, ex.z != null ? ex.z : ix.e], next: null });
       });
       for (let j = first; j < nodes.length; j++) nodes[j].next = j < nodes.length - 1 ? [nodes[j + 1].x, nodes[j + 1].y, nodes[j + 1].L] : [mv.T[0], mv.T[1], 0];
       if (mv.roadIn) arm(mv.M[0], mv.M[1], mv.din);   // rampa che parte da una strada normale: lì la strada ha il braccio
       if (mv.roadOut) arm(mv.T[0], mv.T[1], (mv.dout + 2) % 4);
-      const k = nodeKey(mv.M[0], mv.M[1], 0);
-      if (!from.has(k)) from.set(k, []);
-      from.get(k).push([nodes[first].x, nodes[first].y, nodes[first].L]);
+      if (ix.air) {   // strada alzata: i capi per aria si collegano dopo (alla punta del ponte o al pezzo accanto)
+        airMv.push({ ix, mv, first, last: nodes.length - 1 });
+        if (mv.roadIn) enter(nodeKey(mv.M[0], mv.M[1], 0), first);
+        if (!mv.roadOut) nodes[nodes.length - 1].next = null;
+        return;
+      }
+      enter(nodeKey(mv.M[0], mv.M[1], 0), first);
     });
     for (const [k, list] of g.cover) {
+      if (ix.air) {
+        if (!air.has(k)) air.set(k, []);
+        for (const [m, r] of list) { const z = g.zr.get(k); air.get(k).push({ ix, m, i0: r[0], i1: r[1], zmin: z[0], zmax: z[1] }); }
+        continue;
+      }
       if (!draw.has(k)) draw.set(k, []);
       for (const [m, r] of list) draw.get(k).push({ ix, m, i0: r[0], i1: r[1] });
     }
   }
-  RAMP = { nodes, from, draw, arms, ver: RAMP.ver + 1 };
+  for (const l of air.values()) l.sort((a, b) => a.zmin - b.zmin);
+  // strade alzate (elevated.js): dalla punta del ponte (nodo dell'impalcato) o dal pezzo prima, e ritorno
+  if (airMv.length) {
+    const joints = skyJoints();
+    for (const o of game.interchanges) if (o.air) o._kid = false;
+    for (const r of airMv) {
+      const j = joints.find(q => q.used === r.ix);   // la punta da cui parte questo pezzo
+      if (!j) { if (r.mv.bk) nodes[r.last].next = null; continue; }
+      if (j.b) tips.add(j.b.id); else j.ix._kid = true;
+      const p = j.ix ? airMv.find(q => q.ix === j.ix && !!q.mv.fw === !!r.mv.fw) : null;   // la stessa corsia del pezzo prima
+      if (r.mv.fw) { if (j.b) enter(nodeKey(j.x, j.y, 1), r.first); else if (p) nodes[p.last].next = [nodes[r.first].x, nodes[r.first].y, nodes[r.first].L]; }
+      else nodes[r.last].next = j.b ? [j.x, j.y, 1] : p ? [nodes[p.first].x, nodes[p.first].y, nodes[p.first].L] : null;
+    }
+  }
+  RAMP = { nodes, from, draw, arms, air, tips, airN: (game.interchanges || []).filter(o => o.air).length, ver: RAMP.ver + 1 };
 }
 // dati da salvare di uno svincolo (senza la forma calcolata)
 // capi [x0, y0, x1, y1] di ogni rampa o curva: cavi della corrente e tubi dell'acqua ci passano sotto come sotto un
 // ponte (economy.js, water.js), altrimenti dopo una curva le case restavano senza luce e senz'acqua
 function rampEnds() {
   const out = [];
-  for (const ix of game.interchanges || []) for (const mv of cloverGeo(ix).mvs) if (inMap(...mv.M) && inMap(...mv.T)) out.push([mv.M[0], mv.M[1], mv.T[0], mv.T[1]]);
+  for (const ix of game.interchanges || []) {
+    if (ix.air) {   // strada alzata arrivata a terra: dalla testa del ponte da cui parte tutto fino al tile d'arrivo
+      const b = ix.B.air ? null : skyRootBridge(ix);
+      if (b) out.push([b.x0, b.y0, ix.B.x, ix.B.y]);
+      continue;
+    }
+    for (const mv of cloverGeo(ix).mvs) if (inMap(...mv.M) && inMap(...mv.T)) out.push([mv.M[0], mv.M[1], mv.T[0], mv.T[1]]);
+  }
   return out;
 }
 function ixSave(o) { const r = {}; for (const k in o) if (k[0] !== '_') r[k] = o[k]; return r; }
@@ -345,7 +385,7 @@ function drawRampTile(c, x, y, detail) {
 // Strada normale curva (a doppio senso): marciapiedi rialzati, asfalto e mezzeria gialla come i tile di strada
 // (render.js). Q = punti da disegnare, off(p, o) = punto a o tile dal centro della banda, k0 = indice del primo punto
 // lungo la strada (per il tratteggio)
-function rampRoadBand(c, Q, off, detail, k0) {
+function rampRoadBand(c, Q, off, detail, k0, noMid) {
   const HB = RK_ROAD.half, HA = RK_ROAD.asphalt, n = Q.length - 1, up = detail ? SW_UP : 0;
   const strip = (a, b, col, ya, yb) => {
     c.fillStyle = col; c.beginPath();
@@ -367,7 +407,7 @@ function rampRoadBand(c, Q, off, detail, k0) {
     edge(sg * HA, SIDE_LIGHT, 0.5, 0.8, up);
     edge(sg * HB, SIDE_LIGHT, 0.5, 0.8, up);
   }
-  if (!detail) return;
+  if (!detail || noMid) return;
   c.strokeStyle = '#e8c84a'; c.lineWidth = 0.7; c.globalAlpha = 0.9;   // mezzeria gialla tratteggiata
   for (let i = -(((k0 % 8) + 8) % 8); i < n; i += 8) {
     const a = Math.max(0, i), b = Math.min(n, i + 4);
@@ -410,7 +450,7 @@ function drawCloverPlan(c, plan) {
   }
   g.bands.forEach((mv, m) => {
     const P = mv.pts, Em = E[m], off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o, rkZ(p, ixp));
-    if (mv.style === 'road') { rampRoadBand(gc, P, off, true, 0); return; }
+    if (mv.style === 'road') { rampRoadBand(gc, P, off, true, 0, mv.one); return; }
     gc.fillStyle = HW_COLORS[0]; gc.beginPath();
     for (let i = 0; i < P.length; i++) gc.lineTo(...off(P[i], -(P[i].h || H)));
     for (let i = P.length - 1; i >= 0; i--) gc.lineTo(...off(P[i], P[i].h || H));
@@ -444,11 +484,19 @@ function drawCloverPlan(c, plan) {
   const col = plan.ok ? '#5dff7a' : '#ff5d5d';
   g.bands.forEach((mv, m) => {
     const P = mv.pts, Em = E[m], off = (p, o) => W(p.x - Math.sin(p.a) * o, p.y + Math.cos(p.a) * o, rkZ(p, ixp));
-    const two = mv.style === 'road';
+    const two = mv.style === 'road' && !mv.one, HB = mv.air ? SKY.half : null;
+    if (mv.air) {   // strada alzata: righe tratteggiate fino a terra, così si capisce a che altezza passa
+      c.globalAlpha = 0.55; c.strokeStyle = col; c.lineWidth = 0.8; c.setLineDash([2, 2]);
+      for (let i = 10; i < P.length; i += 20) {
+        const p = P[i], tx = Math.floor(p.x), ty = Math.floor(p.y); if (!inMap(tx, ty)) continue;
+        c.beginPath(); c.moveTo(...W(p.x, p.y, p.z)); c.lineTo(...W(p.x, p.y, Math.max(...cornerHeights(tx, ty)))); c.stroke();
+      }
+      c.setLineDash([]);
+    }
     for (const [sg, f, wf] of [[-1, 0, 2], [1, 1, 3]]) {
       const runs = []; let cur = null;
       for (let i = 0; i < P.length; i++) {
-        if (Em[i][f] || Em[i][wf]) { if (!cur) runs.push(cur = []); cur.push(off(P[i], sg * ((P[i].h || H) + 0.03))); }
+        if (Em[i][f] || Em[i][wf]) { if (!cur) runs.push(cur = []); cur.push(off(P[i], sg * ((HB || P[i].h || H) + 0.03))); }
         else cur = null;
       }
       for (const r of runs) {
