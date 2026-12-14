@@ -38,107 +38,188 @@ function energySummary() {
   return out;
 }
 
+// Finestra rifatta il 14/12 (l'utente: "più semplice capire cosa stai facendo e quanto guadagni"): in alto quanto
+// guadagni al minuto, poi i consigli, da dove arrivano e dove vanno i soldi, la città adesso, cosa produci per settore
+// (con il guadagno di ogni merce e se si accumula o ne manca) e i dettagli della corrente.
+const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
+  income: ['Imposte sul lavoro', 'Ogni abitante che lavora paga le imposte'],
+  taxes: ['Tasse dei negozi', 'Una parte di quello che si vende nei negozi e nei locali'],
+  bills: ['Bollette', 'Case e attività pagano la corrente'],
+  export: ['Corrente venduta', 'Corrente in più venduta fuori mappa'],
+  import: ['Corrente comprata', 'Corrente che manca, comprata fuori mappa'],
+  parking: ['Parcheggi', 'Auto che pagano il parcheggio'],
+  recycling: ['Materiali riciclati', 'Materiali del riciclaggio venduti'],
+  trains: ['Treni (biglietti, merci, manutenzione)', 'Biglietti e merci, meno la manutenzione dei treni'],
+  airport: ['Aeroporto (biglietti, merce venduta, voli)', 'Biglietti e merce, meno il costo dei voli'],
+  accidents: ['Incidenti stradali', 'Danni degli incidenti'],
+  thefts: ['Furti', 'Soldi rubati dai ladri: serve la polizia'],
+  fires: ['Riparazioni dopo gli incendi', 'Edifici bruciati senza pompieri vicini'],
+};
+const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie delle merci]
+  ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat']],
+  ['Legno', 'sawmill', ['wood', 'lumber', 'furniture']],
+  ['Tessile', 'textileMill', ['fiber', 'textile', 'clothing']],
+  ['Energia e petrolio', 'refinery', ['energy', 'fuel']],
+];
+let statsEnergyOpen = false;
 function renderStats() {
   const box = document.getElementById('stats-body');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString(LOCALE());
-  const perMin = 60 / GRID.billEvery;   // bollette e corrente si pagano ogni billEvery secondi
+  const eur = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(Math.round(v)));
+  const fmt = n => n ? (Math.round(n * 10) / 10).toLocaleString(LOCALE()) : '–';
+  const icon = (k, cls) => { const im = el('img', cls || 'st-icon'); im.src = ICONS[k] || ''; im.alt = ''; return im; };
+  const perMin = 60 / GRID.billEvery;
   box.textContent = '';
   document.getElementById('stats-sub').textContent = TR('Abitanti: {n} - Fondi: {m}', { n: game.population || 0, m: money(game.money) });
 
-  // --- Come si muove la gente (traffic.js, richiesta dell'utente: il bus serve a togliere auto dalla strada)
-  const tm = typeof tripModes === 'function' ? tripModes() : null;
-  if (tm) {
-    box.appendChild(el('h3', 'pg-sector', '🚗 ' + TR('Come si muove la gente (viaggi al minuto)')));
-    const mc = el('div', 'st-cards');
-    const pc = n => Math.round(n / tm.tot * 100) + '%';
-    for (const [label, n] of [[TR('In auto'), tm.car], [TR('In bus'), tm.bus], [TR('A piedi'), tm.walk]]) {
-      const c = el('div', 'st-card');
-      c.append(el('span', null, label), el('b', null, pc(n)), el('small', null, String(n)));
-      mc.appendChild(c);
-    }
-    const red = (game.traffic && game.traffic.map === game.map && game.traffic.red) || 0;
-    const c = el('div', 'st-card' + (red ? ' neg' : ''));
-    c.append(el('span', null, TR('Strade intasate')), el('b', null, String(red)), el('small', null, TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) })));
-    mc.appendChild(c);
-    box.appendChild(mc);
+  // ---------- soldi al minuto ----------
+  const S = stats(), last = S.last, scale = last ? 1 : (S.t > 5 ? STATS_WINDOW / S.t : 0);
+  const MM = (last || S.cur).money, rows = [];
+  for (const [k, [label, hint]] of Object.entries(STATS_MONEY)) { const v = Math.round((MM[k] || 0) * scale); if (v) rows.push({ k, label: TR(label), hint: TR(hint), v }); }
+  for (const k of Object.keys(MM)) if (!STATS_MONEY[k]) { const v = Math.round(MM[k] * scale); if (v) rows.push({ k, label: k, hint: '', v }); }
+  const run = rows.reduce((a, r) => a + r.v, 0);   // guadagno che si ripete ogni minuto
+  const delta = last ? (last.delta || 0) : (S.t > 5 ? (game.money - (S.m0 ?? game.money)) * STATS_WINDOW / S.t : 0);
+  const other = Math.round(delta - run);           // costruzioni, acquisti e rimborsi (una volta sola)
+  const inc = rows.filter(r => r.v > 0).reduce((a, r) => a + r.v, 0), exp = Math.abs(rows.filter(r => r.v < 0).reduce((a, r) => a + r.v, 0));
+
+  const hero = el('div', 'st-hero ' + (run < 0 ? 'neg' : run > 0 ? 'pos' : ''));
+  const hl = el('div', 'st-hero-main');
+  hl.append(el('span', 'st-hero-lab', TR('Guadagno al minuto')), el('b', 'st-hero-val', eur(run)),
+    el('span', 'st-hero-sub', TR('Entrate {a} · Spese {b}', { a: (inc ? '+' : '') + money(inc), b: (exp ? '−' : '') + money(exp) })));
+  hero.appendChild(hl);
+  const hr = el('div', 'st-hero-side');
+  hr.append(el('span', 'st-hero-lab', TR('Fondi')), el('b', null, money(game.money)));
+  if (run) hr.appendChild(el('span', 'st-hero-sub', run > 0 ? TR('Fra 10 minuti circa {m}', { m: money(game.money + run * 10) }) : TR('Così perdi {m} ogni 10 minuti', { m: money(-run * 10) })));
+  if (other < -20) hr.appendChild(el('span', 'st-hero-sub', TR('Speso in costruzioni e acquisti: {m} al minuto', { m: money(-other) })));
+  hero.appendChild(hr);
+  const hist = (S.hist || []).slice(-12);
+  if (hist.length >= 2) {   // grafico degli ultimi minuti
+    const g = el('div', 'st-spark'), mx = Math.max(1, ...hist.map(Math.abs));
+    for (const v of hist) { const bar = el('i', v < 0 ? 'neg' : ''); bar.style.height = Math.max(2, Math.round(Math.abs(v) / mx * 34)) + 'px'; bar.title = eur(v); g.appendChild(bar); }
+    const w = el('div', 'st-spark-box'); w.append(g, el('small', null, TR('Ultimi {n} minuti', { n: hist.length }))); hero.appendChild(w);
+  }
+  box.appendChild(hero);
+  if (!last) box.appendChild(el('div', 'pnote', TR('Primo minuto: i valori sono una stima.')));
+
+  // ---------- consigli ----------
+  const tips = [];
+  const en = energySummary();
+  const pop = game.population || 0, jobless = Math.max(0, pop - (game.employed || 0));
+  if (pop >= 10 && jobless / pop > 0.2) tips.push(['warn', TR('{n} abitanti senza lavoro: costruisci fattorie, fabbriche o negozi vicino alle case (le imposte le pagano solo quelli che lavorano).', { n: jobless })]);
+  if (en.imported > 0) tips.push(['warn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.')]);
+  if (en.wasted > 0) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);
+  if (en.short > 0) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);
+  if (game.waterSum && game.waterSum.demand > 0 && game.waterSum.cover < 0.95) tips.push(['warn', TR('L\'acqua non basta per tutti: costruisci altri pozzi o un depuratore e uno scarico.')]);
+  if ((MM.thefts || 0) < 0) tips.push(['warn', TR('Ti rubano dei soldi: costruisci la polizia vicino alle case.')]);
+  const stock = {};
+  for (const b of game.buildings.values()) { for (const [g, q] of Object.entries(b.store || {})) addTo(stock, g, q); for (const [g, q] of Object.entries(b.input || {})) addTo(stock, g, q); }
+  const piling = Object.keys(GOODS).filter(g => perMinute('made', g) > 0.5 && perMinute('used', g) + perMinute('sold', g) < perMinute('made', g) * 0.3 && (stock[g] || 0) > 40);
+  if (piling.length) tips.push(['info', TR('Si accumulano senza essere usati o venduti: {list}. Mandali a un negozio, a una fabbrica che li usa o a un magazzino.', { list: piling.slice(0, 4).map(g => GOODS[g].name).join(', ') })]);
+  if (!tips.length && run > 0) tips.push(['ok', TR('Tutto a posto: la città guadagna. Per guadagnare di più fai prodotti lavorati (valgono di più) e vendili nei negozi.')]);
+  if (tips.length) {
+    box.appendChild(el('h3', 'pg-sector', '💡 ' + TR('Consigli')));
+    for (const [k, t] of tips.slice(0, 4)) box.appendChild(el('div', 'st-tip ' + k, t));
   }
 
-  // --- Corrente
-  box.appendChild(el('h3', 'pg-sector', '⚡ ' + TR('Corrente')));
-  const en = energySummary(), bal = en.gen - en.demand;
-  const cards = el('div', 'st-cards');
-  const card = (label, value, cls, note) => {
-    const c = el('div', 'st-card' + (cls ? ' ' + cls : ''));
-    c.append(el('span', null, label), el('b', null, value));
-    if (note) c.appendChild(el('small', null, note));
-    cards.appendChild(c);
+  // ---------- da dove arrivano e dove vanno i soldi ----------
+  box.appendChild(el('h3', 'pg-sector', '€ ' + TR('Da dove arrivano e dove vanno i soldi (al minuto)')));
+  const two = el('div', 'st-two');
+  const list = (title, items, cls, empty) => {
+    const col = el('div', 'st-col'); col.appendChild(el('div', 'st-col-h ' + cls, title));
+    if (!items.length) col.appendChild(el('div', 'pnote', empty));
+    const mx = Math.max(1, ...items.map(r => Math.abs(r.v)));
+    for (const r of items.sort((a, b) => Math.abs(b.v) - Math.abs(a.v))) {
+      const row = el('div', 'st-bar-row'); if (r.hint) row.title = r.hint;
+      const top = el('div', 'st-bar-top'); top.append(el('span', null, r.label), el('b', cls, eur(r.v)));
+      const bar = el('div', 'st-bar'), fill = el('i', cls); fill.style.width = Math.max(3, Math.round(Math.abs(r.v) / mx * 100)) + '%'; bar.appendChild(fill);
+      row.append(top, bar); if (r.hint) row.appendChild(el('small', null, r.hint));
+      col.appendChild(row);
+    }
+    return col;
   };
-  card(TR('Prodotta'), Math.round(en.gen).toLocaleString(LOCALE()));
-  card(TR('Consumata'), Math.round(en.demand).toLocaleString(LOCALE()));
-  card(TR('Bilancio'), sign(bal), bal < 0 ? 'neg' : bal > 0 ? 'pos' : '');
-  if (en.imported > 0) card(TR('Comprata da fuori'), sign(-en.imported), 'neg', TR('{m} al minuto', { m: '−' + money(Math.round(en.imported * ELEC.importPrice * perMin)) }));
-  if (en.exported > 0) card(TR('Venduta fuori'), sign(en.exported), 'pos', TR('{m} al minuto', { m: '+' + money(Math.round(en.exported * ELEC.exportPrice * perMin)) }));
+  two.append(list(TR('Entrate'), rows.filter(r => r.v > 0), 'pos', TR('Ancora nessuna entrata.')),
+    list(TR('Spese'), rows.filter(r => r.v < 0), 'neg', TR('Nessuna spesa fissa.')));
+  box.appendChild(two);
+  if (Math.abs(other) > 20) box.appendChild(el('div', 'pnote', other < 0 ? TR('In più, nell\'ultimo minuto hai speso {m} per costruire e comprare (strade, edifici, sblocchi, veicoli): non si ripete da solo.', { m: money(-other) }) : TR('In più, nell\'ultimo minuto sono rientrati {m} da demolizioni e vendite.', { m: money(other) })));
+
+  // ---------- la città adesso ----------
+  box.appendChild(el('h3', 'pg-sector', '🏙 ' + TR('La città adesso')));
+  const cards = el('div', 'st-cards');
+  const card = (label, value, cls, note) => { const c = el('div', 'st-card' + (cls ? ' ' + cls : '')); c.append(el('span', null, label), el('b', null, value)); if (note) c.appendChild(el('small', null, note)); cards.appendChild(c); };
+  card(TR('Abitanti'), String(pop), '', TR('{a} lavorano, {b} senza lavoro', { a: Math.min(pop, game.employed || 0), b: jobless }));
+  if (pop > 0 && game.happy != null) { const h = Math.round(game.happy); card(TR('Felicità'), h + '%', h < 40 ? 'neg' : h >= 65 ? 'pos' : '', TR('Clic su una casa per vedere perché')); }
+  const bal = en.gen - en.demand;
+  card(TR('Corrente'), en.imported > 0 ? TR('Ne manca') : en.exported > 0 ? TR('In più') : en.demand ? TR('Basta') : '–', en.imported > 0 ? 'neg' : en.demand ? 'pos' : '',
+    TR('Prodotta {a} · usata {b}', { a: Math.round(en.gen), b: Math.round(en.demand) }));
+  if (game.waterSum && game.waterSum.demand > 0) { const w = Math.round(Math.min(1, game.waterSum.cover) * 100); card(TR('Acqua'), w + '%', w < 95 ? 'neg' : 'pos', TR('Case e attività con l\'acqua')); }
+  const tm = typeof tripModes === 'function' ? tripModes() : null;
+  const red = (game.traffic && game.traffic.map === game.map && game.traffic.red) || 0;
+  if (tm) { const pc = n => Math.round(n / tm.tot * 100) + '%'; card(TR('Come si muove la gente'), TR('{a} in auto', { a: pc(tm.car) }), '', TR('{b} in bus · {c} a piedi', { b: pc(tm.bus), c: pc(tm.walk) })); }
+  card(TR('Strade intasate'), String(red), red ? 'neg' : '', TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) }));
   box.appendChild(cards);
-  const note = (cls, text) => box.appendChild(el('div', cls, text));
-  if (en.imported > 0) note('pwarn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.'));
-  if (en.exported > 0) note('pnote', TR('Le centrali fanno più corrente di quella che serve: quella in più va fuori mappa con i tralicci e si guadagna.'));
-  if (en.wasted > 0) note('pwarn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) }));
-  if (en.short > 0) note('pwarn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) }));
-  if (!en.gen && !en.demand) note('pnote', TR('Ancora nessuna rete elettrica.'));
-  // centrali per tipo
+
+  // ---------- cosa produci ----------
+  box.appendChild(el('h3', 'pg-sector', '📦 ' + TR('Cosa produci')));
+  const tax = taxRate();
+  const earnOf = g => GOODS[g].price ? perMinute('sold', g) * GOODS[g].price * tax : 0;
+  let any = false;
+  for (const [name, ic, cats] of STATS_SECTORS) {
+    const goods = Object.keys(GOODS).filter(g => cats.includes(GOODS[g].cat) && (perMinute('made', g) || perMinute('used', g) || perMinute('sold', g) || stock[g] || S.total.made[g]));
+    if (!goods.length) continue;
+    any = true;
+    const sec = el('div', 'st-sector');
+    const head = el('div', 'st-sec-head'), se = goods.reduce((a, g) => a + earnOf(g), 0);
+    head.append(icon(ic), el('b', null, TR(name)), el('span', 'st-sec-earn' + (se > 0 ? ' pos' : ''), se > 0 ? TR('{m} al minuto dalle vendite', { m: '+' + money(Math.round(se)) }) : TR('ancora niente venduto')));
+    sec.appendChild(head);
+    const t = el('table', 'man-table st-table');
+    const h = el('tr');
+    for (const x of [TR('Merce'), TR('Fatta'), TR('Usata'), TR('Venduta'), TR('Guadagno'), TR('Scorta'), TR('Come va')]) h.appendChild(el('th', null, x));
+    t.appendChild(h);
+    for (const g of goods) {
+      const mk = perMinute('made', g), us = perMinute('used', g), so = perMinute('sold', g), st = stock[g] || 0, out = us + so;
+      let state, scls;
+      if (!mk && !out) { state = TR('Ferma'); scls = 'idle'; }
+      else if (mk > 0.5 && out < mk * 0.5 && st > 20) { state = TR('Si accumula'); scls = 'warn'; }
+      else if (out > mk * 1.3 + 0.5 && st < 10) { state = TR('Ne serve di più'); scls = 'neg'; }
+      else { state = TR('In pari'); scls = 'pos'; }
+      const r = el('tr'), c0 = el('td');
+      c0.append(goodImg(g), document.createTextNode(' ' + GOODS[g].name));
+      const e = earnOf(g);
+      r.append(c0, el('td', 'num', fmt(mk)), el('td', 'num', fmt(us)), el('td', 'num', fmt(so)), el('td', 'num ' + (e > 0 ? 'pos' : ''), e > 0 ? '+' + money(Math.round(e)) : '–'), el('td', 'num', fmt(st)));
+      const sc = el('td'); sc.appendChild(el('span', 'st-pill ' + scls, state)); r.appendChild(sc);
+      t.appendChild(r);
+    }
+    sec.appendChild(t);
+    box.appendChild(sec);
+  }
+  if (!any) box.appendChild(el('div', 'pnote', TR('Ancora nessuna produzione: costruisci fattorie e attività.')));
+  else box.appendChild(el('div', 'pnote', TR('Numeri al minuto. Guadagno = quello che entra nella città dalle vendite di quella merce (tasse al {p}%).', { p: Math.round(tax * 100) })));
+
+  // ---------- dettagli della corrente (chiusi) ----------
+  const det = el('details', 'st-details'); det.open = statsEnergyOpen;
+  det.addEventListener('toggle', () => { statsEnergyOpen = det.open; });
+  det.appendChild(el('summary', null, '⚡ ' + TR('Dettagli della corrente')));
+  const ec = el('div', 'st-cards');
+  const ecard = (label, value, cls, note) => { const c = el('div', 'st-card' + (cls ? ' ' + cls : '')); c.append(el('span', null, label), el('b', null, value)); if (note) c.appendChild(el('small', null, note)); ec.appendChild(c); };
+  ecard(TR('Prodotta'), Math.round(en.gen).toLocaleString(LOCALE()));
+  ecard(TR('Consumata'), Math.round(en.demand).toLocaleString(LOCALE()));
+  ecard(TR('Bilancio'), (bal > 0 ? '+' : bal < 0 ? '−' : '') + Math.abs(Math.round(bal)), bal < 0 ? 'neg' : bal > 0 ? 'pos' : '');
+  if (en.imported > 0) ecard(TR('Comprata da fuori'), '−' + Math.round(en.imported), 'neg', TR('{m} al minuto', { m: '−' + money(Math.round(en.imported * ELEC.importPrice * perMin)) }));
+  if (en.exported > 0) ecard(TR('Venduta fuori'), '+' + Math.round(en.exported), 'pos', TR('{m} al minuto', { m: '+' + money(Math.round(en.exported * ELEC.exportPrice * perMin)) }));
+  det.appendChild(ec);
+  if (!en.gen && !en.demand) det.appendChild(el('div', 'pnote', TR('Ancora nessuna rete elettrica.')));
   const plants = {};
   for (const b of game.buildings.values()) if (POWER[b.kind]) { const p = plants[b.kind] = plants[b.kind] || { n: 0, power: 0 }; p.n++; p.power += b.power || 0; }
   if (Object.keys(plants).length) {
     const t = el('table', 'man-table st-table');
-    const h = el('tr'); for (const s of [TR('Centrale'), TR('Quante'), TR('Corrente')]) h.appendChild(el('th', null, s)); t.appendChild(h);
+    const h = el('tr'); for (const x of [TR('Centrale'), TR('Quante'), TR('Corrente')]) h.appendChild(el('th', null, x)); t.appendChild(h);
     for (const [k, p] of Object.entries(plants)) {
-      const r = el('tr'), c0 = el('td');
-      const im = el('img', 'st-icon'); im.src = ICONS[k]; im.alt = '';
-      c0.append(im, document.createTextNode(' ' + BUILDINGS[k].name));
-      r.append(c0, el('td', null, String(p.n)), el('td', null, String(Math.round(p.power))));
-      t.appendChild(r);
+      const r = el('tr'), c0 = el('td'); c0.append(icon(k), document.createTextNode(' ' + BUILDINGS[k].name));
+      r.append(c0, el('td', null, String(p.n)), el('td', null, String(Math.round(p.power)))); t.appendChild(r);
     }
-    box.appendChild(t);
+    det.appendChild(t);
   }
-
-  // --- Soldi
-  box.appendChild(el('h3', 'pg-sector', '€ ' + TR('Soldi al minuto')));
-  const S = stats(), M = S.last ? S.last.money : null, scale = S.last ? 1 : (S.t > 5 ? STATS_WINDOW / S.t : 0);
-  const mv = k => Math.round(((M || S.cur.money)[k] || 0) * scale);
-  const mc = el('div', 'st-cards');
-  let tot = 0;
-  for (const [k, label] of [['income', TR('Imposte sul lavoro')], ['taxes', TR('Tasse dei negozi')], ['bills', TR('Bollette')], ['export', TR('Corrente venduta')], ['import', TR('Corrente comprata')], ['accidents', TR('Incidenti stradali')], ['thefts', TR('Furti')], ['fires', TR('Riparazioni dopo gli incendi')], ['recycling', TR('Materiali riciclati')], ['trains', TR('Treni (biglietti, merci, manutenzione)')], ['airport', TR('Aeroporto (biglietti, merce venduta, voli)')], ['parking', TR('Parcheggi')]]) {
-    const v = mv(k); tot += v;
-    const c = el('div', 'st-card' + (v < 0 ? ' neg' : v > 0 ? ' pos' : ''));
-    c.append(el('span', null, label), el('b', null, (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v))));
-    mc.appendChild(c);
-  }
-  const ct = el('div', 'st-card ' + (tot < 0 ? 'neg' : tot > 0 ? 'pos' : ''));
-  ct.append(el('span', null, TR('Totale')), el('b', null, (tot > 0 ? '+' : tot < 0 ? '−' : '') + money(Math.abs(tot))));
-  mc.appendChild(ct);
-  box.appendChild(mc);
-  box.appendChild(el('div', 'pnote', S.last ? TR('Valori dell\'ultimo minuto di gioco.') : TR('Primo minuto: i valori sono una stima.')));
-
-  // --- Merci
-  box.appendChild(el('h3', 'pg-sector', '📦 ' + TR('Prodotti')));
-  const stock = {};
-  for (const b of game.buildings.values()) { for (const [g, q] of Object.entries(b.store || {})) addTo(stock, g, q); for (const [g, q] of Object.entries(b.input || {})) addTo(stock, g, q); }
-  const goods = Object.keys(GOODS).filter(g => perMinute('made', g) || perMinute('used', g) || perMinute('sold', g) || stock[g] || S.total.made[g]);
-  if (!goods.length) { box.appendChild(el('div', 'pnote', TR('Ancora nessuna produzione: costruisci fattorie e attività.'))); return; }
-  const t = el('table', 'man-table st-table');
-  const h = el('tr');
-  for (const s of [TR('Merce'), TR('Prodotta al minuto'), TR('Usata al minuto'), TR('Venduta al minuto'), TR('In deposito'), TR('Prodotta in totale')]) h.appendChild(el('th', null, s));
-  t.appendChild(h);
-  const fmt = n => n ? (Math.round(n * 10) / 10).toLocaleString(LOCALE()) : '–';
-  for (const g of goods) {
-    const r = el('tr'), c0 = el('td');
-    c0.append(goodImg(g), document.createTextNode(' ' + GOODS[g].name));
-    r.append(c0, el('td', 'num', fmt(perMinute('made', g))), el('td', 'num', fmt(perMinute('used', g))), el('td', 'num', fmt(perMinute('sold', g))),
-      el('td', 'num', fmt(stock[g] || 0)), el('td', 'num', fmt(S.total.made[g] || 0)));
-    t.appendChild(r);
-  }
-  box.appendChild(t);
+  box.appendChild(det);
 }
 
 function initStats() {

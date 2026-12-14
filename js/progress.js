@@ -96,6 +96,7 @@ function cheatUnlockAll() {
   if (!game.started) return;
   unlockAll();
   game.money += 10000000;   // e 10 milioni di fondi per provare tutto (richiesta dell'utente)
+  if (game.stats && game.stats.m0 != null) game.stats.m0 += 10000000;   // non è un guadagno nella finestra Produzione
   game.dirty = true;
   updateHud();
   if (progressIsOpen()) renderProgress();

@@ -49,17 +49,22 @@ function warehouseTakes(kind, g) { return WAREHOUSE_CATS[kind].includes(GOODS[g]
 const STATS_WINDOW = 60;
 function newStatsBucket() { return { made: {}, used: {}, sold: {}, money: {} }; }
 function stats() {
-  if (!game.stats) game.stats = { t: 0, cur: newStatsBucket(), last: null, total: { made: {}, sold: {} } };
+  if (!game.stats) game.stats = { t: 0, cur: newStatsBucket(), last: null, total: { made: {}, sold: {} }, m0: game.money, hist: [] };
   return game.stats;
 }
 function noteMade(g, q) { if (q > 0) { const S = stats(); addTo(S.cur.made, g, q); addTo(S.total.made, g, q); } }
 function noteUsed(g, q) { if (q > 0) addTo(stats().cur.used, g, q); }
 function noteSold(g, q) { if (q > 0) { const S = stats(); addTo(S.cur.sold, g, q); addTo(S.total.sold, g, q); } }
-function noteMoney(k, m) { if (m) addTo(stats().cur.money, k, m); }
+function noteMoney(k, m) { if (m) { const M = stats().cur.money; M[k] = (M[k] || 0) + m; } }   // anche le spese (addTo toglieva i valori negativi: le spese non si vedevano mai)
 function statsTick(dt) {
   const S = stats();
   S.t += dt;
-  if (S.t >= STATS_WINDOW) { S.t -= STATS_WINDOW; S.last = S.cur; S.cur = newStatsBucket(); }
+  if (S.t >= STATS_WINDOW) {
+    // quanto sono cambiati i fondi nel minuto: quello che non è segnato con noteMoney sono costruzioni, acquisti e rimborsi
+    S.cur.delta = game.money - (S.m0 == null ? game.money : S.m0);
+    S.hist = S.hist || []; S.hist.push(Object.values(S.cur.money).reduce((a, v) => a + v, 0)); if (S.hist.length > 12) S.hist.shift();
+    S.t -= STATS_WINDOW; S.last = S.cur; S.cur = newStatsBucket(); S.m0 = game.money;
+  }
 }
 // quanto al minuto: l'ultimo minuto intero, o il minuto in corso finché non ce n'è uno
 function perMinute(kind, g) {

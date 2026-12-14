@@ -1881,13 +1881,14 @@ function check(cond, msg) {
     noteMade('wheat', 30);
     openStats();
     r.statsOpen = !document.getElementById('stats').hidden;
-    r.pos = !!document.querySelector('#stats .st-card.pos') && !document.querySelector('#stats .st-cards .st-card.neg');
+    const powCard = () => [...document.querySelectorAll('#stats .st-card')].find(c => c.querySelector('span') && c.querySelector('span').textContent === TR('Corrente'));   // finestra rifatta il 14/12: la carta della corrente
+    r.pos = !!powCard() && powCard().classList.contains('pos');
     r.wheatRow = [...document.querySelectorAll('#stats .st-table td')].some(td => td.textContent.includes(GOODS.wheat.name));
     closeStats(); r.closed = document.getElementById('stats').hidden;
     // senza centrali: si compra e il bilancio è in negativo
     for (const b of [...game.buildings.values()]) if (POWER[b.kind]) removeBuilding(b);
     for (let i = 0; i < 40; i++) simUpdate(0.1);
-    openStats(); r.neg = !!document.querySelector('#stats .st-card.neg'); closeStats();
+    openStats(); r.neg = !!powCard() && powCard().classList.contains('neg'); closeStats();
     return r;
   });
   check(ex.statsOpen && ex.pos && ex.wheatRow && ex.closed && ex.neg, 'finestra Produzione: corrente in positivo quando si vende, in negativo quando si compra, merci prodotte: ' + JSON.stringify(ex));
