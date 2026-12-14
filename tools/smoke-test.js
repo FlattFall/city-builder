@@ -2289,6 +2289,12 @@ function check(cond, msg) {
     const p2 = planRoadLine('road', { x: 26, y: 70 }, { x: 30, y: 70 }), b2 = buildRoadLine(p2);
     r.lift = p2.ok && b2.ok && !bridgeAt(22, 70).open && Math.max(...bridgeAt(22, 70).e) >= 5 && !!findRoute([[14, 70]], [[30, 70]]) && !!findRoute([[30, 70]], [[14, 70]]);
     r.flat = !planRoadLine('road', { x: 14, y: 72 }, { x: 18, y: 72 }).bridges.length;
+    // ponte ripreso con "A terra" (14/12): scende subito dalla punta, dove tocca terra finisce, il resto è strada normale
+    changeRoadLift(3);
+    buildRoadLine(planRoadLine('road', { x: 14, y: 77 }, { x: 26, y: 77 }));
+    changeRoadLift(-9);
+    const pl = planRoadLine('road', { x: 26, y: 77 }, { x: 42, y: 77 }), bl = buildRoadLine(pl), bb = bridgeAt(22, 77);
+    r.landEarly = pl.ok && bl.ok && !!bb && !bb.open && bb.n === 16 && game.map[77][31].path === 'road' && !game.map[77][31].bridge && game.map[77][42].path === 'road' && !!findRoute([[14, 77]], [[42, 77]]) && !!findRoute([[42, 77]], [[14, 77]]);
     // curva (12/12): continua dritta dalla fine di una strada normale, a doppio senso; non parte da metà strada
     // (dal 13/12 curve e uscite solo per l'autostrada: MW_ONLY; qui si spegne per provare i pezzi dei salvataggi di prima)
     buildRoadLine(planRoadLine('road', { x: 60, y: 60 }, { x: 66, y: 60 }));

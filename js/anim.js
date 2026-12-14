@@ -274,7 +274,7 @@ function lotParts(c, lot, items, ax, ay) {
       if (top == null || top > 4 || q.draw) continue;
       if (it.b[0] < b[2] && it.b[2] > b[0] && it.b[1] < b[3] && it.b[3] > b[1]) z = Math.max(z, top);
     }
-    items.push({ p: { z, h: 8, draw() { drawPed(c, p); } }, b, i: items.length, depth: b[2] + b[3] });
+    items.push({ p: { z, h: 8, ped: p, draw() { drawPed(c, p); } }, b, i: items.length, depth: b[2] + b[3] });
   }
   doorLeafItems(c, lot, items, ax, ay);
 }

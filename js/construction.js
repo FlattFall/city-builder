@@ -11,7 +11,7 @@
 // Nei test useTool non avvia il cantiere (lo fa solo il giocatore), così le prove vecchie restano come prima.
 
 const CONSTRUCT = {
-  on: !(typeof window !== 'undefined' && window.__noConstruct), base: 4, perSide: 2.5, home: 0.7,   // durata = base + perSide x radice dell'area (1x1 6,5 s, 2x2 9 s, 3x3 11,5 s), le case x home (casa piccola ~4,5 s); 13/12 l'utente: prima era tanto lenta (12/16/20 s)
+  on: !(typeof window !== 'undefined' && window.__noConstruct), base: 4, perSide: 2.5, home: 1.1,   // durata = base + perSide x radice dell'area (1x1 6,5 s, 2x2 9 s, 3x3 11,5 s), le case x home (casa piccola ~7 s, villa ~10, condominio ~12,5); 13/12 l'utente: prima era tanto lenta (12/16/20 s); 14/12: le case un po' più lunghe (prima x 0,7: non si vedeva)
   skip: new Set(['pylon', 'pole', 'busStop', 'tramStop', 'oilPlatform']),
   // senza scheletro (parchi, parcheggi, piazzali): ruspa e operai a terra; la gru solo se c'è qualcosa di alto
   flat: new Set(['garden', 'park', 'bigPark', 'pitch', 'parking', 'parkingMid', 'solarPlant', 'landfill', 'cemetery', 'sewage', 'airport', 'windPlant']),

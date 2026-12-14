@@ -66,9 +66,11 @@ function planRoadExt(tool, a, b, b0) {
   for (const br of list) {
     const m = Math.max(ia + along, br.n - 1), p = planBridgeExt(br, m, lift), row = [];
     for (let i = 1; i < p.tiles.length; i++) row.push({ x: p.tiles[i].x, y: p.tiles[i].y, i, bridge: !(p.land && i === p.tiles.length - 1 && m >= br.n), bad: !p.ok && m >= br.n });
-    if (p.land && m >= br.n && row.length) { const h = game.map[br.y0][br.x0]; if (P.oneway) row[row.length - 1].dir = h.dir; }
+    // dopo il punto dove il ponte tocca terra: strada normale a terra (14/12)
+    for (const q of p.tail || []) row.push({ x: q.x, y: q.y, i: row.length + 1, bridge: false, bad: !p.ok });
+    if (p.land && m >= br.n && row.length) { const h = game.map[br.y0][br.x0]; if (P.oneway) for (const q of row) if (!q.bridge) q.dir = h.dir; }
     plan.rows.push(row);
-    plan.bridges.push({ row: plan.rows.length - 1, plan: p, ext: { id: br.id, m }, lift });
+    plan.bridges.push({ row: plan.rows.length - 1, plan: p, ext: { id: br.id, m, k: p.ok && p.land ? p.m : null }, lift });
     if (!p.ok) { plan.ok = false; plan.msg = plan.msg || p.msg; } else plan.cost += p.cost - (p.land && !game.map[p.tiles[p.tiles.length - 1].y][p.tiles[p.tiles.length - 1].x].path ? PATHS[bp].cost : 0);
   }
   plan.n = Math.max(0, ...plan.rows.map(r => r.length));
@@ -277,7 +279,7 @@ function buildRoadLine(plan) {
   for (const br of plan.bridges) {
     const row = plan.rows[br.row];
     if (br.ext) {   // continua un ponte che finiva per aria
-      const eb = game.bridges.get(br.ext.id), r = eb ? buildBridgeExt(planBridgeExt(eb, br.ext.m, br.lift || 0)) : { ok: false };
+      const eb = game.bridges.get(br.ext.id), r = eb ? buildBridgeExt(planBridgeExt(eb, br.ext.m, br.lift || 0, br.ext.k)) : { ok: false };   // stesso punto d'atterraggio dell'anteprima
       if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
       continue;
     }

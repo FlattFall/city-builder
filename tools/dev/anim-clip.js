@@ -3,7 +3,7 @@
 //   NODE_PATH=/opt/npm-tools/node_modules SCENE=porte node tools/dev/anim-clip.js /tmp/clip
 //   ffmpeg -y -framerate 30 -i /tmp/clip/f%04d.jpg -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" video.mp4
 // SCENE = porte (OPT=2 case staccate) | ville | condominio | torre | parcheggio; ROT = rotazione delle case / del supermercato (0-3);
-// Z = indice dello zoom (5 = il più vicino); FRAMES, FPS, W, H; SIDE = lato della strada (porte); CAP = scritta in basso
+// Z = indice dello zoom (5 = il più vicino); FRAMES, FPS, W, H; SIDE = lato della strada (porte); CAP = scritta in basso; LAYEROFF=1 senza strati
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const OUT = process.argv[2] || '/tmp/clip';
@@ -15,7 +15,8 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   await page.addInitScript(() => { localStorage.setItem('citybuilder.lang', 'it'); localStorage.setItem('citybuilder.tutorial', 'off'); });
   if (E.LOT) await page.addInitScript(k => { window.__lotKind = k; }, E.LOT);
-  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  if (E.LAYEROFF) await page.addInitScript(() => { window.LAYER_OFF = true; });   // LAYEROFF=1: senza gli edifici a strati (confronto)
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); else if (m.text().startsWith('PROBE')) console.log(m.text()); });
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForTimeout(300);
   const info = await page.evaluate(([SCENE, ROT, Z, SIDE, opt, cap, zoom, dbg]) => {
@@ -64,6 +65,7 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
     } else if (SCENE === 'ville') {
       line('road', x0 - 9, y0, x0 + 9, y0); line('road', x0 - 9, y0 - 6, x0 + 9, y0 - 6); line('road', x0 - 9, y0 - 6, x0 - 9, y0); line('road', x0 + 9, y0 - 6, x0 + 9, y0);
       S.v = [0, 1, 2, 3].map(l => put('houseMid', l, x0 - 4 + l * 2, y0 - 2, ROT));
+      S.focus = S.v[opt === '' ? 1 : +opt];   // la casa seguita con DBG=3 (OPT = aspetto, di base la villa bianca)
       S.cam = [x0 - 1.1, y0 - 1.7];
       S.acts = [
         [0.4, () => S.walk(S.v[0], S.v[2], { shirt: '#d94141', dress: null, dog: null })],
@@ -85,6 +87,7 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
     if (SCENE === 'torre') {   // grattacielo di lusso: porte di vetro scorrevoli
       line('road', x0 - 9, y0, x0 + 9, y0);
       const tw = put('condoLux', 0, x0 - 1, y0 - 3, ROT), h1 = put('houseTown', 1, x0 + 3, y0 - 1, 0), h2 = put('houseTown', 3, x0 - 3, y0 - 1, 0);
+      S.focus = tw;
       S.cam = [x0 + 0.1, y0 - 0.6];
       S.acts = [
         [0.4, () => S.walk(tw, h1, { shirt: '#d94141', dress: null, dog: null })],
@@ -141,13 +144,14 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
     }
     if (zoom) { ZOOMS.push(zoom); S.z = ZOOMS.length - 1; }   // ZOOM = zoom a piacere (es. 10: più vicino del gioco, per vedere i dettagli)
     if (dbg === 2) S.note = () => { const m = vehiclesByTile(); const out = []; for (const [k, l] of m) for (const v of l) if (v.kind === 'ped') out.push([k % game.size, Math.floor(k / game.size) % game.size, v.pos.mx.toFixed(3), v.pos.my.toFixed(3), v._strip ? 'S' + v._strip : '']); return JSON.stringify(out) + ' lot:' + [...LOT_PEDS.values()].map(l => l.length).join(','); };
+    if (dbg === 3) S.note = () => { const z = zoomLevel(); const sc = (mx, my, h) => [Math.round(cam.x + (mx - my) * TW / 2 * z), Math.round(cam.y + ((mx + my) * TH / 2 - h * STEP) * z)]; const F = S.focus; return JSON.stringify({ f: F ? sc(F.ax + dimsOf(F).w / 2, F.ay + dimsOf(F).h / 2, F.elev || 3) : null, p: peds.filter(p => p.pos).map(p => sc(p.pos.mx, p.pos.my, p.pos.h)) }); };   // DBG=3: dove sono i passanti sullo schermo
     if (dbg && !S.note) S.note = () => peds.map(p => p.pos ? [p.pos.mx.toFixed(3), p.pos.my.toFixed(3), p.pos.h.toFixed(2), p.seg, p.waitDoor ? 'w' : ''].join(',') : '-').join(' | ');
     cam.zi = S.z;
     return { acts: S.acts.length };
   }, [SCENE, ROT, Z, +(E.SIDE || 0), E.OPT || '', E.CAP || '', +(E.ZOOM || 0), +(E.DBG || 0)]);
   let n = 0, lastMove = 0;
   for (let f = 0; f < FRAMES; f++) {
-    const r = await page.evaluate(([f, FPS]) => {
+    const r = await page.evaluate(([f, FPS, PROBE, OVERPED]) => {
       const S = window.__S, t = f / FPS;
       for (const a of S.acts) if (!a.done && a[0] <= t) { a.done = true; a.res = a[1](); }
       if (f > 0) { simUpdate(1 / FPS); if (S.tick) S.tick(); }
@@ -155,9 +159,16 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
       const z = zoomLevel(); let [cx, cy] = S.cam;
       if (S.follow && S.follow()) [cx, cy] = S.follow();
       cam.x = view.w / 2 - (cx - cy) * TW / 2 * z; cam.y = view.h / 2 - ((cx + cy) * TH / 2 - 3 * STEP) * z;
+      const probe = f === +PROBE;   // PROBE=n: nel fotogramma n l'ordine dei pezzi dopo ogni passante del lotto
+      let keep = null; if (probe) { window.__probe = []; keep = sortParts; sortParts = items => { const out = keep(items); const k = out.findIndex(it => it.p && it.p.h === 8 && it.p.draw && String(it.p.draw).includes('drawPed')); if (k >= 0) window.__probe.push(out.slice(k).map(it => [it.i, it.b.map(v => +v.toFixed(2)).join(' '), 'z' + (it.p.z || 0), 'h' + it.p.h, it.p.draw ? 'draw' : '', it.p.group ? 'grp' : ''].join(' '))); return out; }; }
+      // OVERPED=n: nel fotogramma n i passanti ridisegnati sopra tutto (trasparenti), per vedere cosa li copre
+      if (!window.__dfw) { window.__dfw = 1; const d0 = drawFrame; drawFrame = function () { d0.apply(this, arguments); if (!window.__overped) return; const z = zoomLevel(); ctx.save(); ctx.setTransform(z, 0, 0, z, Math.round(cam.x), Math.round(cam.y)); ctx.globalAlpha = 0.6; for (const p of peds) if (p.pos) drawPed(ctx, p); ctx.restore(); }; }
+      window.__overped = f === +OVERPED;
       game.hover = null; game.tool = 'hand'; game.selected = null; requestDraw(); drawFrame();
+      if (probe) { sortParts = keep; console.log('PROBE ' + JSON.stringify(window.__probe, null, 1)); }
+
       return { peds: peds.length, veh: vehicles.length, bad: S.acts.filter(a => a.done && a.res === null).length, note: S.note ? S.note() : '' };
-    }, [f, FPS]);
+    }, [f, FPS, E.PROBE || -1, E.OVERPED || -1]);
     if (r.peds || r.veh || /in|stop|parked|return|ready|out/.test(r.note)) lastMove = f;
     if (E.DBG && f % (+E.DBGN || 15) === 0) console.log(f, JSON.stringify(r));
     await page.screenshot({ path: path.join(OUT, 'f' + String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 92 });

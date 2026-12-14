@@ -70,17 +70,41 @@ function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (r
   // passanti che escono o entrano dalla porta (anim.js): pezzi come gli altri, così muri, alberi e siepi davanti li coprono
   if (LOT_CUR && !LOT_CUR.used && !one && LOT_CUR.b.ax === ax && LOT_CUR.b.ay === ay) lotParts(c, LOT_CUR, items, ax, ay);
   if (G && G.mode === 4) { G.collect(call, items, flat.length); G.partsEnd(); return; }   // solo per sapere dove sono i pezzi che si spostano
+  let pedsDone = null;   // passanti del lotto già disegnati (per pedOverLow)
   for (const it of (G && (G.mode >= 2 || G.fast) && !G.failed ? layerOrder(G, call, items, flat.length) : sortParts(items))) {
     if (G) G.itemBegin(call, it.i < flat.length ? it.i : -1, it.b, it.p);
-    if (!it.p.group) drawPart2(c, ax, ay, base, r, it.p, it.b, G);
+    if (!it.p.group) { drawPart2(c, ax, ay, base, r, it.p, it.b, G); if (pedsDone && !it.p.draw) pedOverLow(c, ax, ay, base, pedsDone, it.p, it.b); }
     else {
       const subs = it.p.group.map((q, n) => { const b = rb(q.box); return { q, b, n, z: q.z || 0, depth: b[2] + b[3] }; })
         .sort((x, y) => x.z - y.z || x.depth - y.depth);
-      for (const sub of subs) if (!G || G.sub(sub.n)) drawPart2(c, ax, ay, base, r, sub.q, sub.b, G);   // a strati: ogni pezzo del gruppo è un segmento
+      for (const sub of subs) if (!G || G.sub(sub.n)) { drawPart2(c, ax, ay, base, r, sub.q, sub.b, G); if (pedsDone && !sub.q.draw) pedOverLow(c, ax, ay, base, pedsDone, sub.q, sub.b); }   // a strati: ogni pezzo del gruppo è un segmento
     }
+    if (it.p.ped) (pedsDone || (pedsDone = [])).push(it.p.ped);
     if (G) G.itemEnd();
   }
   if (G) G.partsEnd();
+}
+// Passante che sta DIETRO un pezzo più basso di lui (14/12, l'utente: uscendo dalla villa bianca "il suolo gli passa
+// sopra"): il pezzo si disegna dopo di lui e il suo tetto (grigio chiaro, sembra il suolo) gli copriva la testa, che
+// invece spunta sopra. Dopo il pezzo si ridisegna il passante solo dentro il tetto del pezzo e solo sopra la sua
+// altezza: i muri davanti lo coprono ancora, la testa che supera il tetto si vede.
+const PED_TALL = 13;   // altezza di un passante (px, con i capelli)
+function pedOverLow(c, ax, ay, base, peds, q, b) {
+  if (q.h == null || q.ped || q.roof || q.chimney) return;   // col tetto a falde sopra non vale (il tetto è più alto)
+  const top = (q.z || 0) + q.h;
+  if (top < 2 || top >= PED_TALL) return;
+  const zt = base + top / STEP, poly = [iso(ax, ay, b[0], b[1], zt), iso(ax, ay, b[2], b[1], zt), iso(ax, ay, b[2], b[3], zt), iso(ax, ay, b[0], b[3], zt)];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of poly) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (const p of peds) {
+    const f = iso(0, 0, p.pos.mx, p.pos.my, p.pos.h), cut = f[1] - top;   // sopra questa riga: più in alto del pezzo
+    if (f[0] + 8 < x0 || f[0] - 8 > x1 || f[1] - PED_TALL - 2 > y1 || cut < y0) continue;
+    c.save();
+    c.beginPath(); c.moveTo(...poly[0]); for (let k = 1; k < 4; k++) c.lineTo(...poly[k]); c.closePath(); c.clip();
+    c.beginPath(); c.rect(x0 - 20, y0 - 40, x1 - x0 + 40, cut - (y0 - 40)); c.clip();
+    drawPed(c, p);
+    c.restore();
+  }
 }
 function drawPart2(c, ax, ay, base, r, p, b, G) {   // G = cancello degli edifici a strati (layers.js), se il pezzo è un suo segmento
   const z0 = base + (p.z || 0) / STEP;

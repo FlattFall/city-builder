@@ -159,35 +159,72 @@ function openBridgeTipNear(tile, path) {
 // quanti livelli sopra la prima testa sta la punta
 function openBridgeLift(b) { return b.e[b.n - 1] - b.e[0]; }
 // Continua il ponte b dalla punta fino al tile di indice m (lungo il ponte, dalla prima testa): con lift > 0 arriva a
-// lift livelli sopra la prima testa (un livello per tile, su o giù) e resta per aria; con lift 0 scende fino a terra
-// e il tile m diventa la seconda testa. Il piano è fatto come quello di un ponte che parte dall'ultimo tile che c'è
-// (tiles[0], non si ridisegna: skip0), così l'anteprima lo disegna con le stesse funzioni.
-function planBridgeExt(b, m, lift) {
+// lift livelli sopra la prima testa (un livello per tile, su o giù) e resta per aria; con lift 0 scende fino a terra.
+// Il piano è fatto come quello di un ponte che parte dall'ultimo tile che c'è (tiles[0], non si ridisegna: skip0),
+// così l'anteprima lo disegna con le stesse funzioni.
+// Dove tocca terra (14/12, l'utente: "il tratto a terra in poi non è un ponte, niente parapetti né transenna") il
+// ponte finisce: quel tile (m del piano) è la seconda testa e i tile dopo fino al punto trascinato (tail) sono
+// strada normale a terra. Con "A terra" scende SUBITO dalla punta e atterra al primo tile possibile; se lì non si
+// può (strade sotto, acqua dopo...) prova più avanti, e all'ultimo come prima (testa dove finisce la linea).
+// Con lift > 0 atterra solo se il terreno sale fino all'impalcato. forceK = tile d'atterraggio già scelto (costruzione).
+function planBridgeExt(b, m, lift, forceK) {
   const path = bridgePath(b), net = PATHS[path].net, n0 = b.n, land = !(lift > 0);
-  const plan = { ok: false, kind: 'bridge', ext: b.id, d: b.d, path, skip0: true, open: !land, land, m, tiles: [], n: 0, e: [], newE: [] };
+  const tilesAll = [];
+  for (let i = n0 - 1; i <= Math.max(m, n0 - 1); i++) { const [x, y] = bridgeTile(b, i); tilesAll.push({ x, y }); }
+  const mk = () => ({ ok: false, kind: 'bridge', ext: b.id, d: b.d, path, skip0: true, open: !land, land, m, tiles: tilesAll, tail: [], n: 0, e: [], newE: [] });
+  const plan = mk();
   [plan.x0, plan.y0] = bridgeTile(b, n0 - 1);
-  for (let i = n0 - 1; i <= Math.max(m, n0 - 1); i++) { const [x, y] = bridgeTile(b, i); plan.tiles.push({ x, y }); }
-  const fail = msg => Object.assign(plan, { msg });
-  if (m < n0) return fail(land ? TR('Trascina in avanti dalla punta del ponte: scende a terra dove lasci') : TR('Trascina in avanti dalla punta del ponte (▼ per scendere, ▲ per salire)'));
-  const [vx, vy] = bridgeTile(b, m + 1);
-  if (plan.tiles.some(p => !inMap(p.x, p.y)) || (!land && !inMap(vx, vy))) return fail(TR('Fuori dalla mappa'));
-  const K = m - n0 + 1, h = b.e[n0 - 1], e = [];
-  if (land) {
-    const Hd = headInfo(plan.tiles[K], (b.d + 2) % 4, net);
-    if (Hd.msg) return fail(Hd.msg);
+  const fail = (P, msg) => Object.assign(P, { msg });
+  if (m < n0) return fail(plan, land ? TR('Trascina in avanti dalla punta del ponte: scende a terra dove lasci') : TR('Trascina in avanti dalla punta del ponte (▼ per scendere, ▲ per salire)'));
+  if (tilesAll.some(p => !inMap(p.x, p.y))) return fail(plan, TR('Fuori dalla mappa'));
+  const h = b.e[n0 - 1];
+  // i tile dopo l'atterraggio diventano strada a terra: devono essere terraferma libera
+  const groundOk = p => { const t = game.map[p.y][p.x]; return isBuildable(t) && !t.building && !t.bridge && !t.ramp && !t.air && (!t.path || netOf(t.path) === net); };
+  // atterra sul tile di indice k (lungo il ponte): e = quote dei bordi dei tile nuovi fino alla testa
+  const landAt = (k, e) => {
+    const K = k - n0 + 1, P = mk();
+    [P.x0, P.y0] = [plan.x0, plan.y0];
+    P.land = true; P.open = false; P.m = k; P.tiles = tilesAll.slice(0, K + 1); P.tail = tilesAll.slice(K + 1);
+    const Hd = headInfo(P.tiles[K], (b.d + 2) % 4, net);
+    if (Hd.msg) return fail(P, Hd.msg);
     const cnt = K - 1;
-    if (Math.abs(h - Hd.e) > cnt) return fail(TR('Per arrivare a terra da qui servono almeno {n} tile: allunga la discesa', { n: Math.abs(h - Hd.e) + 1 }));
-    for (let j = 1; j <= cnt; j++) e.push(Math.max(Hd.e - (cnt - j), Math.min(Hd.e + (cnt - j), h)));
-  } else {
-    const H = b.e[0] + lift; let cur = h;
-    for (let j = 1; j <= K; j++) { cur += Math.sign(H - cur); e.push(cur); }
+    if (!e) {
+      if (Math.abs(h - Hd.e) > cnt) return fail(P, TR('Per arrivare a terra da qui servono almeno {n} tile: allunga la discesa', { n: Math.abs(h - Hd.e) + 1 }));
+      e = [];
+      for (let j = 1; j <= cnt; j++) e.push(Math.max(Hd.e - (cnt - j), Math.min(Hd.e + (cnt - j), h)));
+    } else if ((cnt ? e[cnt - 1] : h) !== Hd.e) return fail(P, TR('Qui il ponte non tocca terra'));
+    else e = e.slice(0, cnt);
+    P.e = [h, ...e]; P.newE = e; P.n = K;
+    const bad = cnt > 0 ? bridgeDeckBad(P.tiles, 1, cnt, P.e) : null;
+    if (bad) return fail(P, bad);
+    if (P.tail.some(p => !groundOk(p))) return fail(P, TR('Dopo il ponte la strada non si può fare'));
+    const ht = game.map[P.tiles[K].y][P.tiles[K].x];
+    P.cost = cnt * bridgeTileCost(path) + (ht && !ht.path ? PATHS[path].cost : 0);
+    return Object.assign(P, { ok: true, msg: '' });
+  };
+  if (land) {
+    if (forceK != null) return landAt(forceK);
+    let last = null;
+    for (let k = n0; k <= m; k++) { const P = landAt(k); if (P.ok) return P; last = P; }
+    return last;
   }
-  plan.e = [h, ...e]; plan.newE = e; plan.n = land ? K : K + 1;
-  const decks = land ? K - 1 : K;
-  const bad = decks > 0 ? bridgeDeckBad(plan.tiles, 1, decks, plan.e) : null;
-  if (bad) return fail(bad);
-  const ht = land ? game.map[plan.tiles[K].y][plan.tiles[K].x] : null;
-  plan.cost = decks * bridgeTileCost(path) + (ht && !ht.path ? PATHS[path].cost : 0);
+  const [vx, vy] = bridgeTile(b, m + 1);
+  const K = m - n0 + 1, H = b.e[0] + lift, e = [];
+  let cur = h;
+  for (let j = 1; j <= K; j++) { cur += Math.sign(H - cur); e.push(cur); }
+  // il terreno sale fino all'impalcato: lì il ponte tocca terra e finisce
+  for (let k = n0; k <= m; k++) {
+    if (forceK != null && k !== forceK) continue;
+    const q = tilesAll[k - n0 + 1], t = game.map[q.y][q.x];
+    if ((t.path && netOf(t.path) !== net) || t.bridge || t.building || !isBuildable(t) || t.elev !== (k === n0 ? h : e[k - n0 - 1]) || cornerHeights(q.x, q.y).some(c => c !== t.elev)) continue;   // (con la strada già messa: la costruzione fa prima i tile a terra)
+    const P = landAt(k, e);
+    if (P.ok) return P;
+  }
+  if (!inMap(vx, vy)) return fail(plan, TR('Fuori dalla mappa'));
+  plan.e = [h, ...e]; plan.newE = e; plan.n = K + 1;
+  const bad = bridgeDeckBad(plan.tiles, 1, K, plan.e);
+  if (bad) return fail(plan, bad);
+  plan.cost = K * bridgeTileCost(path);
   return Object.assign(plan, { ok: true, msg: '' });
 }
 function buildBridgeExt(plan) {
