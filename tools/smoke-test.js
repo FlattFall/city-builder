@@ -1305,11 +1305,11 @@ function check(cond, msg) {
     r.hw = b && b.path === 'highway' && game.map[c][c - 4].path === 'highway';
     game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
     r.saved = bridgeAt(c, c) && bridgeAt(c, c).path === 'highway';
-    r.tool = !['highway', 'hwBridge', 'bridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && TOOL_GROUPS[1].tools.includes('mwRamp');   // ponti da soli o con ▲ (niente più strumento Ponte, 11/12), niente autostrada a una carreggiata
+    r.tool = !['highway', 'hwBridge', 'bridge'].some(t => TOOL_GROUPS[1].tools.includes(t)) && !TOOL_GROUPS[1].tools.includes('mwRamp');   // ponti da soli o con ▲ (niente più strumento Ponte, 11/12), niente autostrada a una carreggiata
     return r;
   });
   check(hb.found && hb.main && hb.speed, 'i ponti della strada principale sono due ponti autostrada a carreggiate (teste autostrada, auto veloci)');
-  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra niente più Ponte (si alza la strada con ▲), ci sono le uscite');
+  check(hb.built && hb.hw && hb.saved && hb.tool, 'ponte autostrada: costa di più, si salva; nella barra niente più Ponte (si alza la strada con ▲), niente uscite (tolte il 14/12)');
 
   // 45. energia e petrolio: carbonaia -> centrale a carbone, solare, eolica, bollette;
   //     pozzo e piattaforma -> nave -> porto -> raffineria -> distributore
@@ -2300,7 +2300,7 @@ function check(cond, msg) {
     r.curveMid = planRampTool({ x: 63, y: 60 }, { x: 64, y: 66 }, 'curve').bad0 === true;
     const c2 = planRampTool({ x: 62, y: 60 }, { x: 58, y: 66 }, 'ramp');   // uscita di lato tra strade normali
     r.side = c2.ok && c2.ix.two === true && buildRampKit(c2).ok && !!findRoute([[58, 66]], [[66, 60]]);
-    r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && TOOL_GROUPS[1].tools.includes('roadCurve');
+    r.noOldTools = !TOOL_GROUPS[1].tools.includes('clover') && !TOOL_GROUPS[1].tools.includes('cloverLoop') && !TOOL_GROUPS[1].tools.includes('roadCurve') && !TOOL_GROUPS[1].tools.includes('mwRamp');   // Curva e Uscita tolte dalla barra il 14/12
     // curve alzate (13/12): dalla punta di una strada alzata la Curva resta per aria, poi con "A terra" scende
     setTool('road'); game.roadLift = 2;
     buildRoadLine(planRoadLine('road', { x: 14, y: 88 }, { x: 24, y: 88 }));

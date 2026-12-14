@@ -93,7 +93,8 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'roadCurve', 'mwRamp', 'dirt'] },   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'dirt'] },   // Curva e Uscita / entrata tolte dalla barra (14/12, richiesta dell'utente): restano nel codice per i salvataggi
+  // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
