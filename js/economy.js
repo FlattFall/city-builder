@@ -820,6 +820,7 @@ function freePeopleTick() {
   }
 }
 function economyUpdate(dt) {
+  dayTick(dt);   // ora del giorno (daynight.js)
   if (game.freePeople) freePeopleTick();
   incomeTaxTick(dt);
   if (typeof constructionTick === 'function') constructionTick(dt);

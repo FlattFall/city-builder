@@ -28,6 +28,7 @@ function loadSettings() {
     if (s.keys) settings.keys = s.keys;
     if (s.volume) Object.assign(settings.volume, s.volume);
     if (s.musicOn === false) settings.musicOn = false;
+    if (s.dayNight === false) settings.dayNight = false;   // giorno e notte spento (daynight.js)
   } catch (e) { /* niente memoria: valori di base */ }
 }
 function saveSettings() {
@@ -78,6 +79,12 @@ function renderSettings() {
       row.append(name, r, val);
       vol.appendChild(row);
     }
+    // giorno e notte (daynight.js): si può spegnere (sempre giorno)
+    const row = document.createElement('label'); row.className = 'set-row';
+    const name = document.createElement('span'); name.textContent = TR('Giorno e notte');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'set-daynight'; cb.checked = settings.dayNight !== false;
+    cb.addEventListener('change', () => { settings.dayNight = cb.checked; saveSettings(); requestDraw(); });
+    row.append(name, cb); vol.appendChild(row);
   }
   const list = document.getElementById('key-list');
   if (!list) return;

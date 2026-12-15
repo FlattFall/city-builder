@@ -520,7 +520,7 @@ function tripsTick(dt) {
   if (!game.population) return;
   const C = tripCache(S);
   if (!C.homes.length) return;
-  let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? TRIPS.waveMul : 1);
+  let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? TRIPS.waveMul : 1) * tripHourMul();   // di notte si esce poco (daynight.js)
   n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
   for (let i = 0; i < Math.min(n, 12); i++) {
     // una casa a caso, pesata sugli abitanti
@@ -617,6 +617,7 @@ function drawStreetLamps(c, x, y, P) {
     c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
     c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
     c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
+    nightLamp(c, [hd[0], hd[1] + 0.7], b, x + y);   // di notte si accende (daynight.js)
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
 }
@@ -639,6 +640,7 @@ function drawMotorwayLamp(c, x, y, P, t) {
       c.lineWidth = 0.7; c.beginPath(); c.moveTo(...top); c.quadraticCurveTo((top[0] + hd[0]) / 2, top[1] - 1.5, hd[0], hd[1]); c.stroke();
       c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.7, 0.7, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.2, 0.4, 0, 0, Math.PI * 2); c.fill();
+      nightLamp(c, [hd[0], hd[1] + 0.7], [tp[0], tp[1]], x + y);   // daynight.js
     }
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + M[0] + y + M[1], draw }); else draw();

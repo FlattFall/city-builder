@@ -1160,11 +1160,13 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   if (!((n[0] === 0 && n[1] === 1) || (n[0] === 1 && n[1] === 0))) return;
   const z0 = base + (d.z0 || 0) / STEP, z1 = base + d.z1 / STEP;
   const q = [iso(ax, ay, A[0], A[1], z0), iso(ax, ay, B[0], B[1], z0), iso(ax, ay, B[0], B[1], z1), iso(ax, ay, A[0], A[1], z1)];
+  const winKey = WIN_COLLECT && isNightWindow(d) ? winCollect(q) : null;   // finestre che di notte si accendono (daynight.js)   // finestre che di notte si accendono (daynight.js)
   // edificio a strati (layers.js): si sta ridisegnando solo intorno a un passante o a una porta: le finestre lontane no
   if (LAYER_CULL && c === LGATE && !layerQuadHit(q, d.paint ? 12 : 6)) return;
   if (DETAIL && (d.win || d.paint)) {   // finestre e dettagli delle case: senza il bordo di poly (sulle finestre piccole le allargava)
     const lerp = (p, r2, f) => [p[0] + (r2[0] - p[0]) * f, p[1] + (r2[1] - p[1]) * f];
     if (d.win) drawHouseWindow(c, q, d, lerp); else d.paint(c, (fa, fz) => lerp(lerp(q[0], q[1], fa), lerp(q[3], q[2], fa), fz), q);
+    if (winKey) winKeyPaint(c, q, winKey);
     return;
   }
   if (d.paint) return;
@@ -1198,6 +1200,7 @@ function drawDoor(c, ax, ay, base, r, bx, d) {
   }
   aline(c, q[0], q[1], '#000000', 0.35); aline(c, q[1], q[2], '#000000', 0.35);
   aline(c, q[2], q[3], '#000000', 0.35); aline(c, q[3], q[0], '#000000', 0.35);
+  if (winKey) winKeyPaint(c, q, winKey);
 }
 // Finestre e porte delle case (08/12, richiesta dell'utente "ora per le case"): q = i 4 angoli sullo schermo
 // (basso sinistra, basso destra, alto destra, alto sinistra). Finestra: vetro più scuro in basso, riflesso in
@@ -1552,6 +1555,7 @@ function drawBuildingOn(c, x, y, b) {
   const lot = DETAIL && typeof lotBegin === 'function' ? lotBegin(x, y, b) : null;
   if (lot) { LOT_CUR = lot; try { drawBuildingOn1(c, x, y, b, true); lotEnd(c, lot); } finally { LOT_CUR = null; } }
   else drawBuildingOn1(c, x, y, b, false);
+  if (NIGHT.on || NIGHT.pre) nightBuilding(c, x, y, b);   // finestre accese di notte (daynight.js)
 }
 function drawBuildingOn1(c, x, y, b, live) {
   if (!b.fire) {
@@ -2339,6 +2343,7 @@ function drawFrameInner(linePlan) {
   ctx.imageSmoothingEnabled = false;
   DETAIL = z >= 1; FINE = z >= 2;
   animT = performance.now() / 1000; waterSeen = false; animSeen = false; if (typeof airFast !== 'undefined') airFast = false;
+  nightFrameStart(ctx);   // giorno e notte (daynight.js)
 
   const r = visibleRange();
   const detail = z >= 1;
@@ -2515,6 +2520,7 @@ function drawFrameInner(linePlan) {
   drawPowerLines(ctx);
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
+  nightComposite(ctx);   // buio, finestre accese, lampioni e fari (daynight.js): prima delle viste e delle icone
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
   if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)

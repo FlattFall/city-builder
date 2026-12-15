@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; });   // niente cantieri nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -2511,6 +2511,31 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(ord).every(v => v === true), 'ordini dalle altre città: richiesta, accettata, merce al centro spedizioni, camion fuori città, premio, scadenza, salvataggio: ' + JSON.stringify(ord));
+
+  // giorno e notte (daynight.js, 0.31.0): di notte buio, finestre accese, lampioni; meno viaggi; l'ora si salva
+  const dn = await page.evaluate(async () => {
+    window.__noDayNight = false; closeOrders(); if (menuIsOpen()) closeMenu();
+    clearVehicles(); newGame(31, 128); unlockAll(); game.started = true;
+    for (let y = 40; y < 60; y++) for (let x = 40; x < 60; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount();
+    for (let x = 41; x < 59; x++) useTool('road', x, 50);
+    for (let x = 42; x < 58; x += 2) useTool('houseTown', x, 49);
+    for (const b of game.buildings.values()) if (isHome(b)) b.residents = 3;
+    const r = { start: Math.abs(dayHour() - 8) < 0.01 && nightLevel(dayHour()) === 0 };
+    game.dayT = 23 / 24 * DAY.len;
+    r.dark = nightLevel(dayHour()) === 1 && tripHourMul() < 0.5;
+    cam.zi = 3; const z = zoomLevel(); cam.x = Math.round(view.w / 2 - (50 - 50) * TW / 2 * z); cam.y = Math.round(view.h / 2 - (100 * TH / 2 - 3 * STEP) * z);
+    for (let i = 0; i < 12; i++) { drawFrame(); await new Promise(res => setTimeout(res, 30)); }
+    r.on = NIGHT.on && NIGHT.has && NIGHT.lamps.length > 0;
+    const hs = [...game.buildings.values()].filter(isHome);
+    r.windows = hs.some(h => h._wins && h._wins.runs && h._wins.runs.length > 0);
+    game.saveId = null; saveGame(); const id = game.saveId; game.dayT = 0; loadGame(id);
+    r.saved = Math.abs(dayHour() - 23) < 0.1;
+    settings.dayNight = false; drawFrame(); r.off = !NIGHT.on && tripHourMul() === 1; settings.dayNight = true;
+    window.__noDayNight = true;
+    return r;
+  });
+  check(Object.values(dn).every(v => v === true), 'giorno e notte: si comincia alle 8, di notte buio, finestre accese, lampioni, meno viaggi, ora salvata, si spegne nelle opzioni: ' + JSON.stringify(dn));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

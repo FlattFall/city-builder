@@ -85,6 +85,7 @@ const MANUAL = [
     for (const t of START_TOOLS.filter(t => ICONS[t] && !['field', 'raise', 'lower', 'level', 'hand'].includes(t))) ok.appendChild(buildingChip(t));
     b.appendChild(ok);
     b.appendChild(mEl('p', null, TR("Soldi all'inizio: <b>{m}</b>.", { m: euro(START_MONEY) })));
+    b.appendChild(mEl('div', 'man-tip', TR("Giorno e notte: in alto vedi l'ora. La sera il cielo si colora, poi si accendono le finestre, i lampioni e i fari delle auto; di notte la gente esce poco, la mattina e la sera c'è più traffico. Un giorno dura {n} minuti. Si può spegnere nelle Opzioni.", { n: DAY.len / 60 })));   // daynight.js
   } },
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {

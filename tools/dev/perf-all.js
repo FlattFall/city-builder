@@ -2,7 +2,8 @@
 // situazione: zoom, viste (sottosuolo, traffico, tubi), strumenti in mano, edificio selezionato, finestre aperte,
 // mouse che si muove, velocità 5x, e il tempo di un passo di simulazione.
 // Uso: NODE_PATH=/opt/npm-tools/node_modules [SAVE=file.json | TOWN=file.js] [ROOT=cartella] [ZS=1,2,3,4] [ONLY=testo]
-//      [PROF=nome-scena:zoom] [OUT=file.json] node tools/dev/perf-all.js
+//      [PROF=nome-scena:zoom] [OUT=file.json] [HOUR=22] node tools/dev/perf-all.js
+//   HOUR = ora del giorno fissa (giorno e notte, daynight.js; di base mezzogiorno)
 //   SAVE = una città salvata (esportata dal gioco); TOWN = modulo che costruisce la città nella pagina (module.exports = function)
 //   PROF = profilo della CPU di quella scena (le funzioni che pesano di più)
 const path = require('path'), fs = require('fs');
@@ -33,6 +34,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
     const T = await page.evaluate(() => __town);
     spots = { servizi: [T.X0 + 20, T.rows[2] - 3], case: [T.HX + 30, T.Y0 + 30], aeroporto: T.AP, mare: [T.X0 + 20, T.SY + 2] };
   }
+  await page.evaluate(h => { window.__HOUR = h; }, process.env.HOUR != null ? +process.env.HOUR : null);
   await page.evaluate(() => {
     window.__keep = window.__keep || (() => {});
     for (let i = 0; i < 900; i++) { simUpdate(0.1); if (i % 100 === 0) __keep(); } __keep();
@@ -51,6 +53,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
     window.__simMs = () => { const t0 = performance.now(); for (let i = 0; i < 50; i++) simUpdate(0.1); return +((performance.now() - t0) / 50).toFixed(2); };
     window.__first = kind => [...game.buildings.values()].find(b => b.kind === kind);
     window.__reset = () => {
+      game.dayT = (window.__HOUR ?? 12) / 24 * DAY.len;
       if (game.underground) toggleUnderground(); if (game.trafficView) toggleTrafficView();
       if (typeof closeStats === 'function') closeStats(); if (typeof closePanel === 'function') closePanel();
       game.selected = null; game.roadDrag = null; game.roadEnd = null; game.fieldMode = null; setTool('hand'); game.speed = 1; game.hover = null;

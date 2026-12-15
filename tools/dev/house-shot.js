@@ -1,5 +1,6 @@
 // Foto di un quartiere con tutte le case (casetta, case del centro, case medie, condomini) tra le strade.
 // Uso: NODE_PATH=/opt/npm-tools/node_modules node tools/dev/house-shot.js foto.png [zoomIndex] [W] [H] [rotazione]
+// HOUR=21 = alle 21 (giorno e notte, daynight.js; le case hanno abitanti così le finestre si accendono)
 const path = require('path');
 const { chromium } = require('playwright');
 const [out = '/home/claude/shots/case.png', zi = '3', W = '1400', H = '900', rot = '0'] = process.argv.slice(2);
@@ -10,7 +11,7 @@ const [out = '/home/claude/shots/case.png', zi = '3', W = '1400', H = '900', rot
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForTimeout(300);
-  await page.evaluate(([zi, rot, PEDS_ON]) => {
+  await page.evaluate(([zi, rot, PEDS_ON, HOUR]) => {
     newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9;
     const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
     drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
@@ -43,9 +44,10 @@ const [out = '/home/claude/shots/case.png', zi = '3', W = '1400', H = '900', rot
     cam.x = view.w / 2 - (cx - cy) * TW / 2 * z;
     cam.y = view.h / 2 - ((cx + cy) * TH / 2 - 3 * STEP) * z;
     game.hover = null; game.tool = 'hand'; game.selected = null;
+    if (HOUR != null) { game.dayT = HOUR / 24 * DAY.len; game.speed = 0; for (const b of game.buildings.values()) if (isHome(b)) b.residents = 3; }
     requestDraw(); drawFrame();
-  }, [+zi, +rot, !!process.env.PEDS]);
-  await page.waitForTimeout(300);
+  }, [+zi, +rot, !!process.env.PEDS, process.env.HOUR != null ? +process.env.HOUR : null]);
+  await page.waitForTimeout(process.env.HOUR ? 1500 : 300);   // di notte le finestre si accendono in pochi fotogrammi
   await page.screenshot({ path: out });
   if (errs.length) console.log('ERRORI:', errs.slice(0, 5));
   console.log(out);
