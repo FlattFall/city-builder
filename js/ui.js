@@ -57,6 +57,7 @@ const TOOL_INFO = {
   oilPlatform: { label: 'Piattaforma petrolifera (2x2)', cost: BUILDINGS.oilPlatform.cost, desc: "Si costruisce sull'acqua sopra un giacimento. Il personale vive a bordo; una nave porta il petrolio al porto." },
   port:      { label: 'Porto (2x2)', cost: BUILDINGS.port.cost, desc: "Porto con magazzino marittimo per tutte le merci: davanti la strada, dietro l'acqua (R per ruotarlo). Le navi portano la merce agli altri porti (petroliere per petrolio e carburanti, portacontainer per il resto), i furgoni a magazzini, fabbriche e negozi." },
   fishery:   { label: 'Porto di pesca (2x2)', cost: BUILDINGS.fishery.cost, desc: 'In riva al mare (il retro sull\'acqua): il peschereccio esce a pescare. Più mare aperto c\'è intorno, più pesce porta.' },
+  winery:    { label: 'Cantina (2x2)', cost: BUILDINGS.winery.cost, desc: 'Trasforma l\'uva delle fattorie in vino e succo d\'uva, che si vendono al supermercato.' },
   cannery:   { label: 'Conservificio del pesce (2x2)', cost: BUILDINGS.cannery.cost, desc: 'Trasforma il pesce in scatolette e filetti, che si vendono al supermercato.' },
   refinery:  { label: 'Raffineria di petrolio (2x2)', cost: BUILDINGS.refinery.cost, desc: 'Trasforma il petrolio grezzo in benzina e gasolio.' },
   gasStation: { label: 'Distributore di carburante', cost: BUILDINGS.gasStation.cost, desc: 'Vende benzina e gasolio agli abitanti vicini: per ogni vendita incassi le tasse.' },
@@ -106,7 +107,7 @@ const TOOL_GROUPS = [
   { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'policeSmall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
-    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket', 'exportHub'] },
+    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'exportHub'] },
   { id: 'fish',     parent: 'factories', label: 'Pesca',     tools: ['fishery', 'cannery', 'warehouse', 'supermarket', 'exportHub'] },
   { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse', 'exportHub'] },
@@ -271,6 +272,16 @@ function drawGoodIcon(c, g) {
     case 'ham':
       shape([[5, 8], [17, 5], [21, 13], [12, 21], [5, 16]], '#e8899a'); shape([[14, 7], [17, 5], [21, 13], [18, 14]], '#f4e4d4');
       rect(17, 16, 5, 2, '#f4e4d4'); break;
+    case 'grapes':
+      rect(11.5, 2, 1.5, 4, '#6b4a2a'); shape([[13, 4], [19, 2], [17, 7]], '#5fae3e');
+      for (const [x, y] of [[8, 8], [12, 8], [16, 8], [10, 12], [14, 12], [12, 16], [8.5, 12.5], [15.5, 12.5], [12, 20]]) { circle(x, y, 2.6, '#5a2a6a'); circle(x - 0.8, y - 0.8, 0.9, '#a77ac0'); } break;
+    case 'wine':
+      rect(9.5, 2, 5, 5, '#2f4a2a'); rect(10, 1, 4, 2, '#8a2a3a');
+      shape([[9.5, 7], [14.5, 7], [17, 10], [17, 22], [7, 22], [7, 10]], '#2f4a2a'); rect(8.5, 13, 7, 6, '#f2ead6'); rect(9.5, 14.5, 5, 1.2, '#8a2a3a'); rect(9.5, 16.8, 3.5, 0.8, '#8a2a3a');
+      rect(8, 10, 1.2, 10, 'rgba(255,255,255,0.25)'); break;
+    case 'grapeJuice':
+      shape([[6, 6], [12, 3], [18, 6], [18, 22], [6, 22]], '#f2f0ea'); shape([[6, 6], [12, 3], [18, 6], [12, 9]], '#dcd8ce');
+      rect(7, 11, 10, 8, '#7a3a9a'); for (const [x, y] of [[10, 14], [13, 14], [11.5, 16.5]]) circle(x, y, 1.5, '#c99adf'); rect(14, 1, 1.2, 4, '#e84a3c'); break;
     case 'fish':
       shape([[3, 12], [8, 7], [15, 7], [19, 11], [23, 7], [22, 12], [23, 17], [19, 13], [15, 17], [8, 17]], '#6f8ea8');
       shape([[8, 12], [15, 10], [19, 12], [15, 14]], '#a9c2d4'); circle(7, 11, 1.2, '#1e2a36'); shape([[10, 7], [13, 4], [15, 7]], '#56758f'); break;
@@ -567,6 +578,7 @@ function buildIcons() {
   ICONS.refinery = bigIcon(c => drawRefinery(c, 0, 0, 0, 0), GROUND.refinery);
   ICONS.fishery = bigIcon(c => drawFishery(c, 0, 0, 0, 0), GROUND.fishery);
   ICONS.cannery = bigIcon(c => drawCannery(c, 0, 0, 0, 0), GROUND.cannery);
+  ICONS.winery = bigIcon(c => drawWinery(c, 0, 0, 0, 0), GROUND.winery);
   ICONS.bakery = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBakery(c, 0, 0, 0, 0); });
 
   // terreno: blocchetto con freccia su, freccia giù, oppure piano

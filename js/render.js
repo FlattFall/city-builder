@@ -18,7 +18,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   cowFarm: '#7cbf5a', chickenFarm: '#c9b07a', pigFarm: '#9a7a52', sheepFarm: '#8fc96a', dairy: '#9a9a92', slaughterhouse: '#8f8f88',
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
-  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e' };   // terreno sotto gli edifici grandi
+  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -756,6 +756,7 @@ const FIELD_LOOK = {   // quante piante per fila e colori
   tomato:  { n: 5, leaf: ['#3f8a30', '#5fae3e'], ripe: ['#e2402f', '#f06b3a'] },
   cabbage: { n: 5, leaf: ['#5ea84a', '#7cc35a'], ripe: ['#a9dc84', '#cdeaa6'] },
   cotton:  { n: 6, leaf: ['#4f8f3a', '#6aa84a'], ripe: ['#f7f5ee', '#e4e0d4'] },
+  grapes:  { n: 4, leaf: ['#4f8f3a', '#6fae48'], ripe: ['#4a1f5a', '#6a2f7a'] },
 };
 function fieldHash(u, v, k) { const s = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }
 function drawField(c, P, crop, stage) {
@@ -792,6 +793,7 @@ function drawField(c, P, crop, stage) {
     }
     return;
   }
+  if (crop === 'grapes') { drawVineField(c, P, stage, L); return; }   // filari con i pali e il filo (wine.js)
   const s = stage === 1 ? 0.38 : stage === 2 ? 0.75 : 1;   // grandezza della pianta
   const ripe = stage === 3;
   const plants = [];
@@ -1690,6 +1692,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fishery') drawFishery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cannery') drawCannery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'winery') drawWinery(c, b.ax, b.ay, base, b.rot || 0);
 }
 
 // ---------- Tile ----------

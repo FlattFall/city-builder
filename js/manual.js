@@ -148,7 +148,7 @@ const MANUAL = [
 
   { id: 'food', title: 'Trasformazione alimentare', icon: 'factory', build(b) {
     b.appendChild(mEl('p', null, TR('Le fabbriche prendono le materie prime (mandate dai produttori o prese da sole dai magazzini) e ad ogni ciclo fanno un prodotto per ogni ricetta. Nel pannello puoi spegnere le ricette che non vuoi.')));
-    for (const k of ['factory', 'bakery', 'dairy', 'slaughterhouse']) {
+    for (const k of ['factory', 'bakery', 'dairy', 'slaughterhouse', 'winery']) {
       b.appendChild(item(k));
       for (const r of RECIPES[k]) b.appendChild(recipeRow(k, r));
       b.appendChild(mEl('p', null, destLine(k)));

@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.33.0';
+const GAME_VERSION = '0.34.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -76,7 +76,8 @@ const BUILDINGS = {
   supermarket: { name: 'Supermercato', w: 2, h: 2, cost: 1200, height: 32, group: 'industry', wide: true },
   // pesca (fishing.js, 0.33.0): il porto di pesca ha il retro sul mare come il porto
   fishery:   { name: 'Porto di pesca', w: 2, h: 2, cost: 2500, height: 30, group: 'industry', coast: true },
-  cannery:   { name: 'Conservificio del pesce', w: 2, h: 2, cost: 3000, height: 40, group: 'industry' },   // wide: strada su tutte e due le caselle davanti
+  cannery:   { name: 'Conservificio del pesce', w: 2, h: 2, cost: 3000, height: 40, group: 'industry' },
+  winery:    { name: 'Cantina', w: 2, h: 2, cost: 2500, height: 36, group: 'industry' },   // vino e succo d'uva (wine.js, 0.34.0)   // wide: strada su tutte e due le caselle davanti
   // settore forestale e del legno
   forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 24, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },
@@ -166,6 +167,7 @@ const CROPS = {
   tomato:  { name: 'Pomodori', ripe: '#d94141', young: '#5dae3a' },
   cabbage: { name: 'Cavoli',   ripe: '#8fd16a', young: '#5dae3a' },
   cotton:  { name: 'Cotone',   ripe: '#f4f2ea', young: '#6fbf3a' },   // non si mangia: va alla fabbrica tessile
+  grapes:  { name: 'Uva',      ripe: '#5a2a6a', young: '#5dae3a' },   // vigna: va alla cantina (wine.js, 0.34.0)
 };
 const FARM = {
   fieldRadius: 6,     // i campi devono stare entro questa distanza (in tile) dalla fattoria
@@ -192,6 +194,7 @@ const GOODS = {
   corn:       { name: 'Mais', cat: 'raw', price: 2 },
   tomato:     { name: 'Pomodori', cat: 'raw', price: 4 },
   cabbage:    { name: 'Cavoli', cat: 'raw', price: 4 },
+  grapes:     { name: 'Uva', cat: 'raw', price: 4 },
   milk:       { name: 'Latte', cat: 'animal', price: 4 },
   eggs:       { name: 'Uova', cat: 'animal', price: 4 },
   wool:       { name: 'Lana', cat: 'fiber', value: 3 },
@@ -216,6 +219,9 @@ const GOODS = {
   ham:        { name: 'Prosciutto', cat: 'meat', price: 16 },
   packedMeat: { name: 'Carne confezionata', cat: 'meat', price: 10 },
   // pesca (fishing.js, 0.33.0): pesce fresco dal porto di pesca, scatolette e filetti dal conservificio
+  // vino (wine.js, 0.34.0): dalla cantina
+  wine:       { name: 'Vino', cat: 'drink', price: 20 },
+  grapeJuice: { name: "Succo d'uva", cat: 'drink', price: 12 },
   fish:       { name: 'Pesce fresco', cat: 'fish', price: 6 },
   cannedFish: { name: 'Pesce in scatola', cat: 'fish', price: 18 },
   fishFillets: { name: 'Filetti di pesce', cat: 'fish', price: 12 },
@@ -295,6 +301,10 @@ const RECIPES = {
     { in: { crude: 2 }, out: 'gasoline' },
     { in: { crude: 2 }, out: 'diesel' },
   ],
+  winery: [
+    { in: { grapes: 3 }, out: 'wine' },
+    { in: { grapes: 2 }, out: 'grapeJuice' },
+  ],
   cannery: [
     { in: { fish: 2 }, out: 'cannedFish' },
     { in: { fish: 1 }, out: 'fishFillets' },
@@ -306,7 +316,7 @@ const RECIPES = {
     { in: { poultry: 1 }, out: 'packedMeat' },
   ],
 };
-const PRODUCE_TICK = { factory: 4, bakery: 5, dairy: 5, slaughterhouse: 6, cannery: 5, sawmill: 5, furnitureFactory: 8, textileMill: 5, clothingFactory: 7, charcoalKiln: 6, refinery: 6 };   // secondi per ciclo con tutto il personale
+const PRODUCE_TICK = { factory: 4, bakery: 5, dairy: 5, slaughterhouse: 6, cannery: 5, winery: 6, sawmill: 5, furnitureFactory: 8, textileMill: 5, clothingFactory: 7, charcoalKiln: 6, refinery: 6 };   // secondi per ciclo con tutto il personale
 
 // Allevamenti: ogni "every" secondi (con tutto il personale) producono queste merci
 // Un solo edificio "Allevamento": b.animal sceglie quale (le chiavi sono quelle dei vecchi
@@ -337,7 +347,7 @@ const CAPS = {
   bakery: { input: 40, store: 40 },
   dairy: { input: 80, store: 50 },
   slaughterhouse: { input: 60, store: 50 },
-  fishery: { store: 100 }, cannery: { input: 80, store: 50 },
+  fishery: { store: 100 }, cannery: { input: 80, store: 50 }, winery: { input: 90, store: 50 },
   livestock: { store: 80 },
   supermarket: { store: 200 },
   forestry: { store: 80 }, sawmill: { input: 80, store: 50 }, furnitureFactory: { input: 80, store: 40 },
@@ -370,7 +380,7 @@ const INCOME_TAX = { every: 20, perWorker: 1 };
 const ELEC = { pylonRange: 7, linkRange: 3, poleRange: 5, poleReach: 2, importPrice: 0.2, exportPrice: 0.2, pylonSpacing: 5, poleSpacing: 4 };
 // Due magazzini: alimenti (cibo e animali) e merci (legno, mobili, fibre, tessuti, vestiti)
 const WAREHOUSE_CATS = {
-  warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish'],
+  warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink'],
   goodsWarehouse: ['wood', 'lumber', 'furniture', 'fiber', 'textile', 'clothing', 'energy', 'fuel'],
   port: [...new Set(Object.values(GOODS).map(g => g.cat))],   // porto: magazzino marittimo, tutte le merci
   trainStation: [...new Set(Object.values(GOODS).map(g => g.cat))],   // stazione: la merce va col treno alla stazione dopo (trains.js)
@@ -380,7 +390,7 @@ const WAREHOUSE_CATS = {
 // ogni merce va alla prima destinazione che la accetta)
 const ANIMAL_DESTS = ['warehouse', 'dairy', 'slaughterhouse', 'supermarket'];
 const DEST_KINDS = {
-  warehouse: ['warehouse', 'factory', 'bakery', 'dairy', 'slaughterhouse', 'cannery', 'supermarket'],
+  warehouse: ['warehouse', 'factory', 'bakery', 'dairy', 'slaughterhouse', 'cannery', 'winery', 'supermarket'],
   goodsWarehouse: ['goodsWarehouse', 'sawmill', 'furnitureFactory', 'furnitureStore', 'textileMill', 'clothingFactory', 'clothingStore', 'supermarket',
     'charcoalKiln', 'coalPlant', 'refinery', 'gasStation'],
   forestry: ['goodsWarehouse', 'sawmill', 'charcoalKiln', 'supermarket'],
@@ -393,13 +403,14 @@ const DEST_KINDS = {
   furnitureFactory: ['goodsWarehouse', 'furnitureStore'],
   textileMill: ['goodsWarehouse', 'clothingFactory'],
   clothingFactory: ['goodsWarehouse', 'clothingStore'],
-  farm: ['warehouse', 'goodsWarehouse', 'factory', 'textileMill', 'supermarket'],
+  farm: ['warehouse', 'goodsWarehouse', 'factory', 'textileMill', 'winery', 'supermarket'],
   factory: ['warehouse', 'supermarket', 'bakery'],
   bakery: ['warehouse', 'supermarket'],
   dairy: ['warehouse', 'supermarket'],
   slaughterhouse: ['warehouse', 'supermarket'],
   fishery: ['cannery', 'warehouse', 'supermarket'],
   cannery: ['warehouse', 'supermarket'],
+  winery: ['warehouse', 'supermarket'],
   // allevamento: dipende dall'animale (destKindsOf)
   cowFarm: ANIMAL_DESTS, chickenFarm: ANIMAL_DESTS, pigFarm: ANIMAL_DESTS, sheepFarm: ['goodsWarehouse', 'textileMill'],
 };
@@ -451,7 +462,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

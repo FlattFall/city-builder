@@ -807,6 +807,7 @@ TOOL_TEXT.en = {
   port: { label: 'Port (2x2)', desc: 'Port with a harbour warehouse for all goods: road in front, water behind (R to rotate it). Ships carry goods to other ports (tankers for oil and fuels, container ships for the rest), vans to warehouses, factories and shops.' },
   fishery: { label: "Fishing harbour (2x2)", desc: "By the sea (back on the water): the trawler goes out fishing. The more open sea around, the more fish it brings." },
   cannery: { label: "Fish cannery (2x2)", desc: "Turns fish into canned fish and fillets, sold at the supermarket." },
+  winery: { label: "Winery (2x2)", desc: "Turns the farms' grapes into wine and grape juice, sold at the supermarket." },
   refinery: { label: 'Oil refinery (2x2)', desc: 'Turns crude oil into petrol and diesel.' },
   gasStation: { label: 'Fuel station', desc: 'Sells petrol and diesel to nearby residents: you collect taxes on every sale.' },
   demolish: { label: 'Demolish', desc: 'Removes buildings, roads, bridges, tunnels, fields and trees. When dragging it only removes things of the same kind as the first click. A demolished building gives you back 75% of its cost.' },
@@ -1337,4 +1338,9 @@ Object.assign(DICT.en, {
   "Porto di pesca in riva al mare: il peschereccio porta il pesce fresco.": "Fishing harbour by the sea: the trawler brings in fresh fish.",
   "Va in riva al mare con il retro sull'acqua. Lavora a pieno ritmo con almeno {n} tile di mare entro {r} tile (fino al 130% con di più). Il peschereccio esce a pescare e torna.": "It goes by the sea with its back on the water. It works at full speed with at least {n} sea tiles within {r} tiles (up to 130% with more). The trawler goes out fishing and comes back.",
   "Pesce fresco, scatolette e filetti si vendono al supermercato e passano dal magazzino alimenti.": "Fresh fish, canned fish and fillets are sold at the supermarket and go through the food warehouse.",
+  "Uva": "Grapes",
+  "Vino": "Wine",
+  "Succo d'uva": "Grape juice",
+  "Cantina": "Winery",
+  "Cantina e l'uva per le fattorie: vino e succo d'uva.": "Winery and grapes for the farms: wine and grape juice.",
 });

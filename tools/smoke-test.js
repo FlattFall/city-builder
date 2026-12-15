@@ -676,7 +676,7 @@ function check(cond, msg) {
     r.saved = JSON.stringify([f2.recipes, f2.store, w2.accept, s2.taxes]) === before;
     return r;
   });
-  check(ch.crops === 'wheat,carrot,potato,corn,tomato,cabbage,cotton', 'colture: grano, carote, patate, mais, pomodori, cavoli, cotone');
+  check(ch.crops === 'wheat,carrot,potato,corn,tomato,cabbage,cotton,grapes', 'colture: grano, carote, patate, mais, pomodori, cavoli, cotone, uva');
   check(ch.refuses, 'il magazzino rifiuta quello che non accetta');
   check(ch.flour && ch.pasta, 'la fabbrica fa farina e pasta (grano + pomodori)');
   check(ch.bakery, 'il panificio usa la farina per pane, biscotti e torte' + (ch.bakery ? '' : ': ' + JSON.stringify(ch.bkDbg)));
@@ -1223,7 +1223,7 @@ function check(cond, msg) {
       const list = [...Object.keys(CROPS).map(k => ['farm', k]), ...Object.keys(LIVESTOCK).map(k => ['livestock', k]),
         ['oilWell'], ['charcoalKiln'], ['coalPlant'], ['refinery'], ['gasStation'],
         ['forestry'], ['factory'], ['bakery'], ['dairy'], ['slaughterhouse'], ['supermarket'], ['furnitureStore'], ['clothingStore'],
-        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory'], ['cannery']];
+        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory'], ['cannery'], ['winery']];
       game.rotation = 2;
       let x = c - 40;
       for (const [k, a] of list) {
@@ -2596,6 +2596,25 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(fi).every(v => v === true), 'pesca: porto di pesca solo in riva al mare, peschereccio ormeggiato che esce e torna, pesce prodotto, salvataggio, demolizione: ' + JSON.stringify(fi));
+
+  // vino (wine.js, 0.34.0): l'uva si sblocca con la cantina, la cantina fa vino e succo
+  const wi = await page.evaluate(() => {
+    clearVehicles(); __newGame(34, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: cropLocked('grapes') && toolLocked('winery') };
+    game.money = 1e6; r.buy = buyUnlock('winery').ok && !cropLocked('grapes') && !toolLocked('winery');
+    const N = game.size, c = N / 2;
+    for (let y = c - 6; y < c + 6; y++) for (let x = c - 6; x < c + 6; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount();
+    r.build = useTool('winery', c, c).ok;
+    const w = game.map[c][c].building, st0 = staffOf; window.staffOf = () => 1;
+    addTo(w.input, 'grapes', 30);
+    for (let i = 0; i < 400; i++) simUpdate(0.1);
+    r.made = (w.store.wine || 0) + (w.store.grapeJuice || 0) > 0;
+    window.staffOf = st0;
+    r.text = ['Uva', 'Vino', "Succo d'uva", 'Cantina'].every(k => DICT.en[k] && DICT.es[k]) && !!(TOOL_TEXT.en.winery && TOOL_TEXT.es.winery);
+    return r;
+  });
+  check(Object.values(wi).every(v => v === true), 'vino: uva e cantina da sbloccare, la cantina fa vino e succo d\'uva: ' + JSON.stringify(wi));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

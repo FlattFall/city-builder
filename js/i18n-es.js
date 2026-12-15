@@ -806,6 +806,7 @@ TOOL_TEXT.es = {
   port: { label: 'Puerto (2x2)', desc: 'Puerto con almacén portuario para todas las mercancías: delante la carretera, detrás el agua (R para girarlo). Los barcos llevan la mercancía a otros puertos (petroleros para petróleo y combustibles, portacontenedores para el resto), las furgonetas a almacenes, fábricas y tiendas.' },
   fishery: { label: "Puerto pesquero (2x2)", desc: "Junto al mar (la parte trasera sobre el agua): el pesquero sale a pescar. Cuanto más mar abierto alrededor, más pescado trae." },
   cannery: { label: "Conservera de pescado (2x2)", desc: "Transforma el pescado en latas y filetes, que se venden en el supermercado." },
+  winery: { label: "Bodega (2x2)", desc: "Transforma la uva de las granjas en vino y zumo de uva, que se venden en el supermercado." },
   refinery: { label: 'Refinería de petróleo (2x2)', desc: 'Transforma el petróleo crudo en gasolina y diésel.' },
   gasStation: { label: 'Gasolinera', desc: 'Vende gasolina y diésel a los habitantes cercanos: cobras impuestos en cada venta.' },
   demolish: { label: 'Demoler', desc: 'Quita edificios, carreteras, puentes, túneles, campos y árboles. Al arrastrar solo quita cosas del mismo tipo que el primer clic. Un edificio demolido te devuelve el 75% de su coste.' },
@@ -1335,4 +1336,9 @@ Object.assign(DICT.es, {
   "Porto di pesca in riva al mare: il peschereccio porta il pesce fresco.": "Puerto pesquero junto al mar: el pesquero trae el pescado fresco.",
   "Va in riva al mare con il retro sull'acqua. Lavora a pieno ritmo con almeno {n} tile di mare entro {r} tile (fino al 130% con di più). Il peschereccio esce a pescare e torna.": "Va junto al mar con la parte trasera sobre el agua. Trabaja a pleno ritmo con al menos {n} casillas de mar a {r} casillas (hasta el 130% con más). El pesquero sale a pescar y vuelve.",
   "Pesce fresco, scatolette e filetti si vendono al supermercato e passano dal magazzino alimenti.": "El pescado fresco, las latas y los filetes se venden en el supermercado y pasan por el almacén de alimentos.",
+  "Uva": "Uva",
+  "Vino": "Vino",
+  "Succo d'uva": "Zumo de uva",
+  "Cantina": "Bodega",
+  "Cantina e l'uva per le fattorie: vino e succo d'uva.": "Bodega y uva para las granjas: vino y zumo de uva.",
 });

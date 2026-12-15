@@ -38,6 +38,7 @@ const UNLOCKS = [
   { id: 'livestock', sector: 'Agroalimentare', tools: ['livestock'], cost: 4000 },
   { id: 'dairy', sector: 'Agroalimentare', tools: ['dairy'], cost: 5000, needs: ['livestock'] },
   { id: 'slaughterhouse', sector: 'Agroalimentare', tools: ['slaughterhouse'], cost: 5500, needs: ['livestock'] },
+  { id: 'winery', sector: 'Agroalimentare', tools: ['winery'], crops: ['grapes'], cost: 5000, desc: "Cantina e l'uva per le fattorie: vino e succo d'uva." },
   { id: 'fishery', sector: 'Agroalimentare', tools: ['fishery'], cost: 5000, desc: 'Porto di pesca in riva al mare: il peschereccio porta il pesce fresco.' },
   { id: 'cannery', sector: 'Agroalimentare', tools: ['cannery'], cost: 6000, needs: ['fishery'] },
   // legno
