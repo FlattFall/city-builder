@@ -325,10 +325,11 @@ addEventListener('keydown', e => {
   if (!e.repeat && act === 'progress') { toggleProgress(); return; }
   if (!e.repeat && act === 'stats') { toggleStats(); return; }
   if (!e.repeat && act === 'orders') { toggleOrders(); return; }
+  if (!e.repeat && act === 'goals') { toggleGoals(); return; }
   if (!e.repeat && act === 'underground') { toggleUnderground(); return; }
   if (!e.repeat && act === 'traffic') { toggleTrafficView(); return; }
   if (!e.repeat && act === 'pause' && game.started) { e.preventDefault(); togglePause(); return; }   // pausa
-  if (manualIsOpen() || progressIsOpen() || statsIsOpen() || ordersIsOpen() || (typeof depotIsOpen === 'function' && depotIsOpen()) || (typeof airWinOpen === 'function' && airWinOpen())) return;   // con manuale o progressi aperti il resto è fermo
+  if (manualIsOpen() || progressIsOpen() || statsIsOpen() || ordersIsOpen() || goalsIsOpen() || (typeof depotIsOpen === 'function' && depotIsOpen()) || (typeof airWinOpen === 'function' && airWinOpen())) return;   // con manuale o progressi aperti il resto è fermo
   if (panDir(k)) { keysHeld.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
   if (selectGroupByKey(e.key)) { /* strumento scelto */ }

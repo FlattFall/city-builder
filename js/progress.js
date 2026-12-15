@@ -162,6 +162,7 @@ let progressFocus = null;   // sblocco da evidenziare (es. cliccato uno strument
 function progressIsOpen() { return progressOpen; }
 
 function openProgress(focus) {
+  if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (!game.started) return;
   if (typeof closeManual === 'function') closeManual();
   if (typeof closeStats === 'function') closeStats();

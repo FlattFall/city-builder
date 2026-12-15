@@ -5,6 +5,7 @@ let manualOpen = false, manualPage = 'start';
 function manualIsOpen() { return manualOpen; }
 
 function openManual(page) {
+  if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (typeof closeProgress === 'function' && progressIsOpen()) closeProgress();
   if (typeof closeStats === 'function') closeStats();
   manualOpen = true;
@@ -86,6 +87,7 @@ const MANUAL = [
     b.appendChild(ok);
     b.appendChild(mEl('p', null, TR("Soldi all'inizio: <b>{m}</b>.", { m: euro(START_MONEY) })));
     b.appendChild(mEl('div', 'man-tip', TR("Giorno e notte: in alto vedi l'ora. La sera il cielo si colora, poi si accendono le finestre, i lampioni e i fari delle auto; di notte la gente esce poco, la mattina e la sera c'è più traffico. Un giorno dura {n} minuti. Si può spegnere nelle Opzioni.", { n: DAY.len / 60 })));   // daynight.js
+    b.appendChild(mEl('div', 'man-tip', TR('Livelli e obiettivi (tasto G): con più abitanti la città sale di livello, da Villaggio a Metropoli, e a ogni livello ricevi un premio. Nella stessa finestra ci sono gli obiettivi: quando ne finisci uno premi Riscuoti e ricevi i soldi.')));   // goals.js
   } },
 
   { id: 'roads', title: 'Strade', icon: 'road', build(b) {

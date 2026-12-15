@@ -157,6 +157,7 @@ function ordersBadge() {
 let ordersOpen = false, ordersTimer = 0;
 function ordersIsOpen() { return ordersOpen; }
 function openOrders() {
+  if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (!game.started) return;
   if (typeof closeStats === 'function') closeStats();
   if (typeof closeManual === 'function') closeManual();

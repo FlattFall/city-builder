@@ -36,6 +36,7 @@
     <button id="traffic-btn" data-i18n>Traffico (T)</button>
     <button id="stats-btn" data-i18n>Produzione (C)</button>
     <button id="orders-btn" data-i18n>Ordini (O)</button>
+    <button id="goals-btn" data-i18n>Obiettivi (G)</button>
     <button id="progress-btn" data-i18n>Progressi (P)</button>
     <button id="menu-btn" data-i18n>Menu (Esc)</button>
     <button id="music-btn" title="Musica"></button>
@@ -70,6 +71,14 @@
   <div class="ov-box">
     <div class="ov-head"><h2 data-i18n>Ordini delle altre città</h2><span id="orders-sub" class="ov-sub"></span><button id="orders-close" class="ov-close">✕</button></div>
     <div id="orders-body" class="ov-body"></div>
+  </div>
+</div>
+
+<!-- Livelli della città e obiettivi (tasto G, goals.js) -->
+<div id="goals" class="overlay" hidden>
+  <div class="ov-box">
+    <div class="ov-head"><h2 data-i18n>Livello della città e obiettivi</h2><span id="goals-sub" class="ov-sub"></span><button id="goals-close" class="ov-close">✕</button></div>
+    <div id="goals-body" class="ov-body"></div>
   </div>
 </div>
 
@@ -223,6 +232,7 @@
 <script src="js/progress-map.js"></script>
 <script src="js/stats.js"></script>
 <script src="js/orders.js"></script>
+<script src="js/goals.js"></script>
 <script src="js/manual.js"></script>
 <script src="js/input.js"></script>
 <script src="js/topicons.js"></script>

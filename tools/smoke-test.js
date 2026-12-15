@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -2536,6 +2536,25 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(dn).every(v => v === true), 'giorno e notte: si comincia alle 8, di notte buio, finestre accese, lampioni, meno viaggi, ora salvata, si spegne nelle opzioni: ' + JSON.stringify(dn));
+
+  // livelli della città e obiettivi (goals.js, 0.32.0)
+  const gl = await page.evaluate(async () => {
+    window.__noGoals = false; if (menuIsOpen()) closeMenu();
+    clearVehicles(); newGame(32, 128); unlockAll(); game.started = true;
+    const r = { start: goals().level === 0 && goalsShown().length === 3 && goalsShown()[0].id === 'pop20' };
+    const m0 = game.money; game.population = 120; goalsTimer = 0; goalsTick(1);
+    r.level = goals().level === 1 && game.money === m0 + CITY_LEVELS[1].reward;
+    r.ready = goalsReady() === 1;
+    const m1 = game.money; r.claim = claimGoal('pop20') && game.money === m1 + GOALS[0].reward && !claimGoal('pop20');
+    r.next = goalsShown()[0].id === 'sell' && goalsShown().length === 3;
+    openGoals(); r.win = !document.getElementById('goals').hidden && document.querySelectorAll('#goals-body .or-card').length === 3;
+    game.saveId = null; saveGame(); const id = game.saveId; game.goals = null; loadGame(id);
+    r.saved = goals().level === 1 && goals().claimed.includes('pop20');
+    window.__noGoals = true; openGoals();
+    return r;
+  });
+  await page.keyboard.press('Escape'); gl.esc = await page.evaluate(() => !goalsIsOpen() && !menuIsOpen());
+  check(Object.values(gl).every(v => v === true), 'livelli e obiettivi: livello con il premio, obiettivo da riscuotere, finestra, salvataggio: ' + JSON.stringify(gl));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

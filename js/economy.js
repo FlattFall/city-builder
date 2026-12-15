@@ -850,6 +850,7 @@ function economyUpdate(dt) {
   updateWater(dt);
   busTick(dt);
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
+  if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   statsTick(dt);
 }
 

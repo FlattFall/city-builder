@@ -45,6 +45,7 @@ function serializeGame() {
     fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     orders: game.orders ? ordersSave() : undefined,
+    goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
     day: Math.round(game.dayT || 0),   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
@@ -132,6 +133,7 @@ function loadGame(id) {
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
     game.orders = null; if (d.orders) ordersLoad(d.orders);
+    game.goals = d.goals ? { level: d.goals.level | 0, claimed: (d.goals.claimed || []).slice() } : { level: -1, claimed: [] };   // -1 = partita di prima: livello preso dagli abitanti senza premio
     game.dayT = typeof d.day === 'number' ? d.day : DAY.start / 24 * DAY.len;
     game.freePeople = !!d.fp;
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito

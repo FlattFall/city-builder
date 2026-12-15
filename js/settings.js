@@ -15,6 +15,7 @@ const KEY_ACTIONS = [
   { id: 'progress', label: 'Progressi', def: 'p' },
   { id: 'stats', label: 'Produzione della città', def: 'c' },
   { id: 'orders', label: 'Ordini delle altre città', def: 'o' },
+  { id: 'goals', label: 'Livello della città e obiettivi', def: 'g' },
   { id: 'underground', label: 'Sottosuolo (tubi)', def: 'u' },
   { id: 'traffic', label: 'Vista del traffico', def: 't' },
 ];
@@ -55,6 +56,7 @@ function refreshKeyLabels() {
   set('progress-btn', TR('Progressi') + ' (' + keyName(keyOf('progress')) + ')');
   set('stats-btn', TR('Produzione') + ' (' + keyName(keyOf('stats')) + ')');
   set('orders-btn', TR('Ordini') + ' (' + keyName(keyOf('orders')) + ')');
+  set('goals-btn', TR('Obiettivi') + ' (' + keyName(keyOf('goals')) + ')');
   set('under-btn', TR('Sottosuolo') + ' (' + keyName(keyOf('underground')) + ')');
   set('traffic-btn', TR('Traffico') + ' (' + keyName(keyOf('traffic')) + ')');
   set('look-btn', '🏠 ' + TR('Aspetto') + ' (' + keyName(keyOf('look')) + ')');

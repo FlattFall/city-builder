@@ -69,6 +69,21 @@ function topIcon(draw) {
     shadow(c, true); rr(c, 38, 36, 22, 22, 3); c.fillStyle = lin(c, 38, 36, 60, 58, ['#f2c27a', '#c98a3a']); c.fill(); shadow(c, false);
     c.strokeStyle = 'rgba(110,70,30,0.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(49, 36); c.lineTo(49, 58); c.moveTo(38, 44); c.lineTo(60, 44); c.stroke();
   });
+  // obiettivi: coppa d'oro con la stella sulla base (goals.js)
+  TOP_ICONS.goals = topIcon(c => {
+    shadow(c, true);
+    c.beginPath(); c.moveTo(14, 6); c.lineTo(50, 6); c.quadraticCurveTo(50, 34, 32, 40); c.quadraticCurveTo(14, 34, 14, 6); c.closePath();
+    c.fillStyle = lin(c, 14, 0, 50, 0, ['#ffe27a', '#f0b020', '#c98410']); c.fill(); shadow(c, false);
+    c.strokeStyle = '#d89a18'; c.lineWidth = 3.5;
+    c.beginPath(); c.moveTo(14, 11); c.bezierCurveTo(2, 11, 4, 28, 18, 28); c.stroke();
+    c.beginPath(); c.moveTo(50, 11); c.bezierCurveTo(62, 11, 60, 28, 46, 28); c.stroke();
+    c.fillStyle = '#e0a020'; c.fillRect(28, 39, 8, 9);
+    shadow(c, true); rr(c, 17, 47, 30, 11, 3); c.fillStyle = lin(c, 0, 47, 0, 58, ['#8a5a30', '#5e3a1c']); c.fill(); shadow(c, false);
+    c.fillStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.ellipse(23, 16, 3, 8, -0.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3 : 7; c.lineTo(32 + Math.cos(a) * r, 20 + Math.sin(a) * r); }
+    c.closePath(); c.fill();
+  });
   // traffico: semaforo con le tre luci accese che brillano
   TOP_ICONS.traffic = topIcon(c => {
     shadow(c, true); rr(c, 19, 3, 26, 52, 9); c.fillStyle = lin(c, 19, 0, 45, 0, ['#4a4f5c', '#2a2d36']); c.fill(); shadow(c, false);
@@ -142,7 +157,7 @@ function initTopIcons() {
     }
     img.src = TOP_ICONS[icon];
   };
-  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
+  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('goals-btn', 'goals'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
   put('music-btn', typeof musicIsOn === 'function' && !musicIsOn() ? 'musicOff' : 'music');
   put('fs-btn', 'fullscreen');
   for (const b of document.querySelectorAll('#speed-btns button')) {
