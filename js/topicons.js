@@ -57,6 +57,18 @@ function topIcon(draw) {
     c.strokeStyle = '#ffffff'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(8, 30); c.lineTo(26, 22); c.lineTo(36, 26); c.lineTo(54, 8); c.stroke();
     c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(57, 4); c.lineTo(56, 15); c.lineTo(46, 7); c.closePath(); c.fill();
   });
+  // ordini: cartellina con il foglio, le righe spuntate e una cassa (orders.js)
+  TOP_ICONS.orders = topIcon(c => {
+    shadow(c, true); rr(c, 9, 7, 40, 52, 6); c.fillStyle = lin(c, 0, 7, 0, 59, ['#c98a4a', '#9a6230']); c.fill(); shadow(c, false);
+    rr(c, 13, 13, 32, 42, 3); c.fillStyle = lin(c, 0, 13, 0, 55, ['#ffffff', '#e6e9ee']); c.fill();
+    rr(c, 20, 3, 18, 10, 3); c.fillStyle = lin(c, 0, 3, 0, 13, ['#d8dde4', '#9aa3ad']); c.fill();
+    for (const y of [23, 33, 43]) {
+      c.strokeStyle = '#3fa34d'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(17, y); c.lineTo(20, y + 3); c.lineTo(25, y - 3); c.stroke();
+      c.strokeStyle = 'rgba(70,80,100,0.55)'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(28, y); c.lineTo(41, y); c.stroke();
+    }
+    shadow(c, true); rr(c, 38, 36, 22, 22, 3); c.fillStyle = lin(c, 38, 36, 60, 58, ['#f2c27a', '#c98a3a']); c.fill(); shadow(c, false);
+    c.strokeStyle = 'rgba(110,70,30,0.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(49, 36); c.lineTo(49, 58); c.moveTo(38, 44); c.lineTo(60, 44); c.stroke();
+  });
   // traffico: semaforo con le tre luci accese che brillano
   TOP_ICONS.traffic = topIcon(c => {
     shadow(c, true); rr(c, 19, 3, 26, 52, 9); c.fillStyle = lin(c, 19, 0, 45, 0, ['#4a4f5c', '#2a2d36']); c.fill(); shadow(c, false);
@@ -130,7 +142,7 @@ function initTopIcons() {
     }
     img.src = TOP_ICONS[icon];
   };
-  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
+  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
   put('music-btn', typeof musicIsOn === 'function' && !musicIsOn() ? 'musicOff' : 'music');
   put('fs-btn', 'fullscreen');
   for (const b of document.querySelectorAll('#speed-btns button')) {

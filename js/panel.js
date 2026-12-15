@@ -525,6 +525,7 @@ function renderPanel() {
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
   if (b.kind === 'airport') airportSection(box, b);   // aerei (airport.js)
+  if (b.kind === 'exportHub') exportHubSection(box, b);   // ordini (orders.js)
   if (SCHOOLS[b.kind]) schoolSection(box, b);
   if (PARKS[b.kind]) parkSection(box, b);
   if (SPORT[b.kind]) pitchSection(box, b);

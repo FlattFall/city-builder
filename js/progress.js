@@ -2,7 +2,7 @@
 // In una mappa nuova si parte con poco (strade, case, fattoria, magazzino alimenti, supermercato):
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
-const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'field', 'demolish', 'raise', 'lower', 'level',
+const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'exportHub', 'field', 'demolish', 'raise', 'lower', 'level',
   'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill'];   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
@@ -81,6 +81,7 @@ function cheatTyped(k) {
   const code = Object.keys(CHEAT_CODES).find(c => cheatBuf.endsWith(c));
   if (!code) return false;
   cheatBuf = '';
+  if (typeof closeOrders === 'function') closeOrders();   // le lettere del codice aprono le finestre (es. la O degli Ordini)
   CHEAT_CODES[code]();
   return true;
 }

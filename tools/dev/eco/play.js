@@ -85,6 +85,7 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
   });
 
   await page.evaluate(o => { window.ECO_OPT = o; }, JSON.parse(process.env.OPT || '{}'));
+  if (STRAT === 'orders') await page.evaluate(fs.readFileSync(path.join(__dirname, 'strat-chains.js'), 'utf8'));   // gli ordini partono dalla città delle catene
   const strategy = fs.readFileSync(path.join(__dirname, 'strat-' + STRAT + '.js'), 'utf8');
   await page.evaluate(strategy);
   const t0 = Date.now();

@@ -321,6 +321,9 @@ const MANUAL = [
       b.appendChild(row);
     }
     b.appendChild(mEl('div', 'man-tip', TR("Le merci senza prezzo (grano, animali, tronchi, cotone, lana, filati, tessuti, carbone, petrolio) non si vendono: servono alle fabbriche. Latte, farina e legname si vendono anche così, ma se c'è una fabbrica che li usa vanno prima a lei.")));
+    b.appendChild(mEl('h4', null, TR('Ordini delle altre città')));
+    b.appendChild(mEl('p', null, TR('Da {n} abitanti, ogni qualche minuto una città vicina chiede una merce che fai già, con un premio e un tempo per consegnarla. Le richieste arrivano nella finestra <b>Ordini</b> (tasto O): accetti o rifiuti. Per consegnare costruisci un <b>Centro spedizioni</b> collegato alla strada principale e aggiungilo come destinazione delle fabbriche o dei magazzini: prende solo quello che gli ordini chiedono e i suoi camion lo portano fuori città. Finito in tempo ti pagano tutto il premio, se scade solo metà del valore di quello che è arrivato.', { n: ORDERS.minPop })));
+    b.appendChild(item('exportHub'));
   } },
 
   // Tabella di tutte le merci (richiesta dell'utente): chi le fa, quanto e ogni quanti secondi,

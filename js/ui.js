@@ -37,6 +37,7 @@ const TOOL_INFO = {
   clothingStore: { label: 'Negozio di abbigliamento (2x2)', cost: BUILDINGS.clothingStore.cost, desc: 'Vende vestiti e scarpe agli abitanti vicini: per ogni vendita incassi le tasse.' },
   factory:   { label: 'Fabbrica alimentare (2x2)', cost: BUILDINGS.factory.cost, desc: 'Trasforma i raccolti in cibo confezionato.' },
   bakery:    { label: 'Panificio', cost: BUILDINGS.bakery.cost, desc: 'Fa pane, biscotti e torte con la farina della fabbrica alimentare e li vende al banco agli abitanti vicini.' },
+  exportHub: { label: 'Centro spedizioni (3x2)', cost: BUILDINGS.exportHub.cost, desc: 'Per gli ordini delle altre città (finestra Ordini, tasto O): mandagli la merce dalle fabbriche o dai magazzini come a una destinazione qualsiasi. Prende solo quello che gli ordini accettati chiedono e i suoi camion lo portano fuori città lungo la strada principale. 4 lavoratori.' },
   supermarket: { label: 'Supermercato (2x2)', cost: BUILDINGS.supermarket.cost, desc: 'Vende cibo agli abitanti vicini: per ogni vendita incassi le tasse.' },
   livestock: { label: 'Allevamento (2x2)', cost: BUILDINGS.livestock.cost, desc: "Scegli cosa allevare nel pannello: mucche (latte per il caseificio, bovini per il macello), polli (uova, polli per il macello), maiali (per il macello) o pecore (lana per la fabbrica tessile). Mucche, polli e maiali vogliono l'erba; le pecore stanno anche in montagna." },
   dairy:     { label: 'Caseificio (2x2)', cost: BUILDINGS.dairy.cost, desc: "Trasforma il latte degli allevamenti di mucche in latticini." },
@@ -103,10 +104,10 @@ const TOOL_GROUPS = [
   { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'policeSmall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
-    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket'] },
-  { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse'] },
-  { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse'] },
-  { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse'] },
+    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket', 'exportHub'] },
+  { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse', 'exportHub'] },
+  { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse', 'exportHub'] },
+  { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse', 'exportHub'] },
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
@@ -502,6 +503,7 @@ function buildIcons() {
   ICONS.furnitureFactory = bigIcon(c => drawFurnitureFactory(c, 0, 0, 0, 0), GROUND.furnitureFactory);
   ICONS.furnitureStore = bigIcon(c => drawFurnitureStore(c, 0, 0, 0, 0), GROUND.furnitureStore);
   ICONS.goodsWarehouse = bigIcon(c => drawWarehouse(c, 0, 0, 0, 0, true), GROUND.goodsWarehouse);
+  ICONS.exportHub = bigIcon(c => drawExportHub(c, 0, 0, 0, 0), '#8b8e94', 3, 2);   // orders.js
   ICONS.textileMill = bigIcon(c => drawTextileMill(c, 0, 0, 0, 0), GROUND.textileMill);
   ICONS.clothingFactory = bigIcon(c => drawClothingFactory(c, 0, 0, 0, 0), GROUND.clothingFactory);
   ICONS.clothingStore = bigIcon(c => drawClothingStore(c, 0, 0, 0, 0), GROUND.clothingStore);

@@ -1639,6 +1639,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'farm') drawFarm(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'warehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'goodsWarehouse') drawWarehouse(c, b.ax, b.ay, base, b.rot || 0, true);
+  else if (b.kind === 'exportHub') drawExportHub(c, b.ax, b.ay, base, b.rot || 0);   // orders.js
   else if (b.kind === 'textileMill') drawTextileMill(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingFactory') drawClothingFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingStore') drawClothingStore(c, b.ax, b.ay, base, b.rot || 0);

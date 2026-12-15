@@ -93,6 +93,7 @@ function activeInputs(b) {
 function freeFor(b, g) {
   const caps = CAPS[b.kind];
   if (!caps) return 0;
+  if (b.kind === 'exportHub') return hubFree(b, g);   // solo quello che gli ordini chiedono ancora (orders.js)
   if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store) - sumOf(b.outbox);
   if (isProcessor(b)) {
     if (!usesInput(b, g)) return 0;
@@ -200,6 +201,7 @@ function sendGoods(from, to, g, q, extra) {
 // abbondante che la destinazione accetta (con personale e posto libero)
 // Un edificio accetta questo tipo di merce? (senza guardare se è pieno)
 function takesGood(b, g) {
+  if (b.kind === 'exportHub') return hubNeed(g) > 0;   // orders.js
   if (isWarehouse(b)) return warehouseTakes(b.kind, g) && b.accept[g] !== false;
   if (isProcessor(b)) return usesInput(b, g);
   if (SHOPS[b.kind]) return shopOf(g) === b.kind;
@@ -261,7 +263,10 @@ function pushGoods(b) {
   if (sumOf(b.store) < VAN_MIN_LOAD) return;   // aspetta di avere un carico
   const loop = to => isWarehouse(b) && isWarehouse(to) && to.dests.includes(b.id);
   let why = '';
-  for (const id of b.dests) {
+  // il centro spedizioni (ordini accettati) passa per primo: prende solo quello che gli ordini chiedono (orders.js)
+  const order = b.dests.some(id => { const w = game.buildings.get(id); return w && w.kind === 'exportHub'; })
+    ? [...b.dests].sort((p, q) => (game.buildings.get(q).kind === 'exportHub') - (game.buildings.get(p).kind === 'exportHub')) : b.dests;
+  for (const id of order) {
     const to = game.buildings.get(id);
     // due magazzini che si mandano la merce a vicenda la farebbero girare all'infinito
     if (loop(to)) { why = why || TR('Due magazzini non possono mandarsi la merce a vicenda'); continue; }
@@ -315,7 +320,7 @@ function pushGoods(b) {
 // - edificio nuovo che prende una merce che finora non andava da nessuna parte: diventa la destinazione delle
 //   attività vicine (es. fattoria costruita prima del magazzino); i magazzini aggiungono i tipi che non hanno ancora
 // Porto, stazione e aeroporto non si scelgono mai da soli (si usano per scelta). Tutto si cambia nel pannello.
-const AUTO_DEST = { range: 40, max: 4, skip: ['port', 'trainStation', 'airport'] };
+const AUTO_DEST = { range: 40, max: 4, skip: ['port', 'trainStation', 'airport', 'exportHub'] };
 function autoDestRoute(a, b) {
   const A = accessTiles(a), B = accessTiles(b);
   if (!A.length || !B.length) return 1;   // strada non ancora fatta: va bene lo stesso (si vede nel pannello)
@@ -843,6 +848,7 @@ function economyUpdate(dt) {
   updateGrid(gen, dt);
   updateWater(dt);
   busTick(dt);
+  if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   statsTick(dt);
 }
 

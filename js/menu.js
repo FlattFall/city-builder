@@ -231,6 +231,7 @@ function initMenu() {
       if (typeof manualIsOpen === 'function' && manualIsOpen()) { closeManual(); return; }
       if (progressIsOpen()) { closeProgress(); return; }
       if (statsIsOpen()) { closeStats(); return; }
+      if (ordersIsOpen()) { closeOrders(); return; }
       if (typeof depotIsOpen === 'function' && depotIsOpen()) { closeDepot(); return; }
       if (typeof airWinOpen === 'function' && airWinOpen()) { closeAirWin(); return; }
       if (typeof busLinesOpen === 'function' && busLinesOpen()) { closeBusLines(); return; }

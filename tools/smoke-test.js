@@ -1152,7 +1152,7 @@ function check(cond, msg) {
     r.start = !toolLocked('road') && !toolLocked('house') && !toolLocked('farm') && !toolLocked('warehouse') && !toolLocked('supermarket') && !toolLocked('demolish');
     r.locked = toolLocked('factory') && toolLocked('motorway') && toolLocked('textileMill') && cropLocked('cotton') && cropLocked('corn') && !cropLocked('wheat');
     r.noBuild = !useTool('factory', c, c).ok && !useTool('motorway', c - 5, c - 5).ok;
-    r.lockIcon = TOOL_GROUPS.find(g => g.id === 'wood').tools.filter(t => t !== 'goodsWarehouse').every(toolLocked) && !document.getElementById('group-factories').classList.contains('locked') && !document.getElementById('group-homes').classList.contains('locked');   // Industrie resta aperto: l'agroalimentare si usa da subito
+    r.lockIcon = TOOL_GROUPS.find(g => g.id === 'wood').tools.filter(t => t !== 'goodsWarehouse' && t !== 'exportHub').every(toolLocked) && !document.getElementById('group-factories').classList.contains('locked') && !document.getElementById('group-homes').classList.contains('locked');   // Industrie resta aperto: l'agroalimentare si usa da subito
     r.needs = !buyUnlock('bakery').ok;                               // prima la fabbrica alimentare
     game.money = 3000; r.poor = !buyUnlock('factory').ok && game.money === 3000;
     game.money = 50000; r.buy = buyUnlock('factory').ok && game.money === 50000 - UNLOCK_BY_ID.factory.cost && !toolLocked('factory');
@@ -2475,6 +2475,42 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(ap2).every(v => v === true), 'aeroporto: voli da un aeroporto all\'altro (volo sopra la mappa, piazzola dell\'altro, pontile, merce consegnata, ritorno): ' + JSON.stringify(ap2));
+
+  // ordini dalle altre città (orders.js, 0.30.0): richiesta, accettata, merce dal magazzino al centro spedizioni,
+  // camion che esce dalla mappa, premio pagato, salvataggio
+  const ord = await page.evaluate(() => {
+    clearVehicles(); newGame(23, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu();
+    const N = game.size;
+    for (let y = 50; y < 76; y++) for (let x = 0; x < N; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    for (let x = 0; x < N; x++) { setPath(x, 64, 'road'); game.map[64][x].main = true; }
+    game.entries = [{ x: 0, y: 64 }, { x: N - 1, y: 64 }];
+    recount(); game.rotation = 0; game.money = 1e6; game.simT = 0;
+    useTool('exportHub', 40, 62); useTool('warehouse', 60, 62);
+    const hub = game.map[62][40].building, wh = game.map[62][60].building, r = { built: !!hub && !!wh && hub.kind === 'exportHub' };
+    if (!r.built) return r;
+    game.population = 50; noteMade('cheese', 60);
+    r.noNeed = !takesGood(hub, 'cheese');   // senza ordini non prende niente
+    const o = newOrderOffer(); r.offer = !!o && o.good === 'cheese' && o.state === 'offer';
+    r.accept = orderAccept(o.id) && o.state === 'active';
+    r.takes = takesGood(hub, 'cheese') && hubFree(hub, 'cheese') === o.qty;
+    wh.store.cheese = o.qty + 20; wh.dests = [hub.id];
+    const m0 = game.money;
+    for (let i = 0; i < 6000 && orders().list.includes(o); i++) { hub.workers = 4; wh.workers = 2; simUpdate(0.1); }
+    r.done = !orders().list.includes(o) && orders().done === 1;
+    r.paid = game.money - m0 >= o.reward;
+    r.left = (wh.store.cheese || 0) >= 19;   // il centro prende solo quello che serve
+    // un ordine che scade: metà del valore di quello che è arrivato
+    stats().total.made = { chairs: 30 }; const o2 = newOrderOffer(); orderAccept(o2.id); o2.got = Math.floor(o2.qty / 2);
+    const m1 = game.money; game.simT = o2.deadline + 1; ordersTick(0.1);
+    r.expired = orders().failed === 1 && game.money - m1 === Math.round(o2.reward * (o2.got / o2.qty) * 0.5 / 10) * 10;
+    stats().total.made = { bread: 30 }; const o3 = newOrderOffer(); orderAccept(o3.id); o3.got = 5;
+    game.saveId = null; saveGame(); const id = game.saveId; loadGame(id);
+    const l = orders().list.find(x => x.good === 'bread');
+    r.saved = !!l && l.state === 'active' && l.got === 5 && l.deadline > game.simT;
+    openOrders(); r.window = !document.getElementById('orders').hidden && document.getElementById('orders-body').textContent.includes(GOODS.bread.name.toLowerCase()); closeOrders();
+    return r;
+  });
+  check(Object.values(ord).every(v => v === true), 'ordini dalle altre città: richiesta, accettata, merce al centro spedizioni, camion fuori città, premio, scadenza, salvataggio: ' + JSON.stringify(ord));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

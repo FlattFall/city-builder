@@ -54,6 +54,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   accidents: ['Incidenti stradali', 'Danni degli incidenti'],
   thefts: ['Furti', 'Soldi rubati dai ladri: serve la polizia'],
   fires: ['Riparazioni dopo gli incendi', 'Edifici bruciati senza pompieri vicini'],
+  orders: ['Ordini delle altre città', 'Merce consegnata alle altre città con il Centro spedizioni'],
 };
 const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie delle merci]
   ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat']],
