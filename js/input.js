@@ -66,6 +66,7 @@ function paintTo(tile) {
     if (r.ok && PATHS[game.tool] && PATHS[game.tool].pair) { if (game.pairPending) placePartner(game.pairPending); game.pairPending = { x: p.x, y: p.y }; }   // la fila accanto del viale
     if (r.ok && BUILDINGS[game.tool] && typeof startConstruction === 'function') startConstruction(game.map[p.y][p.x].building);   // cantiere (construction.js)
     if (r.ok && game.tool === 'airport' && typeof onAirportPlaced === 'function') onAirportPlaced(game.map[p.y][p.x].building);   // finestra degli aerei, come il deposito dei treni
+    if (r.ok && BUILDINGS[game.tool] && typeof autoDests === 'function') autoDests(game.map[p.y][p.x].building);   // destinazioni scelte da sole (economy.js)
     if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) })); }
     else if (r.msg) toast(r.msg);
     prev = p;

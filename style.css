@@ -55,6 +55,7 @@ canvas { display: block; }
   opacity: 0; transition: opacity .2s; pointer-events: none;
 }
 #toast.show { opacity: 1; }
+#toast.ok { background: rgba(38, 112, 64, .92); }
 
 #help {
   position: fixed; top: 44px; left: 12px; font-size: 11px; line-height: 1.5; max-width: 330px;   /* in alto: in basso la barra è larga */

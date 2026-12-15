@@ -2416,15 +2416,19 @@ function drawFrameInner(linePlan) {
     if (sp) { const R = SPORT[sp.kind].radius, D = dimsOf(sp); return { x0: sp.ax - R, y0: sp.ay - R, x1: sp.ax + D.w - 1 + R, y1: sp.ay + D.h - 1 + R, forest: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
+    // attività: la zona da cui arrivano i lavoratori (15/12), in arancione; selezionata solo se le mancano lavoratori
+    const jb = jobToolPreview() ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
+      : sel && jobsOf(sel) && !isHome(sel) && !sel.build && (sel.workers || 0) < jobsOf(sel) ? sel : null;
+    if (jb) { const R = jobRadiusOf(jb.kind), D = dimsOf(jb); return { x0: jb.ax - R, y0: jb.ay - R, x1: jb.ax + D.w - 1 + R, y1: jb.ay + D.h - 1 + R, jobs: true }; }
     return null;
   })();
   const inArea = (x, y) => fArea && x >= fArea.x0 && x <= fArea.x1 && y >= fArea.y0 && y <= fArea.y1;
   const drawAreaTile = (x, y) => {
     const h = cornerHeights(x, y), P = k => iso(x, y, CORNERS[k][0], CORNERS[k][1], h[k]);
     const pts = [0, 1, 2, 3].map(P);
-    ctx.fillStyle = fArea.forest ? 'rgba(120, 230, 110, 0.15)' : fArea.elec ? 'rgba(111, 227, 255, 0.13)' : 'rgba(255, 217, 102, 0.16)';
+    ctx.fillStyle = fArea.forest ? 'rgba(120, 230, 110, 0.15)' : fArea.elec ? 'rgba(111, 227, 255, 0.13)' : fArea.jobs ? 'rgba(255, 160, 80, 0.11)' : 'rgba(255, 217, 102, 0.16)';
     ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = fArea.forest ? '#8dff7a' : fArea.elec ? '#6fe3ff' : '#ffd966'; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = fArea.forest ? '#8dff7a' : fArea.elec ? '#6fe3ff' : fArea.jobs ? '#ffa860' : '#ffd966'; ctx.lineWidth = 1.4;
     for (let d = 0; d < 4; d++) {
       if (inArea(x + DIRS[d].dx, y + DIRS[d].dy)) continue;   // bordo solo verso fuori
       const [a, b] = EDGES[d];
@@ -2518,6 +2522,7 @@ function drawFrameInner(linePlan) {
   if ((game.tool === 'pylon' || game.tool === 'pole') && game.hover) drawPylonPreview(ctx, game.hover, game.tool === 'pole');
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);
   if (game.tool === 'forestry' && game.hover) drawForestPreview(ctx, game.hover);   // quanti alberi nella zona
+  if (jobToolPreview()) drawJobPreview(ctx, game.hover);   // quanti lavoratori troverebbe qui
   if (ELEC_TOOLS.includes(game.tool)) drawPowerIcons(ctx);
   if (typeof drawFireHose === 'function') drawFireHose(ctx);   // getto d'acqua dei pompieri (services.js)
   drawWorkerIcons(ctx);
@@ -2606,6 +2611,30 @@ function drawPylonPreview(c, h, lv) {
 // Con la sottostazione in mano (richiesta dell'utente): prima di piazzarla si vede a cosa si collegherà.
 // Azzurro = il traliccio più vicino entro ELEC.linkRange (alta tensione); giallo = la bassa tensione
 // (strada asfaltata accanto o palo della luce entro ELEC.poleReach). Se manca qualcosa, una scritta lo dice.
+// Attività in mano (15/12, l'utente: la gente lavora solo vicino e non si capiva): sotto il mouse quanti abitanti
+// senza lavoro ci sono nella zona e quanti ne servono. Si ricalcola al massimo 4 volte al secondo.
+function jobToolPreview() {
+  const k = game.tool;
+  return !!(game.hover && BUILDINGS[k] && JOBS[k] && !isHome({ kind: k }) && inMap(game.hover.x, game.hover.y));
+}
+let JOB_PV = null;
+function drawJobPreview(c, h) {
+  const now = performance.now(), key = game.tool + ':' + h.x + ':' + h.y + ':' + game.rotation;
+  if (!JOB_PV || JOB_PV.key !== key || now - JOB_PV.t > 250) JOB_PV = { key, t: now, J: jobsNear({ kind: game.tool, ax: h.x, ay: h.y, rot: game.rotation }) };
+  const J = JOB_PV.J, need = JOBS[game.tool];
+  const text = !J.homes ? TR('Nessuna casa entro {r} tile: qui non lavorerebbe nessuno', { r: J.R })
+    : TR('Lavoratori liberi entro {r} tile: {n} (ne servono {m})', { r: J.R, n: J.free, m: need });
+  const z = zoomLevel(), p = iso(h.x, h.y, 1, 1, game.map[h.y][h.x].elev);
+  const sx = p[0] * z + Math.round(cam.x), sy = p[1] * z + Math.round(cam.y) + (game.tool === 'forestry' ? 50 : 26);
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.font = 'bold 13px monospace';
+  const w = c.measureText(text).width + 16;
+  c.fillStyle = 'rgba(20,24,40,0.85)'; c.fillRect(sx - w / 2, sy - 11, w, 22);
+  c.strokeStyle = J.free >= need ? '#8dff7a' : J.free > 0 ? '#ffd966' : '#ff7a6a'; c.lineWidth = 2; c.strokeRect(sx - w / 2, sy - 11, w, 22);
+  c.fillStyle = '#f4f4f4'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, sx, sy + 1);
+  c.restore();
+}
 function drawSubstationPreview(c, h) {
   if (!inMap(h.x, h.y)) return;
   const e = game.map[h.y][h.x].elev, from = iso(h.x, h.y, 0.7, 0.62, e + 17 / STEP);
@@ -2682,7 +2711,7 @@ function drawSelection(c, b) {
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
 // colori dei segnaposto (04/12, richiesta dell'utente: icone più belle; trash = spazzatura, waste.js)
 const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e8782f', noInput: '#3f76e0', empty: '#9560d8', noRoad: '#6c717e', noPower: '#e0920e',
-  noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52' };
+  noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52', noDest: '#1f9e8f' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   // 13/12: prima per OGNI edificio della città, a ogni fotogramma, si calcolava lo stato (strade intorno, acqua,
@@ -2747,6 +2776,14 @@ function iconSlash(c, x, y, shadow) {
   c.strokeStyle = '#e8303a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 3.9, y - 3.9); c.lineTo(x + 3.9, y + 3.9); c.stroke();
 }
 const STATUS_SYMBOLS = {
+  noDest(c, x, y, k, sh) {   // furgone sbarrato: la merce non ha dove andare (15/12)
+    c.fillStyle = k;
+    c.fillRect(x - 4.4, y - 3.2, 5.2, 4.6);                                     // cassone
+    c.beginPath(); c.moveTo(x + 1.3, y - 1.4); c.lineTo(x + 3.2, y - 1.4); c.lineTo(x + 4.4, y + 0.2); c.lineTo(x + 4.4, y + 1.4); c.lineTo(x + 1.3, y + 1.4); c.closePath(); c.fill();   // cabina
+    c.beginPath(); c.arc(x - 2.6, y + 2.3, 1.25, 0, Math.PI * 2); c.arc(x + 2.6, y + 2.3, 1.25, 0, Math.PI * 2); c.fill();   // ruote
+    if (!sh) { c.fillStyle = '#1f9e8f'; c.beginPath(); c.arc(x - 2.6, y + 2.3, 0.45, 0, Math.PI * 2); c.arc(x + 2.6, y + 2.3, 0.45, 0, Math.PI * 2); c.fill(); }
+    iconSlash(c, x, y, sh);
+  },
   noWorkers(c, x, y, k, sh) {   // persona: testa e spalle
     c.fillStyle = k;
     c.beginPath(); c.arc(x, y - 2.2, 1.75, 0, Math.PI * 2); c.fill();

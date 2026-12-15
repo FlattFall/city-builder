@@ -658,12 +658,16 @@ function check(cond, msg) {
     r.bkDbg = { made: stats().total.made, bk: [bk.input, bk.store, bk.workers], wh: [wh.store, wh.workers, wh.dests], fac: [fac.store, fac.workers], pop: game.population, veh: vehicles.length, speed: [VAN_SPEED, CAR_SPEED, typeof TRIPS !== 'undefined' && TRIPS.cycle] };
     r.sold = sm.sold; r.taxes = sm.taxes; r.income = game.money - money0;
     // fabbrica senza materie prime: stato "mancano materie prime"; deposito pieno: stato "pieno"
-    fac.input = {}; fac.noInput = false; fac.dests = [];
+    fac.input = {}; fac.store = {}; fac.noInput = false; fac.dests = [];
     for (let i = 0; i < 100; i++) simUpdate(0.1);
     r.noInput = buildingStatus(fac) === 'noInput';
     fac.input = { wheat: 100 }; fac.store = { flour: CAPS.factory.store };
     for (let i = 0; i < 20; i++) simUpdate(0.1);
-    r.full = buildingStatus(fac) === 'full';
+    r.noDest = buildingStatus(fac) === 'noDest';   // merce pronta e nessuna destinazione (15/12)
+    const acc = wh.accept.flour; wh.accept.flour = false; fac.dests = [wh.id];   // una destinazione che non la prende: deposito pieno
+    for (let i = 0; i < 20; i++) simUpdate(0.1);
+    r.full = buildingStatus(fac) === 'full'; r.stDbg = [buildingStatus(fac), fac.full, sumOf(fac.store)];
+    wh.accept.flour = acc; fac.dests = [];
     // salvataggio con le merci
     game.saveId = null; saveGame(); const id = game.saveId;
     const before = JSON.stringify([fac.recipes, fac.store, wh.accept, sm.taxes]);
@@ -677,7 +681,7 @@ function check(cond, msg) {
   check(ch.flour && ch.pasta, 'la fabbrica fa farina e pasta (grano + pomodori)');
   check(ch.bakery, 'il panificio usa la farina per pane, biscotti e torte' + (ch.bakery ? '' : ': ' + JSON.stringify(ch.bkDbg)));
   check(ch.sold > 0 && ch.taxes > 0 && ch.income >= ch.taxes, `supermercato: ${ch.sold} venduti, ${ch.taxes} € di tasse`);
-  check(ch.noInput && ch.full, 'icone di stato: mancano materie prime / deposito pieno');
+  check(ch.noInput && ch.full && ch.noDest, 'icone di stato: mancano materie prime / deposito pieno / nessuna destinazione' + (ch.noInput && ch.full && ch.noDest ? '' : ': ' + JSON.stringify([ch.noInput, ch.full, ch.noDest, ch.stDbg])));
   check(ch.saved, 'salva/carica conserva ricette, merci, scelte del magazzino e tasse');
 
   // 27. allevamenti -> caseificio e macello -> supermercato; verdure dirette dalla fattoria
@@ -1754,13 +1758,13 @@ function check(cond, msg) {
     undoTerrain(); r.one = game.map[c][c + 5].elev === 2 && game.map[c][c].elev === 3;
     undoTerrain(); r.two = game.map[c][c].elev === 2 && game.map[c][c + 1].elev === 2 && game.money === m0;
     r.empty = !undoTerrain();
-    useTool('farm', c - 10, c - 10); game.fieldMode = null; useTool('house', c + 10, c + 10);
-    const f = game.map[c - 10][c - 10].building, h = game.map[c + 10][c + 10].building; h.residents = HOUSE_CAPACITY;
+    useTool('farm', c - 10, c - 10); game.fieldMode = null; useTool('house', c + 16, c + 16);
+    const f = game.map[c - 10][c - 10].building, h = game.map[c + 16][c + 16].building; h.residents = HOUSE_CAPACITY;
     updateJobs(); r.far = distToBuilding(f, h.ax, h.ay) > JOB_RADIUS && f.workers > 0;
     return r;
   });
   check(un.changed && un.one && un.two && un.empty, "Ctrl+Z: il terreno torna com'era passo per passo e i soldi tornano: " + JSON.stringify(un));
-  check(un.far, 'fattoria: lavoratori anche da case oltre 12 tile (fino a 22)');
+  check(un.far, 'fattoria: lavoratori anche da case oltre 20 tile (fino a 28)');
 
   // 61. furgoni: si parte con 2, se ne comprano fino a 4 (pannello)
   const vb = await page.evaluate(() => {

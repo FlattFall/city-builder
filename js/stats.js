@@ -106,6 +106,16 @@ function renderStats() {
   const en = energySummary();
   const pop = game.population || 0, jobless = Math.max(0, pop - (game.employed || 0));
   if (pop >= 10 && jobless / pop > 0.2) tips.push(['warn', TR('{n} abitanti senza lavoro: costruisci fattorie, fabbriche o negozi vicino alle case (le imposte le pagano solo quelli che lavorano).', { n: jobless })]);
+  {   // attività ferme senza lavoratori o senza destinazione (15/12)
+    let noW = 0, noD = 0;
+    for (const b of game.buildings.values()) {
+      if (isHome(b) || b.build || !jobsOf(b)) continue;
+      if (!b.workers) noW++;
+      if (b.dests && !b.dests.length && destKindsOf(b).length && sumOf(b.store || {}) > 0) noD++;
+    }
+    if (noW) tips.push(['warn', TR('{n} attività senza lavoratori: le case sono troppo lontane (entro {r} tile) o la gente lavora già. Costruisci case vicino.', { n: noW, r: JOB_RADIUS })]);
+    if (noD) tips.push(['warn', TR('{n} attività hanno merce pronta ma nessuna destinazione: aprile e premi "+ Aggiungi destinazione".', { n: noD })]);
+  }
   if (en.imported > 0) tips.push(['warn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.')]);
   if (en.wasted > 0) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);
   if (en.short > 0) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);

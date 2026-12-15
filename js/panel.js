@@ -99,7 +99,7 @@ function destChoices(b) {
 // (solo le destinazioni scelte, le altre con "+ Aggiungi destinazione"). Le spiegazioni lunghe stanno nel Manuale.
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
-const STATUS_TITLE = { noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
+const STATUS_TITLE = { noDest: 'Nessuna destinazione', noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
   noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male', trash: 'Spazzatura da raccogliere' };
 const statusIconUrl = {};
 function statusIcon(st) {
@@ -109,7 +109,13 @@ function statusIcon(st) {
 function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
 // la spiegazione del problema (quella che prima stava sempre scritta nel pannello)
 function statusHelp(b, st) {
-  if (st === 'noWorkers' || st === 'fewWorkers') return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: jobRadiusOf(b.kind) });
+  if (st === 'noWorkers' || st === 'fewWorkers') {
+    const J = jobsNear(b);
+    if (!J.homes) return TR('Nessuna casa entro {n} tile: costruisci delle case qui vicino (o portaci la gente con il bus).', { n: J.R });
+    if (!J.free) return TR('Le case qui vicino (entro {n} tile) lavorano già tutte: costruisci altre case vicino.', { n: J.R });
+    return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: J.R });
+  }
+  if (st === 'noDest') return TR('La merce è pronta ma non ha dove andare: nella scheda Spedizioni premi "+ Aggiungi destinazione" (un magazzino, una fabbrica o un negozio).');
   if (st === 'noRoad' && b.kind === 'trainStation') return TR('Davanti alla stazione (lungo il marciapiede) serve un binario.');
   if (st === 'noRoad' && b.kind === 'tramStop') return TR('Accanto alla fermata serve la via del tram.');
   if (st === 'noRoad' && b.kind === 'trainDepot') return TR('Davanti al portone del deposito serve un binario o la via del tram.');

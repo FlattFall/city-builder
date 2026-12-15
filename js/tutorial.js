@@ -25,7 +25,7 @@ const TUT_STEPS = [
     text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5, Industrie) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
     goal: 'Una fattoria con almeno un campo', done: () => countKind('farm', b => (b.fields || 0) > 0) >= 1 },
   { title: 'Vendere il raccolto', icon: 'supermarket', tool: 'supermarket',
-    text: 'Costruisci un <b>supermercato</b> vicino alle case. Poi apri il pannello della fattoria e scegli il supermercato come <b>destinazione</b>: i furgoni portano la verdura, gli abitanti la comprano e tu incassi le <b>tasse</b>.',
+    text: 'Costruisci un <b>supermercato</b> vicino alle case. Se la fattoria coltiva verdura (carote, patate) lo sceglie da sola come <b>destinazione</b>; altrimenti apri il pannello della fattoria e sceglilo tu nella scheda <b>Spedizioni</b>. I furgoni portano la verdura, gli abitanti la comprano e tu incassi le <b>tasse</b>.',
     goal: 'La fattoria manda la merce al supermercato',
     done: () => [...game.buildings.values()].some(f => f.kind === 'farm' && (f.dests || []).some(id => { const s = game.buildings.get(id); return s && s.kind === 'supermarket'; })) },
   { title: 'La gente deve stare bene', icon: 'garden', tool: 'garden', anim: 'happy',

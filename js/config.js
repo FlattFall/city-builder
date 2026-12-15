@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.28.1';
+const GAME_VERSION = '0.29.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -66,7 +66,7 @@ const BUILDINGS = {
   shopHouse: { name: 'Palazzo con bottega', w: 1, h: 1, cost: 700, height: 48, group: 'homes' },
   shopCorner: { name: "Palazzo d'angolo", w: 2, h: 2, cost: 1800, height: 62, group: 'homes', anySide: true },
   apartments: { name: 'Condominio', w: 2, h: 2, cost: 2400, height: 64, group: 'homes', anySide: true },   // vecchio condominio 2x2 (solo salvataggi)
-  farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 38, group: 'industry', grass: true, jobRadius: 22 },   // i contadini possono abitare più lontano (richiesta dell'utente)
+  farm:      { name: 'Fattoria', w: 2, h: 2, cost: 500, height: 38, group: 'industry', grass: true, jobRadius: 28 },   // i contadini possono abitare più lontano (richiesta dell'utente)
   livestock: { name: 'Allevamento', w: 2, h: 2, cost: 600, height: 22, group: 'industry' },   // l'animale si sceglie nel pannello
   warehouse: { name: 'Magazzino alimenti', w: 2, h: 2, cost: 400, height: 24, group: 'industry' },
   factory:   { name: 'Fabbrica alimentare', w: 2, h: 2, cost: 1500, height: 46, group: 'industry' },
@@ -436,7 +436,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
-const JOB_RADIUS = 12;
+const JOB_RADIUS = 20;   // 15/12: era 12, con le case un po' lontane metà delle attività restava senza lavoratori (prova delle catene)
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }
 
 // ---------- Modellare il terreno ----------

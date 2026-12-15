@@ -571,6 +571,21 @@ function updateJobs() {
   game.employed = total;
 }
 
+// Lavoratori che un'attività troverebbe qui (15/12, richiesta dell'utente: si deve capire perché un'attività è senza
+// lavoratori). b = edificio vero o finto { kind, ax, ay, rot }; si contano le case entro il raggio e gli abitanti
+// che non lavorano ancora (chi va col bus da lontano non si conta qui).
+function jobsNear(b) {
+  const d = dimsOf(b), R = jobRadiusOf(b.kind), x0 = b.ax, y0 = b.ay, x1 = b.ax + d.w - 1, y1 = b.ay + d.h - 1;
+  let homes = 0, free = 0, people = 0;
+  for (const h of game.buildings.values()) {
+    if (!isHome(h) || h === b) continue;
+    const e = dimsOf(h), dx = Math.max(x0 - (h.ax + e.w - 1), 0, h.ax - x1), dy = Math.max(y0 - (h.ay + e.h - 1), 0, h.ay - y1);
+    if (Math.max(dx, dy) > R) continue;
+    homes++; people += h.residents || 0; free += Math.max(0, (h.residents || 0) - (h.employed || 0));
+  }
+  return { R, homes, free, people };
+}
+
 // Viale e autostrada a carreggiate (traffic.js): la fila a sinistra del senso di marcia si costruisce da
 // sola e va al contrario. p = tile appena fatto (dopo che il trascinamento ha deciso la sua direzione)
 function placePartner(p) {

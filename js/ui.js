@@ -847,10 +847,11 @@ function updateInfo() {
 }
 
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, ms, kind) {   // kind 'ok' = notizia buona, in verde (di base rosso: errori e avvisi)
   const el = document.getElementById('toast');
   el.textContent = msg;
+  el.classList.toggle('ok', kind === 'ok');
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 1800);
 }

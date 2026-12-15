@@ -307,6 +307,74 @@ function pushGoods(b) {
   if (why) b.retry = 3;
 }
 
+// ---------- Destinazioni scelte da sole (15/12, richiesta dell'utente: la produzione con i furgoni funzionava, ma
+// bisognava ricordarsi di scegliere ogni destinazione e le attività restavano piene senza dire perché) ----------
+// Solo per gli edifici messi dal giocatore (paintTo in input.js): chi chiama useTool (prove, bot) non cambia.
+// - attività nuova senza destinazioni: la più vicina che prende la sua merce, poi altre finché ogni merce ha dove
+//   andare (es. mucche: latte al caseificio, bovini al macello); magazzino nuovo: il più vicino di ogni tipo
+// - edificio nuovo che prende una merce che finora non andava da nessuna parte: diventa la destinazione delle
+//   attività vicine (es. fattoria costruita prima del magazzino); i magazzini aggiungono i tipi che non hanno ancora
+// Porto, stazione e aeroporto non si scelgono mai da soli (si usano per scelta). Tutto si cambia nel pannello.
+const AUTO_DEST = { range: 40, max: 4, skip: ['port', 'trainStation', 'airport'] };
+function autoDestRoute(a, b) {
+  const A = accessTiles(a), B = accessTiles(b);
+  if (!A.length || !B.length) return 1;   // strada non ancora fatta: va bene lo stesso (si vede nel pannello)
+  if (bySea(a, b)) return 0;
+  return findRoute(A, B) ? 2 : 0;
+}
+function autoDestTakes(p, w) { const gs = goodsOut(p); return !gs.length || gs.some(g => takesGood(w, g)); }
+function autoDestsFor(b) {
+  if (!hasShipping(b) || b.dests.length || AUTO_DEST.skip.includes(b.kind)) return [];
+  const kinds = destKindsOf(b).filter(k => !AUTO_DEST.skip.includes(k) && !(isWarehouse(b) && isWarehouse({ kind: k })));
+  const cand = [...game.buildings.values()].filter(w => w !== b && kinds.includes(w.kind) && distHome(b, w) <= AUTO_DEST.range && autoDestTakes(b, w))
+    .map(w => ({ w, d: distHome(b, w), r: autoDestRoute(b, w) })).filter(c => c.r > 0)
+    .sort((x, y) => (y.r === 2) - (x.r === 2) || x.d - y.d);
+  const out = [];
+  if (isWarehouse(b)) {   // il più vicino di ogni tipo (chi ci chiede la merce deve essere tra le destinazioni)
+    for (const c of cand) if (out.length < AUTO_DEST.max && !out.some(w => w.kind === c.w.kind)) out.push(c.w);
+    return out;
+  }
+  let left = goodsOut(b);
+  for (const c of cand) {
+    if (out.length >= AUTO_DEST.max) break;
+    if (left.length && !left.some(g => takesGood(c.w, g))) continue;
+    out.push(c.w);
+    left = left.filter(g => !takesGood(c.w, g));
+    if (!left.length) break;
+  }
+  return out;
+}
+function autoDestsTo(B) {   // attività vicine che possono mandare la merce al nuovo edificio B
+  const out = [];
+  if (AUTO_DEST.skip.includes(B.kind)) return out;
+  for (const p of game.buildings.values()) {
+    if (p === B || !hasShipping(p) || AUTO_DEST.skip.includes(p.kind) || !destKindsOf(p).includes(B.kind)) continue;
+    if (distHome(p, B) > AUTO_DEST.range || p.dests.includes(B.id) || p.dests.length >= AUTO_DEST.max) continue;
+    if (isWarehouse(p)) {
+      if (isWarehouse(B) || p.dests.some(id => { const w = game.buildings.get(id); return w && w.kind === B.kind; })) continue;
+      if (!goodsOut(p).some(g => takesGood(B, g))) continue;
+    } else {
+      const ws = p.dests.map(id => game.buildings.get(id)).filter(Boolean);
+      if (!goodsOut(p).some(g => takesGood(B, g) && !ws.some(w => takesGood(w, g)))) continue;   // solo merce che finora non andava da nessuna parte
+    }
+    if (autoDestRoute(p, B) > 0) out.push(p);
+  }
+  return out;
+}
+// chiamata da paintTo appena il giocatore mette un edificio; restituisce le coppie [da, a] collegate
+function autoDests(B) {
+  if (!B || !game.buildings.has(B.id) || !BUILDINGS[B.kind] || isHome(B)) return [];
+  const made = [];
+  for (const w of autoDestsFor(B)) { B.dests.push(w.id); made.push([B, w]); }
+  if (made.length) cleanSplit(B);
+  for (const p of autoDestsTo(B)) { p.dests.push(B.id); cleanSplit(p); made.push([p, B]); }
+  if (made.length) {
+    const txt = made.slice(0, 2).map(([a, b]) => buildingName(a) + ' → ' + buildingName(b)).join(', ') + (made.length > 2 ? ' (+' + (made.length - 2) + ')' : '');
+    toast(TR('Merce collegata: {list}. La cambi nel pannello, scheda Spedizioni.', { list: txt }), 4500, 'ok');
+  }
+  return made;
+}
+
 // Merci che servono a un edificio: materie prime delle ricette attive o merce da vendere
 function wantedGoods(b) {
   // il supermercato lascia la precedenza a chi la merce la trasforma (es. la farina al panificio)
@@ -808,6 +876,7 @@ function buildingStatus(b) {
   if (!accessTiles(b).length) return 'noRoad';
   if (isWasteSite(b)) return wasteSiteStatus(b) || powerStatus(b);
   if (trashStatus(b)) return 'trash';
+  if (b.dests && !b.dests.length && destKindsOf(b).length && sumOf(b.store || {}) > 0) return 'noDest';   // merce pronta che non ha dove andare (15/12)
   if (b.full) return 'full';
   if (b.noInput) return 'noInput';
   if (b.empty) return 'empty';
