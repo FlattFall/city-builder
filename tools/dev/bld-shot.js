@@ -13,7 +13,7 @@ const [tool, name, zi = '5', variant] = process.argv.slice(2);
   if (process.env.NOROADS) await page.evaluate(() => { window.__noRoads = true; });   // senza strade intorno (es. stazione col binario automatico)
   if (process.env.PLAYERS) await page.evaluate(n => { window.__players = n; }, +process.env.PLAYERS);   // ragazzi nel campetto
   await page.waitForTimeout(300);
-  await page.evaluate(() => { newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9; const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st); drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; });
+  await page.evaluate(() => { newGame(12345, 128); unlockAll(); game.started = true; document.getElementById('menu').hidden = true; game.money = 1e9; const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st); drawWorkerIcons = () => {}; if (window.oreAt) oreAt = () => 1; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; });
   const shots = [];
   for (let r = 0; r < 4; r++) {
     await page.evaluate(([tool, r, zi, variant]) => {

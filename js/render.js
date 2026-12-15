@@ -18,7 +18,8 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   cowFarm: '#7cbf5a', chickenFarm: '#c9b07a', pigFarm: '#9a7a52', sheepFarm: '#8fc96a', dairy: '#9a9a92', slaughterhouse: '#8f8f88',
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
-  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c' };   // terreno sotto gli edifici grandi
+  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c',
+  mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1693,6 +1694,10 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'fishery') drawFishery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cannery') drawCannery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'winery') drawWinery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'mine') drawMine(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'steelMill') drawSteelMill(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'carFactory') drawCarFactory(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'carDealer') drawCarDealer(c, b.ax, b.ay, base, b.rot || 0);
 }
 
 // ---------- Tile ----------
@@ -2362,6 +2367,7 @@ function drawFrameInner(linePlan) {
   const plan = game.bridgePlan;
   const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
+  const oreView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].ore;   // con la miniera si vede il minerale (heavy.js)
   let planKeys = null;   // tile dei ponti in anteprima -> [piano, indice]
   for (const pl of planList) for (let i = pl.skip0 ? 1 : 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
 
@@ -2454,6 +2460,7 @@ function drawFrameInner(linePlan) {
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
+    if (oreView) drawOreSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
     if (pv && inPreview(x, y)) {
       ctx.globalAlpha = 0.75;
@@ -2495,6 +2502,7 @@ function drawFrameInner(linePlan) {
       if (!visible(x, y)) continue;
       if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
       if (oilView) drawOilSpot(ctx, x, y);
+    if (oreView) drawOreSpot(ctx, x, y);
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
     }
     if (pv) { ctx.globalAlpha = 0.75; for (const p of pvList) if (inMap(p.x, p.y)) withPreview(pv, () => drawTile(ctx, p.x, p.y, false, true)); ctx.globalAlpha = 1; }

@@ -1220,12 +1220,13 @@ function check(cond, msg) {
       for (let x = 0; x < N; x++) { useTool('road', x, c); game.map[c][x].main = true; useTool('road', x, c - 3); }
       game.entries = [{ x: 0, y: c }, { x: N - 1, y: c }];
       oilAt = () => 1;   // petrolio ovunque per la prova
+      oreAt = () => 1;   // e minerale (miniera, heavy.js)
       const list = [...Object.keys(CROPS).map(k => ['farm', k]), ...Object.keys(LIVESTOCK).map(k => ['livestock', k]),
         ['oilWell'], ['charcoalKiln'], ['coalPlant'], ['refinery'], ['gasStation'],
         ['forestry'], ['factory'], ['bakery'], ['dairy'], ['slaughterhouse'], ['supermarket'], ['furnitureStore'], ['clothingStore'],
-        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory'], ['cannery'], ['winery']];
+        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory'], ['cannery'], ['winery'], ['mine'], ['steelMill'], ['carFactory'], ['carDealer']];
       game.rotation = 2;
-      let x = c - 40;
+      let x = c - 56;   // la fila arriva quasi al bordo destro (0.35.0: industria pesante)
       for (const [k, a] of list) {
         useTool(k, x, c + 1);
         if (k === 'farm') exitFieldMode();
@@ -1236,7 +1237,7 @@ function check(cond, msg) {
         x += BUILDINGS[k].w + 1;
       }
       game.rotation = 0;
-      for (let hx = c - 44; hx <= x + 4; hx++) { useTool('house', hx, c - 1); useTool('house', hx, c - 2); }
+      for (let hx = c - 60; hx <= x + 4; hx++) { useTool('house', hx, c - 1); useTool('house', hx, c - 2); }
       for (const h of game.buildings.values()) if (h.kind === 'house') h.residents = HOUSE_CAPACITY;
       recount();
       const all = [...game.buildings.values()].filter(b => b.kind !== 'house');
@@ -1253,6 +1254,7 @@ function check(cond, msg) {
         for (const b of all) if (b.kind === 'farm' && sumOf(b.store) < 30) addTo(b.store, b.crop, 20);
         for (const b of all) if (b.kind === 'cannery' && (b.input.fish || 0) < 20) addTo(b.input, 'fish', 20);   // pesce (il porto di pesca vuole il mare)
         for (const b of all) if (b.kind === 'warehouse' && (b.store.fish || 0) < 5) addTo(b.store, 'fish', 10);
+        for (const b of all) if (b.kind === 'carFactory' && (b.input.fabric || 0) < 5) addTo(b.input, 'fabric', 10);   // tessuto per i sedili (qui va tutto alla fabbrica di abbigliamento, che viene prima)
         simUpdate(0.1);
         for (const s of shops) {
           for (const [g, q] of Object.entries(prev.get(s.id))) if (q > (s.store[g] || 0)) sold[g] = true;
@@ -2615,6 +2617,41 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(wi).every(v => v === true), 'vino: uva e cantina da sbloccare, la cantina fa vino e succo d\'uva: ' + JSON.stringify(wi));
+
+  // industria pesante (heavy.js, 0.35.0): miniera sul minerale, acciaieria, fabbrica di auto, concessionario
+  const hv = await page.evaluate(() => {
+    clearVehicles(); __newGame(35, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: toolLocked('mine') && toolLocked('carDealer') };
+    game.money = 1e7;
+    r.buy = ['mine', 'steelMill', 'textileMill', 'carFactory', 'carDealer'].every(id => buyUnlock(id).ok) && !toolLocked('carFactory');
+    const N = game.size;
+    let ore = null, none = null;
+    for (let y = 4; y < N - 4 && !(ore && none); y++) for (let x = 4; x < N - 4 && !(ore && none); x++) {
+      const bad = checkTool('mine', x, y);
+      if (!ore && !bad && oreUnder('mine', x, y) > 0.3) ore = { x, y };
+      if (!none && bad && /minerale/.test(bad.msg || '')) none = { x, y };
+    }
+    r.oreSpot = !!ore; r.noOre = !!none;
+    r.build = !!ore && useTool('mine', ore.x, ore.y).ok;
+    const m = ore && game.map[ore.y][ore.x].building, st0 = staffOf; window.staffOf = () => 1;
+    for (let i = 0; i < 1200; i++) simUpdate(0.1);
+    r.ore = !!m && (m.store.ironOre || 0) > 0 && (m.store.coal || 0) > 0;
+    const c = N / 2;
+    for (let y = c - 8; y < c + 8; y++) for (let x = c - 8; x < c + 8; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount();
+    r.mill = useTool('steelMill', c - 6, c - 6).ok && useTool('carFactory', c - 2, c - 6).ok && useTool('carDealer', c + 2, c - 6).ok;
+    const sm = game.map[c - 6][c - 6].building, cf = game.map[c - 6][c - 2].building;
+    addTo(sm.input, 'ironOre', 40); addTo(sm.input, 'coal', 20);
+    addTo(cf.input, 'steel', 30); addTo(cf.input, 'fabric', 10);
+    for (let i = 0; i < 600; i++) simUpdate(0.1);
+    r.steel = (stats().total.made.steel || 0) > 0;
+    r.cars = (stats().total.made.cars || 0) + (stats().total.made.bikes || 0) > 0;
+    r.prices = GOODS.steel.value >= 1.5 * (2 * GOODS.ironOre.value + GOODS.coal.value) && GOODS.cars.price >= 1.5 * (GOODS.steel.value + GOODS.fabric.value) && shopOf('cars') === 'carDealer';
+    window.staffOf = st0;
+    r.text = ['Miniera', 'Acciaieria', 'Fabbrica di automobili', 'Concessionario', 'Minerale di ferro', 'Acciaio', 'Automobili', 'Biciclette', 'Industria'].every(k => DICT.en[k] && DICT.es[k]) && ['mine', 'steelMill', 'carFactory', 'carDealer'].every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
+    return r;
+  });
+  check(Object.values(hv).every(v => v === true), 'industria pesante: miniera solo sul minerale, acciaio, auto e bici: ' + JSON.stringify(hv));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

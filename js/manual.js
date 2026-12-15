@@ -170,6 +170,23 @@ const MANUAL = [
     b.appendChild(mEl('div', 'man-tip', TR('Pesce fresco, scatolette e filetti si vendono al supermercato e passano dal magazzino alimenti.')));
   } },
 
+  { id: 'heavy', title: 'Miniera, acciaio e automobili', icon: 'steelMill', build(b) {
+    const M = MINING.mine;
+    b.appendChild(item('mine', TR('Va sopra un giacimento di minerale: con la miniera in mano vedi le zone rossicce (in montagna, sulla roccia e la neve, ce n\'è di più). Produce in proporzione al giacimento.')));
+    const row = mEl('div', 'chain-row');
+    row.append(buildingChip('mine'), arrow());
+    Object.entries(M.out).forEach(([g, q], i) => { if (i) row.appendChild(plus()); row.appendChild(goodChip(g, q)); });
+    b.appendChild(row);
+    b.appendChild(mEl('p', null, destLine('mine')));
+    for (const k of ['steelMill', 'carFactory']) {
+      b.appendChild(item(k));
+      for (const r of RECIPES[k]) b.appendChild(recipeRow(k, r));
+      b.appendChild(mEl('p', null, destLine(k)));
+    }
+    b.appendChild(item('carDealer'));
+    b.appendChild(mEl('div', 'man-tip', TR('Il carbone per l\'acciaieria arriva dalla miniera o dalla carbonaia; il tessuto dei sedili dalla fabbrica tessile. Acciaio, auto e biciclette passano dal magazzino merci.')));
+  } },
+
   { id: 'wood', title: 'Legno e mobili', icon: 'forestry', build(b) {
     b.appendChild(item('forestry', TR('Lavora a pieno ritmo con almeno {n} tile di bosco entro {r} tile.', { n: FORESTRY.forestry.trees, r: FORESTRY.forestry.radius })));
     const row = mEl('div', 'chain-row');
@@ -376,6 +393,8 @@ const MANUAL = [
     for (const L of Object.values(LIVESTOCK)) for (const [g, q] of Object.entries(L.out)) raw(g, BUILDINGS.livestock.name + ' (' + L.animal.toLowerCase() + ')', String(q), L.every);
     for (const [k, F] of Object.entries(FORESTRY)) for (const [g, q] of Object.entries(F.out)) raw(g, BUILDINGS[k].name, TR('{n} (con {t} alberi intorno)', { n: q, t: F.trees }), F.every);
     for (const [k, O] of Object.entries(OIL)) for (const [g, q] of Object.entries(O.out)) raw(g, BUILDINGS[k].name, TR('fino a {n} (giacimento pieno)', { n: q }), O.every);
+    for (const [k, O] of Object.entries(MINING)) for (const [g, q] of Object.entries(O.out)) raw(g, BUILDINGS[k].name, TR('fino a {n} (giacimento pieno)', { n: q }), O.every);
+    for (const [k, O] of Object.entries(FISHING)) for (const [g, q] of Object.entries(O.out)) raw(g, BUILDINGS[k].name, String(q), O.every);
     // 2) prodotti lavorati
     b.appendChild(mEl('h3', null, TR('Prodotti lavorati')));
     const t2 = table([TR('Merce'), TR('Dove si fa'), TR('Con'), TR('Ogni'), TR('Si vende'), TR('Prezzo'), TR('Ti dà')]);

@@ -62,6 +62,7 @@ const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie d
   ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink']],
   ['Legno', 'sawmill', ['wood', 'lumber', 'furniture']],
   ['Tessile', 'textileMill', ['fiber', 'textile', 'clothing']],
+  ['Industria', 'steelMill', ['metal', 'vehicle']],
   ['Energia e petrolio', 'refinery', ['energy', 'fuel']],
 ];
 let statsEnergyOpen = false;

@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.34.0';
+const GAME_VERSION = '0.35.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -78,6 +78,11 @@ const BUILDINGS = {
   fishery:   { name: 'Porto di pesca', w: 2, h: 2, cost: 2500, height: 30, group: 'industry', coast: true },
   cannery:   { name: 'Conservificio del pesce', w: 2, h: 2, cost: 3000, height: 40, group: 'industry' },
   winery:    { name: 'Cantina', w: 2, h: 2, cost: 2500, height: 36, group: 'industry' },   // vino e succo d'uva (wine.js, 0.34.0)   // wide: strada su tutte e due le caselle davanti
+  // industria pesante (heavy.js, 0.35.0): miniera sui giacimenti, acciaieria, fabbrica di auto, concessionario
+  mine:      { name: 'Miniera', w: 2, h: 2, cost: 4000, height: 44, group: 'heavy', ore: true },
+  steelMill: { name: 'Acciaieria', w: 3, h: 3, cost: 9000, height: 70, group: 'heavy' },
+  carFactory: { name: 'Fabbrica di automobili', w: 3, h: 3, cost: 12000, height: 32, group: 'heavy' },
+  carDealer: { name: 'Concessionario', w: 2, h: 2, cost: 3000, height: 22, group: 'heavy' },
   // settore forestale e del legno
   forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 24, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },
@@ -243,7 +248,12 @@ const GOODS = {
   jackets:    { name: 'Giacche', cat: 'clothing', price: 44, shop: 'clothingStore' },
   shoes:      { name: 'Scarpe', cat: 'clothing', price: 36, shop: 'clothingStore' },
   coats:      { name: 'Cappotti', cat: 'clothing', price: 56, shop: 'clothingStore' },
-  coal:       { name: 'Carbone', cat: 'energy', value: 12 },                  // dalla carbonaia: per la centrale a carbone
+  coal:       { name: 'Carbone', cat: 'energy', value: 12 },
+  // industria pesante (heavy.js, 0.35.0)
+  ironOre:    { name: 'Minerale di ferro', cat: 'metal', value: 4 },
+  steel:      { name: 'Acciaio', cat: 'metal', value: 30 },
+  cars:       { name: 'Automobili', cat: 'vehicle', price: 60, shop: 'carDealer' },
+  bikes:      { name: 'Biciclette', cat: 'vehicle', price: 46, shop: 'carDealer' },                  // dalla carbonaia: per la centrale a carbone
   crude:      { name: 'Petrolio grezzo', cat: 'energy', value: 3 },          // da pozzi e piattaforme: per la raffineria
   gasoline:   { name: 'Benzina', cat: 'fuel', price: 14, shop: 'gasStation' },
   diesel:     { name: 'Gasolio', cat: 'fuel', price: 12, shop: 'gasStation' },
@@ -301,6 +311,13 @@ const RECIPES = {
     { in: { crude: 2 }, out: 'gasoline' },
     { in: { crude: 2 }, out: 'diesel' },
   ],
+  steelMill: [
+    { in: { ironOre: 2, coal: 1 }, out: 'steel' },
+  ],
+  carFactory: [
+    { in: { steel: 1, fabric: 1 }, out: 'cars' },   // 1 acciaio ciascuna: con 3 la bici (1) lo usava sempre e l'auto non si faceva mai
+    { in: { steel: 1 }, out: 'bikes' },
+  ],
   winery: [
     { in: { grapes: 3 }, out: 'wine' },
     { in: { grapes: 2 }, out: 'grapeJuice' },
@@ -316,7 +333,7 @@ const RECIPES = {
     { in: { poultry: 1 }, out: 'packedMeat' },
   ],
 };
-const PRODUCE_TICK = { factory: 4, bakery: 5, dairy: 5, slaughterhouse: 6, cannery: 5, winery: 6, sawmill: 5, furnitureFactory: 8, textileMill: 5, clothingFactory: 7, charcoalKiln: 6, refinery: 6 };   // secondi per ciclo con tutto il personale
+const PRODUCE_TICK = { factory: 4, bakery: 5, dairy: 5, slaughterhouse: 6, cannery: 5, winery: 6, steelMill: 8, carFactory: 10, sawmill: 5, furnitureFactory: 8, textileMill: 5, clothingFactory: 7, charcoalKiln: 6, refinery: 6 };   // secondi per ciclo con tutto il personale
 
 // Allevamenti: ogni "every" secondi (con tutto il personale) producono queste merci
 // Un solo edificio "Allevamento": b.animal sceglie quale (le chiavi sono quelle dei vecchi
@@ -334,7 +351,9 @@ const FORESTRY = { forestry: { every: 40, out: { logs: 6, firewood: 3 }, trees: 
 const OIL = { oilWell: { every: 30, out: { crude: 6 }, oil: true }, oilPlatform: { every: 30, out: { crude: 16 }, oil: true } };
 // Pesca: il porto di pesca produce in proporzione al mare aperto entro `radius` tile (100% con `need` tile d'acqua, fino a +30%)
 const FISHING = { fishery: { every: 40, out: { fish: 10 }, sea: true, radius: 8, need: 70 } };
-const NATURE = Object.assign({}, FORESTRY, OIL, FISHING);   // chi produce dalla natura (boschi; gli animali con natureOf)
+// Miniera (heavy.js, 0.35.0): minerale di ferro e un po' di carbone, in proporzione al giacimento sotto (oreAt)
+const MINING = { mine: { every: 40, out: { ironOre: 8, coal: 3 }, ore: true } };
+const NATURE = Object.assign({}, FORESTRY, OIL, FISHING, MINING);   // chi produce dalla natura (boschi; gli animali con natureOf)
 // Cosa produce un edificio dalla natura: l'animale dell'allevamento o il bosco
 function natureOf(b) { return b.kind === 'livestock' ? LIVESTOCK[b.animal] : NATURE[b.kind]; }
 
@@ -357,6 +376,7 @@ const CAPS = {
   oilWell: { store: 60 }, oilPlatform: { store: 160 }, port: { store: 800 }, gasStation: { store: 120 },
   airport: { store: 300 },
   exportHub: { store: 400 },
+  mine: { store: 100 }, steelMill: { input: 120, store: 60 }, carFactory: { input: 120, store: 30 }, carDealer: { store: 60 },
 };
 // Centrali elettriche: out = energia prodotta (con tutto il personale). La centrale a carbone
 // brucia 1 carbone ogni "burn" secondi; l'eolica rende di più in alto (perLevel per livello di quota).
@@ -381,7 +401,7 @@ const ELEC = { pylonRange: 7, linkRange: 3, poleRange: 5, poleReach: 2, importPr
 // Due magazzini: alimenti (cibo e animali) e merci (legno, mobili, fibre, tessuti, vestiti)
 const WAREHOUSE_CATS = {
   warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink'],
-  goodsWarehouse: ['wood', 'lumber', 'furniture', 'fiber', 'textile', 'clothing', 'energy', 'fuel'],
+  goodsWarehouse: ['wood', 'lumber', 'furniture', 'fiber', 'textile', 'clothing', 'energy', 'fuel', 'metal', 'vehicle'],
   port: [...new Set(Object.values(GOODS).map(g => g.cat))],   // porto: magazzino marittimo, tutte le merci
   trainStation: [...new Set(Object.values(GOODS).map(g => g.cat))],   // stazione: la merce va col treno alla stazione dopo (trains.js)
   airport: [...new Set(Object.values(GOODS).map(g => g.cat))],   // aeroporto: la merce parte con l'aereo cargo e si vende fuori città (airport.js)
@@ -392,16 +412,16 @@ const ANIMAL_DESTS = ['warehouse', 'dairy', 'slaughterhouse', 'supermarket'];
 const DEST_KINDS = {
   warehouse: ['warehouse', 'factory', 'bakery', 'dairy', 'slaughterhouse', 'cannery', 'winery', 'supermarket'],
   goodsWarehouse: ['goodsWarehouse', 'sawmill', 'furnitureFactory', 'furnitureStore', 'textileMill', 'clothingFactory', 'clothingStore', 'supermarket',
-    'charcoalKiln', 'coalPlant', 'refinery', 'gasStation'],
+    'charcoalKiln', 'coalPlant', 'refinery', 'gasStation', 'steelMill', 'carFactory', 'carDealer'],
   forestry: ['goodsWarehouse', 'sawmill', 'charcoalKiln', 'supermarket'],
-  charcoalKiln: ['coalPlant', 'goodsWarehouse', 'port'],
+  charcoalKiln: ['coalPlant', 'steelMill', 'goodsWarehouse', 'port'],
   oilWell: ['refinery', 'goodsWarehouse', 'port'],
   oilPlatform: ['port'],                               // dal mare solo in nave fino al porto
-  port: ['refinery', 'coalPlant', 'goodsWarehouse', 'gasStation'],
+  port: ['refinery', 'coalPlant', 'goodsWarehouse', 'gasStation', 'steelMill', 'carFactory', 'carDealer'],
   refinery: ['gasStation', 'goodsWarehouse', 'port'],
   sawmill: ['goodsWarehouse', 'furnitureFactory', 'furnitureStore'],
   furnitureFactory: ['goodsWarehouse', 'furnitureStore'],
-  textileMill: ['goodsWarehouse', 'clothingFactory'],
+  textileMill: ['goodsWarehouse', 'clothingFactory', 'carFactory'],
   clothingFactory: ['goodsWarehouse', 'clothingStore'],
   farm: ['warehouse', 'goodsWarehouse', 'factory', 'textileMill', 'winery', 'supermarket'],
   factory: ['warehouse', 'supermarket', 'bakery'],
@@ -411,6 +431,9 @@ const DEST_KINDS = {
   fishery: ['cannery', 'warehouse', 'supermarket'],
   cannery: ['warehouse', 'supermarket'],
   winery: ['warehouse', 'supermarket'],
+  mine: ['steelMill', 'coalPlant', 'goodsWarehouse'],
+  steelMill: ['carFactory', 'goodsWarehouse'],
+  carFactory: ['carDealer', 'goodsWarehouse'],
   // allevamento: dipende dall'animale (destKindsOf)
   cowFarm: ANIMAL_DESTS, chickenFarm: ANIMAL_DESTS, pigFarm: ANIMAL_DESTS, sheepFarm: ['goodsWarehouse', 'textileMill'],
 };
@@ -436,7 +459,8 @@ const SHOPS = {
   supermarket: { tick: 10, radius: 25, buyRate: 0.25 },
   furnitureStore: { tick: 20, radius: 30, buyRate: 0.06 },   // i mobili si comprano di rado
   clothingStore: { tick: 15, radius: 28, buyRate: 0.1 },
-  gasStation: { tick: 15, radius: 30, buyRate: 0.08 },   // le auto degli abitanti fanno benzina
+  gasStation: { tick: 15, radius: 30, buyRate: 0.08 },
+  carDealer: { tick: 30, radius: 40, buyRate: 0.015 },   // un'auto si compra di rado, ma costa tanto (heavy.js)   // le auto degli abitanti fanno benzina
 };
 const SHOP = SHOPS.supermarket;
 // Miglioramenti (richiesta dell'utente): fino a 3 per fattorie, allevamenti, aziende e fabbriche.
@@ -462,7 +486,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

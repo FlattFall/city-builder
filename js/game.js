@@ -680,6 +680,7 @@ function checkTool(tool, x, y) {
         : TR('Il retro del depuratore deve dare sul mare (R per ruotarlo): davanti la strada, dietro il mare') };
     if (b.unique && [...game.buildings.values()].some(o => o.kind === tool)) return { msg: TR('Ne puoi costruire uno solo per città') };
     if (b.oil && !oilUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è petrolio (scegli una zona scura)') };
+    if (b.ore && !oreUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è minerale (scegli una zona rossiccia, di più in montagna)') };
     if (b.groundwater && !groundwaterAt(x, y)) return { msg: TR("Qui sotto non c'è acqua (scegli una zona azzurra)") };
 
     for (const p of footprint(tool, x, y)) {

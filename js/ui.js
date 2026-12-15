@@ -59,6 +59,10 @@ const TOOL_INFO = {
   fishery:   { label: 'Porto di pesca (2x2)', cost: BUILDINGS.fishery.cost, desc: 'In riva al mare (il retro sull\'acqua): il peschereccio esce a pescare. Più mare aperto c\'è intorno, più pesce porta.' },
   winery:    { label: 'Cantina (2x2)', cost: BUILDINGS.winery.cost, desc: 'Trasforma l\'uva delle fattorie in vino e succo d\'uva, che si vendono al supermercato.' },
   cannery:   { label: 'Conservificio del pesce (2x2)', cost: BUILDINGS.cannery.cost, desc: 'Trasforma il pesce in scatolette e filetti, che si vendono al supermercato.' },
+  mine:      { label: 'Miniera (2x2)', cost: BUILDINGS.mine.cost, desc: 'Estrae minerale di ferro e un po\' di carbone da un giacimento (con lo strumento in mano vedi le zone rossicce: in montagna ce n\'è di più).' },
+  steelMill: { label: 'Acciaieria (3x3)', cost: BUILDINGS.steelMill.cost, desc: 'Fonde il minerale di ferro con il carbone e fa l\'acciaio.' },
+  carFactory: { label: 'Fabbrica di automobili (3x3)', cost: BUILDINGS.carFactory.cost, desc: 'Con l\'acciaio e il tessuto per i sedili fa automobili e biciclette.' },
+  carDealer: { label: 'Concessionario (2x2)', cost: BUILDINGS.carDealer.cost, desc: 'Vende automobili e biciclette agli abitanti: si comprano di rado, ma costano tanto.' },
   refinery:  { label: 'Raffineria di petrolio (2x2)', cost: BUILDINGS.refinery.cost, desc: 'Trasforma il petrolio grezzo in benzina e gasolio.' },
   gasStation: { label: 'Distributore di carburante', cost: BUILDINGS.gasStation.cost, desc: 'Vende benzina e gasolio agli abitanti vicini: per ogni vendita incassi le tasse.' },
   waterWell: { label: "Pozzo dell'acqua", cost: BUILDINGS.waterWell.cost, desc: "Prende l'acqua dalle falde (zone azzurre): fino a " + WATER.well + ' unità. Va accanto a una strada (tubi sotto tutte le strade). 1 lavoratore.' },
@@ -111,6 +115,7 @@ const TOOL_GROUPS = [
   { id: 'fish',     parent: 'factories', label: 'Pesca',     tools: ['fishery', 'cannery', 'warehouse', 'supermarket', 'exportHub'] },
   { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse', 'exportHub'] },
+  { id: 'heavy',    parent: 'factories', label: 'Industria', tools: ['mine', 'steelMill', 'carFactory', 'carDealer', 'goodsWarehouse', 'exportHub'] },   // heavy.js (0.35.0)
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse', 'exportHub'] },
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
@@ -147,6 +152,19 @@ function drawGoodIcon(c, g) {
   const wood = '#b07a48', woodD = '#7a5030', woodL = '#e3c48a';
   const cloth = (col, dark) => [col, dark || shade(col, -0.25)];
   switch (g) {
+    case 'ironOre':
+      for (const [x, y, r] of [[8, 16, 5], [16, 15, 5.5], [12, 9, 5]]) { circle(x, y, r, '#8a4a2a'); circle(x - 1.5, y - 1.5, 1.6, '#c07a4a'); circle(x + 1.6, y + 1, 0.9, '#5a5f67'); } break;
+    case 'steel':
+      shape([[3, 14], [15, 14], [21, 9], [9, 9]], '#c8cdd2'); shape([[3, 14], [15, 14], [15, 18], [3, 18]], '#8f959c'); shape([[15, 14], [21, 9], [21, 13], [15, 18]], '#a9afb6');
+      shape([[5, 9], [15, 9], [19, 5], [9, 5]], '#dfe3e6'); rect(4, 15.5, 10, 0.8, '#6b7077'); break;
+    case 'cars':
+      shape([[3, 15], [5, 10], [9, 10], [11, 6], [16, 6], [19, 10], [21, 11], [21, 16], [3, 16]], '#d94141'); shape([[11.5, 7], [15.5, 7], [17.5, 10], [10, 10]], '#9fd3e8');
+      circle(7.5, 16.5, 2.6, '#26262b'); circle(16.5, 16.5, 2.6, '#26262b'); circle(7.5, 16.5, 1, '#c8cdd2'); circle(16.5, 16.5, 1, '#c8cdd2'); rect(19.5, 11.5, 1.5, 1.2, '#f2e27a'); break;
+    case 'bikes': {
+      const ln = (pts, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+      for (const x of [6, 18]) { c.strokeStyle = '#26262b'; c.lineWidth = 1.8; c.beginPath(); c.arc(x, 16, 4.2, 0, Math.PI * 2); c.stroke(); }
+      ln([[6, 16], [10, 10], [16, 10], [18, 16]], '#3f6fd9', 1.6); ln([[10, 10], [12, 16], [16, 10]], '#3f6fd9', 1.6); ln([[12, 16], [6, 16]], '#3f6fd9', 1.6);
+      ln([[16, 10], [15.5, 7], [17.5, 7]], '#26262b', 1.3); ln([[9, 8.5], [11.5, 8.5]], '#26262b', 1.6); break; }
     case 'coal':
       for (const [x, y, r] of [[8, 16, 5], [16, 16, 5], [12, 10, 5]]) { circle(x, y, r, '#2b2b30'); circle(x - 1.5, y - 1.5, 1.6, '#5a5a62'); } break;
     case 'crude':
@@ -579,6 +597,10 @@ function buildIcons() {
   ICONS.fishery = bigIcon(c => drawFishery(c, 0, 0, 0, 0), GROUND.fishery);
   ICONS.cannery = bigIcon(c => drawCannery(c, 0, 0, 0, 0), GROUND.cannery);
   ICONS.winery = bigIcon(c => drawWinery(c, 0, 0, 0, 0), GROUND.winery);
+  ICONS.mine = bigIcon(c => drawMine(c, 0, 0, 0, 0), GROUND.mine);
+  ICONS.steelMill = bigIcon(c => drawSteelMill(c, 0, 0, 0, 0), GROUND.steelMill, 3);
+  ICONS.carFactory = bigIcon(c => drawCarFactory(c, 0, 0, 0, 0), GROUND.carFactory, 3);
+  ICONS.carDealer = bigIcon(c => drawCarDealer(c, 0, 0, 0, 0), GROUND.carDealer);
   ICONS.bakery = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBakery(c, 0, 0, 0, 0); });
 
   // terreno: blocchetto con freccia su, freccia giù, oppure piano

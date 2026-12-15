@@ -127,7 +127,7 @@ function houseHappiness(h, ctx) {
   else if (pop >= FOOD.minPop) why.food = FOOD.happyNone;
   // altri negozi (vestiti, mobili, benzina) che vendono davvero: un po' di varietà
   let kinds = 0;
-  for (const k of ['clothingStore', 'furnitureStore', 'gasStation']) if (ctx.shops.some(s => s.kind === k && (s.sRate || 0) > 0 && distHome(s, h) <= SHOPS[k].radius)) kinds++;
+  for (const k of ['clothingStore', 'furnitureStore', 'gasStation', 'carDealer']) if (ctx.shops.some(s => s.kind === k && (s.sRate || 0) > 0 && distHome(s, h) <= SHOPS[k].radius)) kinds++;
   if (kinds) why.shops = HAPPY.others * kinds; else if (pop >= EXPECT.shops) why.shops = HAPPY.fewShops;
   const cop = ctx.police.some(p => distHome(p, h) <= policeRadius(p));
   why.safety = cop ? HAPPY.police : pop < CRIME.minPop ? 0 : -Math.min(18, 4 + Math.round(pop / 50));

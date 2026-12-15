@@ -57,6 +57,11 @@ const UNLOCKS = [
   { id: 'coalPlant', sector: 'Energia', tools: ['coalPlant'], cost: 8000, needs: ['charcoalKiln'] },
   { id: 'solarPlant', sector: 'Energia', tools: ['solarPlant'], cost: 10000 },
   { id: 'windPlant', sector: 'Energia', tools: ['windPlant'], cost: 9000 },
+  // industria pesante (heavy.js, 0.35.0)
+  { id: 'mine', sector: 'Industria', tools: ['mine', 'goodsWarehouse'], cost: 8000, desc: 'Miniera (e magazzino merci): minerale di ferro e carbone dai giacimenti, di più in montagna.' },
+  { id: 'steelMill', sector: 'Industria', tools: ['steelMill'], cost: 12000, needs: ['mine'] },
+  { id: 'carFactory', sector: 'Industria', tools: ['carFactory'], cost: 18000, needs: ['steelMill', 'textileMill'] },
+  { id: 'carDealer', sector: 'Industria', tools: ['carDealer'], cost: 8000, needs: ['carFactory'] },
   { id: 'oilWell', sector: 'Petrolio', tools: ['oilWell', 'goodsWarehouse'], cost: 6000, desc: 'Pozzo petrolifero (e magazzino merci).' },
   { id: 'refinery', sector: 'Petrolio', tools: ['refinery'], cost: 12000, needs: ['oilWell'] },
   { id: 'gasStation', sector: 'Petrolio', tools: ['gasStation'], cost: 5000, needs: ['refinery'] },

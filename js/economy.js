@@ -479,6 +479,11 @@ function updateLivestock(b, dt) {
     staff *= b.oil;
     b.noInput = !b.oil;
   }
+  if (L.ore) {   // miniera: in proporzione al giacimento di minerale sotto (heavy.js)
+    if (b.ore === undefined) b.ore = oreUnder(b.kind, b.ax, b.ay);
+    staff *= b.ore;
+    b.noInput = !b.ore;
+  }
   if (L.sea) {   // porto di pesca: più mare aperto intorno = più pesce (fishing.js)
     if (!(b.seaTimer > 0)) { b.sea = seaNear(b, L.radius); b.seaTimer = 10; }
     b.seaTimer -= dt;
