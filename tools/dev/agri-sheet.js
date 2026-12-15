@@ -44,6 +44,8 @@ const K = +(process.argv[4] || 3.2);
     D.winery = (c, r) => { animT = 1.3; drawWinery(c, 0, 0, 0, r); };
     D.cannery = (c, r) => { animT = 1.3; drawCannery(c, 0, 0, 0, r); };
     D.mine = (c, r) => { animT = 1.3; drawMine(c, 0, 0, 0, r); };
+    D.hotel = (c, r) => { animT = 1.3; drawHotel(c, 0, 0, 0, r); };
+    D.museum = (c, r) => { animT = 1.3; drawMuseum(c, 0, 0, 0, r); };
     D.steelMill = (c, r) => { animT = 1.3; drawSteelMill(c, 0, 0, 0, r); };
     D.carFactory = (c, r) => { animT = 1.3; drawCarFactory(c, 0, 0, 0, r); };
     D.carDealer = (c, r) => { animT = 1.3; drawCarDealer(c, 0, 0, 0, r); };
@@ -57,7 +59,7 @@ const K = +(process.argv[4] || 3.2);
     keys.forEach((key, ri) => (ONE ? [one] : [0, 1, 2, 3]).forEach(r => {
       const x0 = 5 + (ONE ? ri % COLS : r) * cw, y0 = 5 + (ONE ? Math.floor(ri / COLS) : ri) * ch, n = /^(house|town|garden|busStop|tramStop|shop)/.test(key) ? 1 : /^(trainStation|busDepot)/.test(key) ? 4 : key === 'trainDepot' ? 3 : /^(bigPark|pitch|exportHub)/.test(key) ? 3 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'policeSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university', 'steelMill', 'carFactory'].includes(key) ? 3 : key === 'hospital' ? 4 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
-      const tall = ['coalPlant', 'windPlant', 'townHall', 'lux1', 'steelMill'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
+      const tall = ['coalPlant', 'windPlant', 'townHall', 'lux1', 'steelMill', 'hotel'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }

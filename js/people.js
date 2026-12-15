@@ -41,13 +41,14 @@ function pedTarget(b) {
   if (d.infra || d.water || POWER[b.kind] || b.kind === 'waterWell' || b.kind === 'sewage') return 0;
   if (SHOPS[b.kind]) return 4;          // ai negozi si va più volentieri
   if (SCHOOLS[b.kind]) return 4;        // studenti che vanno a scuola (city.js)
+  if (b.kind === 'museum') return 4;    // turisti e abitanti al museo (tourism.js)
   if (isHome(b)) return 1;
   return 2;                             // lavoro
 }
 function rebuildPedOrigins() {
   pedOrigins = [];
   for (const b of game.buildings.values()) {
-    const w = isHome(b) ? Math.min(4, b.residents || 0) : (b.staff || 0) > 0 || SHOPS[b.kind] ? 1 : 0;
+    const w = isHome(b) ? Math.min(4, b.residents || 0) : b.kind === 'hotel' ? Math.min(4, Math.ceil((b.guests || 0) / 10)) : (b.staff || 0) > 0 || SHOPS[b.kind] ? 1 : 0;   // dall'hotel escono i turisti
     if (!w || !pedTarget(b)) continue;
     const doors = pedDoors(b);
     if (doors.length) for (let i = 0; i < w; i++) pedOrigins.push({ b, doors });

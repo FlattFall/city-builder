@@ -299,6 +299,13 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.', { r: SPORT.pitch.radius, h: SPORT.pitch.happy, n: SPORT.pitch.maxPlayers })));
   } },
 
+  { id: 'tourism', title: 'Turismo', icon: 'hotel', build(b) {
+    const H = TOURISM.hotel, M = TOURISM.museum;
+    b.appendChild(item('hotel', TR('Ha {n} camere. Si riempie secondo l\'attrattiva della zona entro {r} tile: museo, parchi, campetto, università, cantina, municipio e il mare vicino (piena con {a}). Ogni ospite paga {p} € ogni {s} s (di più con le tasse più alte).', { n: H.rooms, r: H.radius, a: TOURISM.need, p: H.price, s: H.every })));
+    b.appendChild(item('museum', TR('La grande attrazione per gli hotel. Rende più felici le case entro {r} tile (+{h}); da {n} abitanti la gente lo vuole.', { r: M.radius, h: M.happy, n: M.minPop })));
+    b.appendChild(mEl('div', 'man-tip', TR('Con un aeroporto arrivano il 50% di turisti in più, con una stazione dei treni il 20%.')));
+  } },
+
   { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
     b.appendChild(mEl('p', null, TR('Da {n} abitanti case e attività fanno <b>spazzatura</b> (le fabbriche di più). Se nessun camion passa a prenderla compare il sacco nero sopra l\'edificio e la gente è meno felice.', { n: WASTE.minPop })));
     b.appendChild(item('landfill'));

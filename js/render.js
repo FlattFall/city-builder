@@ -19,7 +19,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
   charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c',
-  mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
+  hotel: '#cfc9bc', museum: '#d8d0bf', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1695,6 +1695,8 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'cannery') drawCannery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'winery') drawWinery(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'mine') drawMine(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hotel') drawHotel(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'museum') drawMuseum(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'steelMill') drawSteelMill(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carFactory') drawCarFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carDealer') drawCarDealer(c, b.ax, b.ay, base, b.rot || 0);
@@ -2428,6 +2430,9 @@ function drawFrameInner(linePlan) {
     // parchi: la zona delle case che diventano più felici, in verde
     const pk = PARKS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && PARKS[sel.kind] ? sel : null;
     if (pk) { const R = PARKS[pk.kind].radius, W = BUILDINGS[pk.kind].w - 1; return { x0: pk.ax - R, y0: pk.ay - R, x1: pk.ax + W + R, y1: pk.ay + W + R, forest: true }; }
+    // hotel: la zona delle attrazioni; museo: le case più felici (tourism.js)
+    const tu = (game.tool === 'hotel' || game.tool === 'museum') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && (sel.kind === 'hotel' || sel.kind === 'museum') ? sel : null;
+    if (tu) { const R = tu.kind === 'hotel' ? TOURISM.hotel.radius : TOURISM.museum.radius, D = dimsOf(tu); return { x0: tu.ax - R, y0: tu.ay - R, x1: tu.ax + D.w - 1 + R, y1: tu.ay + D.h - 1 + R, forest: true }; }
     // campetto da calcio: la zona delle case più felici, in verde (pitch.js)
     const sp = SPORT[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && SPORT[sel.kind] ? sel : null;
     if (sp) { const R = SPORT[sp.kind].radius, D = dimsOf(sp); return { x0: sp.ax - R, y0: sp.ay - R, x1: sp.ax + D.w - 1 + R, y1: sp.ay + D.h - 1 + R, forest: true }; }

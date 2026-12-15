@@ -2653,6 +2653,32 @@ function check(cond, msg) {
   });
   check(Object.values(hv).every(v => v === true), 'industria pesante: miniera solo sul minerale, acciaio, auto e bici: ' + JSON.stringify(hv));
 
+  // turismo (tourism.js, 0.36.0): hotel che si riempie con le attrazioni vicine, museo per la cultura
+  const tu = await page.evaluate(() => {
+    clearVehicles(); __newGame(36, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: toolLocked('hotel') && toolLocked('museum') };
+    game.money = 1e7;
+    r.buy = buyUnlock('hotel').ok && buyUnlock('museum').ok && !toolLocked('museum');
+    const N = game.size, c = N / 2;
+    for (let y = c - 10; y < c + 10; y++) for (let x = c - 10; x < c + 10; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount();
+    r.build = useTool('hotel', c, c).ok;
+    const h = game.map[c][c].building, st0 = staffOf; window.staffOf = () => 1;
+    for (let i = 0; i < 250; i++) simUpdate(0.1);
+    const g0 = h.guests || 0;
+    r.museum = useTool('museum', c + 4, c).ok && useTool('park', c, c + 4).ok;
+    const m = game.map[c][c + 4].building; m.workers = JOBS.museum;
+    for (let i = 0; i < 250; i++) { m.workers = JOBS.museum; simUpdate(0.1); }
+    r.guests = (h.guests || 0) > g0 && h.att >= TOURISM.attract.museum;
+    r.money = (game.tourism.earned || 0) > 0;   // i turisti pagano
+    const home = { kind: 'house', ax: c + 4, ay: c + 3, rot: 0 };
+    r.culture = museumHappy(home, { museums: [m] }) === TOURISM.museum.happy;
+    window.staffOf = st0;
+    r.text = ['Hotel', 'Museo', 'Turismo', 'Cultura (museo vicino)'].every(k => DICT.en[k] && DICT.es[k]) && ['hotel', 'museum'].every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
+    return r;
+  });
+  check(Object.values(tu).every(v => v === true), 'turismo: hotel con le attrazioni vicine, museo e cultura: ' + JSON.stringify(tu));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

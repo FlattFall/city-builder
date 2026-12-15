@@ -57,6 +57,9 @@ const UNLOCKS = [
   { id: 'coalPlant', sector: 'Energia', tools: ['coalPlant'], cost: 8000, needs: ['charcoalKiln'] },
   { id: 'solarPlant', sector: 'Energia', tools: ['solarPlant'], cost: 10000 },
   { id: 'windPlant', sector: 'Energia', tools: ['windPlant'], cost: 9000 },
+  // turismo (tourism.js, 0.36.0)
+  { id: 'hotel', sector: 'Turismo', tools: ['hotel'], cost: 8000, desc: 'Hotel: i turisti pagano la camera e spendono in città, se intorno ci sono cose belle da vedere.' },
+  { id: 'museum', sector: 'Turismo', tools: ['museum'], cost: 10000, needs: ['hotel'] },
   // industria pesante (heavy.js, 0.35.0)
   { id: 'mine', sector: 'Industria', tools: ['mine', 'goodsWarehouse'], cost: 8000, desc: 'Miniera (e magazzino merci): minerale di ferro e carbone dai giacimenti, di più in montagna.' },
   { id: 'steelMill', sector: 'Industria', tools: ['steelMill'], cost: 12000, needs: ['mine'] },
