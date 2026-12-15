@@ -59,7 +59,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   goals: ['Premi', 'Livelli della città e obiettivi raggiunti'],
 };
 const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie delle merci]
-  ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat']],
+  ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish']],
   ['Legno', 'sawmill', ['wood', 'lumber', 'furniture']],
   ['Tessile', 'textileMill', ['fiber', 'textile', 'clothing']],
   ['Energia e petrolio', 'refinery', ['energy', 'fuel']],

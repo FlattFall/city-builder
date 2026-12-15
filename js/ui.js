@@ -56,6 +56,8 @@ const TOOL_INFO = {
   oilWell:   { label: 'Pozzo petrolifero', cost: BUILDINGS.oilWell.cost, desc: 'Estrae il petrolio grezzo da un giacimento a terra (con lo strumento in mano vedi le zone scure dove ce n\'è).' },
   oilPlatform: { label: 'Piattaforma petrolifera (2x2)', cost: BUILDINGS.oilPlatform.cost, desc: "Si costruisce sull'acqua sopra un giacimento. Il personale vive a bordo; una nave porta il petrolio al porto." },
   port:      { label: 'Porto (2x2)', cost: BUILDINGS.port.cost, desc: "Porto con magazzino marittimo per tutte le merci: davanti la strada, dietro l'acqua (R per ruotarlo). Le navi portano la merce agli altri porti (petroliere per petrolio e carburanti, portacontainer per il resto), i furgoni a magazzini, fabbriche e negozi." },
+  fishery:   { label: 'Porto di pesca (2x2)', cost: BUILDINGS.fishery.cost, desc: 'In riva al mare (il retro sull\'acqua): il peschereccio esce a pescare. Più mare aperto c\'è intorno, più pesce porta.' },
+  cannery:   { label: 'Conservificio del pesce (2x2)', cost: BUILDINGS.cannery.cost, desc: 'Trasforma il pesce in scatolette e filetti, che si vendono al supermercato.' },
   refinery:  { label: 'Raffineria di petrolio (2x2)', cost: BUILDINGS.refinery.cost, desc: 'Trasforma il petrolio grezzo in benzina e gasolio.' },
   gasStation: { label: 'Distributore di carburante', cost: BUILDINGS.gasStation.cost, desc: 'Vende benzina e gasolio agli abitanti vicini: per ogni vendita incassi le tasse.' },
   waterWell: { label: "Pozzo dell'acqua", cost: BUILDINGS.waterWell.cost, desc: "Prende l'acqua dalle falde (zone azzurre): fino a " + WATER.well + ' unità. Va accanto a una strada (tubi sotto tutte le strade). 1 lavoratore.' },
@@ -105,6 +107,7 @@ const TOOL_GROUPS = [
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'supermarket', 'exportHub'] },
+  { id: 'fish',     parent: 'factories', label: 'Pesca',     tools: ['fishery', 'cannery', 'warehouse', 'supermarket', 'exportHub'] },
   { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse', 'exportHub'] },
@@ -268,6 +271,16 @@ function drawGoodIcon(c, g) {
     case 'ham':
       shape([[5, 8], [17, 5], [21, 13], [12, 21], [5, 16]], '#e8899a'); shape([[14, 7], [17, 5], [21, 13], [18, 14]], '#f4e4d4');
       rect(17, 16, 5, 2, '#f4e4d4'); break;
+    case 'fish':
+      shape([[3, 12], [8, 7], [15, 7], [19, 11], [23, 7], [22, 12], [23, 17], [19, 13], [15, 17], [8, 17]], '#6f8ea8');
+      shape([[8, 12], [15, 10], [19, 12], [15, 14]], '#a9c2d4'); circle(7, 11, 1.2, '#1e2a36'); shape([[10, 7], [13, 4], [15, 7]], '#56758f'); break;
+    case 'cannedFish':
+      ell(12, 6, 9, 3, '#c9cfd5'); rect(3, 6, 18, 12, '#c9453a'); ell(12, 18, 9, 3, '#a33a30');
+      ell(12, 6, 9, 3, '#dfe4e8'); ell(12, 6, 6.5, 2, '#b8c0c8');
+      shape([[6, 12], [9, 9.5], [14, 9.5], [16, 11.5], [18, 9.5], [18, 14.5], [16, 12.5], [14, 14.5], [9, 14.5]], '#f2f5f8'); break;
+    case 'fishFillets':
+      rect(3, 9, 18, 11, '#e8eef2'); rect(3, 9, 18, 2, '#9fd3e8');
+      for (const [x, y] of [[8, 14.5], [15, 15]]) { ell(x, y, 4.2, 2.3, '#f0a58a', 0.25); ell(x - 0.6, y - 0.6, 2.4, 1, '#f8c8b0', 0.25); } break;
     case 'packedMeat':
       rect(3, 8, 18, 12, '#f2f5f8'); rect(5, 10, 14, 8, '#d94141'); ell(12, 14, 4, 2.5, '#e86a6a'); rect(3, 8, 18, 2, '#9fd3e8'); break;
     case 'cakes':
@@ -552,6 +565,8 @@ function buildIcons() {
   ICONS.oilPlatform = bigIcon(c => drawOilPlatform(c, 0, 0, 0, 0), COLORS[T.WATER][0]);
   ICONS.port = bigIcon(c => drawPort(c, 0, 0, 0, 0), GROUND.port);
   ICONS.refinery = bigIcon(c => drawRefinery(c, 0, 0, 0, 0), GROUND.refinery);
+  ICONS.fishery = bigIcon(c => drawFishery(c, 0, 0, 0, 0), GROUND.fishery);
+  ICONS.cannery = bigIcon(c => drawCannery(c, 0, 0, 0, 0), GROUND.cannery);
   ICONS.bakery = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBakery(c, 0, 0, 0, 0); });
 
   // terreno: blocchetto con freccia su, freccia giù, oppure piano

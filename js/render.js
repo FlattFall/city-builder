@@ -18,7 +18,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   cowFarm: '#7cbf5a', chickenFarm: '#c9b07a', pigFarm: '#9a7a52', sheepFarm: '#8fc96a', dairy: '#9a9a92', slaughterhouse: '#8f8f88',
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
-  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88' };   // terreno sotto gli edifici grandi
+  charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1688,6 +1688,8 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'fishery') drawFishery(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'cannery') drawCannery(c, b.ax, b.ay, base, b.rot || 0);
 }
 
 // ---------- Tile ----------

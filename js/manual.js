@@ -156,6 +156,20 @@ const MANUAL = [
     }
   } },
 
+  { id: 'fish', title: 'Pesca', icon: 'fishery', build(b) {
+    const F = FISHING.fishery;
+    b.appendChild(item('fishery', TR('Va in riva al mare con il retro sull\'acqua. Lavora a pieno ritmo con almeno {n} tile di mare entro {r} tile (fino al 130% con di più). Il peschereccio esce a pescare e torna.', { n: F.need, r: F.radius })));
+    const row = mEl('div', 'chain-row');
+    row.append(buildingChip('fishery'), arrow());
+    Object.entries(F.out).forEach(([g, q], i) => { if (i) row.appendChild(plus()); row.appendChild(goodChip(g, q)); });
+    b.appendChild(row);
+    b.appendChild(mEl('p', null, destLine('fishery')));
+    b.appendChild(item('cannery'));
+    for (const r of RECIPES.cannery) b.appendChild(recipeRow('cannery', r));
+    b.appendChild(mEl('p', null, destLine('cannery')));
+    b.appendChild(mEl('div', 'man-tip', TR('Pesce fresco, scatolette e filetti si vendono al supermercato e passano dal magazzino alimenti.')));
+  } },
+
   { id: 'wood', title: 'Legno e mobili', icon: 'forestry', build(b) {
     b.appendChild(item('forestry', TR('Lavora a pieno ritmo con almeno {n} tile di bosco entro {r} tile.', { n: FORESTRY.forestry.trees, r: FORESTRY.forestry.radius })));
     const row = mEl('div', 'chain-row');

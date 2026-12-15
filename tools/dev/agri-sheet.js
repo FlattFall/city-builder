@@ -40,6 +40,8 @@ const K = +(process.argv[4] || 3.2);
     D.busStop = (c, r) => drawBusStop(c, 0, 0, 0, r); D.busDepot = (c, r) => drawBusDepotBig(c, 0, 0, 0, r); D.trainStation = (c, r) => drawTrainStation(c, 0, 0, 0, r);
     D.tramStop = (c, r) => drawTramStop(c, 0, 0, 0, r); D.trainDepot = (c, r) => drawTrainDepot(c, 0, 0, 0, r, null);
     D.exportHub = (c, r) => { animT = 1.3; drawExportHub(c, 0, 0, 0, r); };
+    D.fishery = (c, r) => { animT = 1.3; drawFishery(c, 0, 0, 0, r); };
+    D.cannery = (c, r) => { animT = 1.3; drawCannery(c, 0, 0, 0, r); };
     for (let i = 0; i < 3; i++) D['pitch' + i] = (c, r) => { animT = 1.3; drawPitch(c, 0, 0, 0, r, i, 8); };
     for (const a of ['cowFarm', 'chickenFarm', 'pigFarm', 'sheepFarm']) D[a] = (c, r) => drawLivestock(c, 0, 0, 0, r, a, UPGRADE.max);
     for (let i = 0; i < 5; i++) { D['shop' + i] = (c, r) => drawShopHouse(c, 0, 0, 0, r, i, i & 1); D['corner' + i] = (c, r) => drawShopCorner(c, 0, 0, 0, r, i); }

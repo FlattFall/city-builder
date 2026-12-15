@@ -609,6 +609,7 @@ function simUpdate0(dt) {
 function removeVehiclesFor(id, b) {
   for (const v of vehicles.slice()) {
     if (v.kind === 'ship') {   // navi: se sparisce il porto tornano alla piattaforma; senza piattaforma vanno via
+      if (v.moored && v.from === id) { vehicles = vehicles.filter(o => o !== v); continue; }   // peschereccio ormeggiato del porto di pesca demolito
       if (v.to === id) { const t = game.buildings.get(id); if (t && v.load) addTo(t.expect || {}, v.good, -v.load); redirectShip(v); }
       else if (v.from === id && !v.to) { v.from = null; v.arrive = () => {}; v.cancel = () => {}; }
       continue;
@@ -815,7 +816,7 @@ function vehicleDir(v) {
 // Il furgone ha il cassone bianco con la striscia del colore dell'attività.
 function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
-  if (v.kind === 'ship') { drawShip(c, v); return; }
+  if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
   if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
   if (!v._f && !v._slope && drawVehicleSprite(c, v)) return;   // in piano e dritto: un'immagine già pronta

@@ -585,6 +585,7 @@ function renderPanel() {
     prod.prepend(flowBox(left, goodsList(() => b.store, TR('Ancora niente.'))));
     prod.appendChild(barWithLabels(() => b.growth || 0, 1, () => TR('Prossima produzione: {n}%', { n: Math.floor((b.growth || 0) * 100) }), () => TR('Deposito: {a} / {b}', { a: sumOf(b.store), b: CAPS[b.kind].store })));
     if (L.oil) prod.appendChild(liveText('div', 'pnote', () => TR('Giacimento: {n}% (produce in proporzione)', { n: Math.round((b.oil ?? oilUnder(b.kind, b.ax, b.ay)) * 100) })));
+    if (L.sea) prod.appendChild(liveText('div', 'pnote', () => TR('Mare aperto intorno: {n} tile - produzione {p}% (100% con {m} tile, fino a 130%)', { n: b.sea || 0, p: Math.round(seaRatio(b, L) * 100), m: L.need })));
     if (L.trees) prod.appendChild(liveText('div', 'pnote', () => TR('Alberi nella zona: {n} - produzione {p}% (100% con {m} alberi, fino a 150%)', { n: b.trees || 0, p: Math.round(forestRatio(b, L) * 100), m: L.trees })));
   }
 

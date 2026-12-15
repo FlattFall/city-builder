@@ -479,6 +479,12 @@ function updateLivestock(b, dt) {
     staff *= b.oil;
     b.noInput = !b.oil;
   }
+  if (L.sea) {   // porto di pesca: più mare aperto intorno = più pesce (fishing.js)
+    if (!(b.seaTimer > 0)) { b.sea = seaNear(b, L.radius); b.seaTimer = 10; }
+    b.seaTimer -= dt;
+    staff *= seaRatio(b, L);
+    b.noInput = !b.sea;
+  }
   if (L.trees) {   // azienda forestale: più bosco nella zona = più legno (100% con L.trees tile, fino a +50%)
     if (!(b.treeTimer > 0)) { b.trees = treesNear(b, L.radius); b.treeTimer = 5; }
     b.treeTimer -= dt;
@@ -486,7 +492,8 @@ function updateLivestock(b, dt) {
     b.noInput = !b.trees;
   }
   b.full = sumOf(b.store) >= cap;
-  if (L.trees) forestTick(b, L, dt, staff > 0 && !b.full);   // boscaioli che tagliano gli alberi (forest.js)
+  if (L.trees) forestTick(b, L, dt, staff > 0 && !b.full);
+  if (L.sea) fishingTick(b, dt, staff > 0 && !b.full);   // il peschereccio esce a pescare (fishing.js)   // boscaioli che tagliano gli alberi (forest.js)
   if (staff > 0 && !b.full) {
     b.growth = (b.growth || 0) + dt / L.every * staff;
     if (b.growth >= 1) {

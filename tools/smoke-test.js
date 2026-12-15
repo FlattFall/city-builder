@@ -1223,7 +1223,7 @@ function check(cond, msg) {
       const list = [...Object.keys(CROPS).map(k => ['farm', k]), ...Object.keys(LIVESTOCK).map(k => ['livestock', k]),
         ['oilWell'], ['charcoalKiln'], ['coalPlant'], ['refinery'], ['gasStation'],
         ['forestry'], ['factory'], ['bakery'], ['dairy'], ['slaughterhouse'], ['supermarket'], ['furnitureStore'], ['clothingStore'],
-        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory']];
+        ['warehouse'], ['goodsWarehouse'], ['sawmill'], ['furnitureFactory'], ['textileMill'], ['clothingFactory'], ['cannery']];
       game.rotation = 2;
       let x = c - 40;
       for (const [k, a] of list) {
@@ -1251,6 +1251,8 @@ function check(cond, msg) {
       const shops = all.filter(b => SHOPS[b.kind]), sold = {}, prev = new Map(shops.map(s => [s.id, { ...s.store }]));
       for (let i = 0; i < 2000 * 10; i++) {
         for (const b of all) if (b.kind === 'farm' && sumOf(b.store) < 30) addTo(b.store, b.crop, 20);
+        for (const b of all) if (b.kind === 'cannery' && (b.input.fish || 0) < 20) addTo(b.input, 'fish', 20);   // pesce (il porto di pesca vuole il mare)
+        for (const b of all) if (b.kind === 'warehouse' && (b.store.fish || 0) < 5) addTo(b.store, 'fish', 10);
         simUpdate(0.1);
         for (const s of shops) {
           for (const [g, q] of Object.entries(prev.get(s.id))) if (q > (s.store[g] || 0)) sold[g] = true;
@@ -2555,6 +2557,45 @@ function check(cond, msg) {
   });
   await page.keyboard.press('Escape'); gl.esc = await page.evaluate(() => !goalsIsOpen() && !menuIsOpen());
   check(Object.values(gl).every(v => v === true), 'livelli e obiettivi: livello con il premio, obiettivo da riscuotere, finestra, salvataggio: ' + JSON.stringify(gl));
+
+  // pesca (fishing.js, 0.33.0): porto di pesca in riva al mare, peschereccio che esce e torna, conservificio
+  const fi = await page.evaluate(() => {
+    clearVehicles(); newGame(41, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu();
+    const st0 = staffOf; window.staffOf = () => 1;
+    const r = {};
+    let f = null;
+    for (let y = 12; y < 116 && !f; y++) for (let x = 12; x < 116 && !f; x++) {
+      game.rotation = 0;
+      if (checkTool('fishery', x, y)) continue;
+      if (dockTiles({ kind: 'fishery', ax: x, ay: y, rot: 0 }).length < 2 || seaNear({ ax: x, ay: y }, 8) < 70) continue;
+      f = { x, y };
+    }
+    r.spot = !!f;
+    game.rotation = 0; r.build = useTool('fishery', f.x, f.y).ok;
+    const b = game.map[f.y][f.x].building;
+    let inland = null;
+    for (let y = 12; y < 116 && !inland; y++) for (let x = 12; x < 116 && !inland; x++) if (seaNear({ ax: x, ay: y }, 4) === 0 && !checkTool('warehouse', x, y)) inland = { x, y };
+    r.coastOnly = !!inland && /retro/.test((checkTool('fishery', inland.x, inland.y) || {}).msg || '');
+    for (let i = 0; i < 20; i++) simUpdate(0.1);
+    r.moored = !!(fishBoatOf(b) && fishBoatOf(b).moored);
+    b.boatT = 1000; for (let i = 0; i < 20; i++) simUpdate(0.1);
+    r.out = !!(fishBoatOf(b) && !fishBoatOf(b).moored);
+    let t = 0; while (t < 300 && !(fishBoatOf(b) && fishBoatOf(b).moored)) { simUpdate(0.1); t += 0.1; }
+    r.back = t < 300;
+    for (let i = 0; i < 700; i++) simUpdate(0.1);
+    r.fish = (stats().total.made.fish || 0) > 0;
+    game.saveId = null; saveGame(); const id = game.saveId; loadGame(id); deleteSave(id);
+    const b2 = [...game.buildings.values()].find(o => o.kind === 'fishery');
+    for (let i = 0; i < 5; i++) simUpdate(0.1);
+    r.reload = !!fishBoatOf(b2);
+    game.tool = 'demolish'; useTool('demolish', b2.ax, b2.ay);
+    simUpdate(0.1);
+    r.gone = !game.buildings.has(b2.id) && !vehicles.some(v => v.shipType === 'fishing' && v.moored);
+    r.text = ['Pesce fresco', 'Pesce in scatola', 'Filetti di pesce', 'Porto di pesca', 'Conservificio del pesce'].every(k => DICT.en[k] && DICT.es[k]) && !!(TOOL_TEXT.en.fishery && TOOL_TEXT.es.cannery);
+    window.staffOf = st0;
+    return r;
+  });
+  check(Object.values(fi).every(v => v === true), 'pesca: porto di pesca solo in riva al mare, peschereccio ormeggiato che esce e torna, pesce prodotto, salvataggio, demolizione: ' + JSON.stringify(fi));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

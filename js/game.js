@@ -675,7 +675,7 @@ function checkTool(tool, x, y) {
       if (q.type === T.WATER) return (q.building || q.bridge) ? { msg: TR('Qui non si può costruire') } : null;
     }
     if (b.coast && !dockTiles({ kind: tool, ax: x, ay: y, rot: game.rotation }).length)
-      return { msg: tool === 'port' ? TR('Il retro del porto deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare')
+      return { msg: tool === 'fishery' ? TR('Il retro del porto di pesca deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare') : tool === 'port' ? TR('Il retro del porto deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare')
         : tool === 'sewage' ? TR('Lo scarico va costruito in riva al mare: il retro sull\'acqua (R per ruotarlo)')
         : TR('Il retro del depuratore deve dare sul mare (R per ruotarlo): davanti la strada, dietro il mare') };
     if (b.unique && [...game.buildings.values()].some(o => o.kind === tool)) return { msg: TR('Ne puoi costruire uno solo per città') };
