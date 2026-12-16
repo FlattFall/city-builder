@@ -87,6 +87,7 @@ const MANUAL = [
     b.appendChild(ok);
     b.appendChild(mEl('p', null, TR("Soldi all'inizio: <b>{m}</b>.", { m: euro(START_MONEY) })));
     b.appendChild(mEl('div', 'man-tip', TR("Giorno e notte: in alto vedi l'ora. La sera il cielo si colora, poi si accendono le finestre, i lampioni e i fari delle auto; di notte la gente esce poco, la mattina e la sera c'è più traffico. Un giorno dura {n} minuti. Si può spegnere nelle Opzioni.", { n: DAY.len / 60 })));   // daynight.js
+    b.appendChild(mEl('div', 'man-tip', TR("Meteo e stagioni: ogni {d} giorni cambia la stagione (accanto all'ora vedi l'icona del tempo e la stagione). In estate i campi crescono di più e arrivano più turisti; in autunno le foglie cambiano colore; d'inverno nevica, i campi crescono pochissimo, i pannelli solari rendono meno e le case consumano più corrente per il riscaldamento. Il tempo cambia ogni poche ore: con la pioggia i campi crescono un po' di più, ma la gente cammina meno e prende l'auto; nel temporale i pescherecci restano in porto e un fulmine può far scoppiare un incendio (servono i vigili del fuoco); con la neve le auto vanno più piano. Si può spegnere nelle Opzioni.", { d: SEASON.days })));   // weather.js
     b.appendChild(mEl('div', 'man-tip', TR('Livelli e obiettivi (tasto G): con più abitanti la città sale di livello, da Villaggio a Metropoli, e a ogni livello ricevi un premio. Nella stessa finestra ci sono gli obiettivi: quando ne finisci uno premi Riscuoti e ricevi i soldi.')));   // goals.js
   } },
 

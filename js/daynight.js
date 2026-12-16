@@ -16,7 +16,12 @@ const DAY = { len: 720, start: 8 };   // ore di gioco: 1 ora = 30 s
 const NIGHT = { blds: [], budget: 6, spent: 0, more: false, k: 0, on: false, M: null, mc: null, lamps: [], T: null, glow: null, lit: 0.6, warm: 0 };
 
 function dayHour() { return ((game.dayT || 0) / DAY.len * 24 + 24) % 24; }
-function dayTick(dt) { game.dayT = ((game.dayT ?? DAY.start / 24 * DAY.len) + dt) % DAY.len; }
+function dayTick(dt) {
+  const t = (game.dayT ?? DAY.start / 24 * DAY.len) + dt;
+  if (t >= DAY.len) game.dayN = (game.dayN || 0) + 1;   // un giorno in più: le stagioni (weather.js)
+  game.dayT = t % DAY.len;
+  if (typeof weatherTick === 'function') weatherTick(dt);   // meteo (weather.js)
+}
 function dayNightOn() { return !window.__noDayNight && (typeof settings === 'undefined' || settings.dayNight !== false); }   // __noDayNight: prove vecchie
 // quanto è buio (0 giorno, 1 notte piena) e quanto è caldo il cielo del tramonto/alba
 function nightLevel(h) {
@@ -270,18 +275,37 @@ function nightRedraw() {
   const h = dayHour(), v = dayNightOn() ? Math.round((nightLevel(h) + duskLevel(h)) * 60) + (litShare(h) * 100 | 0) * 1000 : -2;
   if (v !== NIGHT_DRAWN) { NIGHT_DRAWN = v; requestDraw(); }
 }
-// ---- orologio in alto (sole o luna e l'ora) ----
+// ---- orologio in alto: icona del tempo (sole, luna, nuvole, pioggia...), l'ora, la stagione (weather.js) ----
+// (0.37.0: prima era un testo con il sole o la luna; ora icone disegnate come quelle della barra)
 let CLOCK_LAST = '';
 function updateClock() {
   const el = document.getElementById('clock');
   if (!el) return;
-  const on = dayNightOn() && game.started;
+  const dn = dayNightOn(), wx = typeof weatherOn === 'function' && weatherOn();
+  const on = (dn || wx) && game.started;
   el.hidden = !on;
   if (!on) return;
+  if (!el.querySelector('.ck-wx')) {
+    el.textContent = '';
+    const cv = cl => { const c = document.createElement('canvas'); c.width = c.height = 32; c.className = cl; return c; };
+    const sp = cl => { const s = document.createElement('span'); s.className = cl; return s; };
+    el.append(cv('ck-wx'), sp('ck-t'), cv('ck-se'), sp('ck-sl'));
+    CLOCK_LAST = '';
+  }
   const h = dayHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
-  const night = nightLevel(h) > 0.5, txt = (night ? '🌙 ' : '☀ ') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-  if (txt !== CLOCK_LAST) { el.textContent = txt; CLOCK_LAST = txt; el.title = TR('Ora del giorno'); }
+  const night = dn && nightLevel(h) > 0.5, kind = wx ? wxKind() : 'clear', se = wx ? seasonIdx() : -1;
+  const key = [dn ? hh * 60 + mm : -1, night, kind, se, wx ? seasonDay() : 0, LANG_CUR()].join('|');
+  if (key === CLOCK_LAST) return;
+  CLOCK_LAST = key;
+  const t = el.querySelector('.ck-t'), sl = el.querySelector('.ck-sl'), cse = el.querySelector('.ck-se');
+  if (typeof wxIcon === 'function') wxIcon(el.querySelector('.ck-wx').getContext('2d'), kind, night);
+  t.textContent = dn ? String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') : '';
+  t.hidden = !dn;
+  cse.hidden = sl.hidden = se < 0;
+  if (se >= 0) { seasonIcon(cse.getContext('2d'), se); sl.textContent = TR(SEASON_NAMES[se]); }
+  el.title = (dn ? TR('Ora del giorno') + ': ' + t.textContent + ' · ' : '') + (wx ? TR(WX.names[kind]) + ' · ' + TR('{s}, giorno {d} di {n}', { s: TR(SEASON_NAMES[se]), d: seasonDay(), n: SEASON.days }) : '');
 }
+const LANG_CUR = () => (typeof LANG !== 'undefined' ? LANG : '');
 // quanto la gente esce a quell'ora (viaggi in traffic.js): poco di notte, di più la mattina e la sera
 function tripHourMul() {
   if (!dayNightOn()) return 1;

@@ -477,7 +477,7 @@ function layerPlan(b, x, y, base, sig, anim) {
 
 // ---------- zone vive di chi cammina nel lotto e delle porte aperte (anim.js) ----------
 // riquadro di un passante intorno ai suoi piedi (misurato sul disegno: senza cane -3..3 x -9..0,5; col cane -6..5,5 x -9..1,5), più un margine
-const LAYER_PED = [-5, -11, 5, 3], LAYER_PED_DOG = [-8, -11, 8, 4];
+const LAYER_PED = [-5, -14, 5, 3], LAYER_PED_DOG = [-8, -14, 8, 4];   // (in alto anche l'ombrello, weather.js)
 function layerLotRects(lot) {
   const out = [];
   const ped = p => { const q = iso(0, 0, p.pos.mx, p.pos.my, p.pos.h), B = p.dog ? LAYER_PED_DOG : LAYER_PED; out.push([Math.floor(q[0] + B[0]), Math.floor(q[1] + B[1]), Math.ceil(q[0] + B[2]), Math.ceil(q[1] + B[3])]); };

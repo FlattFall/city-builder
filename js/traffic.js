@@ -530,7 +530,7 @@ function tripsTick(dt) {
     const dest = pickTripDest(h, C);
     if (!dest || !game.buildings.has(dest.id)) continue;
     const d = distHome(dest, h);
-    if (d <= TRIPS.walk) { noteTrip('walk'); continue; }
+    if (d <= TRIPS.walk * walkMul()) { noteTrip('walk'); continue; }   // con la pioggia si cammina meno (weather.js)
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
     // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)
     const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));

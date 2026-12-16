@@ -906,6 +906,11 @@ body.touch #roadask button { padding: 9px 14px; font-size: 15px; }
 
 /* ---------- Orologio del giorno e della notte (daynight.js) ---------- */
 #clock { margin-left: 12px; padding: 2px 8px; border-radius: 4px; background: rgba(0,0,0,0.25); font-weight: bold; white-space: nowrap; font-size: 13px; }
+#clock:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; }
+#clock canvas { width: 18px; height: 18px; }
+#clock .ck-sl { font-weight: normal; opacity: 0.9; margin-left: -1px; }
+#clock [hidden] { display: none; }
+@media (max-width: 820px), (max-height: 520px) { #clock canvas { width: 15px; height: 15px; } #clock .ck-sl { display: none; } }
 @media (max-width: 820px), (max-height: 520px) { #clock { margin-left: 4px; padding: 1px 5px; font-size: 11px; } }
 
 /* livelli e obiettivi (goals.js) */

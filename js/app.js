@@ -33,8 +33,9 @@ function loop(now) {
   // (prima andavano insieme all'acqua a 8 volte al secondo e sembravano a scatti)
   // aerei in movimento (airport.js): a ogni fotogramma, anche da lontano (vanno veloci: a 30 al secondo scattavano)
   const fast = typeof airFast !== 'undefined' && airFast && (game.speed ?? 1) > 0;
-  const every = fast ? 0 : animSeen ? 33 : 125;
-  if ((fast || ((waterSeen || animSeen) && zoomLevel() >= 1)) && lastTime - lastWaterFrame > every) { lastWaterFrame = lastTime; needsDraw = true; }
+  const wx = typeof weatherAnimating === 'function' && weatherAnimating();   // pioggia, neve, nuvole e lampi (weather.js): anche da lontano
+  const every = fast ? 0 : (animSeen || wx) ? 33 : 125;
+  if ((fast || wx || ((waterSeen || animSeen) && zoomLevel() >= 1)) && lastTime - lastWaterFrame > every) { lastWaterFrame = lastTime; needsDraw = true; }
   if (needsDraw) { needsDraw = false; drawFrame(); }
   requestAnimationFrame(loop);
 }

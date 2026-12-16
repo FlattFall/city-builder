@@ -110,7 +110,7 @@ function drawTree(c, sx, sy, x, y) {
   c.fillStyle = '#7a5230'; c.fillRect(bx - 1, by - th, 0.75, th + 0.4);
   c.fillStyle = '#3e2714'; c.fillRect(bx + 0.5, by - th, 0.5, th + 0.4);
   if (pine) {
-    const snow = treeSnowy(x, y);
+    const snow = SEASON_LOOK === 3 || treeSnowy(x, y);   // d'inverno tutti i pini con la neve (weather.js)
     // 09/12 (controllo dello stile, seconda versione): il pino è fatto come le latifoglie, a ciuffi tondi sovrapposti
     // (prima palchi triangolari divisi a metà, chiari a sinistra e scuri a destra: sembravano di carta). Quattro palchi
     // che si stringono verso l'alto; in ogni palco prima i ciuffi in ombra (sotto e a destra), poi quelli al sole
@@ -136,6 +136,8 @@ function drawTree(c, sx, sy, x, y) {
       }
     }
     poly(c, [[bx, by - 18.6 * s], [bx + 0.9 * s, by - 16.4 * s], [bx - 0.9 * s, by - 16.4 * s]], snow ? '#f6f6f1' : PG[2]);   // punta
+  } else if (SEASON_LOOK === 3) {
+    drawBareTree(c, bx, by, s, H);   // d'inverno spoglio con la neve sui rami (weather.js)
   } else {
     const G = BROAD_GREENS[Math.floor(H(29) * 3)];
     const cy = by - 9.2 * s;
@@ -160,7 +162,7 @@ function drawTree(c, sx, sy, x, y) {
       const fx = bx + (H(50 + i) - 0.65) * 7 * s, fy = cy + (H(56 + i) - 0.7) * 6 * s;
       c.fillStyle = G[3]; c.fillRect(fx, fy, 0.8, 0.6);
     }
-    if (H(19) > 0.7) for (const [fx, fy] of [[-2, 0], [2, -1], [0, -3], [-3.4, -2]])   // frutti o fiori
+    if (H(19) > 0.7 && SEASON_LOOK < 2) for (const [fx, fy] of [[-2, 0], [2, -1], [0, -3], [-3.4, -2]])   // frutti o fiori
       { c.fillStyle = H(23) > 0.5 ? '#e84a4a' : '#f2e66a'; c.fillRect(bx + fx * s, cy + fy * s, 0.9, 0.9); }
   }
 }
@@ -185,7 +187,8 @@ function terrainDetail(c, x, y, t, P, col) {
       c.fillStyle = i % 3 === 0 ? shadeC(col[0], 0.18) : i % 3 === 1 ? col[1] : shadeC(col[0], -0.12);
       c.fillRect(p[0], p[1] - 1, 0.5, 1); c.fillRect(p[0] + 0.5, p[1] - 0.5, 0.5, 0.5);
     }
-    if (H(61) > 0.78) dot(0.2 + H(62) * 0.6, 0.2 + H(63) * 0.6, ['#ffffff', '#f2e66a', '#e87aa8', '#a98ae8'][Math.floor(H(64) * 4)], 1, 1);
+    if (H(61) > 0.78 && SEASON_LOOK < 2) dot(0.2 + H(62) * 0.6, 0.2 + H(63) * 0.6, ['#ffffff', '#f2e66a', '#e87aa8', '#a98ae8'][Math.floor(H(64) * 4)], 1, 1);
+    if (SEASON_LOOK === 2) for (let i = 0; i < (t.type === T.FOREST ? 6 : 3); i++) dot(0.1 + H(240 + i) * 0.8, 0.1 + H(250 + i) * 0.8, ['#d9702a', '#b83a22', '#e0b03a', '#9a5a22'][Math.floor(H(260 + i) * 4)], 1, 0.6);   // foglie cadute in autunno (weather.js)
   } else if (t.type === T.SAND) {
     for (let d = 0; d < 4; d++) {                                             // riva bagnata verso l'acqua
       if (nType(d) !== T.WATER) continue;
@@ -760,7 +763,12 @@ const FIELD_LOOK = {   // quante piante per fila e colori
   grapes:  { n: 4, leaf: ['#4f8f3a', '#6fae48'], ripe: ['#4a1f5a', '#6a2f7a'] },
 };
 function fieldHash(u, v, k) { const s = Math.sin(u * 127.1 + v * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }
+// d'inverno i campi sono sotto la neve (weather.js)
 function drawField(c, P, crop, stage) {
+  if (SEASON_LOOK === 3) { drawField0(c, P, null, 0); drawFieldSnow(c, P, FIELD_ROWS); return; }
+  drawField0(c, P, crop, stage);
+}
+function drawField0(c, P, crop, stage) {
   const detail = DETAIL;
   // ---- terra: solchi lungo u (fondo scuro tra le file, cresta chiara sulla fila)
   const band = (v0, v1, col) => poly(c, [P(0.04, v0), P(0.96, v0), P(0.96, v1), P(0.04, v1)], col);
@@ -1089,7 +1097,7 @@ function box(c, ax, ay, base, u0, v0, u1, v1, hp, col) {
       aline(c, P(u1, v1, h), P(u1, v0, h), '#000000', 0.09);
     }
   }
-  if (col.t) poly(c, [P(u0, v0, top), P(u1, v0, top), P(u1, v1, top), P(u0, v1, top)], col.t);   // sopra
+  if (col.t) poly(c, [P(u0, v0, top), P(u1, v0, top), P(u1, v1, top), P(u0, v1, top)], SEASON_LOOK === 3 && hp >= 6 ? snowTop(col.t) : col.t);   // sopra (d'inverno con la neve, weather.js)
   if (DETAIL) {
     aline(c, P(u1, v1, base), P(u1, v1, top), '#ffffff', 0.35);                     // spigolo davanti
     if (col.t) { aline(c, P(u0, v1, top), P(u1, v1, top), '#ffffff', 0.3); aline(c, P(u1, v1, top), P(u1, v0, top), '#ffffff', 0.2); }
@@ -1106,6 +1114,7 @@ function box(c, ax, ay, base, u0, v0, u1, v1, hp, col) {
 // mid = disegno da fare tra la falda dietro e quella davanti (es. il comignolo)
 function gableRoof(c, ax, ay, top, u0, v0, u1, v1, rh, col, alongV, mid) {
   const P = (u, v, h) => iso(ax, ay, u, v, h);
+  if (SEASON_LOOK === 3) col = Object.assign({}, col, { roof: snowTop(col.roof, 0.86), back: snowTop(col.back, 0.86) });   // neve sul tetto (weather.js)
   const ridge = top + rh / STEP;
   if (!alongV) {
     const vm = (v0 + v1) / 2;
@@ -1145,7 +1154,7 @@ function rotBox(bx, r) {
 function groundRect(c, ax, ay, base, bx, r, color) {
   const [u0, v0, u1, v1] = rotBox(bx, r);
   const q = [iso(ax, ay, u0, v0, base), iso(ax, ay, u1, v0, base), iso(ax, ay, u1, v1, base), iso(ax, ay, u0, v1, base)];
-  poly(c, q, color);
+  poly(c, q, seasonGreen(color));
   if (DETAIL) for (let k = 0; k < 4; k++) aline(c, q[k], q[(k + 1) % 4], '#000000', 0.18);
 }
 // porta/insegna su una faccia (+v o +u) della parte; si vede solo se dopo la rotazione guarda verso di noi
@@ -1423,7 +1432,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : ''].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1735,8 +1744,8 @@ function drawWall(c, x, y, h, d, color, lip) {
       aline(c, W(f + 0.02, 0.05), W(f + 0.02, z1 * 0.8), '#ffffff', 0.12, 0.6);
     }
   }
-  if (tt === T.SNOW && depth > 0.1) {                                              // neve: roccia sotto, strato bianco sopra
-    for (let k = 0; k < 2 && depth > 0.5; k++) {
+  if ((tt === T.SNOW || (SEASON_LOOK === 3 && earth)) && depth > 0.1) {          // neve: roccia sotto (o terra d'inverno), strato bianco sopra
+    for (let k = 0; k < 2 && depth > 0.5 && tt === T.SNOW; k++) {
       const f = 0.2 + hash(x * 3 + d, y, 170 + k) * 0.6, z1 = depth * (0.5 + hash(x, y + d, 175 + k) * 0.5);
       aline(c, W(f, 0.3), W(f + (hash(x, y, 180 + k) - 0.5) * 0.1, z1), '#000000', 0.22, 0.7);
     }
@@ -1795,7 +1804,7 @@ function varyTone(color, r) {
 // Colori del terreno un po' più chiari in alto e più scuri in basso: così si capisce la quota
 const tintCache = new Map();
 function tint(type, elev, i) {
-  const k = (type * 64 + elev) * 3 + i;
+  const k = ((type * 64 + elev) * 3 + i) * 4 + SEASON_LOOK;   // la stagione cambia prato e bosco (weather.js)
   let c = tintCache.get(k);
   if (!c) {
     c = type === T.WATER ? COLORS[type][i] : shade(COLORS[type][i], Math.max(-0.35, Math.min(type === T.SNOW ? 0.12 : 0.3, (elev - 3) * 0.05)));   // la neve in alto non diventa bianco puro
@@ -1845,7 +1854,7 @@ function tileCacheSig(x, y) {
       h2 = (Math.imul(h2, 0x9E3779B1) + v + Math.imul(w, 40503)) | 0; h2 ^= h2 >>> 15;
     }
   }
-  return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + '|';
+  return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + '|' + SEASON_LOOK;   // stagione (weather.js)
 }
 // tela del tile (x, y) allo zoom s: disegnata sul foglio di lavoro e tagliata sul disegno; null se non c'è posto
 function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
@@ -2035,7 +2044,7 @@ function drawTile(c, x, y, detail, onlyTop) {
 
   const sx = (x - y) * TW / 2;
   const sy = (x + y) * TH / 2 - t.elev * STEP;
-  if (detail && FINE && !onlyTop && !t.building) terrainDetail(c, x, y, t, P, col);
+  if (detail && FINE && !onlyTop && !t.building) terrainDetail(c, x, y, SEASON_LOOK === 3 && (t.type === T.GRASS || t.type === T.FOREST) ? WINTER_T : t, P, col);   // d'inverno sul prato la neve (weather.js)
 
   if (t.building) { if (!TILE_NOPROPS) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building); return; }   // (TILE_NOPROPS: tela del tile, solo il suolo)
   if (t.type === T.FOREST && !onlyTop) drawForestTile(c, sx, sy, x, y);   // con i tagli dell'azienda forestale (forest.js)
@@ -2539,6 +2548,7 @@ function drawFrameInner(linePlan) {
   drawSewagePipes(ctx);   // tubo dello scarico sopra il mare (dopo i tile d'acqua, così non ci finisce sotto)
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   nightComposite(ctx);   // buio, finestre accese, lampioni e fari (daynight.js): prima delle viste e delle icone
+  if (typeof weatherComposite === 'function') weatherComposite(ctx);   // nuvole, pioggia, neve, lampi (weather.js)
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
   if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)

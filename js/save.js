@@ -46,7 +46,8 @@ function serializeGame() {
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     orders: game.orders ? ordersSave() : undefined,
     goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
-    day: Math.round(game.dayT || 0),   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
+    day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
+    wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
@@ -135,6 +136,7 @@ function loadGame(id) {
     game.orders = null; if (d.orders) ordersLoad(d.orders);
     game.goals = d.goals ? { level: d.goals.level | 0, claimed: (d.goals.claimed || []).slice() } : { level: -1, claimed: [] };   // -1 = partita di prima: livello preso dagli abitanti senza premio
     game.dayT = typeof d.day === 'number' ? d.day : DAY.start / 24 * DAY.len;
+    game.dayN = d.dayN | 0; game.wx = d.wx ? { kind: d.wx.k, t: d.wx.t, dur: d.wx.d, strike: d.wx.s } : null; WXS.seen = -1;   // stagione e meteo (weather.js)
     game.freePeople = !!d.fp;
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato

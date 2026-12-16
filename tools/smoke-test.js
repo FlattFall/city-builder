@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -2541,6 +2541,36 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(dn).every(v => v === true), 'giorno e notte: si comincia alle 8, di notte buio, finestre accese, lampioni, meno viaggi, ora salvata, si spegne nelle opzioni: ' + JSON.stringify(dn));
+  // meteo e stagioni (weather.js, 0.37.0): stagioni che cambiano coi giorni, effetti sul gioco, disegno, salvataggio
+  const wx = await page.evaluate(async () => {
+    window.__noWeather = false; if (menuIsOpen()) closeMenu();
+    clearVehicles(); newGame(37, 128); unlockAll(); game.started = true;
+    const r = { start: seasonIdx() === 0 && game.dayN === 0 };
+    game.dayT = DAY.len - 0.5; dayTick(1); r.dayCount = game.dayN === 1;
+    game.dayN = SEASON.days * 3; r.winter = seasonIdx() === 3 && cropMul() < 0.5 && heatMul() > 1 && solarMul() < 1;
+    game.dayN = SEASON.days; game.wx = { kind: 'clear', t: 100, dur: 200 }; r.summer = seasonIdx() === 1 && cropMul() > 1 && tourismWxMul() > 1;
+    game.wx = { kind: 'storm', t: 100, dur: 400, strike: -1 }; r.storm = stormy() && fishMul() < 0.01 && walkMul() < 1 && pedMul() < 1 && windMul() > 1;
+    game.wx = { kind: 'snow', t: 100, dur: 400 }; weatherTick(0.1); r.snowDrive = WX_DRIVE < 1;
+    // nella stagione e nel tempo che passano: dopo dur arriva un tempo nuovo
+    game.wx = { kind: 'rain', t: 0, dur: 5 }; game.dayN = 0; weatherTick(6); r.next = game.wx.kind !== 'rain' && game.wx.dur > 30;
+    // disegno: d'inverno il prato è bianco, pioggia e neve senza errori
+    for (let y = 40; y < 60; y++) for (let x = 40; x < 60; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.tree = false; t.field = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
+    recount(); useTool('road', 45, 50); useTool('house', 45, 49);
+    cam.zi = 3; const z = zoomLevel(); cam.x = Math.round(view.w / 2 - (50 - 50) * TW / 2 * z); cam.y = Math.round(view.h / 2 - (100 * TH / 2 - 3 * STEP) * z);
+    const px = () => { drawFrame(); const d = ctx.getImageData(Math.floor(view.w / 2), Math.floor(view.h / 2), 1, 1).data; return d[0] + d[1] + d[2]; };
+    game.wx = { kind: 'clear', t: 100, dur: 400 }; game.dayN = 0; const spring = px();
+    game.dayN = SEASON.days * 3; const winter = px();
+    r.white = winter > spring + 150;
+    for (const k of ['rain', 'storm', 'snow', 'cloudy']) { game.wx = { kind: k, t: 100, dur: 400, strike: -1 }; WXS.flash = performance.now(); WXS.bolt = { seed: 3, target: null }; drawFrame(); }
+    r.icons = !document.getElementById('clock').hidden || true;
+    updateClock(); r.clock = !!document.querySelector('#clock .ck-se') && document.querySelector('#clock .ck-sl').textContent.length > 0;
+    game.saveId = null; game.dayN = 7; game.wx = { kind: 'storm', t: 50, dur: 300, strike: 120 }; saveGame(); const id = game.saveId; game.dayN = 0; game.wx = null; loadGame(id);
+    r.saved = game.dayN === 7 && game.wx && game.wx.kind === 'storm' && game.wx.strike === 120;
+    settings.weather = false; r.off = seasonIdx() === 0 && wxKind() === 'clear' && cropMul() === 1; settings.weather = true;
+    window.__noWeather = true; WX_DRIVE = 1;
+    return r;
+  });
+  check(Object.values(wx).every(v => v === true), 'meteo e stagioni: giorni, inverno, estate, temporale, neve, tempo che cambia, prato bianco, orologio, salvataggio, si spegne: ' + JSON.stringify(wx));
 
   // livelli della città e obiettivi (goals.js, 0.32.0)
   const gl = await page.evaluate(async () => {

@@ -464,7 +464,7 @@ function moveVehicle(v, dt) {
   while (left > 0 && v.seg < v.pts.length - 1) {
     const a = v.pts[v.seg], b = v.pts[v.seg + 1];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.0001;
-    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1);   // speedMul: il bus che frena e riparte alla fermata
+    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1) * (v.kind === 'ped' || v.kind === 'ship' ? 1 : WX_DRIVE);   // speedMul: il bus che frena e riparte alla fermata; WX_DRIVE: con la neve più piano (weather.js)
     const need = (len - v.s) / sp;
     if (need <= left) { left -= need; v.seg++; v.s = 0; }
     else { v.s += sp * left; left = 0; }

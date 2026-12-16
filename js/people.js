@@ -134,7 +134,7 @@ function newPed(pts) {
   const pick = a => a[Math.floor(Math.random() * a.length)];
   return { kind: 'ped', pts, seg: 0, s: 0, speed: PEDS.speed * (0.85 + Math.random() * 0.3), lotOut: pts.lotOut || null, lotIn: pts.lotIn || null,
     shirt: pick(PED_SHIRTS), pants: pick(PED_PANTS), skin: pick(PED_SKIN), hair: pick(PED_HAIR),
-    step: Math.random() * 6, bag: Math.random() < 0.25,
+    step: Math.random() * 6, bag: Math.random() < 0.25, umb: Math.random() < 0.8 ? pick(UMB_COLS) : null,   // ombrello quando piove (weather.js)
     // 08/12 passanti più curati: pettinatura, vestito o pantaloni, giacca, maniche corte, scarpe, a volte il cane
     hairStyle: Math.floor(Math.random() * 6), dress: Math.random() < 0.2 ? pick(PED_DRESS) : null,
     jacket: Math.random() < 0.3 ? pick(PED_JACKETS) : null, short: Math.random() < 0.45, shoes: pick(PED_SHOES),
@@ -154,7 +154,7 @@ function spawnPed() {
 function pedsUpdate(dt) {
   if ((pedOriginsTimer -= dt) <= 0) { pedOriginsTimer = 3; rebuildPedOrigins(); }
   if (typeof doorsUpdate === 'function') doorsUpdate(dt);   // porte che si aprono e si chiudono (anim.js)
-  const want = Math.min(PEDS.max, Math.floor((game.population || 0) * PEDS.perResident));
+  const want = Math.min(PEDS.max, Math.floor((game.population || 0) * PEDS.perResident * pedMul()));   // con la pioggia meno gente a piedi (weather.js)
   if ((pedTimer -= dt) <= 0) { pedTimer = PEDS.every; if (peds.length < want) spawnPed(); }
   if (!peds.length) return;
   const keep = [];
@@ -273,6 +273,7 @@ function drawPed(c, v) {
   }
   if (!back) { c.fillStyle = '#2b2b30'; c.fillRect(hx - 0.45 + sx * 0.3, hy + 0.05, 0.28, 0.28); c.fillRect(hx + 0.2 + sx * 0.3, hy + 0.05, 0.28, 0.28); }   // occhi
   if (v.dog && !back) dog();
+  if (WX_UMB && v.umb) drawUmbrella(c, x0, hy, v, sx);   // piove: l'ombrello aperto (weather.js)
   c.lineCap = 'butt';
   animSeen = true;
 }

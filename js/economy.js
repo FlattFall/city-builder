@@ -417,7 +417,7 @@ function pullGoods(b) {
 function farmCap(f) { return Math.max(CAPS.farm.store, 2 * (f.fields || 0) * FARM.yieldPerField); }
 function updateFarm(f, dt) {
   // cresce solo se ha campi, personale e posto in inventario; più personale = più veloce
-  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f);
+  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul();   // stagione e pioggia (weather.js)
   const cap = farmCap(f), crop = (f.fields || 0) * FARM.yieldPerField;
   f.full = sumOf(f.store) + crop > cap;   // non c'è posto per il prossimo raccolto intero: si aspetta
   if (f.fields > 0 && staff > 0 && !f.full) {
@@ -488,7 +488,7 @@ function updateLivestock(b, dt) {
   if (L.sea) {   // porto di pesca: più mare aperto intorno = più pesce (fishing.js)
     if (!(b.seaTimer > 0)) { b.sea = seaNear(b, L.radius); b.seaTimer = 10; }
     b.seaTimer -= dt;
-    staff *= seaRatio(b, L);
+    staff *= seaRatio(b, L) * fishMul();   // d'inverno un po' meno, nel temporale niente (weather.js)
     b.noInput = !b.sea;
   }
   if (L.trees) {   // azienda forestale: più bosco nella zona = più legno (100% con L.trees tile, fino a +50%)
@@ -499,7 +499,7 @@ function updateLivestock(b, dt) {
   }
   b.full = sumOf(b.store) >= cap;
   if (L.trees) forestTick(b, L, dt, staff > 0 && !b.full);
-  if (L.sea) fishingTick(b, dt, staff > 0 && !b.full);   // il peschereccio esce a pescare (fishing.js)   // boscaioli che tagliano gli alberi (forest.js)
+  if (L.sea) fishingTick(b, dt, staff > 0 && !b.full && !stormy());   // il peschereccio esce a pescare (fishing.js)   // boscaioli che tagliano gli alberi (forest.js)
   if (staff > 0 && !b.full) {
     b.growth = (b.growth || 0) + dt / L.every * staff;
     if (b.growth >= 1) {
@@ -616,7 +616,7 @@ function updatePower(b, dt) {
       b.noInput = !b.burnLeft && !b.input[P.fuel];
     } else {
       const lvl = P.perLevel ? Math.min(P.max, P.out + P.perLevel * game.map[b.ay][b.ax].elev) : P.out;   // eolica: in alto c'è più vento
-      out = lvl * Math.min(1, staff);
+      out = lvl * Math.min(1, staff) * (b.kind === 'solarPlant' ? solarMul() : b.kind === 'windPlant' ? windMul() : 1);   // sole, nuvole e vento (weather.js)
     }
   }
   b.power = Math.round(out);
@@ -635,7 +635,7 @@ function updatePower(b, dt) {
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
 function isConsumer(b) { const d = BUILDINGS[b.kind]; return !d.infra && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }
-function consumerDemand(b) { return isHome(b) ? (b.residents || 0) * GRID.perResident : GRID.perBusiness; }
+function consumerDemand(b) { return isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness; }   // d'inverno il riscaldamento (weather.js)
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
   const t = game.map[y][x];

@@ -31,6 +31,7 @@ function agRibs(B, z0, z1, step, col, alpha = 0.35) {
 // tetto piano con il parapetto chiaro
 function agFlatRoof(B, top, col = '#9aa1a9', edge = '#e8e6df') {
   const e = 0.035, T = top, c = R_C;
+  col = snowTop(col);   // d'inverno la neve (weather.js)
   sbFill(c, [[B[0] + e, B[1] + e], [B[2] - e, B[1] + e], [B[2] - e, B[3] - e], [B[0] + e, B[3] - e]].map(([u, v]) => sbP(u, v, T)), col);
   if (!DETAIL) return;
   c.strokeStyle = edge; c.lineWidth = 1.1; c.beginPath();

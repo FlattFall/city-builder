@@ -489,7 +489,7 @@ function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
 function svcRouteTime(go, speed) {
   const pts = routePoints(go, false);
   let t = 0;
-  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; t += Math.hypot(b[0] - a[0], b[1] - a[1]) / (speed * ((a[3] || 1) + (b[3] || 1)) / 2); }
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; t += Math.hypot(b[0] - a[0], b[1] - a[1]) / (speed * ((a[3] || 1) + (b[3] || 1)) / 2 * WX_DRIVE); }
   return t;
 }
 

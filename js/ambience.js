@@ -13,6 +13,7 @@ function ambInit() {
   AMB.out = ctx.createGain(); AMB.out.gain.value = 0;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
   AMB.out.connect(comp); comp.connect(ctx.destination);
+  AMB.wxOut = ctx.createGain(); AMB.wxOut.gain.value = 0; AMB.wxOut.connect(comp);   // pioggia e tuoni: si sentono a ogni zoom (weather.js)
   AMB.fx = ctx.createGain(); AMB.fx.gain.value = AMB_LV.fx; AMB.fx.connect(AMB.out);   // suoni singoli (versi, auto, colpi)
   // Rumore di base lungo 4 secondi (con 1 secondo si sentiva ripetersi): bianco per i fruscii, "marrone"
   // (più scuro e morbido) per il rombo e le onde. Prima era tutto rumore bianco filtrato e sembrava
@@ -26,20 +27,22 @@ function ambInit() {
   for (let i = 0; i < fade; i++) { const k = i / fade; bd[N - fade + i] = bd[N - fade + i] * (1 - k) + bd[i] * k; }
   AMB.white = white; AMB.brown = brown;
   // strati continui: rumore filtrato con un volume proprio (che segue quello che si vede)
-  const loop = (buf, type, freq, q, lfoHz, lfoDepth) => {
+  const loop = (buf, type, freq, q, lfoHz, lfoDepth, dest) => {
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = 0.8 + Math.random() * 0.3;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const sw = ctx.createGain(); sw.gain.value = 1 - lfoDepth;   // respiro lento (onde, folate leggere)
     if (lfoHz) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = lfoHz; lg.gain.value = lfoDepth; l.connect(lg); lg.connect(sw.gain); l.start(); }
     const g = ctx.createGain(); g.gain.value = 0;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55;   // via i bassi che non si sentono ma mangiano volume
-    src.connect(hp); hp.connect(f); f.connect(sw); sw.connect(g); g.connect(AMB.out); src.start(0, Math.random() * 3);
+    src.connect(hp); hp.connect(f); f.connect(sw); sw.connect(g); g.connect(dest || AMB.out); src.start(0, Math.random() * 3);
     return g;
   };
   AMB.layers.traffic = loop(brown, 'lowpass', 160, 0.5, 0.07, 0.2);    // rombo lontano e basso della città
   AMB.layers.sea = loop(brown, 'lowpass', 900, 0.4, 0.13, 0.6);        // onde
   AMB.layers.sea2 = loop(white, 'bandpass', 2800, 0.6, 0.11, 0.85);    // risacca
   AMB.layers.leaves = loop(white, 'bandpass', 2200, 0.35, 0.08, 0.5);  // fruscio leggero di foglie e campi
+  AMB.rain = loop(white, 'bandpass', 3800, 0.45, 0.17, 0.25, AMB.wxOut);   // pioggia (weather.js)
+  AMB.rain2 = loop(brown, 'lowpass', 700, 0.5, 0.05, 0.2, AMB.wxOut);      // il rumore più pieno della pioggia forte
   // ronzio delle fabbriche
   const hg = ctx.createGain(); hg.gain.value = 0; hg.connect(AMB.out);
   for (const [hz, v] of [[50, 1], [100, 0.5], [151, 0.2]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz; g.gain.value = v; o.connect(g); g.connect(hg); o.start(); }
@@ -96,13 +99,18 @@ function ambUpdate(dt) {
   AMB.zf = zf;
   const now = ctx.currentTime, set = (g, v) => g.gain.setTargetAtTime(v, now, 0.5);
   set(AMB.out, sfxVolume() * zf);
+  { // pioggia (weather.js): anche da lontano, più forte da vicino
+    const rk = typeof rainK === 'function' ? Math.min(1.2, rainK()) : 0, wz = (!game.started || menu) ? 0 : 0.55 + 0.45 * Math.max(zf, 0);
+    set(AMB.wxOut, sfxVolume() * wz); set(AMB.rain, 0.07 * rk); set(AMB.rain2, 0.09 * Math.max(0, rk - 0.5));
+  }
   if (zf <= 0 || sfxVolume() <= 0) return;
   const w = AMB.w = ambScan(), L = AMB.layers, paused = game.speed === 0;
   const lv = ambLevels(w, paused);
   for (const k in lv) set(L[k], lv[k]);
   // suoni singoli: probabilità al secondo x passo
   const chance = perSec => Math.random() < perSec * step;
-  if (chance(0.3 * Math.max(w.forest, w.farm * 0.7) + 0.04 * (1 - w.sea) * (1 - w.city))) ambBird();
+  const dry = typeof rainK === 'function' ? Math.max(0, 1 - rainK() - snowK()) : 1;   // con la pioggia gli uccellini tacciono
+  if (chance((0.3 * Math.max(w.forest, w.farm * 0.7) + 0.04 * (1 - w.sea) * (1 - w.city)) * dry)) ambBird();
   if (chance(0.09 * w.sea)) ambGull();
   if (!paused) {
     if (chance(0.3 * w.traffic)) ambCar();
@@ -156,6 +164,17 @@ function ambNoise(t, dur, vol, type, freq, q, dest, sweep) {
   return g;
 }
 const ambNow = () => MUSIC.ctx.currentTime + 0.05;
+// tuono (weather.js): rombo basso che rotola e svanisce, dopo il lampo
+function ambThunder(delay) {
+  const ctx = MUSIC.ctx;
+  if (!AMB.ready || !ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + delay, dur = 2.2 + Math.random() * 1.6;
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = AMB.brown; f.type = 'lowpass'; f.frequency.setValueAtTime(delay < 0.4 ? 900 : 380, t); f.frequency.exponentialRampToValueAtTime(90, t + dur);
+  const v = (delay < 0.4 ? 1.1 : 0.7) * (0.8 + Math.random() * 0.4);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.05); g.gain.setValueAtTime(v * 0.7, t + 0.3); g.gain.linearRampToValueAtTime(v * 0.9, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(AMB.wxOut); src.start(t, Math.random() * 2); src.stop(t + dur + 0.1);
+}
 function ambBird() {   // cinguettio: 2-5 fischi brevi che salgono o scendono
   const t = ambNow(), dest = ambDest(), base = 2600 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 4), gap = 0.07 + Math.random() * 0.06;
   for (let i = 0; i < n; i++) { const f = base * (0.9 + Math.random() * 0.25), up = Math.random() < 0.6;

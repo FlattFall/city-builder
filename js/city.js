@@ -539,7 +539,7 @@ function drawUniversity3(c, ax, ay, base, r) {
 // forme a terra con le coordinate del riquadro senza rotazione (seguono rotUV / ROT_SIZE)
 function groundPoly(c, ax, ay, base, r, pts, color, edge) {
   const q = pts.map(([u, v]) => { const p = rotUV(u, v, r); return iso(ax, ay, p[0], p[1], base); });
-  poly(c, q, color);
+  poly(c, q, seasonGreen(color));   // i prati cambiano con la stagione (weather.js)
   if (edge && DETAIL) { c.strokeStyle = edge; c.lineWidth = 0.8; c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.stroke(); }
 }
 function ellipsePts(cu, cv, ru, rv, n = 24, wob = 0) {
