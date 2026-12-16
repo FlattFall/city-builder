@@ -2528,6 +2528,7 @@ function check(cond, msg) {
     const r = { start: Math.abs(dayHour() - 8) < 0.01 && nightLevel(dayHour()) === 0 };
     game.dayT = 23 / 24 * DAY.len;
     r.dark = nightLevel(dayHour()) === 1 && tripHourMul() < 0.5;
+    { const t0 = game.dayT, sp = game.speed; game.speed = 5; economyUpdate(1); const d5 = game.dayT - t0; game.speed = 1; economyUpdate(1); const d1 = game.dayT - t0 - d5; game.speed = sp; game.dayT = t0; r.realTime = Math.abs(d5 - 0.2) < 1e-6 && Math.abs(d1 - 1) < 1e-6; }
     cam.zi = 3; const z = zoomLevel(); cam.x = Math.round(view.w / 2 - (50 - 50) * TW / 2 * z); cam.y = Math.round(view.h / 2 - (100 * TH / 2 - 3 * STEP) * z);
     for (let i = 0; i < 12; i++) { drawFrame(); await new Promise(res => setTimeout(res, 30)); }
     r.on = NIGHT.on && NIGHT.has && NIGHT.lamps.length > 0;

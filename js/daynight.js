@@ -9,7 +9,9 @@
 //   cancella da quella tela la sua sagoma (la sua tela in memoria, 'destination-out'), così le finestre dietro restano
 //   coperte. Alla fine la tela delle finestre va sopra il buio, più un alone leggero;
 // - lampioni (posizioni prese mentre si disegnano) e fari: aloni con 'lighter' sopra il buio.
-// game.dayT = secondi dall'inizio del giorno (salvato). settings.dayNight = false: sempre giorno (Opzioni).
+// game.dayT = secondi dall'inizio del giorno (salvato). Il giorno non accelera con la velocità del gioco (0.36.3, richiesta
+// dell'utente): economyUpdate passa il tempo diviso game.speed, così a 2x e 5x dura sempre 12 minuti veri.
+// settings.dayNight = false: sempre giorno (Opzioni).
 const DAY = { len: 720, start: 8 };   // ore di gioco: 1 ora = 30 s
 const NIGHT = { blds: [], budget: 6, spent: 0, more: false, k: 0, on: false, M: null, mc: null, lamps: [], T: null, glow: null, lit: 0.6, warm: 0 };
 

@@ -833,7 +833,7 @@ function freePeopleTick() {
   }
 }
 function economyUpdate(dt) {
-  dayTick(dt);   // ora del giorno (daynight.js)
+  dayTick(dt / Math.max(1, game.speed ?? 1));   // ora del giorno (daynight.js): a 2x e 5x il sole va come a 1x (12 minuti veri)
   if (game.freePeople) freePeopleTick();
   incomeTaxTick(dt);
   if (typeof constructionTick === 'function') constructionTick(dt);
