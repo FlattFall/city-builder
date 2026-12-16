@@ -19,7 +19,7 @@ const DIR = process.argv[2] || '/home/claude/shots';
   // ---- barra ----
   await page.keyboard.press('5');
   const ind = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#submenu .subtab')].map(t => t.textContent), tool: game.tool, active: document.getElementById('group-factories').classList.contains('active') }));
-  check(ind.tabs.join(',') === 'Agroalimentare,Legno,Tessile,Petrolio' && ind.tool === 'farm' && ind.active, 'tasto 5: Industrie con le 4 sezioni, fattoria in mano: ' + ind.tabs.join(','));
+  check(ind.tabs.join(',') === 'Agroalimentare,Pesca,Legno,Tessile,Industria,Petrolio' && ind.tool === 'farm' && ind.active, 'tasto 5: Industrie con le 6 sezioni, fattoria in mano: ' + ind.tabs.join(','));
   await page.click('#submenu .subtab[data-section="wood"]');
   await page.screenshot({ path: DIR + '/barra-industrie.png', clip: { x: 0, y: 380, width: 1280, height: 420 } });
   const wood = await page.evaluate(() => [...document.querySelectorAll('#submenu .sub')].map(b => b.dataset.tool).join(','));
@@ -33,7 +33,7 @@ const DIR = process.argv[2] || '/home/claude/shots';
   const svc = await page.evaluate(() => [...document.querySelectorAll('#submenu .sub')].map(b => b.dataset.tool).join(','));
   check(/hospital/.test(svc) && /fireStation/.test(svc) && /park/.test(svc) && /school/.test(svc), 'tasto 4: Servizi pubblici: ' + svc);
   const pubTabs = await page.evaluate(() => [...document.querySelectorAll('#submenu .subtab')].map(t => t.dataset.section).join(','));
-  check(pubTabs === 'services,water,energy,waste', 'Servizi pubblici con le schede: ' + pubTabs);
+  check(pubTabs === 'services,water,energy,tourism,waste', 'Servizi pubblici con le schede: ' + pubTabs);
   await page.screenshot({ path: DIR + '/barra-servizi.png', clip: { x: 0, y: 380, width: 1280, height: 420 } });
   for (const [sec, tool] of [['water', 'sewage'], ['energy', 'substation']]) {
     await page.click(`#submenu .subtab[data-section="${sec}"]`);

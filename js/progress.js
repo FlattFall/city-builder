@@ -176,7 +176,7 @@ function openProgress(focus) {
   if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (!game.started) return;
   if (typeof closeManual === 'function') closeManual();
-  if (typeof closeStats === 'function') closeStats();
+  closeBigWindows('progress');
   progressOpen = true;
   progressFocus = focus || null;
   document.getElementById('progress').hidden = false;

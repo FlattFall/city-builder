@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
   else if (process.env.SAVE) await page.evaluate(([txt]) => { localStorage.removeItem(SAVE_KEY); importSave(txt); loadGame(readSaves()[0].id); game.started = true; closeMenu(); }, [fs.readFileSync(process.env.SAVE, 'utf8')]);
   else await page.evaluate(s => { newGame(s, 128); game.started = true; closeMenu(); centerCamera(); }, 1000 + seed % 1000);
   await page.evaluate(() => { unlockAll(); game.money = 1e9; game.speed = 2; if (window.__town) __center(__town.HX + 20, __town.Y0 + 30, 2); });
-  const KEYS = ['1', '2', '3', '4', '5', '6', '0', 'r', 'v', 't', 'u', 'c', 'm', 'p', ' ', 'Escape', 'Escape', 'q', 'e', 'Enter', 'w', 'a', 's', 'd', 'ArrowLeft', 'ArrowUp'];
+  const KEYS = ['1', '2', '3', '4', '5', '6', '0', 'r', 'v', 't', 'u', 'c', 'm', 'p', 'o', 'g', ' ', 'Escape', 'Escape', 'q', 'e', 'Enter', 'w', 'a', 's', 'd', 'ArrowLeft', 'ArrowUp'];
   const steps = +(process.env.STEPS || 1500);
   const pt = () => [Math.round(60 + rnd() * (W - 120)), Math.round(70 + rnd() * (H - 190))];
   let done = 0;

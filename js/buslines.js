@@ -57,6 +57,7 @@ function busLinesOpen() { const w = document.getElementById('bus-win'); return !
 function closeBusLines() { const w = document.getElementById('bus-win'); if (w) w.hidden = true; BL = null; requestDraw(); }
 function openBusLines(d, lineId) {
   if (!d) return;
+  closeBigWindows('bus');
   const lines = busLinesOf(d);
   if (!lines.length) newBusLine(d);
   BL = { depot: d.id, line: lineId ?? (busLineOf(d, BL && BL.line) ? BL.line : lines[0].id) };

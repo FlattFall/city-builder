@@ -1082,6 +1082,7 @@ function depotIsOpen() { const w = document.getElementById('train-win'); return 
 function closeDepot() { const w = document.getElementById('train-win'); if (w) w.hidden = true; TC = null; }
 function openDepot(d, trainId) {
   if (!d) return;
+  closeBigWindows('depot');
   const t = trainId != null ? game.trains.find(o => o.id === trainId) : null;
   const net = depotNet(d);
   const view = TC && TC.depot === d.id ? TC.view : null;

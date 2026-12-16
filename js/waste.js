@@ -438,7 +438,7 @@ function garbageRoute(s) {
   const R = WASTE_KINDS[s.kind].radius, now = game.waste._t;
   const start = accessTiles(s);
   if (!start.length) return null;
-  let todo = [...game.buildings.values()].filter(b => (b.trash || 0) >= WASTE.pickMin && !(b._wClaim > now) && distToBuilding(b, s.ax, s.ay) <= R && accessTiles(b).length);
+  let todo = [...game.buildings.values()].filter(b => (b.trash || 0) >= WASTE.pickMin && !(b._wClaim > now) && distHome(b, s) <= R && accessTiles(b).length);
   if (!todo.length) return null;
   // prima quelli più pieni (in proporzione), poi in giro per vicinanza
   todo.sort((a, b) => b.trash / trashWarn(b) - a.trash / trashWarn(a));
@@ -493,7 +493,7 @@ function nearestDump(s, ok) {
   let best = null, bd = Infinity;
   for (const o of game.buildings.values()) {
     if (o === s || !ok(o)) continue;
-    const d = distToBuilding(o, s.ax, s.ay);
+    const d = distHome(o, s);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -502,7 +502,7 @@ function nearestDump(s, ok) {
 function wasteTick(dt) {
   const W = wasteState();
   W._t = (W._t || 0) + dt;
-  const on = game.population >= WASTE.minPop;
+  const on = game.population >= WASTE.minPop;   // sotto: niente rifiuti nuovi (ma i camion raccolgono quelli rimasti)
   for (const b of game.buildings.values()) {
     if (on && makesWaste(b)) {
       const r = isHome(b) ? b.residents * WASTE.perRes : b.workers * WASTE.perWorker * (isProcessor(b) ? WASTE.procMul : 1);
@@ -535,7 +535,7 @@ function wasteTick(dt) {
       }
       // niente da raccogliere: va a riprendere i rifiuti da una discarica vicina (la svuota piano piano)
       if (!b._mine && b.workers > 0 && (b.waste || 0) < WASTE.truckCap && (b.residue || 0) < WASTE.residueCap / 2 && !wasteTrucksOut(b)) {
-        const lf = nearestDump(b, o => o.kind === 'landfill' && !o.closed && (o.fill || 0) >= WASTE.truckCap && distToBuilding(o, b.ax, b.ay) <= WASTE.mineRange);
+        const lf = nearestDump(b, o => o.kind === 'landfill' && !o.closed && (o.fill || 0) >= WASTE.truckCap && distHome(o, b) <= WASTE.mineRange);
         if (lf && (W._t - (b._mineT || -99)) > 20) {
           b._mineT = W._t;
           if (svcTrip('garbage', b, lf, WASTE.speed, WASTE.stopTime * 2, () => {
@@ -548,7 +548,8 @@ function wasteTick(dt) {
     b._wT = (b._wT ?? 2) - dt;
     if (b._wT > 0) continue;
     b._wT = WASTE.every;
-    if (!on || wasteRoom(b) < WASTE.truckCap / 2) continue;
+    if (!(staff > 0) || b.build) continue;   // senza lavoratori (o in costruzione, in fiamme) niente camion
+    if (wasteRoom(b) < WASTE.truckCap / 2) continue;   // anche sotto minPop: prima la spazzatura rimasta restava per sempre (prove del 16/12)
     if (wasteTrucksOut(b) - (b._haul ? 1 : 0) - (b._mine ? 1 : 0) >= WASTE_KINDS[b.kind].trucks) continue;
     sendGarbageTruck(b);
   }
@@ -587,7 +588,7 @@ function wasteSiteStatus(b) {
 // pannello
 function wasteSection(box, b) {
   const W = wasteState(), K = WASTE_KINDS[b.kind];
-  const homes = () => [...game.buildings.values()].filter(o => makesWaste(o) && distToBuilding(b, o.ax, o.ay) <= K.radius).length;
+  const homes = () => [...game.buildings.values()].filter(o => makesWaste(o) && distHome(b, o) <= K.radius).length;
   if (b.kind === 'landfill') {
     if (b.closed) { box.appendChild(liveText('div', 'pnote', () => TR('Chiusa e coperta: è una collina verde. Le case entro {r} tile sono più felici.', { r: WASTE.hillRadius }))); return; }
     box.appendChild(barWithLabels(() => b.fill || 0, WASTE.landfillCap, () => TR('Riempita: {p}%', { p: Math.round((b.fill || 0) / WASTE.landfillCap * 100) }), () => ''));

@@ -26,10 +26,10 @@ const dir = process.argv[2];
     for (let j = 7; j <= 18; j++) useTool('road', ...at(11, j));
     game.rotation = 0;
     const houses = [];
-    for (let i = 1; i <= 10; i++) { const [x, y] = at(i, 5); if (useTool('house', x, y).ok) houses.push(game.map[y][x].building); }
+    for (let i = 1; i <= 10; i++) { const [x, y] = at(i, 5); if (useTool('houseTown', x, y).ok) houses.push(game.map[y][x].building); }
     for (const h of houses) { h.residents = 6; }
     game.population = 200;
-    const keepRes = () => { for (const h of houses) h.residents = 6; };
+    const keepRes = () => { for (const h of houses) h.residents = 6; game.population = 200; };
     const _sr = spawnResident; spawnResident = () => {};
     window.__keep = keepRes;
     return { houses: houses.length };
@@ -37,7 +37,7 @@ const dir = process.argv[2];
   check(r.houses >= 8, 'case costruite: ' + r.houses);
   // 1) senza discarica la spazzatura si accumula: icona e case meno felici
   const dirty = await page.evaluate(() => {
-    for (let i = 0; i < 6000; i++) { simUpdate(0.1); window.__keep(); }   // 10 minuti
+    for (let i = 0; i < 7200; i++) { simUpdate(0.1); window.__keep(); }   // 12 minuti
     updateHappiness();
     const hs = [...game.buildings.values()].filter(isHome);
     return { icons: hs.filter(h => trashStatus(h) === 'trash').length, why: hs[0].happyWhy.trash, n: hs.length };

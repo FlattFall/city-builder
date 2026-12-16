@@ -370,6 +370,7 @@ function autoDestsTo(B) {   // attività vicine che possono mandare la merce al 
 function autoDests(B) {
   if (!B || !game.buildings.has(B.id) || !BUILDINGS[B.kind] || isHome(B)) return [];
   const made = [];
+  if (B.kind === 'exportHub' && typeof orderLink === 'function') for (const o of ordersActive()) orderLink(o);   // ordini già accettati (orders.js)
   for (const w of autoDestsFor(B)) { B.dests.push(w.id); made.push([B, w]); }
   if (made.length) cleanSplit(B);
   for (const p of autoDestsTo(B)) { p.dests.push(B.id); cleanSplit(p); made.push([p, B]); }

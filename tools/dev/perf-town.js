@@ -4,7 +4,7 @@
 module.exports = function buildTown() {
   newGame(12, 256); unlockAll(); game.started = true; game.money = 1e12; if (typeof closeMenu === 'function') closeMenu();
   ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; if (typeof WASTE !== 'undefined') WASTE.minPop = 1e9;
-  groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1;
+  groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1;
   const X0 = 24, Y0 = 24, X1 = 215, Y1 = 215;
   for (let y = Y0 - 4; y < Y1; y++) for (let x = X0 - 4; x < X1; x++) {
     const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id);
@@ -13,7 +13,7 @@ module.exports = function buildTown() {
   if (typeof resetBridges === 'function') resetBridges();
   game.interchanges = []; recount();
   const miss = [], placed = {};
-  const special = new Set(['oilPlatform', 'port', 'waterPlant', 'sewage', 'airport']);
+  const special = new Set(['oilPlatform', 'port', 'waterPlant', 'sewage', 'airport', 'fishery']);
   const list = [];
   for (const kind of Object.keys(BUILDINGS)) {
     if (special.has(kind)) continue;
@@ -76,7 +76,7 @@ module.exports = function buildTown() {
   game.terrVer = (game.terrVer || 0) + 1;
   for (let i = X0; i <= X0 + 70; i++) useTool('road', i, SY - 4);
   let cx = X0 + 2;
-  for (const k of ['port', 'waterPlant', 'sewage', 'port']) { game.rotation = 2; const r2 = useTool(k, cx, SY - 2); if (!r2.ok) miss.push(k + ': ' + r2.msg); else placed[k] = (placed[k] || 0) + 1; cx += 6; }
+  for (const k of ['port', 'waterPlant', 'sewage', 'port', 'fishery']) { game.rotation = 2; const r2 = useTool(k, cx, SY - 2); if (!r2.ok) miss.push(k + ': ' + r2.msg); else placed[k] = (placed[k] || 0) + 1; cx += 6; }
   game.rotation = 0; const op = useTool('oilPlatform', X0 + 30, SY + 6); if (!op.ok) miss.push('oilPlatform: ' + op.msg);
   game.rotation = 0;
   game.freePeople = true; game.tool = 'hand';

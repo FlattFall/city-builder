@@ -969,6 +969,7 @@ function closeAirWin() { const w = document.getElementById('air-win'); if (w) w.
 function onAirportPlaced(b) { setTimeout(() => openAirWin(b), 50); }
 function openAirWin(b, planeId) {
   if (!b) return;
+  closeBigWindows('air');
   if (!b.planes) b.planes = [];
   AW = { ap: b.id, sel: planeId != null ? planeId : AW && AW.ap === b.id && b.planes.some(p => p.id === AW.sel) ? AW.sel : b.planes.length ? b.planes[0].id : null };
   let w = document.getElementById('air-win');

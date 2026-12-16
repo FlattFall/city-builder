@@ -2679,6 +2679,36 @@ function check(cond, msg) {
   });
   check(Object.values(tu).every(v => v === true), 'turismo: hotel con le attrazioni vicine, museo e cultura: ' + JSON.stringify(tu));
 
+  // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
+  const fx = await page.evaluate(() => {
+    clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;
+    const N = game.size, c = N / 2, r = {}; game.simT = 100;
+    for (let y = c - 12; y < c + 12; y++) for (let x = c - 12; x < c + 12; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount();
+    for (let x = c - 10; x <= c + 10; x++) useTool('road', x, c);
+    game.rotation = 0;
+    useTool('livestock', c - 8, c - 2); useTool('exportHub', c + 2, c - 2);
+    const cow = game.map[c - 2][c - 8].building, hub = game.map[c - 2][c + 2].building;
+    setAnimal(cow, 'cowFarm'); cow.dests = [];
+    const O = orders(); const o = { id: ++O.seq, city: 'Prova', good: 'cattle', qty: 20, got: 0, ship: 0, reward: 1000, time: 600, state: 'offer', expire: game.simT + 300 };
+    O.list.push(o);
+    r.accept = orderAccept(o.id) && cow.dests.includes(hub.id);
+    hub.store.cattle = 12; o.deadline = game.simT - 1; const m0 = game.money;
+    ordersTick(0.1);
+    r.expired = !orderById(o.id) && O.hist[0].got === 12 && !(hub.store.cattle > 0) && game.money > m0;
+    // rifiuti: sotto minPop i camion raccolgono lo stesso quello che è rimasto
+    game.rotation = 2; r.lf = useTool('landfill', c - 2, c + 1).ok; game.rotation = 0;
+    const L = game.map[c + 1][c - 2].building; const st0 = staffOf; window.staffOf = () => 1;
+    useTool('house', c + 6, c - 1); const h = game.map[c - 1][c + 6].building; h.trash = 30; game.population = 0;
+    let trucks = 0; for (let i = 0; i < 200; i++) { L.workers = jobsOf(L); simUpdate(0.1); trucks = Math.max(trucks, vehicles.filter(v => v.kind === 'garbage').length); }
+    window.staffOf = st0;
+    r.garbage = trucks > 0 && r.lf; delete r.lf;
+    // finestre: aprendone una si chiudono le altre
+    openStats(); openOrders(); r.oneWin = !statsIsOpen() && ordersIsOpen(); openGoals(); r.oneWin = r.oneWin && !ordersIsOpen() && goalsIsOpen(); closeGoals();
+    return r;
+  });
+  check(Object.values(fx).every(v => v === true), 'ordini collegati da soli, merce del centro contata, camion dei rifiuti, una finestra alla volta: ' + JSON.stringify(fx));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

@@ -73,8 +73,28 @@ function orderAccept(id) {
   if (!o || o.state !== 'offer') return false;
   if (ordersActive().length >= ORDERS.maxActive) { toast(TR('Hai già {n} ordini in corso', { n: ORDERS.maxActive })); return false; }
   o.state = 'active'; o.deadline = game.simT + o.time; delete o.expire;
+  orderLink(o);
   game.dirty = true; ordersBadge();
   return true;
+}
+// Ordine accettato: chi fa la merce (o la tiene in magazzino) la manda al Centro spedizioni più vicino. Prima le
+// prove di tutto il gioco (16/12) hanno mostrato che gli ordini di merce che andava solo altrove (bovini al macello,
+// legna al supermercato, pane venduto al banco) scadevano sempre: bisognava ricordarsi di aggiungere il centro a mano.
+// Il centro prende solo quello che gli ordini chiedono ancora, quindi dopo la merce torna a andare dove andava prima.
+function orderLink(o) {
+  const hubs = exportHubs();
+  if (!hubs.length) return [];
+  const g = o.good, made = [];
+  for (const p of game.buildings.values()) {
+    if (p.kind === 'exportHub' || !hasShipping(p) || !destKindsOf(p).includes('exportHub')) continue;
+    if (isWarehouse(p) ? !((p.store || {})[g] > 0) : !goodsOut(p).includes(g)) continue;
+    const h = hubs.map(h => [distHome(p, h), h]).filter(([d]) => d <= AUTO_DEST.range).sort((x, y) => x[0] - y[0])[0];
+    if (!h || p.dests.some(id => hubs.some(x => x.id === id))) continue;
+    if (autoDestRoute(p, h[1]) <= 0) continue;
+    p.dests.push(h[1].id); cleanSplit(p); made.push(p);
+  }
+  if (made.length) toast(TR('Ora mandano {g} al Centro spedizioni: {list}', { g: GOODS[g].name.toLowerCase(), list: made.slice(0, 3).map(buildingName).join(', ') + (made.length > 3 ? ' (+' + (made.length - 3) + ')' : '') }), 4500, 'ok');
+  return made;
 }
 function orderDecline(id) {
   const O = orders(), o = orderById(id);
@@ -85,10 +105,21 @@ function orderDecline(id) {
 }
 function orderClose(o, ok) {
   const O = orders();
+  O.list = O.list.filter(x => x !== o);
+  // merce rimasta nei centri spedizioni che nessun altro ordine chiede più: conta come consegnata (era già lì, mancava
+  // solo il camion) e quella in più si vende a metà; prima restava nel centro per sempre e lo riempiva (prove del 16/12)
+  let extra = -orders().list.filter(x => x.state === 'active' && x.good === o.good).reduce((a, x) => a + orderLeft(x), 0);
+  for (const h of exportHubs()) extra += (h.store[o.good] || 0);
+  if (extra > 0) {
+    let left = extra;
+    for (const h of exportHubs()) { const q = Math.min(left, h.store[o.good] || 0); if (q > 0) { addTo(h.store, o.good, -q); left -= q; } }
+    const use = ok ? 0 : Math.min(extra, o.qty - o.got); o.got += use;
+    const sold = Math.round((extra - use) * orderValue(o.good) * ORDERS.failPay);
+    if (sold > 0) { game.money += sold; noteMoney('orders', sold); O.earned += sold; }
+  }
   const pay = ok ? o.reward : Math.round(o.reward * (o.got / o.qty) * ORDERS.failPay / 10) * 10;
   if (pay > 0) { game.money += pay; noteMoney('orders', pay); O.earned += pay; }
   if (ok) O.done++; else O.failed++;
-  O.list = O.list.filter(x => x !== o);
   O.hist.unshift({ city: o.city, good: o.good, qty: o.qty, got: o.got, ok, pay });
   O.hist.length = Math.min(O.hist.length, 6);
   if (ok) toast(TR('Ordine completato: {c} ti paga {m}', { c: o.city, m: money(pay) }), 4500, 'ok');
@@ -127,7 +158,7 @@ function ordersTick(dt) {
   for (const o of [...O.list]) {
     if (o.state === 'offer' && now > o.expire) { O.list = O.list.filter(x => x !== o); ordersBadge(); }
     else if (o.state === 'active' && o.got >= o.qty) orderClose(o, true);
-    else if (o.state === 'active' && now > o.deadline) orderClose(o, false);
+    else if (o.state === 'active' && now > o.deadline && !(o.ship > 0)) orderClose(o, false);   // con un camion in viaggio si aspetta che arrivi
   }
   if (now >= O.next) {
     O.next = now + ORDERS.every[0] + Math.random() * (ORDERS.every[1] - ORDERS.every[0]);
@@ -159,9 +190,7 @@ function ordersIsOpen() { return ordersOpen; }
 function openOrders() {
   if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (!game.started) return;
-  if (typeof closeStats === 'function') closeStats();
-  if (typeof closeManual === 'function') closeManual();
-  if (typeof closeProgress === 'function') closeProgress();
+  closeBigWindows('orders');
   ordersOpen = true; document.getElementById('orders').hidden = false; game.hover = null;
   renderOrders();
 }
@@ -213,7 +242,7 @@ function renderOrders() {
   if (!act.length && !off.length) body.appendChild(el('div', 'or-tip', game.population < ORDERS.minPop
     ? TR('Le altre città fanno richieste quando la tua ha almeno {n} abitanti.', { n: ORDERS.minPop })
     : TR('Nessuna richiesta per ora: arrivano ogni qualche minuto e chiedono le merci che la città produce già.')));
-  if (act.length) body.appendChild(el('div', 'or-tip', TR('Come si consegna: nel pannello delle fabbriche (o dei magazzini) aggiungi il Centro spedizioni come destinazione. Prende solo quello che gli ordini chiedono e i suoi camion lo portano fuori città lungo la strada principale.')));
+  if (act.length) body.appendChild(el('div', 'or-tip', TR('Come si consegna: quando accetti un ordine, chi fa quella merce (o la tiene in un magazzino) la manda da solo al Centro spedizioni più vicino; lo cambi nel pannello, scheda Spedizioni. Il centro prende solo quello che gli ordini chiedono e i suoi camion lo portano fuori città lungo la strada principale.')));
   if (O.hist.length) {
     body.appendChild(el('h3', 'pg-sector', TR('Ultimi ordini')));
     for (const h of O.hist) body.appendChild(el('div', 'or-hist ' + (h.ok ? 'ok' : 'ko'), (h.ok ? '✓ ' : '✕ ') + TR('{c}: {a}/{b} {g} - pagato {m}', { c: h.city, a: h.got, b: h.qty, g: GOODS[h.good].name.toLowerCase(), m: money(h.pay) })));

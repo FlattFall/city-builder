@@ -7,8 +7,7 @@ function statsIsOpen() { return statsOpen; }
 function openStats() {
   if (typeof closeGoals === 'function') closeGoals();   // goals.js
   if (!game.started) return;
-  if (typeof closeManual === 'function') closeManual();
-  if (typeof closeProgress === 'function') closeProgress();
+  closeBigWindows('stats');
   statsOpen = true;
   document.getElementById('stats').hidden = false;
   game.hover = null;
@@ -82,9 +81,10 @@ function renderStats() {
   const MM = (last || S.cur).money, rows = [];
   for (const [k, [label, hint]] of Object.entries(STATS_MONEY)) { const v = Math.round((MM[k] || 0) * scale); if (v) rows.push({ k, label: TR(label), hint: TR(hint), v }); }
   for (const k of Object.keys(MM)) if (!STATS_MONEY[k]) { const v = Math.round(MM[k] * scale); if (v) rows.push({ k, label: k, hint: '', v }); }
-  const run = rows.reduce((a, r) => a + r.v, 0);   // guadagno che si ripete ogni minuto
+  const ONCE = ['goals'];   // premi dei livelli e degli obiettivi: una volta sola, non nel guadagno che si ripete (né nella previsione)
+  const run = rows.filter(r => !ONCE.includes(r.k)).reduce((a, r) => a + r.v, 0);   // guadagno che si ripete ogni minuto
   const delta = last ? (last.delta || 0) : (S.t > 5 ? (game.money - (S.m0 ?? game.money)) * STATS_WINDOW / S.t : 0);
-  const other = Math.round(delta - run);           // costruzioni, acquisti e rimborsi (una volta sola)
+  const other = Math.round(delta - run - rows.filter(r => ONCE.includes(r.k)).reduce((a, r) => a + r.v, 0));   // costruzioni, acquisti e rimborsi (una volta sola)
   const inc = rows.filter(r => r.v > 0).reduce((a, r) => a + r.v, 0), exp = Math.abs(rows.filter(r => r.v < 0).reduce((a, r) => a + r.v, 0));
 
   const hero = el('div', 'st-hero ' + (run < 0 ? 'neg' : run > 0 ? 'pos' : ''));

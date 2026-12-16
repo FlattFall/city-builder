@@ -107,7 +107,7 @@ function policeFor(b) {
   let best = null, bd = Infinity;
   for (const p of game.buildings.values()) {
     if (!isPoliceSt(p) || !(p.workers > 0)) continue;
-    const d = distToBuilding(p, b.ax, b.ay);
+    const d = distHome(p, b);
     if (d <= policeRadius(p) && d < bd) { bd = d; best = p; }
   }
   return best;
@@ -332,7 +332,7 @@ function happyBar(box, valueFn, label) {
 const HOUSE_LEVEL_NAMES = ['Casetta', 'Villetta a due piani', 'Palazzina', 'Condominio'];
 function houseHappySection(box, h) {
   const L = h.hlevel || 1;
-  const nm = HOME_CAP[h.kind] ? TR(BUILDINGS[h.kind].name) : TR(HOUSE_LEVEL_NAMES[L - 1]);
+  const nm = HOME_CAP[h.kind] ? BUILDINGS[h.kind].name : TR(HOUSE_LEVEL_NAMES[L - 1]);
   if (!HOUSE_AUTO_GROW) box.appendChild(el('div', 'plabel', TR('{name}: fino a {n} abitanti', { name: nm, n: houseLevelCap(h) })));
   const nl = h.kind === 'house' ? ((h.hlevel || 1) === 1 ? HOME_LOOKS.house : 0) : HOME_LOOKS[h.kind] || 0;
   if (nl > 1 && !isShopHome(h)) {   // come i parchi: si può cambiare aspetto (nei palazzi con bottega l'aspetto è l'attività: si sceglie sotto)

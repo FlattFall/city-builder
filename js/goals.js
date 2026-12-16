@@ -48,7 +48,7 @@ function goals() {
   if (!game.goals) game.goals = { level: -1, claimed: [] };
   return game.goals;
 }
-function statsIncomeMin() { const S = stats(), m = (S.last || S.cur).money || {}; return Object.values(m).reduce((t, v) => t + v, 0) * (S.last ? 1 : 60 / Math.max(5, S.t)); }
+function statsIncomeMin() { const S = stats(), m = (S.last || S.cur).money || {}; return Object.entries(m).filter(([k]) => k !== 'goals').reduce((t, [, v]) => t + v, 0) * (S.last ? 1 : 60 / Math.max(5, S.t)); }   // i premi non contano (prima riscuotere un obiettivo bastava per questo)
 function goalDone(g) { const [a, b] = g.prog(); return a >= b; }
 function goalsShown() { const C = new Set(goals().claimed); return GOALS.filter(g => !C.has(g.id)).slice(0, GOAL_SHOW); }
 function goalsReady() { return goalsShown().filter(goalDone).length; }
@@ -94,7 +94,7 @@ let goalsOpen = false, goalsWinT = 0;
 function goalsIsOpen() { return goalsOpen; }
 function openGoals() {
   if (!game.started) return;
-  for (const f of ['closeStats', 'closeOrders', 'closeManual', 'closeProgress']) if (typeof window[f] === 'function') window[f]();
+  closeBigWindows('goals');
   goalsOpen = true; document.getElementById('goals').hidden = false; game.hover = null;
   renderGoals();
 }
