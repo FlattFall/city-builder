@@ -485,7 +485,7 @@ function blockedAhead(v) {
   if (len < 1e-6) return false;
   const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
   const p = vehiclePos(v), ship = v.kind === 'ship';
-  for (const o of nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js)
+  for (const o of ship ? vehicles : nearVehicles(p.mx, p.my)) {   // solo quelli vicini (griglia in traffic.js); le navi sono poche e lunghe: tutte
     if (o === v || (o.kind === 'ship') !== ship) continue;   // navi e auto non si incontrano
     if (o.bm && o.bm.phase === 'stop' && o.hold > 0 && (!o.bm.slide || (o.bayTot - o.hold) > BUS_BAY.slide)) continue;   // bus fermo dentro il golfo: si passa
     const q = vehiclePos(o);
@@ -494,7 +494,7 @@ function blockedAhead(v) {
       const ox = ob[0] - oa[0], oy = ob[1] - oa[1];
       if (ox * dx + oy * dy <= 0) continue;
       const rx = q.mx - p.mx, ry = q.my - p.my, ahead = rx * dx + ry * dy, side = Math.abs(-rx * dy + ry * dx);
-      if (ahead > 0 && ahead < 1.1 && side < 0.3) return o;
+      if (ahead > 0 && ahead < halfLen(v) + halfLen(o) + 0.3 && side < shipHalfW(v) + shipHalfW(o)) return o;
       continue;
     }
     if (Math.abs(q.h - p.h) > 0.7) continue;   // uno sul ponte e uno sotto: non si danno fastidio
@@ -530,7 +530,8 @@ function blockedAhead(v) {
   }
   return null;
 }
-function halfLen(v) { return v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
+function shipHalfW(v) { return v.shipType === 'fishing' ? FISH_HW : SHIP_HW; }
+function halfLen(v) { return v.kind === 'ship' ? (v.shipType === 'fishing' ? FISH_HL : SHIP_HL) : v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
 // Collegamenti tra strade e vicini di ogni nodo: si ricordano finché strade, terreno, ponti e svincoli restano gli stessi
 // (13/12; prima solo dentro un passo). Per sicurezza si rifanno comunque ogni SIM_MEMO_STEPS passi. Valgono solo dentro
@@ -773,7 +774,7 @@ function vehiclesByTile() {
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
     const dd = v.pts ? vehicleDir(v) : 1, F = v.kind === 'ship' && v.pts ? shipHeading(v) : DIRS[dd];   // la nave anche in diagonale
-    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? [0.62, 1.1, 0.3] : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
+    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? (v.shipType === 'fishing' ? [FISH_HL + 0.08, FISH_HL + 0.4, FISH_HW + 0.06] : [SHIP_HL + 0.1, SHIP_HL + (v.hold > 0 ? 0.1 : 0.55), SHIP_HW + 0.04]) : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
@@ -1363,7 +1364,10 @@ function drawBusPro(c, v, mx, my, h, d) {
 // ---------- Navi (petrolio dalla piattaforma al porto) ----------
 // Viaggiano sui tile d'acqua (4 direzioni) dalla piattaforma alle caselle d'acqua dietro al porto
 // (dockTiles); scaricano nel porto (che fa da magazzino marittimo) e tornano indietro.
-const SHIP_SPEED = 1.1, SHIP_CAPACITY = 70;   // una nave porta quasi 3 furgoni (richiesta dell'utente: almeno 70)
+// Grandezza delle navi (16/12, l'utente: "le navi sono un po' piccole"; prima 1.3, più piccole del porto):
+// lunga circa 2,2 tile, poco più del porto. SHIP_HL = mezza lunghezza, SHIP_HW = mezza larghezza (tile).
+const SHIP_K = 2.4, SHIP_HL = 0.46 * SHIP_K, SHIP_HW = 0.115 * SHIP_K;
+const SHIP_SPEED = 1.1, SHIP_CAPACITY = 70, SHIP_DOCK = 6;   // una nave porta quasi 3 furgoni (richiesta dell'utente: almeno 70)
 function isWaterFree(x, y) { return inMap(x, y) && game.map[y][x].type === T.WATER; }
 // Rotta delle navi (richiesta dell'utente: la più corta ma lontano dalla costa e senza angoli retti):
 // A* su 8 direzioni (in diagonale solo se i due lati sono acqua), con un costo in più vicino alla
@@ -1481,6 +1485,68 @@ function shipPoints(tiles) {
     return [x - dy * lane, y + dx * lane, 0, 1, 0];
   });
 }
+// Attracco (16/12, navi più grandi): la nave si ferma di fianco, parallela alla banchina del porto (lato
+// dell'acqua) o a un lato della piattaforma (quello verso la rotta), con lo scafo tutto sull'acqua.
+// Restituisce { c: centro, along: direzione lungo la banchina } o null se lo scafo non ci sta.
+function shipHullClear(cx, cy, ax, ay, hl = SHIP_HL, hw = SHIP_HW) {
+  for (let a = -hl; a <= hl + 1e-6; a += 0.2) for (const w of [-hw, 0, hw]) {
+    const x = cx + ax * a - ay * w, y = cy + ay * a + ax * w, tx = Math.floor(x), ty = Math.floor(y);
+    if (!isWaterFree(tx, ty) || game.map[ty][tx].building) return false;
+  }
+  return true;
+}
+function shipBerth(b, toward) {
+  const gap = SHIP_HW + 0.12;   // l'ingombro per l'ordine di disegno (SHIP_HW + 0.04) non deve toccare i tile del porto, se no la nave passa sopra l'edificio
+  const cands = [];
+  if (b.kind === 'port') {
+    const o = rotUV(1, -gap, b.rot || 0), along = rotVec(1, 0, b.rot || 0);
+    cands.push({ c: [b.ax + o[0], b.ay + o[1]], along });
+  } else if (BUILDINGS[b.kind].water) {
+    const { w, h } = dimsOf(b), mx = b.ax + w / 2, my = b.ay + h / 2;
+    for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const c = [mx + ox * ((ox ? w : h) / 2 + gap), my + oy * ((ox ? w : h) / 2 + gap)];
+      const score = toward ? (toward[0] - mx) * ox + (toward[1] - my) * oy : 0;
+      cands.push({ c, along: [-oy, ox], score });
+    }
+    cands.sort((p, q) => q.score - p.score);
+  }
+  return cands.find(k => shipHullClear(k.c[0], k.c[1], k.along[0], k.along[1])) || null;
+}
+// tratto morbido (Hermite) da P0 con la direzione T0 a P1 con la direzione T1, punti ogni ~0,35 tile;
+// null se passa sulla terra
+function shipCurve(P0, T0, P1, T1) {
+  const d = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), k = d * 1.1, n = Math.max(3, Math.ceil(d / 0.35)), out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    const x = h00 * P0[0] + h10 * k * T0[0] + h01 * P1[0] + h11 * k * T1[0], y = h00 * P0[1] + h10 * k * T0[1] + h01 * P1[1] + h11 * k * T1[1];
+    if (!isWaterFree(Math.floor(x), Math.floor(y))) return null;
+    out.push([x, y, 0, 1, 0]);
+  }
+  return out;
+}
+// Punti di una nave da A a B (A, B = edificio di partenza/arrivo, o null; start = punto da cui parte se A è null):
+// la rotta di sempre in mezzo, e alle due teste la manovra per staccarsi e accostarsi di fianco.
+function shipPath(A, B, tiles, start) {
+  let pts = shipPoints(tiles);
+  if (start) pts = [[start[0], start[1], 0, 1, 0], ...pts.slice(1)];
+  const far = 2.6, dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+  const bA = A && shipBerth(A, pts[Math.min(pts.length - 1, 8)]), bB = B && shipBerth(B, pts[Math.max(0, pts.length - 9)]);
+  if (bA) {
+    let i = 0; while (i < pts.length - 3 && Math.hypot(pts[i][0] - bA.c[0], pts[i][1] - bA.c[1]) < far) i++;
+    const P = pts[i], T1 = dir(P, pts[i + 1] || P);
+    let al = bA.along; if (al[0] * (P[0] - bA.c[0]) + al[1] * (P[1] - bA.c[1]) < 0) al = [-al[0], -al[1]];
+    const S0 = [bA.c[0] + al[0] * 0.35, bA.c[1] + al[1] * 0.35], cv = shipCurve(S0, al, P, T1);   // un pezzetto dritto lungo la banchina, poi la curva
+    if (cv) pts = [[bA.c[0], bA.c[1], 0, 1, 0]].concat(cv, pts.slice(i + 1));
+  }
+  if (bB) {
+    let j = pts.length - 1; while (j > 3 && Math.hypot(pts[j][0] - bB.c[0], pts[j][1] - bB.c[1]) < far) j--;
+    const P = pts[j], T0 = dir(pts[j - 1] || P, P);
+    let al = bB.along; if (al[0] * (bB.c[0] - P[0]) + al[1] * (bB.c[1] - P[1]) < 0) al = [-al[0], -al[1]];
+    const E0 = [bB.c[0] - al[0] * 0.35, bB.c[1] - al[1] * 0.35], cv = shipCurve(P, T0, E0, al);
+    if (cv) pts = pts.slice(0, j).concat(cv, [[bB.c[0], bB.c[1], 0, 1, 0]]);
+  }
+  return pts;
+}
 function platformTiles(b) { return footprint(b.kind, b.ax, b.ay, b.rot).map(p => [p.x, p.y]); }
 // Da dove parte una nave: la piattaforma (è nell'acqua) o le caselle d'acqua dietro al porto
 function shipStarts(b) { return BUILDINGS[b.kind].water ? platformTiles(b) : b.kind === 'port' ? dockTiles(b) : []; }
@@ -1504,10 +1570,10 @@ function sendByShip(from, to, g, q) {
   from.status = TR('Nave in viaggio verso {b}', { b: buildingLabel(to) });
   const fid = from.id, tid = to.id, shipType = shipTypeFor(g);
   vanOut(from);
-  const back = path => spawnVehicle({ kind: 'ship', shipType, from: fid, load: 0, tiles: path, pts: shipPoints(path), speed: SHIP_SPEED,
+  const back = path => spawnVehicle({ kind: 'ship', shipType, from: fid, load: 0, tiles: path, pts: shipPath(game.buildings.get(tid), game.buildings.get(fid), path), speed: SHIP_SPEED, hold: SHIP_DOCK,   // resta un po' attraccata (scarica) prima di ripartire
     arrive() { const f = game.buildings.get(fid); if (f) { vanHome(f); f.status = ''; } },
     cancel() { const f = game.buildings.get(fid); if (f) vanHome(f); } });
-  spawnVehicle({ kind: 'ship', shipType, from: fid, to: tid, good: g, load: q, tiles: route, pts: shipPoints(route), speed: SHIP_SPEED,
+  spawnVehicle({ kind: 'ship', shipType, from: fid, to: tid, good: g, load: q, tiles: route, pts: shipPath(from, to, route), speed: SHIP_SPEED,
     arrive() {
       const t = game.buildings.get(tid), f = game.buildings.get(fid);
       if (t) { addTo(t.expect, g, -q); receive(t, g, Math.min(q, Math.max(0, freeFor(t, g)))); }
@@ -1532,7 +1598,7 @@ function redirectShip(v) {
   const path = home && waterRoute(here, shipStarts(home));
   vehicles = vehicles.filter(o => o !== v);
   if (!path) { if (home) { vanHome(home); if (q) addTo(home.store, g, q); } return; }
-  const pts = [[p.mx, p.my, 0, 1, 0], ...shipPoints(path.slice(1))];
+  const pts = shipPath(null, home, path, [p.mx, p.my]);
   spawnVehicle({ kind: 'ship', shipType: v.shipType, from: fid, load: q, good: g, tiles: path, pts, speed: SHIP_SPEED,
     arrive() { const f = game.buildings.get(fid); if (f) { vanHome(f); if (q) addTo(f.store, g, q); f.status = ''; } },
     cancel() { const f = game.buildings.get(fid); if (f) vanHome(f); } });
@@ -1569,12 +1635,12 @@ function drawShip(c, v) {
   const f = shipHeading(v), sd = [-f.dy, f.dx];   // direzione di marcia qualsiasi (anche in curva)
   const bob = DETAIL ? Math.sin(animT * 2.2 + (v.from || 0)) * 0.025 : 0;
   const h = v.pos.h + bob;
-  const L = 0.46, W = 0.115, DECK = 3.2, K = 1.3;   // K = grandezza della nave (tutto in proporzione)
+  const L = 0.46, W = 0.115, DECK = 3.2, K = SHIP_K;   // K = grandezza della nave (tutto in proporzione)
   const LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K, h + z * K / STEP);
   const P3 = (a, w, z) => [(f.dx * a + sd[0] * w) * K, (f.dy * a + sd[1] * w) * K, z * K / SLOPE_LZ];   // nel mondo (tile)
   const cargo = v.shipType === 'cargo';
   const seed = (v.from || 0) * 7 + (v.id || 0);
-  if (DETAIL) {   // scia dietro e onde ai lati della prua
+  if (DETAIL && !(v.hold > 0)) {   // scia dietro e onde ai lati della prua (non con la nave ferma all'attracco)
     const wake = 0.35 + 0.15 * Math.sin(animT * 3);
     c.fillStyle = 'rgba(255,255,255,' + wake.toFixed(2) + ')';
     c.beginPath(); c.moveTo(...LP(-L + 0.02, -W * 0.9, 0)); c.lineTo(...LP(-L - 0.38, -W * 0.25, 0)); c.lineTo(...LP(-L - 0.38, W * 0.25, 0)); c.lineTo(...LP(-L + 0.02, W * 0.9, 0)); c.closePath(); c.fill();

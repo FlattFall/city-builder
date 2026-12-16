@@ -20,6 +20,8 @@ function seaRatio(b, L) { return Math.min(1.3, (b.sea || 0) / L.need); }
 
 // ---- peschereccio ----
 const FISH_BOAT = { rest: 30, range: [6, 13], speed: 0.9 };
+// grandezza del peschereccio (16/12, con le navi più grandi; prima 1.15): lungo circa 0,85 tile
+const FISH_K = 1.7, FISH_HL = 0.25 * FISH_K, FISH_HW = 0.075 * FISH_K;
 function fishBoatOf(b) { return vehicles.find(v => v.kind === 'ship' && v.shipType === 'fishing' && v.from === b.id); }
 // posto d'ormeggio: sul primo tile d'acqua dietro, accostato alla banchina, parallelo al bordo
 function fishMoorPose(b) {
@@ -130,7 +132,7 @@ function drawFishBoat(c, v) {
   const moving = !v.moored;
   const bob = DETAIL ? Math.sin(animT * 2.6 + (v.from || 0)) * 0.02 : 0;
   if (DETAIL) animSeen = true;
-  const h = v.pos.h + bob, L = 0.25, W = 0.075, DECK = 2.6, K = 1.15;
+  const h = v.pos.h + bob, L = 0.25, W = 0.075, DECK = 2.6, K = FISH_K;
   const S = fishShipKit(c, mx, my, h, f, K), { LP, fill, normal, seen, lit, box, prism, ring } = S;
   if (DETAIL && moving) {   // scia e onde alla prua
     const ph = animT + (v.from || 0) * 0.37;
