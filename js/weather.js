@@ -38,6 +38,7 @@ const WX = {
   strike: 0.35,     // probabilità che un temporale faccia cadere un fulmine su un edificio (incendio)
 };
 let SEASON_LOOK = 0;   // stagione da disegnare: vale solo dentro drawFrame
+const WX_TILE = 480;   // piastrella (pixel del mondo) che si ripete con le gocce e i fiocchi
 const WINTER_T = { type: T.SNOW };   // d'inverno il prato si disegna come la neve (terrainDetail)
 const WXS = { flash: 0, flashX: 0.5, bolt: null, nextFlash: 0, seen: -1, shown: '' };
 
@@ -229,37 +230,50 @@ function weatherComposite(c) {
   const ov = (WX.overcast[kind] || 0) * k;
   if (ov > 0.005) { c.globalCompositeOperation = 'multiply'; c.fillStyle = wxGrey(ov, kind === 'snow' ? [182, 190, 204] : null); c.fillRect(0, 0, W, H); }
   c.globalCompositeOperation = 'source-over';
-  const area = W * H / (1280 * 720);
-  // pioggia: righe inclinate che cadono, spruzzi a terra
+  // Pioggia e neve sono attaccate al MONDO, non allo schermo (0.37.3, l'utente: "la pioggia non cade sul terreno, è
+  // collegata alla camera"): le gocce stanno in piastrelle di WX_TILE pixel del mondo che si ripetono, cadono in
+  // coordinate del mondo e si spostano con la mappa quando si scorre; più vicino = gocce più grandi. Gli spruzzi
+  // stanno fermi sul terreno dove cade la goccia.
+  const P = WX_TILE, wx0 = -T.e / z, wy0 = -T.f / z, wx1 = (W - T.e) / z, wy1 = (H - T.f) / z;
+  const ix0 = Math.floor(wx0 / P) - 1, ix1 = Math.floor(wx1 / P), iy0 = Math.floor(wy0 / P) - 1, iy1 = Math.floor(wy1 / P);
+  const tiles = (ix1 - ix0 + 1) * (iy1 - iy0 + 1), S = (wx, wy) => [wx * z + T.e, wy * z + T.f];
   const rk = rainK();
   if (rk > 0.01) {
-    const n = Math.round(Math.min(1.2, rk) * 620 * area), slant = 0.22;
-    c.strokeStyle = NIGHT.k > 0.5 ? 'rgba(150,165,190,0.38)' : 'rgba(200,212,230,0.42)'; c.lineWidth = 1; c.beginPath();
-    for (let i = 0; i < n; i++) {
-      const sp = 700 + hash(i, 1, 77) * 500, L = 9 + hash(i, 2, 77) * 11, span = H + 80;
-      const y = (hash(i, 3, 77) * span + t * sp) % span - 40, x = (hash(i, 4, 77) * (W + 200) - y * slant + 4000) % (W + 200) - 100;
-      c.moveTo(x, y); c.lineTo(x - L * slant, y + L);
+    const per = Math.min(Math.round(Math.min(1.2, rk) * 2600), Math.floor(3200 / tiles)), slant = 0.22;
+    c.strokeStyle = NIGHT.k > 0.5 ? 'rgba(150,165,190,0.4)' : 'rgba(200,212,230,0.45)'; c.lineWidth = Math.max(1, z * 0.4); c.beginPath();
+    for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) for (let i = 0; i < per; i++) {
+      const sp = 360 + hash(i, 1, 77) * 260, L = 5 + hash(i, 2, 77) * 6;   // pixel del mondo al secondo e lunghezza
+      const f = (hash(i, 3, 77) * P + t * sp) % P, wy = iy * P + f, wx = ix * P + hash(i, 4, 77) * P - f * slant;
+      if (wx < wx0 - 20 || wx > wx1 + 20 || wy < wy0 - 20 || wy > wy1 + 20) continue;
+      const a = S(wx, wy); c.moveTo(a[0], a[1]); c.lineTo(a[0] - L * slant * z, a[1] + L * z);
     }
     c.stroke();
-    const m = Math.round(n / 7); c.strokeStyle = 'rgba(225,233,242,0.32)'; c.beginPath();
-    for (let i = 0; i < m; i++) {
-      const ph = hash(i, 5, 77), cyc = t * 3 + ph, a = cyc % 1, j = Math.floor(cyc);
-      const x = hash(i, j, 78) * W, y = hash(j, i, 79) * H, r = (1 + a * 3) * Math.max(0.6, z / 3);
-      c.moveTo(x + r, y); c.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI * 2);
+    const m = Math.round(per / 6); c.strokeStyle = 'rgba(225,233,242,0.35)'; c.lineWidth = Math.max(0.6, z * 0.25); c.beginPath();
+    for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) for (let i = 0; i < m; i++) {
+      const ph = hash(i, 5, 77), cyc = t * 2.5 + ph, a = cyc % 1, j = Math.floor(cyc);
+      const wx = ix * P + hash(i, j, 78) * P, wy = iy * P + hash(j, i, 79) * P;
+      if (wx < wx0 || wx > wx1 || wy < wy0 || wy > wy1) continue;
+      const q = S(wx, wy), r = (0.6 + a * 1.8) * z;
+      c.moveTo(q[0] + r, q[1]); c.ellipse(q[0], q[1], r, r * 0.5, 0, 0, Math.PI * 2);
     }
     c.stroke();
   }
-  // neve: fiocchi che scendono ondeggiando
+  // neve: fiocchi che scendono ondeggiando (anche loro nel mondo)
   const sk = snowK();
   if (sk > 0.01) {
-    const n = Math.round(sk * 520 * area);
-    c.fillStyle = 'rgba(255,255,255,0.88)'; c.beginPath();
-    for (let i = 0; i < n; i++) {
-      const sp = 28 + hash(i, 1, 83) * 45, span = H + 20, s = 1 + hash(i, 2, 83) * 1.8;
-      const y = (hash(i, 3, 83) * span + t * sp) % span - 10, x = (hash(i, 4, 83) * (W + 40) + Math.sin(t * 0.9 + i) * 10 + t * 8) % (W + 40) - 20;
-      c.rect(x, y, s, s);
+    const per = Math.min(Math.round(sk * 1800), Math.floor(2600 / tiles));
+    const fl = [];
+    for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) for (let i = 0; i < per; i++) {
+      const sp = 14 + hash(i, 1, 83) * 20, sz = Math.max(1, (0.5 + hash(i, 2, 83) * 0.8) * z);
+      const f = (hash(i, 3, 83) * P + t * sp) % P, wy = iy * P + f, wx = ix * P + hash(i, 4, 83) * P + Math.sin(t * 0.9 + i) * 5 + f * 0.08;
+      if (wx < wx0 - 10 || wx > wx1 + 10 || wy < wy0 - 10 || wy > wy1 + 10) continue;
+      const q = S(wx, wy); fl.push(q[0], q[1], sz);
     }
-    c.fill();
+    for (const [col, o] of [['rgba(110,122,145,0.35)', 0.8], ['rgba(255,255,255,0.95)', 0]]) {   // un'ombra leggera: così i fiocchi si vedono anche sopra la neve
+      c.fillStyle = col; c.beginPath();
+      for (let i = 0; i < fl.length; i += 3) c.rect(fl[i] + o, fl[i + 1] + o, fl[i + 2], fl[i + 2]);
+      c.fill();
+    }
   }
   // lampo: tutto si illumina un attimo, con il fulmine
   const fa = (performance.now() - WXS.flash) / 1000;
@@ -268,7 +282,8 @@ function weatherComposite(c) {
     c.fillStyle = 'rgba(235,240,255,' + Math.max(0, a * 0.6).toFixed(3) + ')'; c.fillRect(0, 0, W, H);
     if (fa < 0.3) {
       const B = WXS.bolt;
-      let x = WXS.flashX * W, y = -10, ex = x + (hash(B.seed | 0, 1, 7) - 0.5) * 200, ey = H * (0.35 + hash(B.seed | 0, 2, 7) * 0.3);
+      if (!B.w) B.w = [(WXS.flashX * W + (hash(B.seed | 0, 1, 7) - 0.5) * 200 - T.e) / z, (H * (0.35 + hash(B.seed | 0, 2, 7) * 0.3) - T.f) / z];   // punto del mondo dove cade: resta lì se la mappa si sposta
+      let ex = B.w[0] * z + T.e, ey = B.w[1] * z + T.f, x = ex + (hash(B.seed | 0, 4, 7) - 0.5) * 160, y = -10;
       if (B.target && game.buildings.has(B.target.id)) {
         const D = dimsOf(B.target), q = iso(B.target.ax, B.target.ay, D.w / 2, D.h / 2, game.map[B.target.ay][B.target.ax].elev + (BUILDINGS[B.target.kind].height || 20) / STEP);
         ex = q[0] * z + T.e; ey = q[1] * z + T.f; x = ex + (hash(B.seed | 0, 3, 7) - 0.5) * 160;
