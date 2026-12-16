@@ -4,7 +4,8 @@
 // il prato ingiallisce, in inverno neve su prati, boschi, campi e tetti, alberi spogli e pini con la neve. Conta:
 // i campi crescono di più in estate e pochissimo d'inverno (SEASON_FX.crops), più turisti d'estate, pannelli solari
 // più forti d'estate, d'inverno le case consumano più corrente (riscaldamento), pesca un po' meno d'inverno.
-// METEO: sereno, nuvoloso, pioggia, temporale (d'inverno neve), ognuno dura qualche ora; arriva e se ne va piano
+// METEO: sereno, nuvoloso, pioggia, temporale (d'inverno neve), ognuno dura qualche ora (`WX.hours`, il sereno di più; dopo
+// pioggia/temporale/neve sempre sereno o nuvole); arriva e se ne va piano
 // (intensità wxK). Si vede: cielo grigio, ombre delle nuvole che scorrono, pioggia con gli spruzzi, lampi e fulmini,
 // fiocchi di neve, la gente con l'ombrello. Conta: con la pioggia i campi crescono un po' di più, la gente cammina
 // meno (più auto), meno passanti, meno turisti; sole/nuvole/pioggia per i pannelli solari, vento forte per le pale
@@ -21,13 +22,14 @@ const SEASON_NAMES = ['Primavera', 'Estate', 'Autunno', 'Inverno'];
 const SEASON_FX = { crops: [1, 1.25, 0.85, 0.35], tourism: [1, 1.35, 0.9, 0.7], solar: [1, 1.2, 0.85, 0.6], heat: [1, 1, 1, 1.15], fish: [1, 1.1, 1, 0.8] };
 const WX = {
   names: { clear: 'Sereno', cloudy: 'Nuvoloso', rain: 'Pioggia', storm: 'Temporale', snow: 'Neve' },
-  odds: [   // probabilità del prossimo tempo, per stagione
-    { clear: 45, cloudy: 30, rain: 20, storm: 5 },
-    { clear: 62, cloudy: 16, rain: 10, storm: 12 },
-    { clear: 30, cloudy: 35, rain: 28, storm: 7 },
-    { clear: 35, cloudy: 30, snow: 35 },
+  odds: [   // probabilità del prossimo tempo, per stagione (0.37.1, l'utente: pioggia e neve meno spesso, non devono
+    // disturbare): pioggia, temporale o neve circa ogni 20 minuti veri, per 1,5-2,5 minuti (8-11% del tempo)
+    { clear: 68, cloudy: 24, rain: 6, storm: 2 },
+    { clear: 78, cloudy: 15, rain: 3, storm: 4 },
+    { clear: 58, cloudy: 31, rain: 9, storm: 2 },
+    { clear: 58, cloudy: 29, snow: 13 },
   ],
-  hours: [2, 6],    // quanto dura un tempo (ore del giorno: 1 ora = 30 s)
+  hours: { clear: [8, 14], cloudy: [3, 6], rain: [3, 5], storm: [2, 3], snow: [3, 5] },   // quanto dura (ore del giorno: 1 ora = 30 s veri)
   fade: 25,         // secondi per arrivare e per andarsene
   overcast: { clear: 0, cloudy: 0.14, rain: 0.26, storm: 0.4, snow: 0.12 },
   clouds: { clear: 0, cloudy: 1, rain: 1, storm: 1, snow: 0.7 },   // ombre delle nuvole (col sereno niente: così il gioco fermo non si ridisegna di continuo)
@@ -67,15 +69,17 @@ var WX_DRIVE = 1;   // driveMul di adesso (moveVehicle lo legge per ogni veicolo
 
 // ---- il tempo che passa (da dayTick, tempo vero come il giorno) ----
 const WX_HOUR = () => DAY.len / 24;
+const WX_WET = { rain: 1, storm: 1, snow: 1 };
 function wxPick(season, not) {
-  const o = WX.odds[season];
+  const o = Object.assign({}, WX.odds[season]);
+  if (WX_WET[not]) for (const k in WX_WET) delete o[k];   // dopo pioggia, temporale o neve sempre un po' di sereno o di nuvole
   let tot = 0; for (const k in o) if (k !== not) tot += o[k];
   let r = Math.random() * tot;
   for (const k in o) { if (k === not) continue; r -= o[k]; if (r <= 0) return k; }
   return 'clear';
 }
 function wxStart(kind) {
-  const [a, b] = WX.hours, dur = (a + Math.random() * (b - a)) * WX_HOUR();
+  const [a, b] = WX.hours[kind] || [3, 6], dur = (a + Math.random() * (b - a)) * WX_HOUR();
   game.wx = { kind, t: 0, dur };
   if (kind === 'storm') {
     game.wx.strike = Math.random() < WX.strike ? dur * (0.3 + Math.random() * 0.4) : -1;
