@@ -23,16 +23,25 @@ function bridgePath(b) { return (b && b.path) || 'road'; }
 // sopra il tile c'è un ponte vero (non un tunnel sotto terra)
 function bridgeOver(t) { const b = t.bridge && game.bridges.get(t.bridge.id); return b && !isTunnel(b) ? b : null; }
 
+// PONTI CHE GIRANO PER ARIA (0.37.2, 16/12, l'utente: "il ponte sopra l'acqua si deve poter costruire anche senza la
+// sponda dall'altra parte, se no non si possono fare curve in mezzo al mare"): dalla punta di un ponte per aria si
+// trascina di lato e parte un ponte nuovo girato di 90 gradi (b.from = id del ponte da cui parte). Il suo tile 0 è la
+// punta dell'altro (per aria: nessuna testa lì), i suoi tile 1.. sono suoi. La punta diventa un angolo (infra.js:
+// strada che gira, parapetto in fondo, niente transenna). Si continua dalla punta nuova (dritto, di lato o a terra).
+// Solo strade normali e autostrade a una carreggiata (niente viali/autostrade a carreggiate, sensi unici, binari).
+function bridgeRoot(b) { let r = b, k = 0; while (r && r.from && k++ < 200) { const p = game.bridges.get(r.from); if (!p) break; r = p; } return r; }
+function bridgeKid(b) { return b && b.id != null && game.bridgeKids ? game.bridgeKids.get(b.id) || null : null; }
+function bridgeKids(b) { const out = []; for (let k = bridgeKid(b); k && out.length < 200; k = bridgeKid(k)) out.push(k); return out; }
 // Indice delle teste: tile -> [{ d, b }] (d = direzione in cui parte il ponte da quella testa)
 function rebuildBridgeIndex() {
-  game.bridgeHeads = new Map();
+  game.bridgeHeads = new Map(); game.bridgeKids = new Map();
   const add = (x, y, d, b) => {
     const k = y * game.size + x;
     if (!game.bridgeHeads.has(k)) game.bridgeHeads.set(k, []);
     game.bridgeHeads.get(k).push({ d, b });
   };
   for (const b of game.bridges.values()) {
-    add(b.x0, b.y0, b.d, b);
+    if (b.from) game.bridgeKids.set(b.from, b); else add(b.x0, b.y0, b.d, b);   // il ponte che parte di lato da una punta: lì nessuna testa
     if (b.open) continue;   // ponte che finisce per aria (strada alzata): ha una testa sola
     const [x1, y1] = bridgeTile(b, b.n);
     add(x1, y1, (b.d + 2) % 4, b);
@@ -137,7 +146,7 @@ function bridgeDeckBad(tiles, i0, i1, e) {
 // ponte che finisce per aria sul tile (x, y), dello stesso tipo di strada
 function openBridgeAt(x, y, path) {
   const t = inMap(x, y) && game.map[y][x], b = t && t.bridge && game.bridges.get(t.bridge.id);
-  return b && b.open && !isTunnel(b) && bridgePath(b) === (path || 'road') && !RAMP.tips.has(b.id) ? b : null;   // non se dalla punta parte già una curva alzata (elevated.js)
+  return b && b.open && !isTunnel(b) && bridgePath(b) === (path || 'road') && !RAMP.tips.has(b.id) && !bridgeKid(b) ? b : null;   // non se dalla punta parte già una curva alzata (elevated.js) o un ponte di lato
 }
 // clic con una strada in mano vicino alla punta di un ponte per aria (13/12, l'utente: "voglio riprendere da dove l'avevo
 // lasciato e non va"): sotto la punta (deck false) o sul prato subito dopo la transenna vale come un clic sulla punta
@@ -157,7 +166,7 @@ function openBridgeTipNear(tile, path) {
   return null;
 }
 // quanti livelli sopra la prima testa sta la punta
-function openBridgeLift(b) { return b.e[b.n - 1] - b.e[0]; }
+function openBridgeLift(b) { return b.e[b.n - 1] - bridgeRoot(b).e[0]; }   // (dalla prima testa a terra, anche dopo le curve)
 // Continua il ponte b dalla punta fino al tile di indice m (lungo il ponte, dalla prima testa): con lift > 0 arriva a
 // lift livelli sopra la prima testa (un livello per tile, su o giù) e resta per aria; con lift 0 scende fino a terra.
 // Il piano è fatto come quello di un ponte che parte dall'ultimo tile che c'è (tiles[0], non si ridisegna: skip0),
@@ -209,7 +218,7 @@ function planBridgeExt(b, m, lift, forceK) {
     return last;
   }
   const [vx, vy] = bridgeTile(b, m + 1);
-  const K = m - n0 + 1, H = b.e[0] + lift, e = [];
+  const K = m - n0 + 1, H = bridgeRoot(b).e[0] + lift, e = [];
   let cur = h;
   for (let j = 1; j <= K; j++) { cur += Math.sign(H - cur); e.push(cur); }
   // il terreno sale fino all'impalcato: lì il ponte tocca terra e finisce
@@ -248,6 +257,35 @@ function buildBridgeExt(plan) {
   updateRoundabouts();
   game.pathVer = (game.pathVer || 0) + 1; game.elecVer = (game.elecVer || 0) + 1;
   return { ok: true, bridge: b };
+}
+
+// Ponte che parte di LATO dalla punta di b, verso d2, fino al tile m (contato dalla punta): stesse regole di
+// planBridgeExt (lift > 0 resta per aria, 0 scende a terra). Il piano ha turn = { from, d2 }.
+const TURN_PATHS = { road: 1, highway: 1 };
+function planBridgeTurn(b, d2, m, lift, forceK) {
+  const [tx, ty] = bridgeTile(b, b.n - 1), path = bridgePath(b);
+  const vb = { id: null, kind: 'bridge', x0: tx, y0: ty, d: d2, n: 1, e: [b.e[b.n - 1]], open: true, path: b.path, from: b.id };
+  const p = planBridgeExt(vb, Math.max(m, 0), lift, forceK);
+  p.turn = { from: b.id, d2 }; p.lift = lift; p.mDrag = m;
+  const fail = msg => Object.assign(p, { ok: false, msg });
+  if (!TURN_PATHS[path]) return fail(TR('In mezzo al mare si gira solo con la strada e con l\'autostrada a una carreggiata'));
+  if (d2 % 2 === b.d % 2) return fail(TR('Trascina di lato dalla punta del ponte per girare'));
+  if (b.n >= 2 && b.e[b.n - 2] !== b.e[b.n - 1]) return fail(TR('Per girare la punta del ponte deve essere in piano: allungalo di un tile dritto'));
+  if (m < 1) return fail(TR('Trascina di lato dalla punta del ponte per girare'));
+  return p;
+}
+function buildBridgeTurn(plan) {
+  const b = plan && plan.turn && game.bridges.get(plan.turn.from);
+  if (!plan || !plan.ok || !b || !b.open || bridgeKid(b)) return { ok: false, msg: plan && plan.msg };
+  if (game.money < plan.cost) return { ok: false, msg: TR('Fondi insufficienti') };
+  const [tx, ty] = bridgeTile(b, b.n - 1);
+  const nb = { id: game.nextBridgeId++, kind: 'bridge', x0: tx, y0: ty, d: plan.turn.d2, n: 1, e: [b.e[b.n - 1]], open: true, from: b.id };
+  if (b.path) nb.path = b.path;
+  game.bridges.set(nb.id, nb);
+  rebuildBridgeIndex();
+  const r = buildBridgeExt(planBridgeExt(nb, plan.mDrag, plan.lift || 0, plan.land ? plan.m : null));   // stesso punto d'atterraggio dell'anteprima
+  if (!r.ok) { game.bridges.delete(nb.id); rebuildBridgeIndex(); }
+  return r;
 }
 
 function planBridge(a, b, path, lift = 0) {   // lift = livelli sopra le teste che il ponte deve raggiungere (strada alzata con ▲)
@@ -362,6 +400,7 @@ function buildBridge(plan, opts) {
 }
 
 function removeBridge(b) {
+  for (const k of bridgeKids(b).reverse()) removeBridge(k);   // via anche i ponti che partono di lato dalla punta
   if (b.open && typeof skyOnBridgeRemoved === 'function') skyOnBridgeRemoved(b);   // via anche le curve alzate attaccate alla punta
   for (let i = 1; i < b.n; i++) { const [x, y] = bridgeTile(b, i); game.map[y][x].bridge = null; }
   game.bridges.delete(b.id);

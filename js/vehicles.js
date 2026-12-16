@@ -85,7 +85,12 @@ function driveNeighbors0(x, y, L) {
     const b = game.bridges.get(t.bridge.id), i = t.bridge.i;
     for (const j of [i - 1, i + 1]) {
       const [nx, ny] = bridgeTile(b, j);
-      if (j === b.n && b.open) continue;   // la punta di un ponte che finisce per aria: non si va oltre
+      if (j === b.n && b.open) {   // la punta di un ponte che finisce per aria: non si va oltre, o si gira sul ponte di lato (bridges.js)
+        const k = bridgeKid(b);
+        if (k) { const [kx, ky] = bridgeTile(k, 1); out.push([kx, ky, 1]); }
+        continue;
+      }
+      if (j === 0 && b.from) { out.push([b.x0, b.y0, 1]); continue; }   // ponte partito di lato: indietro si torna sulla punta dell'altro
       const head = j === 0 || j === b.n;
       const d = j > i ? b.d : (b.d + 2) % 4;
       if (head && !onewayOk(game.map[ny][nx], d)) continue;

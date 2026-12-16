@@ -670,9 +670,9 @@ function buildElecNets() {
     if (x + 1 < N && lvTile(x + 1, y)) unite(k, k + 1);
     if (y + 1 < N && lvTile(x, y + 1)) unite(k, k + N);
   }
-  for (const br of game.bridges.values()) {   // ponti e tunnel: il cavo passa da una testa all'altra
+  for (let br of game.bridges.values()) {   // ponti e tunnel: il cavo passa da una testa all'altra
     if (br.open) continue;
-    const [x1, y1] = bridgeTile(br, br.n);
+    const [x1, y1] = bridgeTile(br, br.n), R0 = bridgeRoot(br); if (R0 !== br) br = { x0: R0.x0, y0: R0.y0 };   // ponte che gira per aria: dalla prima testa a terra
     if (lvTile(br.x0, br.y0) && lvTile(x1, y1)) unite(br.y0 * N + br.x0, y1 * N + x1);
   }
   for (const [x0, y0, x1, y1] of (typeof rampEnds === 'function' ? rampEnds() : [])) if (lvTile(x0, y0) && lvTile(x1, y1)) unite(y0 * N + x0, y1 * N + x1);   // curve e rampe (ramps.js)

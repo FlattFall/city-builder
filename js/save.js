@@ -48,7 +48,7 @@ function serializeGame() {
     goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
     day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
     wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
-    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined })),
+    bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined, from: b.from || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
   };

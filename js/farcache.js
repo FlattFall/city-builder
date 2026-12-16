@@ -46,7 +46,7 @@ function tileSig(t, x, y) {
     + (b.variant | 0) * 5003 + (b.look | 0) * 211 + ((b.feed ?? 9) + 1) * 1031 + (b.armV === false ? 3 : 0) + strCode(b.animal) + (b.fire ? 99991 : 0) + (b.fillStep | 0) * 12347 + (b.closed ? 555 : 0) + (b.build ? 7 + Math.floor(b.build.t / b.build.d * 8) * 77777 : 0) | 0;
   if (t.bridge) {
     const br = game.bridges.get(t.bridge.id);
-    h = Math.imul(h ^ (t.bridge.id * 7919 + t.bridge.i), 37) + (br ? strCode(br.path) + (br.e[t.bridge.i] | 0) * 13 + (br.open ? 3 : 0) + (RAMP.tips.has(br.id) ? 5 : 0) : 0) | 0;
+    h = Math.imul(h ^ (t.bridge.id * 7919 + t.bridge.i), 37) + (br ? strCode(br.path) + (br.e[t.bridge.i] | 0) * 13 + (br.open ? 3 : 0) + (RAMP.tips.has(br.id) ? 5 : 0) + (bridgeKid(br) ? 11 + bridgeKid(br).d * 17 : 0) : 0) | 0;
   }
   if (t.ramp) h = Math.imul(h ^ 0x7a3, 43) + t.ramp | 0;   // rampe dello svincolo
   if (t.air) h = Math.imul(h ^ 0x51d, 47) + skyTileSig(x, y) | 0;   // strade alzate in curva (elevated.js)

@@ -191,7 +191,7 @@ addEventListener('mouseup', e => {
     const h = pickTile(e.clientX, e.clientY) || game.hover, s = roadDownRaw || roadDownTile;
     roadDownTile = null; roadDownRaw = null;
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
-    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: trascina avanti e il ponte scende fino a terra; con ▲ resta in alto'));
+    else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: trascina avanti e il ponte scende fino a terra; con ▲ resta in alto; trascina di lato per girare'));
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
   }
   if (pipeDown) {   // tubo: si costruisce quello dell'anteprima

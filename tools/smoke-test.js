@@ -2571,6 +2571,31 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(wx).every(v => v === true), 'meteo e stagioni: giorni, inverno, estate, temporale, neve, tempo che cambia, prato bianco, orologio, salvataggio, si spegne: ' + JSON.stringify(wx));
+  // ponti che girano in mezzo al mare (bridges.js, 0.37.2): dalla punta si trascina di lato, poi a terra; auto, salvataggio, ruspa
+  const bt = await page.evaluate(() => {
+    clearVehicles(); newGame(77, 128); unlockAll(); game.started = true; game.money = 1e7;
+    for (let y = 30; y < 70; y++) for (let x = 30; x < 70; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = false; t.tree = false; t.bridge = null; t.main = false; const land = x < 36 || y >= 64; t.type = land ? T.GRASS : T.WATER; t.elev = land ? 2 : 0; }
+    recount(); rebuildBridgeIndex();
+    const line = (a, b, lift) => { game.roadLift = lift; const pl = planRoadLine('road', a, b); return pl.ok && buildRoadLine(pl).ok ? 'ok' : pl.msg; };
+    const r = {};
+    line({ x: 31, y: 40 }, { x: 35, y: 40 }, 0); line({ x: 35, y: 40 }, { x: 46, y: 40 }, 0);
+    const b1 = [...game.bridges.values()][0], tip = bridgeTile(b1, b1.n - 1);
+    r.turn = line({ x: tip[0], y: tip[1], deck: true }, { x: tip[0], y: tip[1] + 8 }, 1) === 'ok';
+    const b2 = bridgeKid(b1); r.kid = !!b2 && b2.from === b1.id && b2.d === 2 && !openBridgeAt(tip[0], tip[1], 'road');
+    const t2 = bridgeTile(b2, b2.n - 1);
+    r.land = line({ x: t2[0], y: t2[1], deck: true }, { x: t2[0], y: t2[1] + 20 }, 0) === 'ok' && !b2.open;
+    const end = bridgeTile(b2, b2.n), route = findRoute([[31, 40, 0]], [[end[0], end[1]]]);
+    r.route = !!route && route.filter(q => q[2] === 1).length > 20 && !!findRoute([[end[0], end[1], 0]], [[31, 40]]);
+    const pts = routePoints(route, false, false); let mx = 0; for (let i = 1; i < pts.length; i++) mx = Math.max(mx, Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); r.smooth = mx < 0.8;
+    r.side = line({ x: 40, y: 40, deck: true }, { x: 40, y: 45 }, 1) !== 'ok';   // non dal mezzo del ponte
+    cam.zi = 3; drawFrame(); setTool('hand'); game.hover = { x: tip[0], y: tip[1] + 2, deck: true }; drawFrame(); r.hover = !!HOVER_BRIDGE && HOVER_BRIDGE.list.length === 2;
+    game.saveId = null; saveGame(); const id = game.saveId; loadGame(id);
+    const k2 = [...game.bridges.values()].find(b => b.from); r.saved = !!k2 && !!findRoute([[31, 40, 0]], [[end[0], end[1]]]);
+    useTool('demolish', ...bridgeTile(k2, 2)); r.demolish = game.bridges.size === 1 && !!openBridgeAt(tip[0], tip[1], 'road');
+    game.hover = null;
+    return r;
+  });
+  check(Object.values(bt).every(v => v === true), 'ponti che girano in mezzo al mare: angolo, ponte di lato, a terra, percorso nei due sensi, selezione, salvataggio, ruspa: ' + JSON.stringify(bt));
 
   // livelli della città e obiettivi (goals.js, 0.32.0)
   const gl = await page.evaluate(async () => {

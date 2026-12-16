@@ -2219,9 +2219,41 @@ function hoverAnchorTile() {
   return { x: Math.min(h.x + s.w - 1, game.size - 1), y: Math.min(h.y + s.h - 1, game.size - 1) };
 }
 
+// Ponte sotto il mouse (0.37.2, l'utente: "sull'acqua non so se sono esattamente sopra il ponte"): con il mouse
+// sull'impalcato (Mano, Demolisci, una strada sulla punta) si illumina tutto il ponte alla sua quota, non più il
+// quadratino sull'acqua; con la ruspa in arancione quello che si toglie (il ponte e quelli che partono dalla punta)
+let HOVER_BRIDGE = null;
+function hoverBridgeOf(h) {
+  if (!h || h.deck !== true || !inMap(h.x, h.y)) return null;
+  const b = bridgeOver(game.map[h.y][h.x]);
+  if (!b) return null;
+  if (game.tool === 'demolish') return { list: [b, ...bridgeKids(b)], col: '#ffb347', h };
+  if (game.tool === 'hand') { const r = bridgeRoot(b); return { list: [r, ...bridgeKids(r)], col: '#ffffff', h }; }
+  if (PATHS[game.tool] && openBridgeAt(h.x, h.y, game.tool === 'dirt' ? 'road' : game.tool)) return { list: [b], col: '#5dff7a', h };
+  return null;
+}
+function drawBridgeHover(c) {
+  const H = HOVER_BRIDGE;
+  if (!H) return;
+  c.save(); c.lineJoin = 'round';
+  for (const b of H.list) for (let i = 1; i < b.n; i++) {
+    const [x, y] = bridgeTile(b, i), hc = deckCorners(b, i), P = (u, v) => iso(x, y, u, v, heightIn(hc, u, v) + 0.03);
+    const q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], cur = x === H.h.x && y === H.h.y;
+    c.globalAlpha = cur ? 0.38 : 0.2; c.fillStyle = H.col;
+    c.beginPath(); q.forEach((p, k) => k ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fill();
+    // bordo: i due lati lunghi, e in fondo dove il ponte finisce
+    const alongU = DIRS[b.d].dx !== 0, sides = alongU ? [[0, 1], [3, 2]] : [[0, 3], [1, 2]];
+    if (i === 1 && !b.from) sides.push(b.d === 1 ? [0, 3] : b.d === 3 ? [1, 2] : b.d === 2 ? [0, 1] : [3, 2]);
+    if (i === b.n - 1 && b.open && !bridgeKid(b)) sides.push(b.d === 1 ? [1, 2] : b.d === 3 ? [0, 3] : b.d === 2 ? [3, 2] : [0, 1]);
+    c.globalAlpha = 0.95; c.strokeStyle = H.col; c.lineWidth = 2;
+    c.beginPath(); for (const [a, e] of sides) { c.moveTo(...q[a]); c.lineTo(...q[e]); } c.stroke();
+  }
+  c.restore();
+}
 function drawHover(c) {
   const h = game.hover;
   if (!h) return;
+  if (HOVER_BRIDGE) return;   // il mouse è sul ponte: si illumina il ponte (drawBridgeHover), non il quadrato sull'acqua
   let color = '#ffffff';
   if (game.tool === 'demolish') color = canUseTool('demolish', h.x, h.y) ? '#ffb347' : '#888888';
   else if (game.tool !== 'hand') color = canUseTool(game.tool, h.x, h.y) ? '#5dff7a' : '#ff5d5d';
@@ -2365,6 +2397,7 @@ function drawFrameInner(linePlan) {
   DETAIL = z >= 1; FINE = z >= 2;
   animT = performance.now() / 1000; waterSeen = false; animSeen = false; if (typeof airFast !== 'undefined') airFast = false;
   nightFrameStart(ctx);   // giorno e notte (daynight.js)
+  HOVER_BRIDGE = hoverBridgeOf(game.hover);
 
   const r = visibleRange();
   const detail = z >= 1;
@@ -2549,6 +2582,7 @@ function drawFrameInner(linePlan) {
   if (typeof drawAirTraffic === 'function') drawAirTraffic(ctx);   // aerei in volo sopra la città (airport.js)
   nightComposite(ctx);   // buio, finestre accese, lampioni e fari (daynight.js): prima delle viste e delle icone
   if (typeof weatherComposite === 'function') weatherComposite(ctx);   // nuvole, pioggia, neve, lampi (weather.js)
+  drawBridgeHover(ctx);   // il ponte sotto il mouse, sopra a tutto
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
   if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)

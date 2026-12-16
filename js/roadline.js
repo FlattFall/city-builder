@@ -63,6 +63,18 @@ function planRoadExt(tool, a, b, b0) {
   }
   const along = (b.x - a.x) * F.dx + (b.y - a.y) * F.dy;   // di quanto si è trascinato in avanti
   const ia = game.map[a.y][a.x].bridge.i;
+  // trascinato DI LATO dalla punta: un ponte nuovo che gira di 90 gradi (curve in mezzo al mare, bridges.js)
+  const R = DIRS[(d + 1) % 4], across = (b.x - a.x) * R.dx + (b.y - a.y) * R.dy;
+  if (!P.pair && Math.abs(across) > Math.abs(along) && Math.abs(across) >= 1 && ia === b0.n - 1) {
+    const d2 = across > 0 ? (d + 1) % 4 : (d + 3) % 4, m = Math.abs(across), p = planBridgeTurn(b0, d2, m, lift), row = [];
+    for (let i = 1; i < p.tiles.length; i++) row.push({ x: p.tiles[i].x, y: p.tiles[i].y, i, bridge: !(p.land && i === p.tiles.length - 1), bad: !p.ok });
+    for (const q of p.tail || []) row.push({ x: q.x, y: q.y, i: row.length + 1, bridge: false, bad: !p.ok });
+    plan.d = d2; plan.rows.push(row);
+    plan.bridges.push({ row: 0, plan: p, turn: { from: b0.id, d2, m }, lift });
+    if (!p.ok) { plan.ok = false; plan.msg = p.msg; } else plan.cost += p.cost - (p.land && !game.map[p.tiles[p.tiles.length - 1].y][p.tiles[p.tiles.length - 1].x].path ? PATHS[bp].cost : 0);
+    plan.n = row.length;
+    return roadLineGroundCost(plan, tool, false);
+  }
   for (const br of list) {
     const m = Math.max(ia + along, br.n - 1), p = planBridgeExt(br, m, lift), row = [];
     for (let i = 1; i < p.tiles.length; i++) row.push({ x: p.tiles[i].x, y: p.tiles[i].y, i, bridge: !(p.land && i === p.tiles.length - 1 && m >= br.n), bad: !p.ok && m >= br.n });
@@ -288,6 +300,11 @@ function buildRoadLine(plan) {
   const bridgePath = plan.tool === 'dirt' ? 'road' : plan.tool;
   for (const br of plan.bridges) {
     const row = plan.rows[br.row];
+    if (br.turn) {   // ponte che gira di lato dalla punta (bridges.js)
+      const eb = game.bridges.get(br.turn.from), r = eb ? buildBridgeTurn(planBridgeTurn(eb, br.turn.d2, br.turn.m, br.lift || 0)) : { ok: false };
+      if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;
+      continue;
+    }
     if (br.ext) {   // continua un ponte che finiva per aria
       const eb = game.bridges.get(br.ext.id), r = eb ? buildBridgeExt(planBridgeExt(eb, br.ext.m, br.lift || 0, br.ext.k)) : { ok: false };   // stesso punto d'atterraggio dell'anteprima
       if (r.ok) built++; else if (r.msg && !msg) msg = r.msg;

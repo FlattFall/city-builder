@@ -58,11 +58,13 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
     aline(c, Pd(...A, DECK_T), Pd(...B, DECK_T), BRG.drip, 0.8, 1);
     aline(c, Pd(...A, 0.12), Pd(...A, DECK_T), '#000000', 0.12, 0.6);   // giunto tra un tratto e l'altro
   }
-  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway', openEnd = b.open && i === b.n - 1 && !RAMP.tips.has(b.id);   // niente transenna se dalla punta parte una curva (elevated.js)
+  const kid = b.open && i === b.n - 1 ? bridgeKid(b) : null;   // dalla punta parte un ponte di lato: qui l'angolo (bridges.js)
+  const bp = bridgePath(b), hw = bp === 'highway' || bp === 'motorway', openEnd = b.open && i === b.n - 1 && !RAMP.tips.has(b.id) && !kid;   // niente transenna se dalla punta parte una curva (elevated.js)
   if (PATHS[bp] && PATHS[bp].net !== 'road') { drawRailDeck(c, x, y, b, P, alongU, bp, noFront); if (openEnd) brgOpenEnd(c, P, Pd, b.d); return; }   // ponte dei binari o del tram
   const pair = PATHS[bp] && PATHS[bp].pair;
   poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], hw ? HW_COLORS[0] : DECK.top);
   const links = [0, 1, 2, 3].map(d => d === b.d || d === (b.d + 2) % 4);
+  if (kid) { links[b.d] = false; links[kid.d] = true; }   // la strada gira
   let pairL = -1;
   if (pair) {
     const head = game.map[b.y0] && game.map[b.y0][b.x0];
@@ -72,7 +74,7 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
   } else if (hw) drawHighway(c, P, links, x, y, DETAIL); else drawRoad(c, P, links, x, y, true);
   // parapetto: corrimano e traversa su montanti fitti (l'autostrada ha già il guardrail); un lampione ogni due tile dietro
   const sides = (alongU ? [[[0, 0.03], [1, 0.03], 0], [[0, 0.97], [1, 0.97], 2]] : [[[0.03, 0], [0.03, 1], 3], [[0.97, 0], [0.97, 1], 1]])
-    .filter(([, , e]) => !pair || (e !== pairL && bp !== 'motorway'));
+    .filter(([, , e]) => (!pair || (e !== pairL && bp !== 'motorway')) && !(kid && e === kid.d));   // niente parapetto dove continua il ponte di lato
   for (const [A, B, e] of sides) brgRailing(c, P(...A), P(...B), e === 0 || e === 3);
   if (DETAIL && !brgPicking(c) && !hw && (i & 1) === 0 && sides.length) {
     const back = sides.find(s => s[2] === 0 || s[2] === 3) || sides[0];
@@ -83,6 +85,7 @@ function drawBridgeSpan(c, x, y, b, i, noFront) {
     c.fillStyle = '#fff3b0'; c.fillRect(m[0] + dx - 1.1, m[1] - 15 + dy, 2.2, 0.9);
   }
   if (openEnd) brgOpenEnd(c, P, Pd, b.d);
+  if (kid) brgClosedEnd(c, P, Pd, b.d);
 }
 // punta di un ponte che finisce per aria (strada alzata, bridges.js): la testata dell'impalcato e una transenna
 // bianca e rossa, così si capisce che lì la strada non continua ancora
@@ -96,6 +99,13 @@ function brgOpenEnd(c, P, Pd, d) {
     c.fillStyle = k % 2 ? '#f4f4ef' : '#d8402f';
     c.beginPath(); c.moveTo(p[0], p[1] - 4.6); c.lineTo(q[0], q[1] - 4.6); c.lineTo(q[0], q[1] - 2.2); c.lineTo(p[0], p[1] - 2.2); c.closePath(); c.fill();
   }
+}
+// angolo di un ponte che gira per aria: in fondo la testata e il parapetto (al posto della transenna)
+function brgClosedEnd(c, P, Pd, d) {
+  const [A, B] = d === 1 ? [[1, 0], [1, 1]] : d === 3 ? [[0, 0], [0, 1]] : d === 2 ? [[0, 1], [1, 1]] : [[0, 0], [1, 0]];
+  if (d === 1 || d === 2) poly(c, [P(...A), P(...B), Pd(...B, DECK_T), Pd(...A, DECK_T)], d === 2 ? BRG.fasciaL : BRG.fasciaR);
+  const k = d === 1 || d === 2 ? 0.97 : 0.03, R = d === 1 || d === 3 ? [[k, 0], [k, 1]] : [[0, k], [1, k]];
+  brgRailing(c, P(...R[0]), P(...R[1]), d === 0 || d === 3);
 }
 // parapetto tra due punti dell'impalcato: montanti scuri, traversa e corrimano chiaro con l'ombra
 function brgRailing(c, a, b, back) {
