@@ -236,6 +236,14 @@ function nightGlowSprite() {
   x.fillStyle = r; x.fillRect(0, 0, 64, 64);
   return (NIGHT.glow = g);
 }
+function nightRedSprite() {
+  if (NIGHT.red) return NIGHT.red;
+  const g = document.createElement('canvas'); g.width = g.height = 32;
+  const x = g.getContext('2d'), r = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, 'rgba(255,90,70,1)'); r.addColorStop(0.3, 'rgba(255,40,30,0.6)'); r.addColorStop(1, 'rgba(255,0,0,0)');
+  x.fillStyle = r; x.fillRect(0, 0, 32, 32);
+  return (NIGHT.red = g);
+}
 // buio, finestre accese, lampioni e fari: dopo tutto il mondo, prima delle icone
 function nightComposite(c) {
   if (!NIGHT.on) return;
@@ -274,26 +282,32 @@ function nightComposite(c) {
     const r = (D.w + D.h) * 3.2 * z + 2;
     c.globalAlpha = 0.55 * k; c.drawImage(gl, sx - r, sy - r, 2 * r, 2 * r);
   }
-  // fari delle auto e dei furgoni: due punti bianchi e un cono davanti, luci rosse dietro
-  const tails = [];   // luci rosse: tutte insieme alla fine (cambiare modo di disegno per ogni auto costava)
-  if (z >= 1) for (const v of vehicles) {
-    if (!v.pts || v.kind === 'ship' || v.kind === 'railcar' || v.parked) continue;
-    const p = v.pos || vehiclePos(v), a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
-    if (!p || !a || !b) continue;
-    let dx = b[0] - a[0], dy = b[1] - a[1]; const n = Math.hypot(dx, dy); if (n < 1e-6) continue;
-    const sg = a[5] === 2 ? -1 : 1; dx = dx / n * sg; dy = dy / n * sg;
-    if (nightHidden(...iso(p.mx, p.my, 0, 0, p.h), Math.floor(p.mx) + Math.floor(p.my))) continue;   // auto dietro una casa
-    const L2 = halfLen(v), P = (f, s) => { const q = iso(p.mx + dx * f, p.my + dy * f, 0, 0, p.h); return [q[0] * z + T.e, q[1] * z + T.f - s * z]; };
-    const f = P(L2, 2), cone = P(L2 + 0.55, 0);
-    if (f[0] < -40 || f[0] > W + 40 || f[1] < -40 || f[1] > H + 40) continue;
-    c.globalAlpha = 0.5 * k; const cw = 11 * z; c.drawImage(gl, cone[0] - cw, cone[1] - cw * 0.55, 2 * cw, 1.1 * cw);
-    c.globalAlpha = 0.9 * k; const hs = 2.2 * z; c.drawImage(gl, f[0] - hs, f[1] - hs, 2 * hs, 2 * hs);
-    tails.push(P(-L2, 2.5));
-  }
-  if (tails.length) {
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.8 * k; c.fillStyle = '#ff3a2a'; c.beginPath();
-    for (const r of tails) c.rect(r[0] - 0.8 * z, r[1] - 0.6 * z, 1.6 * z, 1.2 * z);
-    c.fill();
+  // fari delle auto e dei furgoni: il cono di luce sulla strada davanti, i fari se il muso guarda lo schermo, le luci
+  // rosse dietro se il retro guarda lo schermo. 17/12 (l'utente: "di notte le macchine avevano un quadrato rosso dietro"):
+  // prima un rettangolo rosso pieno in mezzo al retro, disegnato sopra a tutto anche quando il retro non si vede
+  // (auto che vengono verso lo schermo): stava sul tetto o sul fianco. Ora due bagliori rossi negli angoli del retro
+  if (z >= 1) {
+    const red = nightRedSprite();
+    for (const v of vehicles) {
+      if (!v.pts || v.kind === 'ship' || v.kind === 'railcar' || v.kind === 'ped' || v.parked) continue;
+      const p = v.pos || vehiclePos(v), a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
+      if (!p || !a || !b) continue;
+      let dx = b[0] - a[0], dy = b[1] - a[1]; const n = Math.hypot(dx, dy); if (n < 1e-6) continue;
+      const sg = a[5] === 2 ? -1 : 1; dx = dx / n * sg; dy = dy / n * sg;
+      if (nightHidden(...iso(p.mx, p.my, 0, 0, p.h), Math.floor(p.mx) + Math.floor(p.my))) continue;   // auto dietro una casa
+      const L2 = halfLen(v), W2 = v.kind === 'bus' ? 0.12 : v.kind === 'car' || v.kind === 'police' ? 0.085 : 0.1;
+      const P = (f, l, s) => { const q = iso(p.mx + dx * f - dy * l, p.my + dy * f + dx * l, 0, 0, p.h); return [q[0] * z + T.e, q[1] * z + T.f - s * z]; };
+      const f = P(L2, 0, 2), cone = P(L2 + 0.55, 0, 0);
+      if (f[0] < -40 || f[0] > W + 40 || f[1] < -40 || f[1] > H + 40) continue;
+      c.globalAlpha = 0.5 * k; const cw = 11 * z; c.drawImage(gl, cone[0] - cw, cone[1] - cw * 0.55, 2 * cw, 1.1 * cw);
+      if (dx + dy > 0.3) {   // il muso guarda lo schermo: i due fari
+        c.globalAlpha = 0.85 * k; const hs = 1.6 * z;
+        for (const l of [-W2, W2]) { const q = P(L2, l * 0.75, 2); c.drawImage(gl, q[0] - hs, q[1] - hs, 2 * hs, 2 * hs); }
+      } else if (dx + dy < -0.3) {   // il retro guarda lo schermo: le due luci rosse
+        c.globalAlpha = 0.9 * k; const rs = 1.4 * z, hz = v.kind === 'bus' ? 3 : 2.4;
+        for (const l of [-W2, W2]) { const q = P(-L2, l * 0.75, hz); c.drawImage(red, q[0] - rs, q[1] - rs, 2 * rs, 2 * rs); }
+      }
+    }
   }
   c.restore();
   if (NIGHT.more) requestDraw();   // ci sono ancora edifici da accendere

@@ -798,16 +798,30 @@ function vehiclesByTile() {
     // dentro un tunnel non si vedono
     const inT = p.layer && !(v.pts && v.pts[v.seg] && v.pts[v.seg][5]) && bridgeAt(Math.floor(p.mx), Math.floor(p.my));   // (non chi passa su una strada alzata sopra il tunnel)
     if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) continue;
-    const k = nodeKey(tx, ty, p.layer);   // quelli sul ponte si disegnano dopo l'impalcato
+    // 17/12 (l'utente: "sistema il tunnel"): sulla bocca del tunnel (centro ancora fuori, muso già dentro) il veicolo
+    // era "sul ponte" (livello 1) e si disegnava dopo la bocca e dopo la collina: ci passava sopra e poi spariva di
+    // colpo. Ora si disegna a terra con l'ultimo tile fuori dal tunnel: la collina davanti (bocca sul retro) e la bocca
+    // che si vede (disegnata dopo di lui, m.deck) lo coprono a poco a poco
+    let layer = p.layer;
+    if (layer && !own) {
+      let bx = -1, by = -1, tun = false;
+      for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+        const tb = game.map[yy][xx].bridge, br = tb && game.bridges.get(tb.id);
+        if (br && isTunnel(br)) tun = true;
+        else if (xx + yy > bx + by) { bx = xx; by = yy; }
+      }
+      if (tun && bx >= 0) { tx = bx; ty = by; layer = 0; }
+    }
+    const k = nodeKey(tx, ty, layer);   // quelli sul ponte si disegnano dopo l'impalcato
     if (!m.has(k)) m.set(k, []);
     m.get(k).push(v);
-    if (!p.layer && !own) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+    if (!layer && !own) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
       const fk = yy * game.size + xx;
       if (fk !== k && (!foot.has(fk) || foot.get(fk) < k)) foot.set(fk, k);   // se più veicoli: aspetta l'ultimo
       // 17/12 (l'utente: "la macchina sul ponte"): chi passa SOTTO un ponte o una strada alzata con il muso già nel
       // tile dopo si disegna con quel tile, cioè dopo l'impalcato del tile dove ha ancora la coda: l'auto finiva
       // sopra il ponte. Allora l'impalcato di quel tile (e chi ci passa sopra) aspetta il veicolo (drawFrame)
-      if (fk !== k && (game.map[yy][xx].bridge || (RAMP.air.size && RAMP.air.has(fk))) && (!deck.has(fk) || deck.get(fk) < k)) deck.set(fk, k);
+      if (fk !== k && xx <= tx && yy <= ty && (game.map[yy][xx].bridge || (RAMP.air.size && RAMP.air.has(fk))) && (!deck.has(fk) || deck.get(fk) < k)) deck.set(fk, k);
     }
   }
   // nello stesso tile prima quelli dietro (somma delle coordinate più piccola)
