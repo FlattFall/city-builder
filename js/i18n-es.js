@@ -526,7 +526,7 @@ DICT.es = {
   'Crescita: {n}%': 'Crecimiento: {n}%', 'Inventario: {a} / {b}': 'Inventario: {a} / {b}', 'Ancora niente raccolto.': 'Todavía no hay cosecha.', 'Inventario pieno: la crescita è ferma.': 'Inventario lleno: el crecimiento está parado.',
   'Cosa allevare': 'Qué criar', 'Produce: {list}': 'Produce: {list}', "Qui non c'è erba: solo pecore": 'Aquí no hay hierba: solo ovejas',
   "In montagna e sulla sabbia non c'è erba: qui solo pecore": 'En la montaña y en la arena no hay hierba: aquí solo ovejas',
-  'Giacimento: {n}% (produce in proporzione)': 'Yacimiento: {n}% (produce en proporción)',
+  'Giacimento: produce al {n}%': 'Yacimiento: produce al {n}%',
   'Il personale vive a bordo. Scegli un porto come destinazione: una nave porta il petrolio.': 'El personal vive a bordo. Elige un puerto como destino: un barco lleva el petróleo.',
   'Bosco vicino: {n} tile (a pieno ritmo con {m}, entro {r} tile)': 'Bosque cercano: {n} casillas (a pleno ritmo con {m}, a menos de {r} casillas)',
   'Nessun bosco vicino: mettila accanto a una foresta.': 'No hay bosque cerca: ponla junto a un bosque.', 'Produce:': 'Produce:', 'ogni {n} s': 'cada {n} s',

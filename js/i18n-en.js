@@ -526,7 +526,7 @@ DICT.en = {
   'Crescita: {n}%': 'Growth: {n}%', 'Inventario: {a} / {b}': 'Inventory: {a} / {b}', 'Ancora niente raccolto.': 'Nothing harvested yet.', 'Inventario pieno: la crescita è ferma.': 'Inventory full: growth has stopped.',
   'Cosa allevare': 'What to raise', 'Produce: {list}': 'Produces: {list}', "Qui non c'è erba: solo pecore": 'No grass here: sheep only',
   "In montagna e sulla sabbia non c'è erba: qui solo pecore": 'Mountains and sand have no grass: only sheep here',
-  'Giacimento: {n}% (produce in proporzione)': 'Oil field: {n}% (production is proportional)',
+  'Giacimento: produce al {n}%': 'Deposit: producing at {n}%',
   'Il personale vive a bordo. Scegli un porto come destinazione: una nave porta il petrolio.': 'The crew lives on board. Choose a port as the destination: a ship carries the oil.',
   'Bosco vicino: {n} tile (a pieno ritmo con {m}, entro {r} tile)': 'Nearby forest: {n} tiles (full speed with {m}, within {r} tiles)',
   'Nessun bosco vicino: mettila accanto a una foresta.': 'No forest nearby: place it next to a forest.', 'Produce:': 'Produces:', 'ogni {n} s': 'every {n} s',

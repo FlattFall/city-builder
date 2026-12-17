@@ -2534,7 +2534,7 @@ function drawFrameInner(linePlan) {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
     const lg = LINE_GHOST && LINE_GHOST.get(y * N + x);   // strada in anteprima: trasparente sopra il tile com'è (roadline.js)
     if (lg) drawGhostLineTile(ctx, x, y, detail, lg);
-    else if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
+    else if (!(GRD.active && groundSkip(x, y)) && !drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);   // terreno già nei blocchi (groundcache.js)
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (oilView) drawOilSpot(ctx, x, y);
@@ -2583,6 +2583,7 @@ function drawFrameInner(linePlan) {
       if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i, true); }
     } }
   };
+  GRD.active = false;
   if (z < 1 && FAR_CACHE && !window.FAR_OFF) {
     // vista da lontano: il paesaggio fermo viene dalle immagini in memoria (farcache), sopra si
     // disegnano solo le cose che cambiano (anteprima, contorni, veicoli, icone)
@@ -2612,6 +2613,7 @@ function drawFrameInner(linePlan) {
       BLD_LAYER.setTransform(1, 0, 0, 1, 0, 0); BLD_LAYER.clearRect(0, 0, ghostCanvas.width, ghostCanvas.height);
       BLD_LAYER.setTransform(ctx.getTransform()); BLD_LAYER.imageSmoothingEnabled = false;
     }
+    groundBlit(z);   // prima di tutto il terreno semplice in blocchi (groundcache.js)
     try { paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); for (const l of DECK_WAIT.values()) for (const f of l) f(); DECK_WAIT.clear(); }
     finally { BLD_LAYER = null; }
     if (ghost) {   // gli edifici sopra, semitrasparenti: si vede la strada dietro

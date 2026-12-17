@@ -451,6 +451,9 @@ function oilAt(x, y) {
   const thr = game.map[y][x].type === T.WATER ? 0.63 : 0.69;   // più alta = più raro (richiesta dell'utente: prima c'era petrolio quasi ovunque)
   return Math.max(0, Math.min(1, (v - thr) / 0.12));
 }
+// Quanto produce un pozzo o una miniera secondo il giacimento sotto (0..1): anche ai bordi della macchia almeno il 35%
+// (0.39.0: prima in proporzione, e un pozzo sul bordo del giacimento non faceva quasi niente)
+function depositMul(v) { return v > 0 ? 0.35 + 0.65 * Math.min(1, v) : 0; }
 function oilUnder(kind, ax, ay) {
   const fp = footprint(kind, ax, ay);
   return fp.reduce((a, p) => a + oilAt(p.x, p.y), 0) / fp.length;
@@ -477,12 +480,12 @@ function updateLivestock(b, dt) {
   let staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b);
   if (L.oil) {   // pozzo e piattaforma: in proporzione al giacimento sotto
     if (b.oil === undefined) b.oil = oilUnder(b.kind, b.ax, b.ay);
-    staff *= b.oil;
+    staff *= depositMul(b.oil);
     b.noInput = !b.oil;
   }
   if (L.ore) {   // miniera: in proporzione al giacimento di minerale sotto (heavy.js)
     if (b.ore === undefined) b.ore = oreUnder(b.kind, b.ax, b.ay);
-    staff *= b.ore;
+    staff *= depositMul(b.ore);
     b.noInput = !b.ore;
   }
   if (L.sea) {   // porto di pesca: più mare aperto intorno = più pesce (fishing.js)

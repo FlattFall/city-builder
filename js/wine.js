@@ -1,6 +1,6 @@
 // ---------- Vino (0.34.0, 15/12, dalla lista "aggiungi tutto": nuove catene) ----------
 // L'uva è una coltura nuova della fattoria (campi a filari con i pali e il filo, i grappoli viola quando è matura);
-// la cantina (2x2) fa il vino (3 uva) e il succo d'uva (2 uva), che si vendono al supermercato. Anche l'uva fresca.
+// la cantina (2x2) fa il vino (2 uva) e il succo d'uva (1 uva; dalla 0.39.0, prima 3 e 2), che si vendono al supermercato. Anche l'uva fresca.
 
 // ============ Cantina 2x2: davanti (+v) l'entrata a u 0.5 ============
 // casale di pietra color ocra col tetto di coppi, portone di legno, persiane verdi, insegna con la bottiglia;

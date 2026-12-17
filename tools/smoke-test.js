@@ -1635,6 +1635,7 @@ function check(cond, msg) {
   check(sh.close === 0 && sh.left === 0 && sh.landed > 0, `navi: mai sovrapposte (${sh.close}), tutte tornate (${sh.left} in mare), merce arrivata ${sh.landed} ${JSON.stringify(sh)}`);
 
   // 55. raccolto in proporzione ai campi; il magazzino rifornisce solo chi ha scelto come uscita
+  const FARM_YIELD = await page.evaluate(() => FARM.yieldPerField);   // 2 dalla 0.39.0
   const bal = await page.evaluate(() => {
     const r = {};
     const fake = n => { const f = { kind: 'farm', crop: 'carrot', fields: n, growth: 0.999, workers: JOBS.farm, store: {}, dests: [] }; updateFarm(f, 1); return sumOf(f.store); };
@@ -1652,7 +1653,7 @@ function check(cond, msg) {
     r.chosen = (wh.store.carrot || 0) < 50;
     return r;
   });
-  check(bal.small === 12 && bal.big === 172, `raccolto in proporzione ai campi: 12 campi = ${bal.small}, 172 campi = ${bal.big}`);
+  check(bal.small === 12 * FARM_YIELD && bal.big === 172 * FARM_YIELD, `raccolto in proporzione ai campi: 12 campi = ${bal.small}, 172 campi = ${bal.big}`);
   check(bal.notChosen && bal.chosen, 'il supermercato prende dal magazzino solo se il magazzino lo ha come uscita');
 
   // 56. furgoni: dal magazzino non escono due insieme e non si passano attraverso

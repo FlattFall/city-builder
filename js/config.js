@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.38.0';
+const GAME_VERSION = '0.39.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -77,7 +77,7 @@ const BUILDINGS = {
   // pesca (fishing.js, 0.33.0): il porto di pesca ha il retro sul mare come il porto
   fishery:   { name: 'Porto di pesca', w: 2, h: 2, cost: 2500, height: 30, group: 'industry', coast: true },
   cannery:   { name: 'Conservificio del pesce', w: 2, h: 2, cost: 3000, height: 40, group: 'industry' },
-  winery:    { name: 'Cantina', w: 2, h: 2, cost: 2500, height: 36, group: 'industry' },   // vino e succo d'uva (wine.js, 0.34.0)   // wide: strada su tutte e due le caselle davanti
+  winery:    { name: 'Cantina', w: 2, h: 2, cost: 1800, height: 36, group: 'industry' },   // vino e succo d'uva (wine.js, 0.34.0)   // wide: strada su tutte e due le caselle davanti
   // industria pesante (heavy.js, 0.35.0): miniera sui giacimenti, acciaieria, fabbrica di auto, concessionario
   mine:      { name: 'Miniera', w: 2, h: 2, cost: 4000, height: 44, group: 'heavy', ore: true },
   steelMill: { name: 'Acciaieria', w: 3, h: 3, cost: 9000, height: 70, group: 'heavy' },
@@ -181,7 +181,7 @@ const FARM = {
   fieldRadius: 6,     // i campi devono stare entro questa distanza (in tile) dalla fattoria
   inventoryCap: 100,  // inventario massimo della fattoria
   cycleSec: 240,      // secondi dalla semina al raccolto (con tutto il personale; prima 120: il supermercato si riempiva troppo in fretta)
-  yieldPerField: 1,   // unità raccolte per ogni campo (prima 4: con il deposito pieno 12 campi rendevano quasi come 170)
+  yieldPerField: 2,   // unità raccolte per ogni campo (prima 4: con il deposito pieno 12 campi rendevano quasi come 170; 1 fino alla 0.38: i campi rendevano 3-5 volte meno degli allevamenti)
   vanCapacity: 40,    // quanto porta il furgone in un viaggio (09/12 da 25 a 40, l'utente: con due fattorie al massimo il magazzino restava pieno)
   vanMinLoad: 10,     // il furgone parte quando c'è almeno questo
 };
@@ -229,7 +229,7 @@ const GOODS = {
   // pesca (fishing.js, 0.33.0): pesce fresco dal porto di pesca, scatolette e filetti dal conservificio
   // vino (wine.js, 0.34.0): dalla cantina
   wine:       { name: 'Vino', cat: 'drink', price: 20 },
-  grapeJuice: { name: "Succo d'uva", cat: 'drink', price: 12 },
+  grapeJuice: { name: "Succo d'uva", cat: 'drink', price: 8 },
   fish:       { name: 'Pesce fresco', cat: 'fish', price: 6 },
   cannedFish: { name: 'Pesce in scatola', cat: 'fish', price: 18 },
   fishFillets: { name: 'Filetti di pesce', cat: 'fish', price: 12 },
@@ -255,11 +255,11 @@ const GOODS = {
   // industria pesante (heavy.js, 0.35.0)
   ironOre:    { name: 'Minerale di ferro', cat: 'metal', value: 4 },
   steel:      { name: 'Acciaio', cat: 'metal', value: 30 },
-  cars:       { name: 'Automobili', cat: 'vehicle', price: 60, shop: 'carDealer' },
-  bikes:      { name: 'Biciclette', cat: 'vehicle', price: 46, shop: 'carDealer' },                  // dalla carbonaia: per la centrale a carbone
+  cars:       { name: 'Automobili', cat: 'vehicle', price: 100, shop: 'carDealer' },
+  bikes:      { name: 'Biciclette', cat: 'vehicle', price: 70, shop: 'carDealer' },                  // dalla carbonaia: per la centrale a carbone
   crude:      { name: 'Petrolio grezzo', cat: 'energy', value: 3 },          // da pozzi e piattaforme: per la raffineria
-  gasoline:   { name: 'Benzina', cat: 'fuel', price: 14, shop: 'gasStation' },
-  diesel:     { name: 'Gasolio', cat: 'fuel', price: 12, shop: 'gasStation' },
+  gasoline:   { name: 'Benzina', cat: 'fuel', price: 16, shop: 'gasStation' },
+  diesel:     { name: 'Gasolio', cat: 'fuel', price: 14, shop: 'gasStation' },
 };
 function shopOf(g) { return GOODS[g].price ? (GOODS[g].shop || 'supermarket') : null; }
 
@@ -322,8 +322,8 @@ const RECIPES = {
     { in: { steel: 1 }, out: 'bikes' },
   ],
   winery: [
-    { in: { grapes: 3 }, out: 'wine' },
-    { in: { grapes: 2 }, out: 'grapeJuice' },
+    { in: { grapes: 2 }, out: 'wine' },         // 0.39.0: prima 3 uve (la cantina rendeva poco più dell'uva fresca)
+    { in: { grapes: 1 }, out: 'grapeJuice' },
   ],
   cannery: [
     { in: { fish: 2 }, out: 'cannedFish' },
@@ -351,11 +351,11 @@ const LIVESTOCK = {
 // Lavora a pieno ritmo con almeno "trees" tile di bosco entro "radius" tile.
 const FORESTRY = { forestry: { every: 40, out: { logs: 6, firewood: 3 }, trees: 40, radius: 5 } };   // 100% con 40 tile di bosco nella zona, fino a 150% con di più
 // Petrolio: pozzi a terra e piattaforme in mare, in proporzione al giacimento sotto (oilAt)
-const OIL = { oilWell: { every: 30, out: { crude: 6 }, oil: true }, oilPlatform: { every: 30, out: { crude: 16 }, oil: true } };
+const OIL = { oilWell: { every: 30, out: { crude: 8 }, oil: true }, oilPlatform: { every: 30, out: { crude: 16 }, oil: true } };
 // Pesca: il porto di pesca produce in proporzione al mare aperto entro `radius` tile (100% con `need` tile d'acqua, fino a +30%)
 const FISHING = { fishery: { every: 40, out: { fish: 10 }, sea: true, radius: 8, need: 70 } };
 // Miniera (heavy.js, 0.35.0): minerale di ferro e un po' di carbone, in proporzione al giacimento sotto (oreAt)
-const MINING = { mine: { every: 40, out: { ironOre: 8, coal: 3 }, ore: true } };
+const MINING = { mine: { every: 40, out: { ironOre: 8, coal: 4 }, ore: true } };
 const NATURE = Object.assign({}, FORESTRY, OIL, FISHING, MINING);   // chi produce dalla natura (boschi; gli animali con natureOf)
 // Cosa produce un edificio dalla natura: l'animale dell'allevamento o il bosco
 function natureOf(b) { return b.kind === 'livestock' ? LIVESTOCK[b.animal] : NATURE[b.kind]; }

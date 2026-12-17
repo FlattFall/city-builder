@@ -45,18 +45,22 @@
     const svc = [['clinic', 20], ['policeSmall', 25], ['fireSmall', 30], ['school', 40], ['garden', 30], ['landfill', 60], ['park', 70], ['townHall', 90], ['cemetery', 120]];
     for (const [k, p] of svc) if (pop >= p && !has(k) && can(BUILDINGS[k].cost)) {
       if (k === 'cemetery' && !E.unlock('cemetery')) continue;
-      if (k === 'landfill') { E.road(60, 66, 60, 90); E.place('landfill', 62, 72, [54, 65, 76, 92]); return; }
+      if (k === 'landfill') { E.road(52, 65, 52, 88); E.place('landfill', 50, 69, [40, 65, 66, 90]); return; }
       grow(); if (E.place(k, 44, 46)) return;
     }
     // 5. catena alimentare (quando ci sono disoccupati o tanti soldi)
     const idle = res - emp;
     if (idle > 4 || m > 15000) {
-      if (want('farm', 2 + Math.floor(pop / 80)) && can(800)) { const f = E.place('farm', 30, 30, [16, 16, 72, 42]); if (f) { E.fields(f, 14); E.dest(f, wh()); } return; }
+      if (want('farm', 2 + Math.floor(pop / 50)) && can(800)) { const f = E.place('farm', 30, 30, [16, 16, 72, 42]); if (f) { E.fields(f, 14); E.dest(f, wh()); } return; }
       if (!has('factory') && can(4000 + 1500)) { E.unlock('factory'); const fa = E.place('factory', 50, 42, [36, 34, 64, 50]); if (fa) { E.dest(wh(), fa); E.dest(fa, S.mk); } return; }
       if (has('factory') && !has('bakery') && can(3000 + 400)) { E.unlock('bakery'); const b = E.place('bakery', 48, 50); if (b) { for (const fa of E.all('factory')) E.dest(fa, b); E.dest(b, S.mk); } return; }
       if (has('factory') && !has('livestock') && can(4000 + 600)) { E.unlock('livestock'); const l = E.place('livestock', 24, 38, [16, 28, 72, 42]); if (l) { setAnimal(l, 'cowFarm'); E.dest(l, wh()); } return; }
       if (has('livestock') && !has('dairy') && can(5000 + 1200)) { E.unlock('dairy'); const d = E.place('dairy', 56, 42, [36, 34, 66, 52]); if (d) { E.dest(wh(), d); E.dest(d, S.mk); } return; }
       if (has('dairy') && !has('slaughterhouse') && can(5500 + 1400)) { E.unlock('slaughterhouse'); const l2 = E.place('livestock', 60, 36, [16, 28, 72, 42]); if (l2) { setAnimal(l2, 'pigFarm'); E.dest(l2, wh()); } const sl = E.place('slaughterhouse', 30, 46, [18, 34, 66, 52]); if (sl) { E.dest(wh(), sl); E.dest(sl, S.mk); } return; }
+      if (has('slaughterhouse') && want('livestock', 2 + Math.floor(pop / 70)) && can(600)) { const l = E.place('livestock', 40, 30, [16, 16, 72, 42]); if (l) { setAnimal(l, has('livestock') % 2 ? 'chickenFarm' : 'cowFarm'); E.dest(l, wh()); } return; }
+    }
+    if (m > 20000) {   // tanti soldi: si allarga (0.39.0: prima la città restava ferma a 70 abitanti)
+      if (want('farm', 3 + Math.floor(pop / 40)) && can(800)) { const f = E.place('farm', 30, 30, [16, 16, 72, 42]); if (f) { E.fields(f, 16); E.dest(f, wh()); } return; }
     }
     // 6. miglioramenti e un secondo supermercato
     if (m > 12000) for (const k of ['farm', 'livestock', 'factory', 'dairy', 'bakery']) for (const b of E.all(k)) if ((b.level || 0) < 3 && can(upgradeCost(b) + 3000)) { E.upgrade(b); return; }
