@@ -1390,6 +1390,7 @@ Object.assign(DICT.es, {
   "Pioggia": "Lluvia",
   "Temporale": "Tormenta",
   "Meteo e stagioni": "Clima y estaciones",
+  "Filtro delle stagioni": "Filtro de las estaciones",
   "{s}, giorno {d} di {n}": "{s}, día {d} de {n}",
   "Arriva un temporale: i pescherecci restano in porto e può cadere qualche fulmine.": "Llega una tormenta: los pesqueros se quedan en puerto y puede caer algún rayo.",
   "Un fulmine ha colpito {name}!": "¡Un rayo ha caído en {name}!",

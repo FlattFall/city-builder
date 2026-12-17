@@ -1392,6 +1392,7 @@ Object.assign(DICT.en, {
   "Pioggia": "Rain",
   "Temporale": "Thunderstorm",
   "Meteo e stagioni": "Weather and seasons",
+  "Filtro delle stagioni": "Season colour filter",
   "{s}, giorno {d} di {n}": "{s}, day {d} of {n}",
   "Arriva un temporale: i pescherecci restano in porto e può cadere qualche fulmine.": "A thunderstorm is coming: fishing boats stay in port and lightning may strike.",
   "Un fulmine ha colpito {name}!": "Lightning struck {name}!",

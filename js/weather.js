@@ -211,6 +211,25 @@ function wxGrey(f, to) {   // colore del 'multiply' per il cielo coperto
 // dritte e piano, e quando la camera scorre basta spostarla anche lei; si rifà solo se cambia lo zoom o il colore, se lo
 // spostamento esce dal bordo o ogni 4 secondi. tint = colore del buio [r, g, b] o null.
 const WXSKY = { cv: null, g: null, done: false, key: '', t0: 0, e0: 0, f0: 0 }, WXSKY_M = 128;
+// Filtro delle stagioni (0.38.0, l'utente: "un filtro per le stagioni per avere qualcosa di più immersivo"): colore del
+// 'multiply' in alto (lontano: un po' di foschia) e in basso, per stagione: primavera fresca, estate dorata, autunno
+// ambrato, inverno freddo. Va nella stessa passata del buio e delle nuvole (skyMultiply): di giorno col sereno costa un
+// fillRect. Nell'ultimo quarto dell'ultimo giorno della stagione (dalle 18) passa piano a quello dopo, così al cambio
+// (a mezzanotte, col buio) non salta. Si spegne con "Meteo e stagioni" o con "Filtro delle stagioni" nelle Opzioni.
+const SEASON_GRADE = [
+  { top: [238, 250, 238], bot: [252, 255, 246] },   // primavera
+  { top: [255, 234, 200], bot: [255, 247, 228] },   // estate
+  { top: [251, 224, 192], bot: [255, 240, 220] },   // autunno
+  { top: [210, 224, 252], bot: [233, 241, 255] },   // inverno
+];
+function seasonGradeOn() { return weatherOn() && (typeof settings === 'undefined' || settings.seasonFilter !== false); }
+function seasonGrade() {
+  if (!seasonGradeOn()) return null;
+  const si = seasonIdx(), f = (((game.dayN || 0) % SEASON.days) + (game.dayT || 0) / DAY.len) / SEASON.days;
+  const L = 0.25 / SEASON.days, a = Math.max(0, Math.min(1, (f - (1 - L)) / L)), w = a * a * (3 - 2 * a);
+  const A = SEASON_GRADE[si], B = SEASON_GRADE[(si + 1) % 4], mix = (p, q) => p.map((v, i) => v + (q[i] - v) * w);
+  return { top: mix(A.top, B.top), bot: mix(A.bot, B.bot) };
+}
 function skyMultiply(c, tint) {
   WXSKY.done = true;
   const W = c.canvas.width, H = c.canvas.height, T = NIGHT.T || c.getTransform(), z = T.a, t = animT;
@@ -221,10 +240,17 @@ function skyMultiply(c, tint) {
     ov = (WX.overcast[kind] || 0) * k;
     if (ov > 0.005) { const G = kind === 'snow' ? [182, 190, 204] : [128, 138, 152]; for (let i = 0; i < 3; i++) col[i] *= (255 + (G[i] - 255) * ov) / 255; }
   }
-  if (!tint && ov <= 0.005 && cl <= 0.02) return;
-  const fill = 'rgb(' + Math.round(col[0]) + ',' + Math.round(col[1]) + ',' + Math.round(col[2]) + ')';
+  const gr = seasonGrade();
+  if (!tint && ov <= 0.005 && cl <= 0.02 && !gr) return;
+  const rgb = q => 'rgb(' + Math.round(q[0]) + ',' + Math.round(q[1]) + ',' + Math.round(q[2]) + ')';
+  const cT = gr ? col.map((v, i) => v * gr.top[i] / 255) : col, cB = gr ? col.map((v, i) => v * gr.bot[i] / 255) : col;
+  const fill = gr ? rgb(cT) + '>' + rgb(cB) : rgb(col);
+  const paint = (g, h0, h1) => {   // colore pieno, o la sfumatura del filtro delle stagioni dall'alto (h0) al basso (h1) dello schermo
+    if (!gr) return rgb(col);
+    const L = g.createLinearGradient(0, h0, 0, h1); L.addColorStop(0, rgb(cT)); L.addColorStop(1, rgb(cB)); return L;
+  };
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'multiply';
-  if (cl <= 0.02) { c.fillStyle = fill; c.fillRect(0, 0, W, H); c.restore(); return; }   // senza nuvole basta un colore
+  if (cl <= 0.02) { c.fillStyle = paint(c, 0, H); c.fillRect(0, 0, W, H); c.restore(); return; }   // senza nuvole basta un colore
   // quanto le nuvole si sono spostate sullo schermo dal disegno della tela (iso: u e v vanno a 0.35 e 0.18 tile/s)
   const M = WXSKY_M, al = Math.round(Math.min(1, cl * 1.5) * 40), key = [z, W, H, fill, al, game.size].join('|');
   const drift = t - WXSKY.t0, ox = Math.round(T.e - WXSKY.e0 + (0.35 - 0.18) * TW / 2 * z * drift), oy = Math.round(T.f - WXSKY.f0 + (0.35 + 0.18) * TH / 2 * z * drift);
@@ -233,7 +259,7 @@ function skyMultiply(c, tint) {
     if (WXSKY.cv.width !== W + 2 * M || WXSKY.cv.height !== H + 2 * M) { WXSKY.cv.width = W + 2 * M; WXSKY.cv.height = H + 2 * M; }
     const g = WXSKY.g;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.fillStyle = fill; g.fillRect(0, 0, W + 2 * M, H + 2 * M);
+    g.fillStyle = paint(g, M, H + M); g.fillRect(0, 0, W + 2 * M, H + 2 * M);
     // ombre delle nuvole che scorrono sul terreno (di giorno): attaccate al mondo
     const blob = wxBlob(), N = game.size, n = Math.max(4, Math.round(N * N / 260)), sz = TW * z;
     g.globalAlpha = al / 40 * 0.26;

@@ -31,6 +31,7 @@ function loadSettings() {
     if (s.musicOn === false) settings.musicOn = false;
     if (s.dayNight === false) settings.dayNight = false;   // giorno e notte spento (daynight.js)
     if (s.weather === false) settings.weather = false;     // meteo e stagioni spenti (weather.js)
+    if (s.seasonFilter === false) settings.seasonFilter = false;   // filtro dei colori delle stagioni spento (weather.js)
   } catch (e) { /* niente memoria: valori di base */ }
 }
 function saveSettings() {
@@ -94,6 +95,12 @@ function renderSettings() {
     const cb2 = document.createElement('input'); cb2.type = 'checkbox'; cb2.id = 'set-weather'; cb2.checked = settings.weather !== false;
     cb2.addEventListener('change', () => { settings.weather = cb2.checked; saveSettings(); requestDraw(); });
     row2.append(name2, cb2); vol.appendChild(row2);
+    // filtro dei colori delle stagioni (weather.js, SEASON_GRADE)
+    const row3 = document.createElement('label'); row3.className = 'set-row';
+    const name3 = document.createElement('span'); name3.textContent = TR('Filtro delle stagioni');
+    const cb3 = document.createElement('input'); cb3.type = 'checkbox'; cb3.id = 'set-seasonfilter'; cb3.checked = settings.seasonFilter !== false;
+    cb3.addEventListener('change', () => { settings.seasonFilter = cb3.checked; saveSettings(); requestDraw(); });
+    row3.append(name3, cb3); vol.appendChild(row3);
   }
   const list = document.getElementById('key-list');
   if (!list) return;
