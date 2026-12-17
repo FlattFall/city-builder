@@ -15,7 +15,7 @@ const r = await p.evaluate(() => {
     for (let y = c - 14; y <= c + 14; y++) for (let x = c - 14; x <= c + 14; x++) { const q = game.map[y][x]; q.type = T.GRASS; q.elev = 2; q.path = null; q.building = null; q.bridge = null; q.main = false; game.pathKeys.delete(y * N + x); }
     game.junc = null;
     const F = DIRS[e];
-    const line = (A, B) => { game.roadDrag = A; game.hover = B; setTool(tool); const pl = currentLinePlan(); game.roadDrag = null; return buildRoadLine(pl); };
+    const line = (A, B) => { setTool(tool); game.roadDrag = A; game.hover = B; /* prima lo strumento: cambiarlo annulla la linea iniziata */ const pl = currentLinePlan(); game.roadDrag = null; return buildRoadLine(pl); };
     // primo pezzo: da c-10 a c lungo e
     const A0 = { x: c - F.dx * 10, y: c - F.dy * 10 }, A1 = { x: c, y: c };
     line(A0, A1);
@@ -37,7 +37,7 @@ const r = await p.evaluate(() => {
     const back = ends.some(q => findRoute([[q[0], q[1], 0]], [endB]));
     const uturn = !!findRoute([[startA[0], startA[1], 0]], [endB]);
     junctionData(); const junc = game.junc.list.length;
-    const ok = go && back && (tool === 'avenue' || (!uturn && !junc));
+    const ok = go && back && (tool === 'avenue' || !junc);   // l'inversione in fondo all'autostrada c'è dal 14/12 (motorTurnEnd)
     if (!ok) out.push([tool, turn, from, e, go, back, uturn, junc].join(':'));
   }
   return out;

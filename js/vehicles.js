@@ -743,8 +743,8 @@ function vehPathH(v, ds) {
 // Veicoli raggruppati per tile: ognuno si disegna dopo il tile più avanti che occupa,
 // così i tile sotto sono già disegnati e i blocchi davanti lo coprono
 function vehiclesByTile() {
-  const m = new Map(), foot = new Map();
-  m.foot = foot;
+  const m = new Map(), foot = new Map(), deck = new Map();
+  m.foot = foot; m.deck = deck;
   let all = typeof peds !== 'undefined' && peds.length ? vehicles.concat(peds) : vehicles;   // anche i passanti
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
   const parkedOn = typeof parkedDrawList === 'function' && zoomLevel() >= 1 && pk().list.length > 0;
@@ -783,8 +783,11 @@ function vehiclesByTile() {
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
-    const x0 = cl(Math.floor(Math.min(...xs) - sx)), x1 = cl(Math.floor(Math.max(...xs) + sx - 0.001));
-    const y0 = cl(Math.floor(Math.min(...ys) - sy)), y1 = cl(Math.floor(Math.max(...ys) + sy - 0.001));
+    // 17/12: di lato si conta un tile solo se il veicolo ci entra davvero (più di 0,04): le auto parcheggiate sul
+    // cordolo sporgevano di 0,005 nel tile della casa, si disegnavano con la casa e le finivano sopra
+    const tx0 = Math.abs(F.dx) > 0.5 || v.kind === 'ship' ? 0.001 : 0.04, ty0 = Math.abs(F.dy) > 0.5 || v.kind === 'ship' ? 0.001 : 0.04;
+    const x0 = cl(Math.floor(Math.min(...xs) - sx + tx0 - 0.001)), x1 = cl(Math.floor(Math.max(...xs) + sx - tx0));
+    const y0 = cl(Math.floor(Math.min(...ys) - sy + ty0 - 0.001)), y1 = cl(Math.floor(Math.max(...ys) + sy - ty0));
     let tx = x1, ty = y1, own = false;
     // manovra dentro il parcheggio del supermercato (anim.js): si disegna con il tile di strada davanti, dopo l'edificio
     if ((v.lotTile || v.lotTile2) && game.map[ty][tx].building && game.map[ty][tx].building._lot) {
@@ -801,6 +804,10 @@ function vehiclesByTile() {
     if (!p.layer && !own) for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
       const fk = yy * game.size + xx;
       if (fk !== k && (!foot.has(fk) || foot.get(fk) < k)) foot.set(fk, k);   // se più veicoli: aspetta l'ultimo
+      // 17/12 (l'utente: "la macchina sul ponte"): chi passa SOTTO un ponte o una strada alzata con il muso già nel
+      // tile dopo si disegna con quel tile, cioè dopo l'impalcato del tile dove ha ancora la coda: l'auto finiva
+      // sopra il ponte. Allora l'impalcato di quel tile (e chi ci passa sopra) aspetta il veicolo (drawFrame)
+      if (fk !== k && (game.map[yy][xx].bridge || (RAMP.air.size && RAMP.air.has(fk))) && (!deck.has(fk) || deck.get(fk) < k)) deck.set(fk, k);
     }
   }
   // nello stesso tile prima quelli dietro (somma delle coordinate più piccola)

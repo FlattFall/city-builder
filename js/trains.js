@@ -587,11 +587,29 @@ function railDeckRailing(c, P, alongU, front) {
   aline(c, up(a), up(bb), '#dfe2e6', 0.8, 1);
 }
 // la ringhiera davanti di un ponte dei binari o del tram, dopo i vagoni che ci passano sopra
-function drawRailDeckFront(c, x, y, b, i) {
+function drawRailDeckFront(c, x, y, b, i, cars) {
   const bp = bridgePath(b);
-  if (!PATHS[bp] || PATHS[bp].net === 'road') return;
+  if (!PATHS[bp] || PATHS[bp].net === 'road') { if (cars) drawRoadDeckFront(c, x, y, b, i); return; }
   const h = deckCorners(b, i), P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
   railDeckRailing(c, P, DIRS[b.d].dx !== 0, true);
+}
+
+// 17/12 (l'utente: "la macchina sul ponte"): sui ponti delle strade il parapetto (o il guardrail dell'autostrada)
+// del lato verso lo schermo si disegnava con l'impalcato, prima delle auto che ci passano sopra: le auto della corsia
+// davanti ci finivano sopra e sembravano appoggiate sul parapetto. Con un veicolo sopra si ridisegna dopo di lui
+// (solo il parapetto o il guardrail: ridisegnare l'asfalto coprirebbe le auto)
+function drawRoadDeckFront(c, x, y, b, i) {
+  const h = deckCorners(b, i), P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
+  const alongU = DIRS[b.d].dx !== 0, eF = alongU ? 2 : 1;
+  const bp = bridgePath(b), pair = PATHS[bp] && PATHS[bp].pair, hw = bp === 'highway' || bp === 'motorway';
+  const kid = b.open && i === b.n - 1 ? bridgeKid(b) : null;
+  if (kid && kid.d === eF) return;   // lì il ponte continua di lato
+  if (pair) {
+    const head = game.map[b.y0] && game.map[b.y0][b.x0], dir = head && head.path === bp && head.dir != null ? head.dir : b.d;
+    if (eF === (dir + 3) % 4) return;   // davanti c'è l'altra carreggiata (spartitraffico)
+  }
+  if (hw) { guardRail(c, P, eF, DETAIL, x, y); return; }
+  if (alongU) brgRailing(c, P(0, 0.97), P(1, 0.97), false); else brgRailing(c, P(0.97, 0), P(0.97, 1), false);
 }
 
 // ---------- Simulazione ----------

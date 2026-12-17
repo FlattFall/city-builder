@@ -3,11 +3,19 @@ function resize() {
   // altezza vera dello schermo visibile (sul telefono 100vh comprende le barre del browser e la X del
   // manuale finiva fuori: segnalazione dell'utente)
   document.documentElement.style.setProperty('--app-h', innerHeight + 'px');
+  topBarHeight();
   view.w = canvas.width = innerWidth;
   view.h = canvas.height = innerHeight;
   requestDraw();
 }
 addEventListener('resize', resize);
+// 17/12: con lo schermo non larghissimo la barra in alto va su due righe e l'aiuto, il pannello e il tutorial
+// (fissi a 46 px dall'alto) coprivano i pulsanti Manuale e Sottosuolo: ora stanno sotto la barra, quanto è alta
+function topBarHeight() {
+  const tb = document.getElementById('topbar');
+  if (tb) document.documentElement.style.setProperty('--top-h', Math.ceil(tb.getBoundingClientRect().bottom) + 'px');
+}
+if (window.ResizeObserver && document.getElementById('topbar')) new ResizeObserver(topBarHeight).observe(document.getElementById('topbar'));
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 

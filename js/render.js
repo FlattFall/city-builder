@@ -2554,7 +2554,18 @@ function drawFrameInner(linePlan) {
       if (vs) for (const v of vs) { while (k < signs.length && signs[k].depth < v.pos.mx + v.pos.my) signs[k++].draw(); drawVehicle(ctx, v); }
       while (k < signs.length) signs[k++].draw();
     } else if (vs) for (const v of vs) drawVehicle(ctx, v);
-    // ponte sopra questo tile, poi le auto che ci passano sopra
+    // impalcati di tile dietro che aspettavano un veicolo passato sotto (vehiclesByTile, m.deck): dopo di lui
+    const dq = DECK_WAIT.get(y * N + x);
+    if (dq) { DECK_WAIT.delete(y * N + x); for (const f of dq) f(); }
+    const dw = vmap.deck && vmap.deck.get(y * N + x);
+    if (dw != null && dw !== y * N + x) {
+      const l = DECK_WAIT.get(dw);
+      if (l) l.push(() => drawUpper(x, y)); else DECK_WAIT.set(dw, [() => drawUpper(x, y)]);
+    } else drawUpper(x, y);
+  };
+  const DECK_WAIT = new Map();
+  // quello che sta sopra il tile: ponte o strada alzata, le auto che ci passano sopra, la ringhiera davanti
+  const drawUpper = (x, y) => {
     const tb = game.map[y][x].bridge;
     if (tb) {
       const br = game.bridges.get(tb.id);
@@ -2567,9 +2578,9 @@ function drawFrameInner(linePlan) {
     const vb = vmap.get(nodeKey(x, y, 1));
     if (vb) for (const v of vb) drawVehicle(ctx, v);
     if (tb) { const br = game.bridges.get(tb.id); if (br && !isTunnel(br)) {
-      drawRailDeckFront(ctx, x, y, br, tb.i);
-      // il vagone sta anche sul tile dietro: la ringhiera davanti di quel tile va ridisegnata sopra di lui
-      if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i); }
+      drawRailDeckFront(ctx, x, y, br, tb.i, !!vb);
+      // il vagone (o l'auto) sta anche sul tile dietro: la ringhiera davanti di quel tile va ridisegnata sopra di lui
+      if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i, true); }
     } }
   };
   if (z < 1 && FAR_CACHE && !window.FAR_OFF) {
@@ -2601,7 +2612,7 @@ function drawFrameInner(linePlan) {
       BLD_LAYER.setTransform(1, 0, 0, 1, 0, 0); BLD_LAYER.clearRect(0, 0, ghostCanvas.width, ghostCanvas.height);
       BLD_LAYER.setTransform(ctx.getTransform()); BLD_LAYER.imageSmoothingEnabled = false;
     }
-    try { paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); }
+    try { paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); for (const l of DECK_WAIT.values()) for (const f of l) f(); DECK_WAIT.clear(); }
     finally { BLD_LAYER = null; }
     if (ghost) {   // gli edifici sopra, semitrasparenti: si vede la strada dietro
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = GHOST_ALPHA; ctx.drawImage(ghostCanvas, 0, 0); ctx.restore();
