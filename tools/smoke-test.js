@@ -2392,6 +2392,33 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(anim1).every(v => v === true), 'animazioni: porte delle case che si aprono e si chiudono, auto che parcheggia al supermercato e riparte: ' + JSON.stringify(anim1));
+  // supermercato a piedi e furgoni (17/12): chi arriva a piedi va sulle strisce fino alle porte (che si aprono) ed entra;
+  // il furgone della merce entra nel posto giallo di carico, il fattorino porta dentro le casse, poi torna a casa
+  const shop1 = await page.evaluate(() => {
+    const mk = [...game.buildings.values()].find(b => b.kind === 'supermarket'), H = game.map[39][66].building, r = {};
+    clearVehicles(); mk._lot = null; mk.workers = 4; initEconomy(mk);
+    const fm = [FIRE.minPop, HEALTH.minPop]; FIRE.minPop = 1e9; HEALTH.minPop = 1e9;
+    let p = null; for (let k = 0; k < 30 && !p; k++) { const w = planWalk({ b: H, doors: pedDoors(H) }, b => (b === mk ? 1 : 0), 1); if (w) { p = newPed(pedPoints(w)); peds.push(p); } }
+    r.walk = !!p && !!p.lotIn && p.lotIn.shop === true;
+    let door = 0;
+    for (let i = 0; i < 600 && peds.includes(p); i++) { simUpdate(0.1); vehiclesByTile(); if (mk._lot) door = Math.max(door, mk._lot.door); }
+    r.door = door > 0.9; r.inside = !peds.includes(p);
+    game.rotation = 0; useTool('warehouse', 57, 38); const W = game.map[38][57].building;
+    W.workers = 2; initEconomy(W); addTo(W.store, 'bread', 20);
+    let got = 0; const rc = receive; receive = function (b, g, q) { if (b === mk && g === 'bread') got += q; return rc.apply(this, arguments); };
+    r.sent = sendGoods(W, mk, 'bread', 10) === true;
+    const seen = new Set(); let crate = false, home = false;
+    for (let i = 0; i < 1500; i++) {
+      simUpdate(0.1);
+      const L = mk._lot; if (L) { for (const c of L.cars) if (c.van) seen.add(c.state); if (L.peds.some(q => q.crate)) crate = true; }
+      if (seen.has('out') && !(W.van > 0) && !vehicles.length) { home = true; break; }
+    }
+    receive = rc;
+    r.bay = seen.has('unload'); r.crate = crate; r.out = seen.has('out'); r.home = home; r.goods = got === 10;
+    FIRE.minPop = fm[0]; HEALTH.minPop = fm[1];
+    return r;
+  });
+  check(Object.values(shop1).every(v => v === true), 'supermercato: a piedi fino alle porte, furgone nel posto di carico con il fattorino e ritorno: ' + JSON.stringify(shop1));
   // auto di casa (10/12): chi torna a casa in auto la lascia lungo il marciapiede (metà sopra), nel posto auto della villa
   // o nel Parcheggio vicino; la gente va a casa a piedi, poi torna all'auto e riparte
   const pkc = await page.evaluate(() => {

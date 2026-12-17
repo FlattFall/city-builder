@@ -173,11 +173,14 @@ function sendGoods(from, to, g, q, extra) {
   const fid = from.id, tid = to.id, stripe = VAN_STRIPES[from.kind === 'livestock' ? from.animal : from.kind];
   const farm = from.kind === 'farm';   // la fattoria (fattoria + casa) porta il raccolto con il SUV, non col furgone (09/12, l'utente)
   vanOut(from);
-  spawnVehicle({
-    kind: 'van', farm, from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts: routePoints(route, false), speed: VAN_SPEED,
+  const pts = routePoints(route, false);
+  const park = typeof shopVanReserve === 'function' ? shopVanReserve(to, route, pts) : null;   // supermercato: nel posto di carico (anim.js)
+  const v = spawnVehicle({
+    kind: 'van', farm, from: fid, to: tid, good: g, load: total, cargo, stripe, tiles: route, pts, speed: VAN_SPEED, lotTile: park ? park.tile : null,
     arrive() {
       const t = game.buildings.get(tid), f = game.buildings.get(fid);
       if (t) for (const [g2, q2] of Object.entries(cargo)) { addTo(t.expect, g2, -q2); receive(t, g2, Math.min(q2, Math.max(0, freeFor(t, g2)))); }
+      if (park && t && shopVanIn(park, this)) { if (f) f.status = TR('Furgone di ritorno'); return; }   // scarica nel parcheggio, poi riparte da lì
       if (!f) { if (t) leaveMap({ kind: 'van', farm, stripe }, accessTiles(t)); return; }   // casa del furgone demolita: se ne va
       const back = t && findRoute(accessTiles(t), accessTiles(f));
       if (!back) { vanHome(f); f.status = ''; return; }
@@ -194,6 +197,7 @@ function sendGoods(from, to, g, q, extra) {
       if (f) vanHome(f);
     },
   });
+  if (park && v) lotOf(to).res[park.spot] = v;   // posto prenotato finché il furgone è in viaggio
   return true;
 }
 

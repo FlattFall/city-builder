@@ -852,7 +852,10 @@ function drawSupermarket(c, ax, ay, base, r, b) {
     for (const u of [0.1, 0.32, 0.54, 0.76, 1.24, 1.46, 1.68, 1.9]) groundLine(c, ax, ay, base, r, [[u, 1.46], [u, 1.78]], '#eeeeee', 0.6);
     for (const a of [0.1, 1.24]) groundLine(c, ax, ay, base, r, [[a, 1.46], [a + 0.66, 1.46]], '#eeeeee', 0.6);
     for (let i = 0; i < 6; i++) groundRect(c, ax, ay, base, [0.84, 1.46 + i * 0.085, 1.16, 1.5 + i * 0.085], r, '#f2f2f2');   // strisce pedonali
-    groundRect(c, ax, ay, base, [1.48, 1.5, 1.64, 1.74], r, '#3f6fd9');        // posto per disabili
+    // posto di carico e scarico dei furgoni (anim.js, vanSpot): riquadro giallo con le righe in diagonale
+    groundLine(c, ax, ay, base, r, [[1.485, 1.47], [1.485, 1.95]], '#f2c230', 0.7); groundLine(c, ax, ay, base, r, [[1.655, 1.47], [1.655, 1.95]], '#f2c230', 0.7);
+    groundLine(c, ax, ay, base, r, [[1.485, 1.47], [1.655, 1.47]], '#f2c230', 0.7);
+    for (let k = 0; k < 6; k++) groundLine(c, ax, ay, base, r, [[1.5, 1.52 + k * 0.075], [1.64, 1.47 + k * 0.075]], '#f2c230', 0.55);
     groundLine(c, ax, ay, base, r, [[0.08, 0.26], [1.92, 0.26]], '#f2c230', 0.8);
   }
   const crate = (u, col) => ({ group: [
@@ -920,12 +923,16 @@ function drawSupermarket(c, ax, ay, base, r, b) {
     // bussola di vetro all'entrata con la pensilina
     { group: [
       { box: [0.82, FV, 1.18, FV + 0.14], h: 11, col: { l: '#bfe3f2', r: '#9fc8da', t: '#e6e6e6', plain: true }, doors: [
-        { face: '+v', a: 0.88, b: 1.12, z1: 8, color: GLASS }, { face: '+u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS }, { face: '-u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS },
+        { face: '+v', a: 0.88, b: 1.12, z1: 9.6, color: GLASS }, { face: '+u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS }, { face: '-u', a: FV, b: FV + 0.14, z0: 0, z1: 8, color: GLASS },
       ], after() {   // porte scorrevoli: si aprono dal centro quando arriva qualcuno
         if (!DETAIL || !sbSeen('+v')) return;
         const o = (b && b._lot ? b._lot.door : 0) * 0.105, v = FV + 0.14;
-        if (o > 0.004) { sbFill(c, [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 7.6), P(1 - o, v, 7.6)], '#2a3a44'); sbFill(c, [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 2), P(1 - o, v, 2)], 'rgba(170,160,130,0.4)'); }
-        for (const u of [1 - o, 1 + o]) aline(c, P(u, v, 0), P(u, v, 8), '#ffffff', 0.9);
+        if (o > 0.004) {
+          const q = [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 9.4), P(1 - o, v, 9.4)];
+          sbFill(c, q, '#2a3a44'); sbFill(c, [P(1 - o, v, 0), P(1 + o, v, 0), P(1 + o, v, 2), P(1 - o, v, 2)], 'rgba(170,160,130,0.4)');
+          if (b) shopInside(c, b, q, base);   // chi entra o esce sparisce piano nel buio (anim.js)
+        }
+        for (const u of [1 - o, 1 + o]) aline(c, P(u, v, 0), P(u, v, 9.6), '#ffffff', 0.9);
       } },
       { box: [0.76, FV, 1.24, FV + 0.2], h: 1.4, z: 11, col: { l: RED, r: '#a82c26', t: '#e8574e', plain: true } },
     ] },

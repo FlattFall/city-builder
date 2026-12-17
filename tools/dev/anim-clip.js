@@ -142,6 +142,20 @@ const E = process.env, SCENE = E.SCENE || 'porte', ROT = +(E.ROT || 0), FPS = +(
       // i ritorni: tripsTick è spento in questa scena, qui si guarda solo la lista dei ritorni
       S.tick = () => { const T = tripsState(); for (let i = T.back.length - 1; i >= 0; i--) { const r = T.back[i]; if (r.t > game.simT) continue; T.back.splice(i, 1); const fb = game.buildings.get(r.from); if (r.car != null && fb) lotCarLeave(fb, r); } };
     }
+    if (SCENE === 'spesa') {
+      // supermercato: gente che arriva a piedi dalle case vicine e furgoni che portano la merce
+      const f = rotVec(0, 1, ROT), bx = x0, by = y0;
+      const mk = put('supermarket', 0, bx, by, ROT); mk.workers = 4;
+      const ent = entrancesOf(mk), R0 = [ent[0].rx, ent[0].ry], R1 = [ent[1].rx, ent[1].ry], d = [Math.sign(R1[0] - R0[0]), Math.sign(R1[1] - R0[1])];
+      line('road', R0[0] - d[0] * 12, R0[1] - d[1] * 12, R1[0] + d[0] * 12, R1[1] + d[1] * 12);
+      const hs = [-4, -2, 3, 5].map((k, i) => put('houseTown', i % 4, (k < 0 ? R0 : R1)[0] + d[0] * k - f[0], (k < 0 ? R0 : R1)[1] + d[1] * k - f[1], ROT));
+      const wh = put('warehouse', 0, R1[0] + d[0] * 9 - f[0] * 2, R1[1] + d[1] * 9 - f[1] * 2, ROT); wh.workers = 2; initEconomy(wh);
+      S.cam = lotW(mk, 1.2, 1.7);
+      const walk = h => () => S.walk(h, mk);
+      const van = () => () => { addTo(wh.store, 'bread', 20); const ok = sendGoods(wh, mk, 'bread', 10); return ok || null; };
+      S.acts = [[0.2, walk(hs[0])], [1.0, van()], [1.8, walk(hs[2])], [3.5, walk(hs[1])], [5.5, walk(hs[3])], [8, () => S.walk(mk, hs[0])], [11, () => S.walk(mk, hs[3])]];
+      S.note = () => vehicles.map(v => v.kind + (v.load ? 'L' : '')).join(',') + ' p' + peds.length + (mk._lot ? ' lot' + mk._lot.peds.length : '');
+    }
     if (zoom) { ZOOMS.push(zoom); S.z = ZOOMS.length - 1; }   // ZOOM = zoom a piacere (es. 10: più vicino del gioco, per vedere i dettagli)
     if (dbg === 2) S.note = () => { const m = vehiclesByTile(); const out = []; for (const [k, l] of m) for (const v of l) if (v.kind === 'ped') out.push([k % game.size, Math.floor(k / game.size) % game.size, v.pos.mx.toFixed(3), v.pos.my.toFixed(3), v._strip ? 'S' + v._strip : '']); return JSON.stringify(out) + ' lot:' + [...LOT_PEDS.values()].map(l => l.length).join(','); };
     if (dbg === 3) S.note = () => { const z = zoomLevel(); const sc = (mx, my, h) => [Math.round(cam.x + (mx - my) * TW / 2 * z), Math.round(cam.y + ((mx + my) * TH / 2 - h * STEP) * z)]; const F = S.focus; return JSON.stringify({ f: F ? sc(F.ax + dimsOf(F).w / 2, F.ay + dimsOf(F).h / 2, F.elev || 3) : null, p: peds.filter(p => p.pos).map(p => sc(p.pos.mx, p.pos.my, p.pos.h)) }); };   // DBG=3: dove sono i passanti sullo schermo

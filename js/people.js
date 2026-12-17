@@ -98,9 +98,13 @@ function pedPoints(walk) {
   const P = (mx, my) => pts.push([mx, my, surfaceHeight(mx, my), 1, 0]);
   const dStart = dirOf(from, tiles[0]), dEnd = dirOf(tiles[n - 1], to);
   const S = DIRS[dStart], E = DIRS[dEnd];
+  const shopS = walk.src && shopDoorWalk(walk.src, tiles[0]);
   if (walk.out) {   // esce dalla porta di casa e gira intorno ai muri fino al marciapiede (anim.js)
     for (const q of walk.out.pts) P(q[0], q[1]);
     pts.lotOut = { b: walk.src.id, n: walk.out.pts.length - 1, door: walk.out.door };
+  } else if (shopS) {   // esce dalle porte scorrevoli del supermercato e attraversa il piazzale sulle strisce (anim.js)
+    for (let i = shopS.length - 1; i >= 0; i--) P(shopS[i][0], shopS[i][1]);
+    pts.lotOut = { b: walk.src.id, n: shopS.length - 1, door: -1, shop: true };
   } else {
     P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
     P(tiles[0][0] + 0.5 - S.dx * oa, tiles[0][1] + 0.5 - S.dy * oa);                // marciapiede dal lato della porta
@@ -114,11 +118,23 @@ function pedPoints(walk) {
     else if (dIn !== (dOut + 2) % 4) P(x + 0.5 + (ri[0] + ro[0]) * o, y + 0.5 + (ri[1] + ro[1]) * o);   // angolo
     if (i < n - 1) { const m = MID_UV[dOut]; P(x + m[0] + ro[0] * o, y + m[1] + ro[1] * o); }
   }
+  if (shopS) {   // uscendo dal supermercato: niente angolo del marciapiede oltre le strisce (si tornava indietro)
+    const k = shopS.length;
+    while (pts.length > k + 1) { const a = pts[k - 1], m = pts[k], z = pts[k + 1]; if ((m[0] - a[0]) * (z[0] - m[0]) + (m[1] - a[1]) * (z[1] - m[1]) < 0) pts.splice(k, 1); else break; }
+  }
   const [lx, ly] = tiles[n - 1];
   const inn = typeof homeWalkIn === 'function' && walk.dest && isHome(walk.dest) ? homeWalkIn(walk.dest, lx, ly) : null;
   if (inn) {   // arriva a una casa: dal marciapiede fino alla porta, che si apre (anim.js)
     pts.lotIn = { b: walk.dest.id, from: pts.length, door: inn.door };
     for (let i = inn.pts.length - 1; i >= 0; i--) P(inn.pts[i][0], inn.pts[i][1]);
+    return pts;
+  }
+  const shopE = walk.dest && shopDoorWalk(walk.dest, tiles[n - 1]);
+  if (shopE) {   // supermercato (17/12, l'utente: sparivano nel parcheggio): sulle strisce fino alle porte, che si aprono (anim.js)
+    // l'angolo del marciapiede dell'ultimo tile può stare oltre le strisce: non si va fino là per poi tornare indietro
+    while (pts.length >= 2) { const a = pts[pts.length - 2], m = pts[pts.length - 1]; if ((m[0] - a[0]) * (shopE[0][0] - m[0]) + (m[1] - a[1]) * (shopE[0][1] - m[1]) < 0) pts.pop(); else break; }
+    pts.lotIn = { b: walk.dest.id, from: pts.length, door: -1, shop: true };
+    for (const q of shopE) P(q[0], q[1]);
     return pts;
   }
   P(lx + 0.5 + E.dx * oa, ly + 0.5 + E.dy * oa);                                  // marciapiede dal lato dell'arrivo
@@ -239,7 +255,19 @@ function drawPed(c, v) {
   };
   const pack = () => { const px = x0 - sx * 0.9, py = shY + 0.4 - sy * 0.45; c.fillStyle = v.pack; c.fillRect(px - 0.9, py, 1.8, 2.3); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(px, py, 0.9, 2.3); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(px - 0.9, py, 1.8, 0.35); };
   if (v.pack && !back) pack();
-  arm(-1, -sw);
+  // casse in braccio (il fattorino del furgone, anim.js): davanti al petto, dietro la schiena se va via dallo schermo
+  const crate = () => {
+    const bx = x0 + sx * 1.1, by = shY + 1.6 + sy * 0.55, w = 1.55, hh = 1.5;
+    for (let k = 0; k < 2; k++) {
+      const y = by - k * hh * 1.05;
+      c.fillStyle = '#c8955a'; c.fillRect(bx - w, y - hh, w * 2, hh);
+      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(bx, y - hh, w, hh);
+      c.fillStyle = '#e0b47a'; c.fillRect(bx - w, y - hh, w * 2, 0.35);
+      c.fillStyle = 'rgba(80,50,20,0.55)'; c.fillRect(bx - 0.15, y - hh, 0.3, hh);
+    }
+  };
+  if (v.crate && back) crate();
+  arm(-1, v.crate ? 0.55 : -sw);
   // busto: un po' più largo sulle spalle, lato destro in ombra, colletto
   c.fillStyle = top; c.beginPath(); c.moveTo(x0 - 1.1, shY); c.quadraticCurveTo(x0, shY - 0.45, x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 - 0.9, hipY - 0.2); c.closePath(); c.fill();
   c.fillStyle = 'rgba(0,0,0,0.17)'; c.beginPath(); c.moveTo(x0 + 0.2, shY - 0.2); c.lineTo(x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 + 0.2, hipY - 0.2); c.closePath(); c.fill();
@@ -247,7 +275,8 @@ function drawPed(c, v) {
     for (const sd of [-1, 1]) { c.fillStyle = sd < 0 ? v.jacket : shadeC(v.jacket, -0.15); c.beginPath(); c.moveTo(x0 + sd * 1.15, shY); c.lineTo(x0 + sd * (back ? 0.05 : 0.4), shY - 0.1); c.lineTo(x0 + sd * (back ? 0.05 : 0.45), hipY + 0.2); c.lineTo(x0 + sd * 0.98, hipY + 0.2); c.closePath(); c.fill(); }
   } else if (!v.dress) line([x0 - 0.9, hipY - 0.25], [x0 + 0.9, hipY - 0.25], 'rgba(0,0,0,0.35)', 0.35);   // cintura
   if (v.thief) { c.fillStyle = '#f2f2f2'; c.fillRect(x0 - 0.9, shY + 0.7, 1.8, 0.4); c.fillRect(x0 - 0.88, shY + 1.6, 1.76, 0.4); }   // ladro: maglia a righe (city.js)
-  const hand = arm(1, sw);
+  const hand = v.crate ? arm(1, 0.55) : arm(1, sw);
+  if (v.crate && !back) crate();
   if (v.pack && back) pack();
   if (v.bag) {                                                                    // borsa della spesa in mano, con il manico
     c.fillStyle = '#f2ead8'; c.fillRect(hand[0] - 0.7, hand[1] + 0.4, 1.4, 1.5); c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(hand[0], hand[1] + 0.4, 0.7, 1.5);

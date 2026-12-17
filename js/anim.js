@@ -178,6 +178,7 @@ function doorsUpdate(dt) {
 }
 // Il passante vicino alla porta: la fa aprire e aspetta che sia aperta. true = fermo per ora
 function pedDoorStep(p) {
+  if ((p.lotOut && p.lotOut.shop) || (p.lotIn && p.lotIn.shop)) return shopDoorStep(p);
   if (p.lotOut) {
     const L = p.lotOut, b = game.buildings.get(L.b);
     if (!b || p.seg >= L.n) p.lotOut = null;
@@ -199,6 +200,35 @@ function pedDoorStep(p) {
       if (p.seg === last && p.s === 0 && s.open < 0.92) return true;
     }
   }
+  return false;
+}
+// ---------- a piedi al supermercato (17/12, l'utente: chi arrivava a piedi spariva in mezzo al parcheggio) ----------
+// Punti nel mondo dal marciapiede della strada davanti, sulle strisce pedonali, fino alla soglia e dentro la bussola
+// (lì si sparisce piano nel buio, shopInside); null se `rt` non è la strada davanti al parcheggio (allora come prima)
+const SHOP_IN = 0.09;
+function shopDoorWalk(b, rt) {
+  const P = PARK[b.kind];
+  if (!P || !P.door || P.gates || !rt || typeof lotW !== 'function') return null;
+  const c = lotL(b, rt[0] + 0.5, rt[1] + 0.5);
+  if (c[1] < P.edge || c[1] > P.edge + 1 || c[0] < 0 || c[0] > BUILDINGS[b.kind].w) return null;
+  const u = P.door[0];
+  return [[u, P.edge + 0.5 - PEDS.side], [u, P.door[1] + 0.012], [u, P.door[1] - SHOP_IN]].map(q => lotW(b, q[0], q[1]));
+}
+// chi esce aspetta dentro che le porte scorrevoli si aprano, chi arriva le apre a un passo e aspetta sulla soglia
+function shopDoorStep(p) {
+  const L = p.lotOut && p.lotOut.shop ? p.lotOut : p.lotIn, b = game.buildings.get(L.b);
+  if (!b) { p.lotOut = p.lotIn = null; return false; }
+  const Lt = lotOf(b);
+  if (L === p.lotOut) {
+    if (p.seg >= L.n) { p.lotOut = null; return false; }
+    if (p.seg === 0) { Lt.ext = 0.4; return p.s === 0 && Lt.door < 0.9; }
+    return false;
+  }
+  const last = p.pts.length - 2;
+  if (p.seg === last - 1) {
+    const A = p.pts[p.seg], B = p.pts[p.seg + 1];
+    if (Math.hypot(B[0] - A[0], B[1] - A[1]) - p.s < 0.35) Lt.ext = 0.4;
+  } else if (p.seg >= last) { Lt.ext = 0.4; return p.seg === last && p.s === 0 && Lt.door < 0.9; }
   return false;
 }
 // in quale casa sta camminando (dentro il lotto)? La usa vehiclesByTile: quel passante lo disegna la casa
@@ -239,6 +269,8 @@ function lotBegin(x, y, b) {
   const D = dimsOf(b);
   if (x !== b.ax + D.w - 1 || y !== b.ay + D.h - 1) return null;
   const hd = homeDoors(b), lot = { b, hd, out: [], inside: {}, used: false };
+  const PK = PARK[b.kind];
+  if (PK && PK.door) { const w = lotW(b, PK.door[0], PK.door[1]); lot.sd = { cx: w[0], cy: w[1], n: rotVec(0, 1, b.rot || 0), hw: 0.15 }; }   // porte del supermercato: chi è sulla soglia sta davanti alla bussola
   for (const p of peds || []) {
     const L = p._lotL, d = L && hd.doors[L.door];
     const off = d ? (p.pos.mx - d.cx) * d.n[0] + (p.pos.my - d.cy) * d.n[1] : 1;
@@ -260,7 +292,7 @@ function lotParts(c, lot, items, ax, ay) {
   for (const p of lot.out) {
     const u = p.pos.mx - ax, v = p.pos.my - ay, b = [u - e, v - e, u + e, v + e];
     // appena fuori dalla porta il riquadro non deve entrare nel muro (se no il muro lo copriva per un fotogramma)
-    const L = p._lotL, d = L && lot.hd.doors[L.door];
+    const L = p._lotL, d = (L && lot.hd.doors[L.door]) || lot.sd;
     if (d && Math.abs((p.pos.mx - d.cx) * d.n[1] - (p.pos.my - d.cy) * d.n[0]) < d.hw + 0.05) {
       const k = 0.002;
       if (d.n[1] > 0) b[1] = Math.max(b[1], d.cy - ay + k); else if (d.n[1] < 0) b[3] = Math.min(b[3], d.cy - ay - k);
@@ -395,7 +427,8 @@ function doorLeafItems(c, lot, items, ax, ay) {
 // Coordinate del parcheggio = quelle del disegno senza rotazione (u, v da 0 a 2; la strada sta oltre v = 2).
 //   b._lot = { cars: [{ id, spot, color, model, people, state, path, s, t }], peds: [...], res: { posto: veicolo }, door }
 const PARK = {
-  supermarket: { spots: [0.21, 0.43, 0.65, 1.35, 1.79], sv: 1.65, edge: 2, door: [1.0, 1.38], walk: 1.415 },
+  // vanSpot (17/12): l'ultimo posto (u 1.57, quello giallo di carico e scarico) è solo per i furgoni della merce
+  supermarket: { spots: [0.21, 0.43, 0.65, 1.35, 1.79, 1.57], vanSpot: 5, sv: 1.65, edge: 2, door: [1.0, 1.38], walk: 1.415 },
   parking: { spots: [0.17, 0.39, 0.61, 0.83, 1.17, 1.39, 1.61, 1.83], sv: 0.5, edge: 1, radius: 7 },   // Parcheggio 2x1 (parking.js): le auto delle case vicine
   // Parcheggio medio 4x2 (parking.js): si entra dal cancello a sinistra (u 0.5), corsia a senso unico verso +u, si esce a
   // destra (u 3.5). Fila A dietro (muso verso -v), fila B davanti (muso verso la strada), passaggio a piedi a u 1.5.
@@ -432,7 +465,7 @@ function lotFrontTiles(b, free) {
   if (!P) return out;
   const L = b._lot;
   if (P.gates) {   // parcheggio col cancello: free = dove si entra (se c'è un posto), senza = tutti e due i cancelli
-    if (free && L && !P.spots.some((u, i) => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])))) return out;
+    if (free && L && !P.spots.some((u, i) => i !== P.vanSpot && !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])))) return out;
     for (const u of free ? [P.gates.in] : [P.gates.in, P.gates.out]) {
       const w = lotW(b, u, P.edge + 0.5), x = Math.floor(w[0]), y = Math.floor(w[1]), k = x + ',' + y;
       if (!seen.has(k) && inMap(x, y) && roadAt(x, y)) { seen.add(k); out.push([x, y]); }
@@ -440,7 +473,7 @@ function lotFrontTiles(b, free) {
     return out;
   }
   P.spots.forEach((u, i) => {
-    if (free && L && (L.cars.some(c => c.spot === i) || (L.res[i] && vehicles.includes(L.res[i])))) return;
+    if (free && (i === P.vanSpot || (L && (L.cars.some(c => c.spot === i) || (L.res[i] && vehicles.includes(L.res[i])))))) return;
     const w = lotW(b, u, P.edge + 0.5), x = Math.floor(w[0]), y = Math.floor(w[1]), k = x + ',' + y;
     if (!seen.has(k) && inMap(x, y) && roadAt(x, y)) { seen.add(k); out.push([x, y]); }
   });
@@ -500,12 +533,12 @@ const lotWorldPt = (b, p, sp, flag) => { const w = lotW(b, p[0], p[1]); return [
 // Chiamata da spawnCommute (traffic.js) per chi va in auto a `b`: prenota un posto e allunga il percorso dell'auto
 // fino al parcheggio. pts = punti del percorso (li cambia). Restituisce la prenotazione o null (allora l'auto
 // arriva davanti e sparisce come prima).
-function lotReserve(b, route, pts) {
+function lotReserve(b, route, pts, van) {
   const P = parkOf(b);
   if (!P || route.length < 2 || pts.length < 3) return null;
   if (P.gates) return gateReserve(b, route, pts);   // parcheggio medio e a più piani (parking.js)
   const L = lotOf(b);
-  const free = P.spots.map((u, i) => i).filter(i => !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])));
+  const free = P.spots.map((u, i) => i).filter(i => (van ? i === P.vanSpot : i !== P.vanSpot) && !L.cars.some(c => c.spot === i) && !(L.res[i] && vehicles.includes(L.res[i])));   // furgoni: solo il posto di carico
   if (!free.length) return null;
   const ew = pts[pts.length - 2], cw = pts[pts.length - 1], dl = Math.hypot(cw[0] - ew[0], cw[1] - ew[1]) || 1;
   let e = lotL(b, ew[0], ew[1]), drop = 1;
@@ -543,7 +576,10 @@ function lotCarIn(res, v) {
   const L = lotOf(b);
   delete L.res[res.spot];
   if (L.cars.some(c => c.spot === res.spot)) return null;
-  const car = { id: L.seq++, spot: res.spot, color: v.color, model: carModel(v), people: v.people || 1, state: 'in', path: lotPathOf(res.rest), s: 0, t: 0 };
+  const van = v.kind === 'van' ? { from: v.from, stripe: v.stripe, farm: !!v.farm } : null;
+  const rest = res.rest.map(p => p.slice());
+  if (van) rest[rest.length - 1][1] += VAN_LOT.off;   // il furgone è più lungo: si ferma un po' prima (la coda non esce sulla strada)
+  const car = { id: L.seq++, spot: res.spot, color: v.color, model: van ? 0 : carModel(v), people: v.people || 1, state: 'in', path: lotPathOf(rest), s: 0, t: 0, van };
   L.cars.push(car);
   return car.id;
 }
@@ -582,13 +618,14 @@ function lotClear(b, pts) { const e = game.map[b.ay][b.ax].elev; return pts.ever
 function lotStartOut(b, L, car) {
   if (parkOf(b).gates) return gateStartOut(b, L, car);   // parking.js
   const P = parkOf(b), r = car.back, us = P.spots[car.spot];
-  const to = r && game.buildings.get(r.to), home = r && game.buildings.get(r.home);
-  const starts = lotFrontTiles(b), goals = to ? (!car.trip && typeof homeParkGoal === 'function' && homeParkGoal(to) || { goals: accessTiles(to) }).goals : entryTiles();   // verso casa: fino a dove si parcheggia (parking.js)
+  const to = car.van ? game.buildings.get(car.van.from) : r && game.buildings.get(r.to), home = r && game.buildings.get(r.home);   // il furgone torna a chi l'ha mandato
+  const starts = lotFrontTiles(b), goals = car.van ? (to ? accessTiles(to) : entryTiles()) : to ? (!car.trip && typeof homeParkGoal === 'function' && homeParkGoal(to) || { goals: accessTiles(to) }).goals : entryTiles();   // verso casa: fino a dove si parcheggia (parking.js)
   const route = starts.length && goals.length ? findRoute(starts, goals) : null;
   if (!route || route.length < 2) return (car.tries = (car.tries || 0) + 1) > 6 ? 'gone' : false;
   const rp = routePoints(route, false, !to), p0 = lotL(b, rp[0][0], rp[0][1]), p1 = lotL(b, rp[1][0], rp[1][1]);
   const du = p1[0] - p0[0], t = Math.abs(du) > 0.2 ? Math.sign(du) : (p0[0] < us ? -1 : 1);
   const M = lotReverse(P, us, t), Q = M[M.length - 1];
+  if (car.van) M[0][1] += VAN_LOT.off;
   if (!lotClear(b, [[Q[0], Q[1], 0.75], [us, P.edge + 0.32, 0.6], [us, P.edge + 0.68, 0.45]])) return false;   // qualcuno passa: aspetta
   const tw = lotW(b, us, P.edge + 0.5);
   car.out = { tile: lotFront(b) ? [Math.floor(tw[0]), Math.floor(tw[1])] : null, route, to, home, out: !to, t, skip: (p0[0] - Q[0]) * t > 0.04 || Math.abs(du) <= 0.2 ? 0 : 1 };
@@ -599,6 +636,7 @@ function lotStartOut(b, L, car) {
 }
 function lotHandOff(b, car) {
   const o = car.out, opt = { route: o.route, pre: o.pre, skip: o.skip, color: car.color, model: car.model, lotTile: o.tile };
+  if (car.van) return vanLotHandOff(b, car, o);
   if (o.out) {   // la casa non c'è più: se ne va fuori dalla mappa
     const pts = routePoints(o.route, false, true);
     spawnVehicle({ kind: 'car', people: car.people, tiles: o.route, pts: [...o.pre, ...pts.slice(o.skip)], ptOff: o.pre.length - o.skip, speed: CAR_SPEED, color: car.color, model: car.model, lotTile: o.tile, arrive() {}, cancel() {} });
@@ -608,10 +646,11 @@ function lotHandOff(b, car) {
 function lotsUpdate(dt) {
   for (const b of LOT_BLDS) {
     const L = b._lot;
-    if (!L || game.buildings.get(b.id) !== b) { LOT_BLDS.delete(b); continue; }
+    if (!L || game.buildings.get(b.id) !== b) { if (L) for (const c of L.cars) if (c.van) vanLotGone(c); LOT_BLDS.delete(b); continue; }   // demolito: il furgone fermo torna a casa (il conto dei furgoni)
     const P = parkOf(b);
     if (!P) { LOT_BLDS.delete(b); continue; }
     let doorWanted = false, busy = false;
+    if (L.ext > 0) { L.ext -= dt; doorWanted = true; }   // qualcuno a piedi dalla strada (shopDoorStep)
     for (const p of L.peds) {
       if (p.wait > 0) { p.wait -= dt; if (!p.out) continue; }
       if (p.wait > 0) { doorWanted = true; continue; }   // chi esce: prima si aprono le porte
@@ -620,7 +659,7 @@ function lotsUpdate(dt) {
       if (P.door && Math.hypot(q[0] - P.door[0], q[1] - P.door[1]) < 0.3) doorWanted = true;
       if (p.s >= p.len) p.done = true;
     }
-    if (L.peds.some(p => p.done)) L.peds = L.peds.filter(p => !p.done);
+    if (L.peds.some(p => p.done)) { const done = L.peds.filter(p => p.done); L.peds = L.peds.filter(p => !p.done); for (const p of done) if (p.onDone) p.onDone(); }
     L.door = Math.max(0, Math.min(1, L.door + (doorWanted ? dt / 0.3 : -dt / 0.45)));
     for (const car of L.cars) {
       const mine = L.peds.some(p => p.car === car.id);
@@ -631,16 +670,19 @@ function lotsUpdate(dt) {
         if (car.s >= car.path.len) { car.state = 'stop'; car.t = 0; }
       } else if (car.state === 'stop') {   // fermo: scendono
         if ((car.t += dt) > 0.5) {
-          car.state = 'parked';
-          if (P.door) for (let k = 0; k < car.people; k++) L.peds.push(lotPed(b, car, k, false));
+          car.state = car.van ? 'unload' : 'parked';
+          if (car.van) vanUnload(b, L, car);   // il fattorino porta le casse dentro (sotto)
+          else if (P.door) for (let k = 0; k < car.people; k++) L.peds.push(lotPed(b, car, k, false));
           else if (typeof homeLotArrived === 'function') homeLotArrived(b, car);   // auto di casa: la gente va a piedi fino alla porta (parking.js)
         }
+      } else if (car.state === 'unload') {   // furgone: aspetta che il fattorino torni
+        if (car.unloaded && !mine && (car.t += dt) > 0.8) { car.state = 'ready'; car.t = 0; }
       } else if (car.state === 'parked') {
         if (car.back && !mine && P.door) lotCallBack(b, L, car);   // richiamata mentre stavano ancora entrando
       } else if (car.state === 'return') {
         if (!mine && (car.t += dt) > 0.6) { car.state = 'ready'; car.t = 9; }
       } else if (car.state === 'ready') {   // tutti a bordo: parte appena la strada è libera
-        if ((car.t += dt) > 0.5) { car.t = 0; const r = lotStartOut(b, L, car); if (r === 'gone') car.gone = true; }
+        if ((car.t += dt) > 0.5) { car.t = 0; const r = lotStartOut(b, L, car); if (r === 'gone') { car.gone = true; if (car.van) vanLotGone(car); } }
       } else if (car.state === 'out') {
         if (P.gates && gateBlocked(L, car, dt)) { busy = true; continue; }
         car.s += LOT.revSpeed * Math.max(0.35, Math.min(1, car.s * 4 + 0.3)) * dt;
@@ -654,6 +696,47 @@ function lotsUpdate(dt) {
     else if (!L.cars.length && !Object.keys(L.res).some(i => vehicles.includes(L.res[i]))) { L.res = {}; LOT_BLDS.delete(b); }
   }
 }
+// ---------- furgoni della merce al supermercato (17/12, l'utente: "i furgoni per consegnare la merce erano un po' strani":
+// si fermavano in mezzo alla strada, sparivano e ne ricompariva uno girato di traverso). Adesso il furgone entra nel posto
+// giallo di carico e scarico (vanSpot), il fattorino porta dentro le casse e torna, il furgone esce in retromarcia e torna a
+// chi l'ha mandato. Se il posto è occupato o non ci si arriva, come prima.
+const VAN_LOT = { off: 0.045, hl: 0.27, hw: 0.105 };
+function shopVanReserve(to, route, pts) {
+  const P = PARK[to.kind];
+  return P && P.door && P.vanSpot != null ? lotReserve(to, route, pts, true) : null;
+}
+// il furgone è nel posto: chi l'ha mandato riceve il furgone vero quando riparte (vanLotHandOff)
+function shopVanIn(res, v) { const id = lotCarIn(res, v); return id != null; }
+const VAN_WORKER = { shirt: '#2f5fa8', pants: '#2b3a5c', hairStyle: 5, cap: '#2f5fa8', jacket: null, dress: null, short: true, shoes: '#2b2b30' };
+function vanUnload(b, L, car) {
+  car.t = 0; car.unloaded = false;
+  const w = lotWorker(b, car, false);
+  w.onDone = () => {   // dentro: lascia le casse e torna fuori a mani vuote
+    const back = lotWorker(b, car, true);
+    back.wait = 1.6; back.onDone = () => { car.unloaded = true; };
+    L.peds.push(back);
+  };
+  L.peds.push(w);
+}
+// il fattorino: dalla portiera del furgone (lato verso le porte) fino dentro il supermercato, con le casse in mano
+function lotWorker(b, car, out) {
+  const P = parkOf(b), us = P.spots[car.spot], sd = Math.sign(P.door[0] - us) || 1, d0 = P.door[0], dv = P.door[1];
+  const pts = [[us + sd * 0.15, P.sv + 0.06], [us + sd * 0.15, P.walk], [d0 + Math.sign(us - d0) * 0.05, P.walk], [d0, dv + 0.012], [d0, dv - SHOP_IN]];
+  if (out) pts.reverse();
+  let s = 0; const path = pts.map((p, i) => { if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return [p[0], p[1], s]; });
+  const pd = newPed([[0, 0], [0, 0]]);
+  Object.assign(pd, VAN_WORKER, { skin: car.wSkin || (car.wSkin = pd.skin), hair: car.wHair || (car.wHair = pd.hair) },
+    { lot: true, path, len: s, s: 0, wait: out ? 0 : 0.5, car: car.id, out, bag: false, crate: !out, dog: null, pack: null, umb: null, speed: LOT.pedSpeed * 0.9 });
+  return pd;
+}
+function vanLotHandOff(b, car, o) {
+  const fid = car.van.from, f = game.buildings.get(fid), V = car.van;
+  const pts = [...o.pre, ...routePoints(o.route, false, !f).slice(o.skip)];
+  spawnVehicle({ kind: 'van', farm: V.farm, from: fid, load: 0, stripe: V.stripe, tiles: o.route, pts, ptOff: o.pre.length - o.skip, speed: VAN_SPEED, lotTile: o.tile,
+    arrive() { const ff = game.buildings.get(fid); if (ff) { vanHome(ff); ff.status = ''; } },
+    cancel() { const ff = game.buildings.get(fid); if (ff) vanHome(ff); } });
+}
+function vanLotGone(car) { const f = game.buildings.get(car.van.from); if (f) { vanHome(f); f.status = ''; } }
 // auto dei parcheggi col cancello che si muovono (medio e a più piani), come ostacoli per i veicoli veri (vGridBuild)
 function lotGhosts() {
   const out = [];
@@ -671,7 +754,7 @@ function lotGhosts() {
 }
 // c'è qualcosa che si muove nel parcheggio? (allora l'edificio si disegna dal vivo)
 function lotLive(b) { const L = b._lot; return !!L && (L.peds.length > 0 || L.door > 0 || L.cars.some(c => c.state === 'in' || c.state === 'out') || (!!L.arm && Object.values(L.arm).some(s => s.v > 0))); }
-function lotSig(b) { const L = b._lot; return L ? L.cars.map(c => c.spot + c.color + c.model).join(',') : ''; }
+function lotSig(b) { const L = b._lot; return L ? L.cars.map(c => c.spot + c.color + c.model + (c.van ? 'v' + (c.van.stripe || '') + (c.van.farm ? 'f' : '') : '')).join(',') : ''; }
 // auto e persone del parcheggio come pezzi di drawParts2 (drawSupermarket, agri.js)
 function lotCarParts(b) {
   const L = b._lot, out = [];
@@ -680,22 +763,65 @@ function lotCarParts(b) {
   for (const car of L.cars) {
     const moving = car.state === 'in' || car.state === 'out';
     if (!moving && P.tower) continue;   // nel parcheggio a più piani le auto ferme stanno dentro (si vedono dalle aperture e sul tetto)
-    const q = moving ? lotPose(car.path, car.s) : lotSpotPose(P, car.spot);
-    const hx = Math.abs(q[2]) * LOT.cl + Math.abs(q[3]) * LOT.cw, hy = Math.abs(q[3]) * LOT.cl + Math.abs(q[2]) * LOT.cw;
-    out.push({ box: [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy], h: 8, draw(bx) {
+    let q = moving ? lotPose(car.path, car.s) : lotSpotPose(P, car.spot);
+    if (car.van && !moving) q = [q[0], q[1] + VAN_LOT.off, q[2], q[3]];
+    const cl = car.van ? VAN_LOT.hl : LOT.cl, cw = car.van ? VAN_LOT.hw : LOT.cw;
+    const hx = Math.abs(q[2]) * cl + Math.abs(q[3]) * cw, hy = Math.abs(q[3]) * cl + Math.abs(q[2]) * cw;
+    out.push({ box: [q[0] - hx, q[1] - hy, q[0] + hx, q[1] + hy], h: car.van ? 11 : 8, draw(bx) {
       const mx = SB_X + (bx[0] + bx[2]) / 2, my = SB_Y + (bx[1] + bx[3]) / 2, f = rotVec(q[2], q[3], SB_R);
       const ax = Math.abs(f[0]) >= Math.abs(f[1]) ? [Math.sign(f[0]), 0] : [0, Math.sign(f[1])];
-      drawVehicle(R_C, { kind: 'car', color: car.color, model: car.model, pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + ax[0], my + ax[1]]], seg: 0, _f: Math.abs(f[0]) > 0.999 || Math.abs(f[1]) > 0.999 ? null : f });
+      const v = car.van ? { kind: 'van', stripe: car.van.stripe, farm: car.van.farm, load: car.state === 'in' || (car.state === 'unload' && !car.unloaded) ? 1 : 0 } : { kind: 'car', color: car.color, model: car.model };
+      drawVehicle(R_C, Object.assign(v, { pos: { mx, my, h: SB_B }, pts: [[mx, my], [mx + ax[0], my + ax[1]]], seg: 0, _f: Math.abs(f[0]) > 0.999 || Math.abs(f[1]) > 0.999 ? null : f }));
     } });
   }
-  for (const p of L.peds) {
-    if (p.wait > 0) continue;
-    const q = lotPedAt(p), e = 0.02;
-    out.push({ box: [q[0] - e, q[1] - e, q[0] + e, q[1] + e], h: 8, draw(bx) {
-      const mx = SB_X + (bx[0] + bx[2]) / 2, my = SB_Y + (bx[1] + bx[3]) / 2, d = rotVec(q[2], q[3], SB_R);
-      p.pos = { mx, my, h: SB_B }; p.pts = [[mx, my], [mx + d[0], my + d[1]]]; p.seg = 0;
-      drawPed(R_C, p);
+  // persone a piedi del parcheggio (L.peds). Chi è già dentro la bussola (anche chi è arrivato a piedi dalla strada, tolto
+  // da LOT_CUR) lo disegna la porta (shopInside), sul buio della porta aperta; gli altri della strada li mette lotParts
+  const PD = P.door, inside = [];
+  for (const o of shopPedList(b, P)) {
+    if (o.world) { if (PD && o.v < PD[1] - 0.004 && Math.abs(o.u - PD[0]) < 0.2) inside.push(o); continue; }
+    if (PD && o.v < PD[1] - 0.004 && Math.abs(o.u - PD[0]) < 0.2) { inside.push(o); continue; }
+    const e = 0.02, bx = [o.u - e, o.v - e, o.u + e, o.v + e];
+    if (PD && Math.abs(o.u - PD[0]) < 0.2 && bx[1] < PD[1] + 0.002) { bx[1] = PD[1] + 0.002; bx[3] = Math.max(bx[3], bx[1] + 0.004); }   // sulla soglia: davanti alla bussola, non dentro
+    out.push({ box: bx, h: 8, draw(bb) {
+      const mx = SB_X + (bb[0] + bb[2]) / 2, my = SB_Y + (bb[1] + bb[3]) / 2;
+      drawPed(R_C, shopPedView(o, mx, my, SB_B, SB_R));
     } });
+  }
+  b._shopIn = inside;
+  return out;
+}
+function shopPedList(b, P) {
+  const out = [], L = b._lot;
+  if (L) for (const p of L.peds) { if (p.wait > 0) continue; const q = lotPedAt(p); out.push({ p, u: q[0], v: q[1], du: q[2], dv: q[3] }); }
+  if (P.door && LOT_CUR && LOT_CUR.b === b && LOT_CUR.out.length) {
+    const inv = lotInv(b);
+    const keep = [];
+    for (const p of LOT_CUR.out) {
+      const q = lotL(b, p.pos.mx, p.pos.my), a = p.pts[p.seg], c = p.pts[Math.min(p.seg + 1, p.pts.length - 1)], d = rotVec(c[0] - a[0], c[1] - a[1], inv);
+      const o = { p, u: q[0], v: q[1], du: d[0], dv: d[1], world: true };
+      out.push(o);
+      if (!(o.v < P.door[1] - 0.004 && Math.abs(o.u - P.door[0]) < 0.2)) keep.push(p);
+    }
+    LOT_CUR.out = keep;   // gli altri restano a lotParts (in fondo ai pezzi: il disegno a strati conta i pezzi per posizione)
   }
   return out;
+}
+// copia per il disegno: posizione e direzione qui, il resto (vestiti, passo) dal passante vero, che non si tocca
+function shopPedView(o, mx, my, h, r) {
+  const d = rotVec(o.du, o.dv, r), v = Object.create(o.p);
+  v.pos = { mx, my, h }; v.pts = [[mx, my], [mx + d[0], my + d[1]]]; v.seg = 0;
+  return v;
+}
+// dentro la bussola: ritagliati sul vano della porta aperta e sempre più scuri, così spariscono nel negozio
+function shopInside(c, b, q, base) {
+  const ins = b._shopIn, PD = parkOf(b).door;
+  if (!ins || !ins.length) return;
+  c.save(); c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.clip();
+  for (const o of ins.slice().sort((x, y) => x.v - y.v)) {
+    const w = lotW(b, o.u, o.v);
+    drawPed(c, shopPedView(o, w[0], w[1], base, b.rot || 0));
+    const a = Math.min(0.95, Math.max(0, (PD[1] - o.v) / SHOP_IN) * 0.95);
+    c.fillStyle = 'rgba(30,42,50,' + a.toFixed(3) + ')'; c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+  }
+  c.restore();
 }
