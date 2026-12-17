@@ -753,7 +753,7 @@ function vehiclesByTile() {
   for (const v of all) {
     let p = vehiclePos(v);
     if (parkedOn && v.kind === 'ped') p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
-    v._f = null; v._slope = 0; v._fade = 1;
+    v._f = null; v._slope = 0; v._fade = 1; v._tun = null;
     if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
       v._strip = null;
       const lb = pedLotOf(v, p);
@@ -812,21 +812,27 @@ function vehiclesByTile() {
       }
       if (tun && bx >= 0) { tx = bx; ty = by; layer = 0; }
     }
-    // 17/12 (l'utente: "almeno mettici una dissolvenza"): vicino alla bocca di un tunnel il veicolo si scurisce e si
-    // dissolve; conta la distanza del muso (entra) o della coda (esce) dal primo tile del tunnel, alla quota del tunnel
-    // (non chi passa sulla collina sopra): a TUN_FADE tile tutto visibile, quando il muso tocca la bocca già sparito.
-    // Così la bocca non va rimandata dopo il veicolo (rimandata copriva il tile davanti: "il tunnel cambia un po'")
+    // 17/12 (l'utente: "dissolvenza sommata alla macchina che entra poco a poco nel tunnel, come se sparisse
+    // nell'oscurità"): vicino alla bocca di un tunnel (alla quota del tunnel: non chi passa sulla collina sopra)
+    // v._tun = tile del tunnel, verso e distanza del centro dalla bocca. drawVehicleFading scurisce il veicolo verso
+    // la bocca (sfumatura lungo la marcia) e dopo di lui ridisegna la bocca solo sopra di lui (TUN_COVER), così il
+    // muso sparisce dentro l'arco; il veicolo si dissolve solo quando il centro arriva alla bocca (v._fade)
     if (!own && v.kind !== 'ship' && v.kind !== 'railcar' && game.bridges.size) {
       const cy = Math.floor(p.my), cx = Math.floor(p.mx), ct = cy >= 0 && cx >= 0 && cy < game.size && cx < game.size ? game.map[cy][cx] : null;
       if (ct && !(ct.bridge && isTunnel(game.bridges.get(ct.bridge.id)))) {
-        let d = -1;
-        for (let f = 0.02; f <= TUN_FADE + Math.max(front, back) && d < 0; f += 0.03) for (const sg of [1, -1]) {
+        let hit = null;
+        for (let f = 0.02; f <= TUN_FADE && !hit; f += 0.03) for (const sg of [1, -1]) {
           const qx = Math.floor(p.mx + F.dx * f * sg), qy = Math.floor(p.my + F.dy * f * sg);
           if (qx < 0 || qy < 0 || qx >= game.size || qy >= game.size) continue;
           const tb = game.map[qy][qx].bridge, br = tb && game.bridges.get(tb.id);
-          if (br && isTunnel(br) && Math.min(Math.abs(p.h - br.e[0]), Math.abs(p.h - br.e[br.e.length - 1])) < 0.75) { d = f - (sg > 0 ? front : back); break; }
+          if (br && isTunnel(br) && Math.min(Math.abs(p.h - br.e[0]), Math.abs(p.h - br.e[br.e.length - 1])) < 0.75) { hit = { x: qx, y: qy, sg, br, i: tb.i }; break; }
         }
-        if (d > -1) { const a = Math.max(0, Math.min(1, d / TUN_FADE)); v._fade = a * a * (3 - 2 * a); }
+        if (hit) {
+          const ax = F.dx * hit.sg, ay = F.dy * hit.sg;   // verso la bocca
+          const dc = ax ? (ax > 0 ? hit.x - p.mx : p.mx - (hit.x + 1)) : (ay > 0 ? hit.y - p.my : p.my - (hit.y + 1));
+          hit.d = Math.max(0, dc); hit.ax = ax; hit.ay = ay; v._tun = hit;
+          const a = Math.max(0, Math.min(1, hit.d / TUN_GONE)); v._fade = a * a * (3 - 2 * a);
+        }
       }
     }
     const k = nodeKey(tx, ty, layer);   // quelli sul ponte si disegnano dopo l'impalcato
@@ -862,14 +868,14 @@ function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
-  if (v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
+  if (v._tun || v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
   drawVehicle1(c, v);
 }
 // Veicolo che entra o esce da un tunnel: si scurisce come se entrasse nel buio e intanto si dissolve. Si disegna su
 // una tela piccola, lì si scurisce (solo i suoi pixel) e poi si copia con la trasparenza
 const VFADE = { cv: null, g: null };
 function drawVehicleFading(c, v) {
-  const f = v._fade;
+  const f = v._fade, tn = v._tun;
   if (f <= 0.01) return;
   const T = c.getTransform(), s = T.a, B = VSPR_BOX;
   if (T.b || T.c || s !== T.d || !v.pos) { const ga = c.globalAlpha; c.globalAlpha = ga * f; try { drawVehicle1(c, v); } finally { c.globalAlpha = ga; } return; }
@@ -877,17 +883,48 @@ function drawVehicleFading(c, v) {
   if (!VFADE.cv) { VFADE.cv = document.createElement('canvas'); VFADE.g = VFADE.cv.getContext('2d'); }
   const cv = VFADE.cv, g = VFADE.g;
   if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
-  const q = iso(v.pos.mx, v.pos.my, 0, 0, v.pos.h), sx = q[0] * s + T.e, sy = q[1] * s + T.f;   // centro a terra sullo schermo
+  const p = v.pos, q = iso(p.mx, p.my, 0, 0, p.h), sx = q[0] * s + T.e, sy = q[1] * s + T.f;   // centro a terra sullo schermo
   const ox = Math.round(sx) - Math.round(B.ox * s), oy = Math.round(sy) - Math.round(B.oy * s);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
   g.setTransform(s, 0, 0, s, T.e - ox, T.f - oy);   // stesso disegno, spostato sulla tela piccola
   drawVehicle1(g, v);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(8,8,12,' + (0.92 * (1 - f)).toFixed(3) + ')'; g.fillRect(0, 0, W, H);   // nel buio
-  g.globalCompositeOperation = 'source-over';
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= Math.min(1, f * 2.2);   // prima si scurisce, si dissolve solo alla fine
+  g.globalCompositeOperation = 'source-atop';
+  if (tn) {   // nel buio: più scuro verso la bocca e oltre, lungo la marcia
+    const ex = p.mx + tn.ax * tn.d, ey = p.my + tn.ay * tn.d;
+    const A = iso(ex - tn.ax * TUN_FADE, ey - tn.ay * TUN_FADE, 0, 0, p.h), E = iso(ex + tn.ax * 0.05, ey + tn.ay * 0.05, 0, 0, p.h);
+    const gr = g.createLinearGradient(A[0], A[1], E[0], E[1]);
+    gr.addColorStop(0, 'rgba(8,8,12,0)'); gr.addColorStop(0.55, 'rgba(8,8,12,0.35)'); gr.addColorStop(1, 'rgba(8,8,12,0.94)');
+    g.fillStyle = gr; g.fillRect(q[0] - B.w, q[1] - B.h, B.w * 2, B.h * 2);
+    tunnelMask(g, tn, ex, ey, p.h, q, B);
+  } else { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(8,8,12,' + (0.92 * (1 - f)).toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
+  g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= f;
   c.drawImage(cv, 0, 0, W, H, ox, oy, W, H);
   c.restore();
+}
+// Bocca che si vede (lati 1 e 2): si cancella dal veicolo (sulla sua tela) la parte già oltre il muro di testa, tranne
+// quella che si vede dentro l'arco. "Oltre il muro" = dall'altra parte della linea verticale dello schermo che passa
+// dove la corsia del veicolo incontra la bocca (in isometria l'orizzontale dello schermo dice quanto è avanti un punto,
+// a meno della larghezza dell'auto) e sopra la linea della bocca a terra. Così il muso entra a poco a poco nell'arco
+function tunnelMask(g, tn, ex, ey, h, q, B) {
+  const br = tn.br, face = [0, 1, 2, 3].find(d => DIRS[d].dx === -tn.ax && DIRS[d].dy === -tn.ay);
+  if (face !== 1 && face !== 2) return;   // bocca sul lato che non si vede: la copre già la collina
+  const floor = face === (br.d + 2) % 4 ? br.e[0] : br.e[br.n - 1];
+  const [k1, k2] = EDGES[face], [u1, v1] = CORNERS[k1], [u2, v2] = CORNERS[k2];
+  const at = (f, z) => iso(tn.x, tn.y, u1 + (u2 - u1) * f, v1 + (v2 - v1) * f, floor + z);
+  const hill = Math.max(0.6, game.map[tn.y][tn.x].elev - floor), sc = Math.max(0.75, Math.min(1, hill / 1.5));
+  const hole = [at(0.15, 0)]; for (let k = 0; k <= 10; k++) hole.push(at(0.15 + 0.7 * k / 10, 0.52 * sc + 0.7 * sc * Math.sin(Math.PI * k / 10)));
+  hole.push(at(0.85, 0));
+  const X = iso(ex, ey, 0, 0, h)[0], sg = Math.sign((tn.ax - tn.ay) || 1);   // da che parte dello schermo va avanti
+  const L0 = at(-1, 0), L1 = at(2, 0), Y = 1e4;
+  g.save();
+  g.beginPath(); g.rect(sg > 0 ? X : X - Y, q[1] - Y, Y, 2 * Y); g.clip();                         // oltre la bocca
+  g.beginPath(); g.moveTo(L0[0], L0[1]); g.lineTo(L1[0], L1[1]); g.lineTo(L1[0], L1[1] - Y); g.lineTo(L0[0], L0[1] - Y); g.closePath(); g.clip();   // sopra la soglia
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  g.beginPath(); g.rect(q[0] - Y, q[1] - Y, 2 * Y, 2 * Y);
+  g.moveTo(hole[0][0], hole[0][1]); for (const pt of hole) g.lineTo(pt[0], pt[1]); g.closePath();   // il buco dell'arco resta
+  g.fill('evenodd');
+  g.restore();
 }
 function drawVehicle1(c, v) {
   if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
@@ -896,7 +933,8 @@ function drawVehicle1(c, v) {
   try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
 }
 let VEH_POSE = null;
-const TUN_FADE = 0.9;   // tile prima della bocca del tunnel dove il veicolo comincia a dissolversi
+const TUN_FADE = 0.9;   // tile prima della bocca del tunnel dove il veicolo comincia a scurirsi
+const TUN_GONE = 0.12;   // distanza del centro dalla bocca sotto la quale si dissolve (con metà del veicolo già dentro l'arco)
 // Veicoli come immagini già pronte (12/12, l'utente: avvicinando lo zoom il gioco andava a scatti). Un veicolo è
 // fatto di 100-200 poligoni con il bordo: con 30 veicoli sullo schermo erano il 40% del tempo di un fotogramma.
 // In piano e con il muso lungo una delle 4 direzioni il disegno è sempre lo stesso, spostato: si fa una volta per
