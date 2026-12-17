@@ -753,7 +753,7 @@ function vehiclesByTile() {
   for (const v of all) {
     let p = vehiclePos(v);
     if (parkedOn && v.kind === 'ped') p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
-    v._f = null; v._slope = 0;
+    v._f = null; v._slope = 0; v._fade = 1;
     if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
       v._strip = null;
       const lb = pedLotOf(v, p);
@@ -797,7 +797,7 @@ function vehiclesByTile() {
     if (v.kind === 'ped' && v._strip && (v.lotOut || v.lotIn)) { tx = v._strip[0]; ty = v._strip[1]; own = true; }   // ultimi passi del lotto di casa (anim.js)
     // dentro un tunnel non si vedono
     const inT = p.layer && !(v.pts && v.pts[v.seg] && v.pts[v.seg][5]) && bridgeAt(Math.floor(p.mx), Math.floor(p.my));   // (non chi passa su una strada alzata sopra il tunnel)
-    if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) continue;
+    if (inT && isTunnel(inT) && game.map[Math.floor(p.my)][Math.floor(p.mx)].bridge.id === inT.id) { v._fade = 0; continue; }
     // 17/12 (l'utente: "sistema il tunnel"): sulla bocca del tunnel (centro ancora fuori, muso già dentro) il veicolo
     // era "sul ponte" (livello 1) e si disegnava dopo la bocca e dopo la collina: ci passava sopra e poi spariva di
     // colpo. Ora si disegna a terra con l'ultimo tile fuori dal tunnel: la collina davanti (bocca sul retro) e la bocca
@@ -811,6 +811,22 @@ function vehiclesByTile() {
         else if (xx + yy > bx + by) { bx = xx; by = yy; }
       }
       if (tun && bx >= 0) { tx = bx; ty = by; layer = 0; }
+    }
+    // 17/12 (l'utente: "almeno mettici una dissolvenza"): vicino alla bocca di un tunnel il veicolo si dissolve; la
+    // distanza è quella del centro dal primo tile del tunnel davanti (entra) o dietro (esce), alla quota del tunnel
+    // (non chi passa sulla collina sopra): a TUN_FADE tile tutto visibile, sulla bocca sparito
+    if (!own && v.kind !== 'ship' && v.kind !== 'railcar' && game.bridges.size) {
+      const cy = Math.floor(p.my), cx = Math.floor(p.mx), ct = cy >= 0 && cx >= 0 && cy < game.size && cx < game.size ? game.map[cy][cx] : null;
+      if (ct && !(ct.bridge && isTunnel(game.bridges.get(ct.bridge.id)))) {
+        let d = -1;
+        for (let f = 0.04; f <= TUN_FADE && d < 0; f += 0.04) for (const sg of [1, -1]) {
+          const qx = Math.floor(p.mx + F.dx * f * sg), qy = Math.floor(p.my + F.dy * f * sg);
+          if (qx < 0 || qy < 0 || qx >= game.size || qy >= game.size) continue;
+          const tb = game.map[qy][qx].bridge, br = tb && game.bridges.get(tb.id);
+          if (br && isTunnel(br) && Math.min(Math.abs(p.h - br.e[0]), Math.abs(p.h - br.e[br.e.length - 1])) < 0.75) { d = f; break; }
+        }
+        if (d >= 0) { const a = Math.max(0, Math.min(1, (d - 0.04) / (TUN_FADE - 0.04))); v._fade = a * a * (3 - 2 * a); }
+      }
     }
     const k = nodeKey(tx, ty, layer);   // quelli sul ponte si disegnano dopo l'impalcato
     if (!m.has(k)) m.set(k, []);
@@ -845,12 +861,41 @@ function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
   if (v.kind === 'ped') { drawPed(c, v); return; }
+  if (v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
+  drawVehicle1(c, v);
+}
+// Veicolo che entra o esce da un tunnel: si scurisce come se entrasse nel buio e intanto si dissolve. Si disegna su
+// una tela piccola, lì si scurisce (solo i suoi pixel) e poi si copia con la trasparenza
+const VFADE = { cv: null, g: null };
+function drawVehicleFading(c, v) {
+  const f = v._fade;
+  if (f <= 0.01) return;
+  const T = c.getTransform(), s = T.a, B = VSPR_BOX;
+  if (T.b || T.c || s !== T.d || !v.pos) { const ga = c.globalAlpha; c.globalAlpha = ga * f; try { drawVehicle1(c, v); } finally { c.globalAlpha = ga; } return; }
+  const W = Math.ceil(B.w * s), H = Math.ceil(B.h * s);
+  if (!VFADE.cv) { VFADE.cv = document.createElement('canvas'); VFADE.g = VFADE.cv.getContext('2d'); }
+  const cv = VFADE.cv, g = VFADE.g;
+  if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+  const q = iso(v.pos.mx, v.pos.my, 0, 0, v.pos.h), sx = q[0] * s + T.e, sy = q[1] * s + T.f;   // centro a terra sullo schermo
+  const ox = Math.round(sx) - Math.round(B.ox * s), oy = Math.round(sy) - Math.round(B.oy * s);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  g.setTransform(s, 0, 0, s, T.e - ox, T.f - oy);   // stesso disegno, spostato sulla tela piccola
+  drawVehicle1(g, v);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(8,8,12,' + (0.92 * (1 - f)).toFixed(3) + ')'; g.fillRect(0, 0, W, H);   // nel buio
+  g.globalCompositeOperation = 'source-over';
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= Math.min(1, f * 2.2);   // prima si scurisce, si dissolve solo alla fine
+  c.drawImage(cv, 0, 0, W, H, ox, oy, W, H);
+  c.restore();
+}
+function drawVehicle1(c, v) {
   if (v.parked && drawParkedSprite(c, v)) return;   // auto ferma in strada: una tela già pronta (parking.js)
   if (!v._f && !v._slope && drawVehicleSprite(c, v)) return;   // in piano e dritto: un'immagine già pronta
   VEH_POSE = (v._f || v._slope) ? { f: v._f, slope: v._slope || 0 } : null;   // muso girato (golfo) e inclinazione (rampe)
   try { drawVehicle0(c, v); } finally { VEH_POSE = null; }
 }
 let VEH_POSE = null;
+const TUN_FADE = 0.9;   // tile prima della bocca del tunnel dove il veicolo comincia a dissolversi
 // Veicoli come immagini già pronte (12/12, l'utente: avvicinando lo zoom il gioco andava a scatti). Un veicolo è
 // fatto di 100-200 poligoni con il bordo: con 30 veicoli sullo schermo erano il 40% del tempo di un fotogramma.
 // In piano e con il muso lungo una delle 4 direzioni il disegno è sempre lo stesso, spostato: si fa una volta per

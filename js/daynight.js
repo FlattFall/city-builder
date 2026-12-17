@@ -289,7 +289,7 @@ function nightComposite(c) {
   if (z >= 1) {
     const red = nightRedSprite();
     for (const v of vehicles) {
-      if (!v.pts || v.kind === 'ship' || v.kind === 'railcar' || v.kind === 'ped' || v.parked) continue;
+      if (!v.pts || v.kind === 'ship' || v.kind === 'railcar' || v.kind === 'ped' || v.parked || v._fade === 0) continue;   // (dentro il tunnel niente luci)
       const p = v.pos || vehiclePos(v), a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
       if (!p || !a || !b) continue;
       let dx = b[0] - a[0], dy = b[1] - a[1]; const n = Math.hypot(dx, dy); if (n < 1e-6) continue;
@@ -299,12 +299,13 @@ function nightComposite(c) {
       const P = (f, l, s) => { const q = iso(p.mx + dx * f - dy * l, p.my + dy * f + dx * l, 0, 0, p.h); return [q[0] * z + T.e, q[1] * z + T.f - s * z]; };
       const f = P(L2, 0, 2), cone = P(L2 + 0.55, 0, 0);
       if (f[0] < -40 || f[0] > W + 40 || f[1] < -40 || f[1] > H + 40) continue;
-      c.globalAlpha = 0.5 * k; const cw = 11 * z; c.drawImage(gl, cone[0] - cw, cone[1] - cw * 0.55, 2 * cw, 1.1 * cw);
+      const fa = v._fade == null ? 1 : v._fade;
+      c.globalAlpha = 0.5 * k * fa; const cw = 11 * z; c.drawImage(gl, cone[0] - cw, cone[1] - cw * 0.55, 2 * cw, 1.1 * cw);
       if (dx + dy > 0.3) {   // il muso guarda lo schermo: i due fari
-        c.globalAlpha = 0.85 * k; const hs = 1.6 * z;
+        c.globalAlpha = 0.85 * k * fa; const hs = 1.6 * z;
         for (const l of [-W2, W2]) { const q = P(L2, l * 0.75, 2); c.drawImage(gl, q[0] - hs, q[1] - hs, 2 * hs, 2 * hs); }
       } else if (dx + dy < -0.3) {   // il retro guarda lo schermo: le due luci rosse
-        c.globalAlpha = 0.9 * k; const rs = 1.4 * z, hz = v.kind === 'bus' ? 3 : 2.4;
+        c.globalAlpha = 0.9 * k * fa; const rs = 1.4 * z, hz = v.kind === 'bus' ? 3 : 2.4;
         for (const l of [-W2, W2]) { const q = P(-L2, l * 0.75, hz); c.drawImage(red, q[0] - rs, q[1] - rs, 2 * rs, 2 * rs); }
       }
     }
