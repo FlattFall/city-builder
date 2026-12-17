@@ -87,20 +87,45 @@ function treeSnowy(x, y) {
   return false;
 }
 const BROAD_GREENS = [['#357a34', '#46963d', '#5cae4c', '#8acd68'], ['#3c7a2e', '#55993a', '#72b446', '#a2d474'], ['#2e6c3a', '#3f8a4c', '#56a65c', '#82c47c']];   // 08/12 più chiari
+// 17/12 (l'utente: zoomando gli alberi "passano dalla bassa all'alta risoluzione e si vede"): da zoom 1 (senza FINE)
+// prima erano 4 rettangoli uguali per tutti, poi diventavano di colpo pini e latifoglie. Ora la versione semplice è
+// lo stesso albero in piccolo: stesso tipo (pino o latifoglia), stessa grandezza, stesso verde e stessa stagione,
+// solo con meno pezzi; così passando a zoom 2 si aggiungono i dettagli e la forma resta quella
+function drawTreeSimple(c, bx, by, s, H, fillEll, x, y) {
+  const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill(); };
+  fillEll(bx + 1.8, by + 0.2, 5.4 * s, 2.1 * s, 'rgba(10,30,10,0.18)');              // ombra
+  const pine = H(13) < 0.55, th = (pine ? 4 : 5) * s;
+  c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - th, 2, th + 0.4);                    // tronco
+  if (pine) {
+    const snow = SEASON_LOOK === 3 || treeSnowy(x, y);
+    const PG = ['#26692f', '#348a3b', '#45a045', '#66b85c'];
+    for (let i = 0; i < 4; i++) {
+      const w = (6.3 - i * 1.3) * s, yb = by - (2.8 + i * 3.1) * s, hh = (i === 3 ? 6.4 : 5.4) * s, yt = yb - hh;
+      fill([[bx, yt], [bx + w, yb], [bx - w, yb]], PG[1]);
+      fill([[bx, yt], [bx + w, yb], [bx + w * 0.1, yb]], PG[0]);                          // lato in ombra
+      fillEll(bx - w * 0.34, yb - hh * 0.36, w * 0.32, hh * 0.22, PG[2]);                 // ciuffo al sole
+      if (snow) fillEll(bx - w * 0.2, yb - hh * 0.8, w * 0.3, w * 0.13, '#f6f6f1');
+    }
+    fill([[bx, by - 18.6 * s], [bx + 0.9 * s, by - 16.4 * s], [bx - 0.9 * s, by - 16.4 * s]], snow ? '#f6f6f1' : PG[2]);
+  } else if (SEASON_LOOK === 3) {
+    drawBareTree(c, bx, by, s, H);
+  } else {
+    const G = BROAD_GREENS[Math.floor(H(29) * 3)], cy = by - 9.2 * s;
+    fillEll(bx + 0.6 * s, cy + 0.8 * s, 5.4 * s, 4.2 * s, G[0]);                          // chioma in ombra
+    fillEll(bx - 0.6 * s, cy - 1.2 * s, 4.4 * s, 3.6 * s, G[1]);
+    fillEll(bx - 1.2 * s, cy - 2.8 * s, 2.8 * s, 2.2 * s, G[2]);                          // al sole
+    fillEll(bx - 2.2 * s, cy - 3.6 * s, 1.2 * s, 0.9 * s, G[3]);                          // luce
+    if (H(19) > 0.7 && SEASON_LOOK < 2) { c.fillStyle = H(23) > 0.5 ? '#e84a4a' : '#f2e66a'; c.fillRect(bx - 2 * s, cy, 1, 1); c.fillRect(bx + 2 * s, cy - s, 1, 1); }
+  }
+}
 function drawTree(c, sx, sy, x, y) {
   const ox = Math.round((hash(x, y, 5) - 0.5) * 10);
   const oy = Math.round((hash(x, y, 9) - 0.5) * 4);
   const bx = Math.round(sx) + ox, by = Math.round(sy) + 8 + oy;
-  if (!FINE) {
-    c.fillStyle = '#5b3a1e'; c.fillRect(bx - 1, by - 3, 2, 4);
-    c.fillStyle = '#2f7432'; c.fillRect(bx - 4, by - 9, 8, 6);
-    c.fillStyle = '#3f8f3c'; c.fillRect(bx - 3, by - 12, 6, 4);
-    c.fillStyle = '#5cae4c'; c.fillRect(bx - 1, by - 14, 3, 3);
-    return;
-  }
   const s = 0.85 + hash(x, y, 17) * 0.35;
   const H = k => hash(x, y, k);
   const fillEll = (cx, cy, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+  if (!FINE) { drawTreeSimple(c, bx, by, s, H, fillEll, x, y); return; }
   fillEll(bx + 1.8, by + 0.2, 5.4 * s, 2.1 * s, 'rgba(10,30,10,0.18)');              // ombra
   const pine = H(13) < 0.55;
   const th = (pine ? 4 : 5) * s;
