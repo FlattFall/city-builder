@@ -812,20 +812,21 @@ function vehiclesByTile() {
       }
       if (tun && bx >= 0) { tx = bx; ty = by; layer = 0; }
     }
-    // 17/12 (l'utente: "almeno mettici una dissolvenza"): vicino alla bocca di un tunnel il veicolo si dissolve; la
-    // distanza è quella del centro dal primo tile del tunnel davanti (entra) o dietro (esce), alla quota del tunnel
-    // (non chi passa sulla collina sopra): a TUN_FADE tile tutto visibile, sulla bocca sparito
+    // 17/12 (l'utente: "almeno mettici una dissolvenza"): vicino alla bocca di un tunnel il veicolo si scurisce e si
+    // dissolve; conta la distanza del muso (entra) o della coda (esce) dal primo tile del tunnel, alla quota del tunnel
+    // (non chi passa sulla collina sopra): a TUN_FADE tile tutto visibile, quando il muso tocca la bocca già sparito.
+    // Così la bocca non va rimandata dopo il veicolo (rimandata copriva il tile davanti: "il tunnel cambia un po'")
     if (!own && v.kind !== 'ship' && v.kind !== 'railcar' && game.bridges.size) {
       const cy = Math.floor(p.my), cx = Math.floor(p.mx), ct = cy >= 0 && cx >= 0 && cy < game.size && cx < game.size ? game.map[cy][cx] : null;
       if (ct && !(ct.bridge && isTunnel(game.bridges.get(ct.bridge.id)))) {
         let d = -1;
-        for (let f = 0.04; f <= TUN_FADE && d < 0; f += 0.04) for (const sg of [1, -1]) {
+        for (let f = 0.02; f <= TUN_FADE + Math.max(front, back) && d < 0; f += 0.03) for (const sg of [1, -1]) {
           const qx = Math.floor(p.mx + F.dx * f * sg), qy = Math.floor(p.my + F.dy * f * sg);
           if (qx < 0 || qy < 0 || qx >= game.size || qy >= game.size) continue;
           const tb = game.map[qy][qx].bridge, br = tb && game.bridges.get(tb.id);
-          if (br && isTunnel(br) && Math.min(Math.abs(p.h - br.e[0]), Math.abs(p.h - br.e[br.e.length - 1])) < 0.75) { d = f; break; }
+          if (br && isTunnel(br) && Math.min(Math.abs(p.h - br.e[0]), Math.abs(p.h - br.e[br.e.length - 1])) < 0.75) { d = f - (sg > 0 ? front : back); break; }
         }
-        if (d >= 0) { const a = Math.max(0, Math.min(1, (d - 0.04) / (TUN_FADE - 0.04))); v._fade = a * a * (3 - 2 * a); }
+        if (d > -1) { const a = Math.max(0, Math.min(1, d / TUN_FADE)); v._fade = a * a * (3 - 2 * a); }
       }
     }
     const k = nodeKey(tx, ty, layer);   // quelli sul ponte si disegnano dopo l'impalcato
@@ -837,7 +838,7 @@ function vehiclesByTile() {
       // 17/12 (l'utente: "la macchina sul ponte"): chi passa SOTTO un ponte o una strada alzata con il muso già nel
       // tile dopo si disegna con quel tile, cioè dopo l'impalcato del tile dove ha ancora la coda: l'auto finiva
       // sopra il ponte. Allora l'impalcato di quel tile (e chi ci passa sopra) aspetta il veicolo (drawFrame)
-      if (fk !== k && xx <= tx && yy <= ty && (game.map[yy][xx].bridge || (RAMP.air.size && RAMP.air.has(fk))) && (!deck.has(fk) || deck.get(fk) < k)) deck.set(fk, k);
+      if (fk !== k && xx <= tx && yy <= ty && ((game.map[yy][xx].bridge && !isTunnel(game.bridges.get(game.map[yy][xx].bridge.id))) || (RAMP.air.size && RAMP.air.has(fk))) && (!deck.has(fk) || deck.get(fk) < k)) deck.set(fk, k);
     }
   }
   // nello stesso tile prima quelli dietro (somma delle coordinate più piccola)
