@@ -12,7 +12,8 @@
 // (mai attraverso), fino al marciapiede. I passanti lo fanno all'uscita (p.lotOut) e all'arrivo (p.lotIn).
 // Finché sono nel lotto li disegna la casa (LOT_PEDS -> lotBegin -> LOT_CUR): quelli dentro il vano della porta
 // insieme alla porta aperta, gli altri come pezzi di drawParts2, così muri, alberi e siepi li coprono se stanno davanti.
-const DOOR = { open: 0.45, close: 0.55, hold: 0.35, angle: 1.5, thick: 0.014, inside: 0.1, out: 0.1, step: 0.07 };
+const DOOR = { open: 0.45, close: 0.55, hold: 0.35, angle: 1.5, thick: 0.014, inside: 0.1, out: 0.1, step: 0.07, frameLine: 0.55, frameIn: 0, frameTop: 0 };
+DOOR.frameIn = DOOR.frameLine * 0.85 / (TW / 2); DOOR.frameTop = DOOR.frameLine * 0.9;   // la riga della cornice (con il bordo di poly), in tile e in px: misurati sulla porta chiusa
 const LOT_PEDS = new Map();        // id della casa -> passanti nel suo lotto (rifatta a ogni fotogramma da vehiclesByTile)
 const DOOR_BLDS = new Set();       // case con una porta che si muove
 let HD_CTX = null;
@@ -316,7 +317,9 @@ function drawDoorOpen(c, q, d, P, o) {
 }
 // L'anta di una porta aperta (d = porta di homeDoors, open 0..1): cardini H sul capo più lontano, capo libero E
 function doorLeafGeom(d, open) {
-  const t = [-d.n[1], d.n[0]], hw = d.hw * 0.9;   // un po' più stretta del vano: appena si muove la cornice resta tutta in vista
+  // grande come la porta chiusa DENTRO la cornice (drawHouseDoor: riga di DOOR.frameLine px sul bordo del vano): prima era più larga e
+  // appena la porta si muoveva copriva mezza cornice, e chiusa di colpo tornava piccola (17/12, l'utente: "animazione strana")
+  const t = [-d.n[1], d.n[0]], hw = Math.max(0.02, d.hw - DOOR.frameIn);
   let H = [d.cx - t[0] * hw, d.cy - t[1] * hw], N = [d.cx + t[0] * hw, d.cy + t[1] * hw];
   if (H[0] + H[1] > N[0] + N[1]) [H, N] = [N, H];
   const w = hw * 2, al = [(N[0] - H[0]) / w, (N[1] - H[1]) / w];
@@ -325,9 +328,11 @@ function doorLeafGeom(d, open) {
   return { H, E: [H[0] + dir[0] * w, H[1] + dir[1] * w], dir, nrm, sn };
 }
 function drawDoorLeaf(c, d, open) {
-  const g = doorLeafGeom(d, open), T = DOOR.thick, z0 = d.zb + d.th / STEP, z1 = d.zb + (d.z1 - (d.z1 - d.th) * 0.04) / STEP;
+  const FW = 2 * d.hw, FH = d.z1 - d.th;   // vano intero (tile, px)
+  const g = doorLeafGeom(d, open), T = DOOR.thick, z0 = d.zb + d.th / STEP, z1 = d.zb + (d.z1 - DOOR.frameTop) / STEP;
   const W = (p, z) => iso(0, 0, p[0], p[1], z);
-  const Ho = g.H, Eo = g.E, Ei = [Eo[0] - g.nrm[0] * T, Eo[1] - g.nrm[1] * T], Hi = [Ho[0] - g.nrm[0] * T, Ho[1] - g.nrm[1] * T];
+  // la faccia di dentro sta sul piano del muro e lo spessore va in fuori: chiusa, il fianco dell'anta non si vede dentro il muro
+  const Hi = g.H, Ei = g.E, Eo = [Ei[0] + g.nrm[0] * T, Ei[1] + g.nrm[1] * T], Ho = [Hi[0] + g.nrm[0] * T, Hi[1] + g.nrm[1] * T];
   const lit = n => -0.2 * Math.max(0, n[0]) / (Math.abs(n[0]) + Math.abs(n[1]) || 1);   // facce verso +u più scure, come i muri
   // ombra a terra
   const sh = [W(Ho, z0), W(Eo, z0)]; sbFill(c, [sh[0], sh[1], [sh[1][0] + 1.6, sh[1][1] + 0.5], [sh[0][0] + 0.4, sh[0][1] + 0.2]], 'rgba(0,0,0,0.2)');
@@ -337,14 +342,16 @@ function drawDoorLeaf(c, d, open) {
     const L = [W(A, z0), W(B, z0), W(B, z1), W(A, z1)], col = shadeC(d.color, lit(n));
     if (!big) { sbFill(c, L, shadeC(d.color, 0.22 + lit(n))); continue; }           // spessore dell'anta: legno chiaro
     // fa = 0 ai cardini, 1 al capo libero (la faccia di dentro è percorsa al contrario)
-    const Q = (fa, fz) => { const f = big === 1 ? fa : 1 - fa, a = [L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f], b = [L[3][0] + (L[2][0] - L[3][0]) * f, L[3][1] + (L[2][1] - L[3][1]) * f]; return [a[0] + (b[0] - a[0]) * fz, a[1] + (b[1] - a[1]) * fz]; };
+    // fa, fz come sulla porta chiusa (drawHouseDoor: su tutto il vano, cornice compresa): pannelli, vetrino e maniglia
+    // restano allo stesso posto quando la porta comincia ad aprirsi
+    const Q = (fa0, fz0) => { const fa = Math.min(0.86, (fa0 * FW - DOOR.frameIn) / (FW - 2 * DOOR.frameIn)), fz = fz0 * FH / (FH - DOOR.frameTop), f = big === 1 ? fa : 1 - fa, a = [L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f], b = [L[3][0] + (L[2][0] - L[3][0]) * f, L[3][1] + (L[2][1] - L[3][1]) * f]; return [a[0] + (b[0] - a[0]) * fz, a[1] + (b[1] - a[1]) * fz]; };
     sbFill(c, L, col);
     for (const [a, b2] of [[0.1, 0.42], [0.5, 0.72]]) {
       sbFill(c, [Q(0.18, a), Q(0.82, a), Q(0.82, b2), Q(0.18, b2)], shadeC(col, -0.14));
       aline(c, Q(0.18, b2), Q(0.82, b2), shadeC(d.color, 0.25), 0.6, 0.4);
     }
     sbFill(c, [Q(0.2, 0.8), Q(0.8, 0.8), Q(0.8, 0.93), Q(0.2, 0.93)], '#bfe3f2');
-    const kn = Q(0.8, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.45, kn[1] - 0.45, 0.9, 0.9);
+    const kn = Q(0.68, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.45, kn[1] - 0.45, 0.9, 0.9);
     for (let i = 0; i < 4; i++) aline(c, L[i], L[(i + 1) % 4], '#000000', 0.3, 0.3);
   }
   sbFill(c, [W(Ho, z1), W(Eo, z1), W(Ei, z1), W(Hi, z1)], shadeC(d.color, 0.3));     // testa dell'anta
@@ -642,6 +649,7 @@ function lotsUpdate(dt) {
       if (car.state !== 'parked') busy = true;
     }
     if (L.cars.some(c => c.gone)) L.cars = L.cars.filter(c => !c.gone);
+    if (P.gates && typeof gateArmTick === 'function' && gateArmTick(b, L, P, dt)) busy = true;   // sbarre dei cancelli (parking.js)
     if (busy || L.peds.length || L.door > 0) requestDraw();
     else if (!L.cars.length && !Object.keys(L.res).some(i => vehicles.includes(L.res[i]))) { L.res = {}; LOT_BLDS.delete(b); }
   }
@@ -662,7 +670,7 @@ function lotGhosts() {
   return out;
 }
 // c'è qualcosa che si muove nel parcheggio? (allora l'edificio si disegna dal vivo)
-function lotLive(b) { const L = b._lot; return !!L && (L.peds.length > 0 || L.door > 0 || L.cars.some(c => c.state === 'in' || c.state === 'out')); }
+function lotLive(b) { const L = b._lot; return !!L && (L.peds.length > 0 || L.door > 0 || L.cars.some(c => c.state === 'in' || c.state === 'out') || (!!L.arm && Object.values(L.arm).some(s => s.v > 0))); }
 function lotSig(b) { const L = b._lot; return L ? L.cars.map(c => c.spot + c.color + c.model).join(',') : ''; }
 // auto e persone del parcheggio come pezzi di drawParts2 (drawSupermarket, agri.js)
 function lotCarParts(b) {

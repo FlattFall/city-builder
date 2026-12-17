@@ -744,13 +744,41 @@ function gateStartOut(b, L, car) {
   return true;
 }
 // sbarra del cancello: su se un'auto del parcheggio le passa vicino (o un veicolo vero sul tile davanti sta entrando)
+// Sbarre dei cancelli (17/12, l'utente: "la sbarra si apre un poco dopo che la macchina passa"). Prima l'altezza della
+// sbarra veniva dalla distanza dell'auto a ogni fotogramma, e solo dell'auto già dentro il parcheggio: l'auto che arrivava
+// dalla strada (un veicolo vero) non faceva ridisegnare l'edificio, che restava in memoria con la sbarra giù, e la sbarra
+// si alzava quando il muso era già sotto. Adesso ogni sbarra ha il suo stato (L.arm[u] = { v 0..1, hold }): si alza
+// PRIMA che arrivi l'auto (veicolo vero entro GATE_ARM.road dalla colonnina, auto del parcheggio entro GATE_ARM.near),
+// in GATE_ARM.up s, resta su GATE_ARM.hold s dopo che l'auto è passata e poi scende in GATE_ARM.down s. Finché una
+// sbarra non è giù l'edificio si disegna dal vivo (lotLive).
+const GATE_ARM = { near: 0.95, road: 1.8, up: 0.4, down: 0.7, hold: 0.6 };
 function gateArmUp(b, u) {
-  const L = b && b._lot, P = b && parkOf(b);
-  if (!L || !P) return 0;
-  let up = 0;
-  for (const c of L.cars) if (c.state === 'in' || c.state === 'out') { const q = lotPose(c.path, c.s); up = Math.max(up, 1 - Math.max(0, Math.hypot(q[0] - u, q[1] - (P.edge - 0.2)) - 0.35) / 0.45); }
-  if (u === P.gates.in) for (const i in L.res) { const v = L.res[i]; if (v && vehicles.includes(v) && v.lotTile2 && v.pos) { const q = lotL(b, v.pos.mx, v.pos.my); if (Math.abs(q[0] - u) < 0.9 && q[1] < P.edge + 1.2) up = 1; } }
-  return Math.max(0, Math.min(1, up));
+  const L = b && b._lot, s = L && L.arm && L.arm[u];
+  return s ? s.v : 0;
+}
+function gateArmTick(b, L, P, dt) {
+  const arm = L.arm || (L.arm = {}), gates = P.gates.in === P.gates.out ? [P.gates.in] : [P.gates.in, P.gates.out];
+  let moving = false;
+  for (const u of gates) {
+    let want = false;
+    for (const c of L.cars) if (c.state === 'in' || c.state === 'out') {
+      const q = lotPose(c.path, c.s);
+      if (Math.hypot(q[0] - u, q[1] - (P.edge - 0.2)) < GATE_ARM.near) want = true;
+    }
+    if (!want && u === P.gates.in) for (const i in L.res) {   // l'auto che arriva dalla strada e ha il posto prenotato
+      const v = L.res[i];
+      if (!v || !v.lotTile2 || !vehicles.includes(v)) continue;
+      const p = v.sp || vehiclePos(v);
+      if (!p) continue;
+      const q = lotL(b, p.mx, p.my);
+      if (Math.abs(q[0] - u) < GATE_ARM.road && q[1] > P.edge - 0.6 && q[1] < P.edge + 1.4) want = true;
+    }
+    const s = arm[u] || (arm[u] = { v: 0, hold: 0 });
+    if (want) s.hold = GATE_ARM.hold; else s.hold = Math.max(0, s.hold - dt);
+    s.v = Math.max(0, Math.min(1, s.v + (s.hold > 0 ? dt / GATE_ARM.up : -dt / GATE_ARM.down)));
+    if (s.v > 0) moving = true;
+  }
+  return moving;
 }
 
 // ---------- disegni ----------

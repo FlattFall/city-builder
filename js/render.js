@@ -1258,9 +1258,9 @@ function drawHouseDoor(c, q, d, lerp, open) {
     pane(0.18, 0.82, 0.1, 0.42, shadeC(d.color, -0.14)); pane(0.18, 0.82, 0.5, 0.72, shadeC(d.color, -0.14));
     aline(c, P(0.18, 0.42), P(0.82, 0.42), shadeC(d.color, 0.25), 0.7, 0.5); aline(c, P(0.18, 0.72), P(0.82, 0.72), shadeC(d.color, 0.25), 0.7, 0.5);
     pane(0.2, 0.8, 0.8, 0.93, '#bfe3f2');                                         // vetrino
-    const kn = P(q[0][1] <= q[1][1] ? 0.8 : 0.2, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte vicina: i cardini stanno su quella lontana (anim.js)
+    const kn = P(q[0][1] <= q[1][1] ? 0.68 : 0.32, 0.46); c.fillStyle = '#f2d14a'; c.fillRect(kn[0] - 0.4, kn[1] - 0.4, 0.9, 0.9);   // maniglia dalla parte vicina: i cardini stanno su quella lontana (anim.js)
   }
-  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, 0.9);
+  for (let i = 0; i < 4; i++) aline(c, q[i], q[(i + 1) % 4], d.frame || '#f4f2ec', 1, DOOR.frameLine);   // sottile: l'anta che si apre (anim.js) è grande come la porta dentro la cornice
   const g0 = P(-0.25, 0), g1 = P(1.25, 0);                                      // gradino
   sbFill(c, [g0, g1, [g1[0], g1[1] + 1.4], [g0[0], g0[1] + 1.4]], '#b9b4aa');
   aline(c, g0, g1, '#e2ded5', 1, 0.7);
@@ -1306,7 +1306,13 @@ function sortParts(items) {
   for (let left = n; left > 0; left--) {
     let k = -1;
     for (let a = 0; a < n; a++) if (!gone[a] && inc[a] === 0) { k = a; break; }
-    if (k < 0) for (let a = 0; a < n; a++) if (!gone[a] && (k < 0 || items[a].depth < items[k].depth)) k = a;   // giro: il più lontano
+    // giro: il più lontano, ma mai un pezzo che deve stare DOPO un altro ancora da disegnare (l'anta di una porta aperta
+    // dopo il suo muro: nel giro veniva scelta per prima, la più lontana, e il muro la copriva; 17/12, villa moderna)
+    if (k < 0) {
+      const waits = a => { const A = items[a].after; if (A) for (let j = 0; j < n; j++) if (!gone[j] && A.has(items[j])) return true; return false; };
+      for (let a = 0; a < n; a++) if (!gone[a] && !waits(a) && (k < 0 || items[a].depth < items[k].depth)) k = a;
+      if (k < 0) for (let a = 0; a < n; a++) if (!gone[a] && (k < 0 || items[a].depth < items[k].depth)) k = a;
+    }
     gone[k] = 1; out.push(items[k]);
     for (let a = 0, r = k * n; a < n; a++) if (M[r + a]) inc[a]--;
   }
