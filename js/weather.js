@@ -205,30 +205,57 @@ function wxGrey(f, to) {   // colore del 'multiply' per il cielo coperto
   const T = to || [128, 138, 152];
   return 'rgb(' + Math.round(255 + (T[0] - 255) * f) + ',' + Math.round(255 + (T[1] - 255) * f) + ',' + Math.round(255 + (T[2] - 255) * f) + ')';
 }
+// Cielo: buio della notte (daynight.js), cielo coperto e ombre delle nuvole in UNA passata 'multiply' (0.37.4).
+// Senza nuvole basta riempire lo schermo di un colore. Con le nuvole il disegno (colore + ombre sfumate ingrandite, che
+// costavano 3-4 ms) va su una tela grande come lo schermo più un bordo e si RIUSA spostandola: le nuvole scorrono
+// dritte e piano, e quando la camera scorre basta spostarla anche lei; si rifà solo se cambia lo zoom o il colore, se lo
+// spostamento esce dal bordo o ogni 4 secondi. tint = colore del buio [r, g, b] o null.
+const WXSKY = { cv: null, g: null, done: false, key: '', t0: 0, e0: 0, f0: 0 }, WXSKY_M = 128;
+function skyMultiply(c, tint) {
+  WXSKY.done = true;
+  const W = c.canvas.width, H = c.canvas.height, T = NIGHT.T || c.getTransform(), z = T.a, t = animT;
+  let col = tint ? tint.slice() : [255, 255, 255], cl = 0, ov = 0, kind = 'clear', k = 0;
+  if (weatherOn()) {
+    kind = wxKind(); k = wxK();
+    cl = (WX.clouds[kind] ?? 0.3) * (kind === 'clear' ? 1 : Math.max(0.3, k)) * (1 - NIGHT.k);
+    ov = (WX.overcast[kind] || 0) * k;
+    if (ov > 0.005) { const G = kind === 'snow' ? [182, 190, 204] : [128, 138, 152]; for (let i = 0; i < 3; i++) col[i] *= (255 + (G[i] - 255) * ov) / 255; }
+  }
+  if (!tint && ov <= 0.005 && cl <= 0.02) return;
+  const fill = 'rgb(' + Math.round(col[0]) + ',' + Math.round(col[1]) + ',' + Math.round(col[2]) + ')';
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'multiply';
+  if (cl <= 0.02) { c.fillStyle = fill; c.fillRect(0, 0, W, H); c.restore(); return; }   // senza nuvole basta un colore
+  // quanto le nuvole si sono spostate sullo schermo dal disegno della tela (iso: u e v vanno a 0.35 e 0.18 tile/s)
+  const M = WXSKY_M, al = Math.round(Math.min(1, cl * 1.5) * 40), key = [z, W, H, fill, al, game.size].join('|');
+  const drift = t - WXSKY.t0, ox = Math.round(T.e - WXSKY.e0 + (0.35 - 0.18) * TW / 2 * z * drift), oy = Math.round(T.f - WXSKY.f0 + (0.35 + 0.18) * TH / 2 * z * drift);
+  if (key !== WXSKY.key || Math.abs(ox) > M - 2 || Math.abs(oy) > M - 2 || drift < 0 || drift > 4) {
+    if (!WXSKY.cv) { WXSKY.cv = document.createElement('canvas'); WXSKY.g = WXSKY.cv.getContext('2d'); }
+    if (WXSKY.cv.width !== W + 2 * M || WXSKY.cv.height !== H + 2 * M) { WXSKY.cv.width = W + 2 * M; WXSKY.cv.height = H + 2 * M; }
+    const g = WXSKY.g;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = fill; g.fillRect(0, 0, W + 2 * M, H + 2 * M);
+    // ombre delle nuvole che scorrono sul terreno (di giorno): attaccate al mondo
+    const blob = wxBlob(), N = game.size, n = Math.max(4, Math.round(N * N / 260)), sz = TW * z;
+    g.globalAlpha = al / 40 * 0.26;
+    for (let i = 0; i < n; i++) {
+      if (hash(i, 1, 61) > cl) continue;
+      const span = N + 24, u = ((hash(i, 2, 61) * span + t * 0.35) % span) - 12, v = ((hash(i, 3, 61) * span + t * 0.18) % span) - 12;
+      const r = 5 + hash(i, 4, 61) * 7, p = iso(0, 0, u, v, 3);
+      const sx = p[0] * z + T.e + M, sy = p[1] * z + T.f + M, bw = r * sz, bh = r * sz * 0.5;
+      if (sx + bw < 0 || sx - bw > W + 2 * M || sy + bh < 0 || sy - bh > H + 2 * M) continue;
+      g.drawImage(blob, sx - bw, sy - bh, 2 * bw, 2 * bh);
+    }
+    WXSKY.key = key; WXSKY.t0 = t; WXSKY.e0 = T.e; WXSKY.f0 = T.f;
+    c.drawImage(WXSKY.cv, -M, -M);
+  } else c.drawImage(WXSKY.cv, ox - M, oy - M);
+  c.restore();
+}
 function weatherComposite(c) {
   if (!weatherOn()) return;
   const kind = wxKind(), k = wxK(), W = c.canvas.width, H = c.canvas.height, T = c.getTransform(), z = T.a, t = animT;
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  // ombre delle nuvole che scorrono sul terreno (di giorno)
-  const cl = (WX.clouds[kind] ?? 0.3) * (kind === 'clear' ? 1 : Math.max(0.3, k)) * (1 - NIGHT.k);
-  if (cl > 0.02) {
-    const blob = wxBlob(), N = game.size, n = Math.max(4, Math.round(N * N / 260)), sz = TW * z;
-    c.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < n; i++) {
-      if (hash(i, 1, 61) > cl) continue;
-      const span = N + 24, u = ((hash(i, 2, 61) * span + t * 0.35) % span) - 12, v = ((hash(i, 3, 61) * span + t * 0.18) % span) - 12;
-      const r = 5 + hash(i, 4, 61) * 7, p = iso(0, 0, u, v, 3);
-      const sx = p[0] * z + T.e, sy = p[1] * z + T.f, w = r * sz, h = r * sz * 0.5;
-      if (sx + w < 0 || sx - w > W || sy + h < 0 || sy - h > H) continue;
-      c.globalAlpha = 0.26 * Math.min(1, cl * 1.5);
-      c.drawImage(blob, sx - w, sy - h, 2 * w, 2 * h);
-    }
-    c.globalAlpha = 1;
-  }
-  // cielo coperto: tutto un po' più grigio
-  const ov = (WX.overcast[kind] || 0) * k;
-  if (ov > 0.005) { c.globalCompositeOperation = 'multiply'; c.fillStyle = wxGrey(ov, kind === 'snow' ? [182, 190, 204] : null); c.fillRect(0, 0, W, H); }
+  if (!WXSKY.done) skyMultiply(c, null);   // nuvole e cielo coperto (se di notte l'ha già fatto nightComposite insieme al buio)
   c.globalCompositeOperation = 'source-over';
   // Pioggia e neve sono attaccate al MONDO, non allo schermo (0.37.3, l'utente: "la pioggia non cade sul terreno, è
   // collegata alla camera"): le gocce stanno in piastrelle di WX_TILE pixel del mondo che si ripetono, cadono in

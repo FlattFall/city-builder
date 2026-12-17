@@ -6,6 +6,8 @@
 //   HOUR = ora del giorno fissa (giorno e notte, daynight.js; di base mezzogiorno)
 //   SAVE = una città salvata (esportata dal gioco); TOWN = modulo che costruisce la città nella pagina (module.exports = function)
 //   PROF = profilo della CPU di quella scena (le funzioni che pesano di più)
+//   WX = stagione:tempo (meteo), SYNC=1 = ms veri di un fotogramma invece degli fps (più stabile)
+//   AB = confronto alternato nella stessa pagina (il modo più affidabile di vedere se una modifica aiuta, 0.37.4)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
@@ -34,7 +36,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
     const T = await page.evaluate(() => __town);
     spots = { servizi: [T.X0 + 20, T.rows[2] - 3], case: [T.HX + 30, T.Y0 + 30], aeroporto: T.AP, mare: [T.X0 + 20, T.SY + 2] };
   }
-  await page.evaluate(([h, wx]) => { window.__HOUR = h; window.__WX = wx; }, [process.env.HOUR != null ? +process.env.HOUR : null, process.env.WX ? process.env.WX.split(':') : ['0', 'clear']]);   // WX=stagione:tempo (weather.js), di base primavera serena
+  await page.evaluate(([h, wx, sy]) => { window.__HOUR = h; window.__WX = wx; window.__SYNC = sy; }, [process.env.HOUR != null ? +process.env.HOUR : null, process.env.WX ? process.env.WX.split(':') : ['0', 'clear'], +(process.env.SYNC || 0)]);   // WX=stagione:tempo (weather.js), di base primavera serena
   await page.evaluate(() => {
     window.__keep = window.__keep || (() => {});
     for (let i = 0; i < 900; i++) { simUpdate(0.1); if (i % 100 === 0) __keep(); } __keep();
@@ -50,11 +52,25 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
       };
       requestAnimationFrame(f);
     });
+    // SYNC=1: millisecondi veri di un fotogramma (disegno + raster, con una lettura di 1 pixel che obbliga il browser a
+    // finire): più stabile degli fps, che ballano molto su questa macchina; risultato in fps equivalenti (1000/mediana)
+    if (window.__SYNC) window.__run = (ms, mouse, pan) => new Promise(res => {
+      const x0 = cam.x, y0 = cam.y, T = []; let n = 0; const t0 = performance.now();
+      const step = () => {
+        for (let k = 0; k < 4; k++) {
+          if (pan) { cam.x = x0 + Math.sin(n / 40) * 300; cam.y = y0 + Math.cos(n / 55) * 200; }
+          animT += 1 / 30; const a = performance.now(); drawFrame(); ctx.getImageData(0, 0, 1, 1); T.push(performance.now() - a); n++;
+        }
+        if (performance.now() - t0 < ms) setTimeout(step, 0);
+        else { cam.x = x0; cam.y = y0; T.sort((p, q) => p - q); const med = T[T.length >> 1]; res([+(1000 / med).toFixed(1), Math.round(T[Math.floor(T.length * 0.95)])]); }
+      };
+      step();
+    });
     window.__simMs = () => { const t0 = performance.now(); for (let i = 0; i < 50; i++) simUpdate(0.1); return +((performance.now() - t0) / 50).toFixed(2); };
     window.__first = kind => [...game.buildings.values()].find(b => b.kind === kind);
     window.__reset = () => {
       game.dayT = (window.__HOUR ?? 12) / 24 * DAY.len;
-      game.dayN = +window.__WX[0] * SEASON.days; game.wx = { kind: window.__WX[1], t: 100, dur: 1e9, strike: -1 };
+      if (typeof SEASON !== 'undefined') { game.dayN = +window.__WX[0] * SEASON.days; game.wx = { kind: window.__WX[1], t: 100, dur: 1e9, strike: -1 }; }
       if (game.underground) toggleUnderground(); if (game.trafficView) toggleTrafficView();
       if (typeof closeStats === 'function') closeStats(); if (typeof closePanel === 'function') closePanel();
       game.selected = null; game.roadDrag = null; game.roadEnd = null; game.fieldMode = null; setTool('hand'); game.speed = 1; game.hover = null;
@@ -82,6 +98,24 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
   const only = process.env.ONLY, prof = process.env.PROF;
   if (process.env.WARM) for (const [cx, cy] of Object.values(spots)) for (const zi of zs) { await page.evaluate(([cx, cy, zi]) => { __reset(); __go(cx, cy, zi); }, [cx, cy, zi]); await page.evaluate(ms => __run(ms), +process.env.WARM); }   // tele e rilievi pronti prima di misurare
   console.log('passo di simulazione: ' + await page.evaluate(() => __simMs()) + ' ms, veicoli ' + await page.evaluate(() => vehicles.length + ', passanti ' + peds.length));
+  // AB="nome=ora/stagione:tempo,..." (es. AB="giorno=/0:clear,notte=22/0:clear,neve=/3:snow"; con PLACE, ZS, PAN=1): confronto alternato nella stessa pagina, ROUNDS giri;
+  // ms veri di un fotogramma (mediana), molto più stabile che lanciare il programma più volte
+  if (process.env.AB) {
+    const cfg = process.env.AB.split(',').map(x => { const [n, v] = x.split('='); const [hr, wx] = v.split('/'); return { n, hr: hr === '' ? null : +hr, wx: wx ? wx.split(':') : ['0', 'clear'] }; });
+    const [cx, cy] = spots[process.env.PLACE || 'case'], res = {};
+    await page.evaluate(p => { window.__PAN = p; }, +(process.env.PAN || 0));
+    for (const zi of zs) {
+      for (let r = 0; r < +(process.env.ROUNDS || 5); r++) for (const C of cfg) {
+        const ms = await page.evaluate(([C, cx, cy, zi]) => { window.__HOUR = C.hr; window.__WX = C.wx; __reset(); __go(cx, cy, zi);
+          const T = [], x0 = cam.x, y0 = cam.y; for (let i = 0; i < 70; i++) { animT += 1 / 30; if (window.__PAN) { cam.x = x0 + Math.sin(i / 10) * 200; cam.y = y0 + Math.cos(i / 14) * 120; } const a = performance.now(); drawFrame(); ctx.getImageData(0, 0, 1, 1); if (i >= 10) T.push(performance.now() - a); }
+          cam.x = x0; cam.y = y0; T.sort((p, q) => p - q); return T[T.length >> 1]; }, [C, cx, cy, zi]);
+        ((res[zi] = res[zi] || {})[C.n] = res[zi][C.n] || []).push(ms);
+      }
+      console.log('zoom ' + zi + ': ' + cfg.map(C => { const v = res[zi][C.n].slice().sort((a, b) => a - b); return C.n + ' ' + v[v.length >> 1].toFixed(1) + ' ms'; }).join(' | '));
+    }
+    if (errors.length) console.log('ERRORI', [...new Set(errors)].slice(0, 8).join('\n'));
+    await browser.close(); return;
+  }
   for (const [place, [cx, cy]] of Object.entries(spots)) {
     for (const [name, setup, opt] of SC) {
       if (only && !(place + ' ' + name).includes(only)) continue;

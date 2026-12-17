@@ -13,7 +13,7 @@
 // dell'utente): economyUpdate passa il tempo diviso game.speed, così a 2x e 5x dura sempre 12 minuti veri.
 // settings.dayNight = false: sempre giorno (Opzioni).
 const DAY = { len: 720, start: 8 };   // ore di gioco: 1 ora = 30 s
-const NIGHT = { blds: [], budget: 6, spent: 0, more: false, k: 0, on: false, M: null, mc: null, lamps: [], T: null, glow: null, lit: 0.6, warm: 0 };
+const NIGHT = { panMs: 180, be: 0, bf: 0, bt: 0, dx: 0, dy: 0, blds: [], budget: 6, spent: 0, more: false, k: 0, on: false, M: null, mc: null, lamps: [], T: null, glow: null, lit: 0.6, warm: 0 };
 
 function dayHour() { return ((game.dayT || 0) / DAY.len * 24 + 24) % 24; }
 function dayTick(dt) {
@@ -41,6 +41,11 @@ function litShare(h) {
   if (h >= 23 || h < 1) return 0.55;
   if (h < 4.5) return 0.3;
   return 0.5;
+}
+function nightTintRGB(k, w) {
+  const N = [96, 110, 168], D = [255, 196, 150];
+  const r = 255 + (D[0] - 255) * w, g = 255 + (D[1] - 255) * w, b = 255 + (D[2] - 255) * w;
+  return [r + (N[0] - r) * k, g + (N[1] - g) * k, b + (N[2] - b) * k];
 }
 function nightTint(k, w) {   // colore del 'multiply': bianco = niente, blu scuro di notte, arancione al tramonto
   const N = [96, 110, 168], D = [255, 196, 150];
@@ -116,9 +121,8 @@ function buildingWindows(b) {
 }
 // tela delle finestre accese dell'edificio per questa parte di finestre accese (rifatta solo quando la parte cambia)
 function winEmit(b, share) {
-  const w = buildingWindows(b);
-  if (!w.runs) return null;
-  const sq = Math.round(share * 50);
+  const w = buildingWindows(b), sq = Math.round(share * 50);
+  if (!w.runs) return (w.em = { sq, any: false });   // nessuna finestra: lo si ricorda (prima tornava null e a ogni fotogramma la tela delle finestre si rifaceva da capo)
   if (w.em && w.em.sq === sq) return w.em;
   const W = w.rx1 - w.rx0, H = w.ry1 - w.ry0, cv = (w.em && w.em.cv) || document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -138,18 +142,25 @@ function nightFrameStart(c) {
   NIGHT.k = on ? nightLevel(h) : 0; NIGHT.warm = on ? duskLevel(h) : 0; NIGHT.lit = litShare(h);
   NIGHT.on = NIGHT.k > 0.04;
   NIGHT.pre = !NIGHT.on && on && h >= 15.5 && h < 19 && DETAIL;   // il pomeriggio si preparano già le finestre (poco per fotogramma)
+  if (typeof WXSKY !== 'undefined') WXSKY.done = false;
+  const more = NIGHT.more;   // nel fotogramma prima sono rimasti edifici da accendere
   NIGHT.lamps.length = 0; NIGHT.blds.length = 0; NIGHT.T = c.getTransform(); NIGHT.spent = 0; NIGHT.more = false;
   if (!NIGHT.on) return;
   const W = c.canvas.width, H = c.canvas.height;
   if (!NIGHT.M || NIGHT.M.width !== W || NIGHT.M.height !== H) { NIGHT.M = document.createElement('canvas'); NIGHT.M.width = W; NIGHT.M.height = H; NIGHT.mc = NIGHT.M.getContext('2d'); NIGHT.sig = ''; }
-  // la tela delle finestre resta quella del fotogramma prima se la camera è ferma e niente è cambiato (le finestre non
-  // si muovono: le auto e la gente non contano); se cambia qualcosa (un edificio, una casa che si riempie) si rifà
-  const T = NIGHT.T, sig = [T.a, T.e, T.f, W, H, game.buildings.size, game.nextId, Math.round(NIGHT.lit * 50), DETAIL ? 1 : 0].join('|');
-  NIGHT.reuse = sig === NIGHT.sig && !NIGHT.dirty && !NIGHT.more;
+  // la tela delle finestre resta quella del fotogramma prima se niente è cambiato (le finestre non si muovono: le auto e
+  // la gente non contano); se cambia qualcosa (un edificio, una casa che si riempie) si rifà. Se la camera scorre (stesso
+  // zoom) la tela si sposta e basta, e si rifà ogni NIGHT.panMs (0.37.4: rifarla a ogni fotogramma raddoppiava il tempo
+  // di disegno scorrendo la mappa di notte); intanto sui bordi appena entrati le finestre si accendono un attimo dopo.
+  const T = NIGHT.T, sig = [T.a, W, H, game.buildings.size, game.nextId, Math.round(NIGHT.lit * 50), DETAIL ? 1 : 0].join('|');
+  const same = sig === NIGHT.sig && !NIGHT.dirty && !more, moved = T.e !== NIGHT.be || T.f !== NIGHT.bf, now = performance.now();
+  NIGHT.reuse = same && (!moved || now - NIGHT.bt < NIGHT.panMs);
+  NIGHT.dx = NIGHT.reuse ? Math.round(T.e - NIGHT.be) : 0; NIGHT.dy = NIGHT.reuse ? Math.round(T.f - NIGHT.bf) : 0;
   NIGHT.sig = sig; NIGHT.dirty = false;
   if (NIGHT.reuse) return;
+  NIGHT.be = T.e; NIGHT.bf = T.f; NIGHT.bt = now;
   NIGHT.mc.setTransform(1, 0, 0, 1, 0, 0); NIGHT.mc.clearRect(0, 0, W, H);
-  NIGHT.has = false; NIGHT.cells = new Set();
+  NIGHT.has = false; NIGHT.cells = new Set(); NIGHT.spans = null;
 }
 // celle di 64 px dello schermo dove ci sono già finestre accese: un edificio cancella dalla tela solo se ne tocca una
 function nightCells(T, x0, y0, w, h, add) {
@@ -198,6 +209,18 @@ function nightBuilding(c, x, y, b) {
 }
 // lampione acceso: punto della lampada e del piede (coordinate del mondo)
 function nightLamp(c, hd, foot, d) { if (NIGHT.on && c === ctx && DETAIL) NIGHT.lamps.push(hd[0], hd[1], foot[0], foot[1], d); }
+// rettangoli dello schermo con finestre accese (dalle celle di nightCells), rifatti solo quando la tela si rifà
+function nightSpans(W, H) {
+  if (NIGHT.spans) return NIGHT.spans;
+  const rows = new Map();
+  for (const k of NIGHT.cells) { const yy = Math.round(k / 4096), xx = k - yy * 4096; if (yy < 0 || xx < 0 || yy * 64 >= H || xx * 64 >= W) continue; (rows.get(yy) || rows.set(yy, []).get(yy)).push(xx); }
+  const out = [];
+  for (const [yy, xs] of rows) {
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i < xs.length;) { let j = i; while (j + 1 < xs.length && xs[j + 1] === xs[j] + 1) j++; const x = xs[i] * 64, y = yy * 64; out.push([x, y, Math.min(W, (xs[j] + 1) * 64) - x, Math.min(H, y + 64) - y]); i = j + 1; }
+  }
+  return (NIGHT.spans = out);
+}
 // la luce nel punto (x, y) del mondo, su un tile a profondità d, sta dietro un edificio disegnato dopo?
 function nightHidden(x, y, d) {
   const B = NIGHT.blds;
@@ -219,12 +242,15 @@ function nightComposite(c) {
   const k = NIGHT.k, W = c.canvas.width, H = c.canvas.height, T = NIGHT.T || c.getTransform(), z = T.a;
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.globalCompositeOperation = 'multiply';
-  c.fillStyle = nightTint(k, NIGHT.warm); c.fillRect(0, 0, W, H);
+  skyMultiply(c, nightTintRGB(k, NIGHT.warm));   // buio, cielo coperto e nuvole in una passata sola (weather.js)
+  c.globalAlpha = 1;
   // finestre accese (ancora un po' scure al tramonto) e un alone morbido intorno
   if (NIGHT.has) {
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, k * 1.15);
-    c.drawImage(NIGHT.M, 0, 0);   // (niente alone sulle finestre: due copie in più di tutto lo schermo dimezzavano i fotogrammi)
+    // solo i pezzi di schermo dove ci sono finestre accese (celle di 64 px unite per riga): copiare tutta la tela,
+    // quasi tutta trasparente, costava un quarto del fotogramma di notte (0.37.4)
+    const dx = NIGHT.dx, dy = NIGHT.dy;
+    for (const r of nightSpans(W, H)) c.drawImage(NIGHT.M, r[0], r[1], r[2], r[3], r[0] + dx, r[1] + dy, r[2], r[3]);   // (niente alone sulle finestre: due copie in più di tutto lo schermo dimezzavano i fotogrammi)
   }
   c.globalCompositeOperation = 'lighter';
   const gl = nightGlowSprite();
@@ -249,6 +275,7 @@ function nightComposite(c) {
     c.globalAlpha = 0.55 * k; c.drawImage(gl, sx - r, sy - r, 2 * r, 2 * r);
   }
   // fari delle auto e dei furgoni: due punti bianchi e un cono davanti, luci rosse dietro
+  const tails = [];   // luci rosse: tutte insieme alla fine (cambiare modo di disegno per ogni auto costava)
   if (z >= 1) for (const v of vehicles) {
     if (!v.pts || v.kind === 'ship' || v.kind === 'railcar' || v.parked) continue;
     const p = v.pos || vehiclePos(v), a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
@@ -261,8 +288,12 @@ function nightComposite(c) {
     if (f[0] < -40 || f[0] > W + 40 || f[1] < -40 || f[1] > H + 40) continue;
     c.globalAlpha = 0.5 * k; const cw = 11 * z; c.drawImage(gl, cone[0] - cw, cone[1] - cw * 0.55, 2 * cw, 1.1 * cw);
     c.globalAlpha = 0.9 * k; const hs = 2.2 * z; c.drawImage(gl, f[0] - hs, f[1] - hs, 2 * hs, 2 * hs);
-    const r = P(-L2, 2.5); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.8 * k; c.fillStyle = '#ff3a2a'; c.fillRect(r[0] - 0.8 * z, r[1] - 0.6 * z, 1.6 * z, 1.2 * z);
-    c.globalCompositeOperation = 'lighter';
+    tails.push(P(-L2, 2.5));
+  }
+  if (tails.length) {
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.8 * k; c.fillStyle = '#ff3a2a'; c.beginPath();
+    for (const r of tails) c.rect(r[0] - 0.8 * z, r[1] - 0.6 * z, 1.6 * z, 1.2 * z);
+    c.fill();
   }
   c.restore();
   if (NIGHT.more) requestDraw();   // ci sono ancora edifici da accendere
