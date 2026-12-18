@@ -164,6 +164,34 @@ function lsPoster(k) {
   };
 }
 
+// lampadine del cinema (dopo agSet): { p (punto sullo schermo/mondo), on (accesa forte), fix (ferma) }. Le stesse servono
+// al disegno di giorno (quelle ferme: cornicione e manifesti; quelle che si rincorrono le disegnano i pezzi animati) e
+// alle luci di notte (leisureNightGlow), così le lucine stanno proprio sulle lampadine
+const CIN = { C: [0.12, 0.14, 1.88, 1.28], M: [0.2, 1.28, 1.06, 1.5], S: [1.42, 1.28, 1.5, 1.44], H: 26 };
+function cinemaBulbs(front, chase) {
+  const out = [], { C, M, S } = CIN;
+  if (chase) {
+    const ph = Math.floor(animT * 7);   // pensilina: due file che si rincorrono
+    for (const f of ['+v', '+u', '-u']) if (sbSeen(f) && front) { const [a, b] = agFaceSpan(f, M), n = Math.round((b - a) / 0.045);
+      for (const z of [9.8, 13.4]) for (let k = 0; k < n; k++) out.push({ p: agFacePt(f, M, a + (b - a) * (k + 0.5) / n, z), on: (k + ph) % 3 === 0 }); }
+    const ps = Math.floor(animT * 6);   // insegna a bandiera: due colonne
+    for (const f of ['+u', '-u']) if (sbSeen(f)) for (let k = 0; k < 14; k++) {
+      const z = 12.4 + k * 1.6; if (!front && z < 28) continue;   // da dietro se ne vede solo la cima, sopra il tetto
+      out.push({ p: agFacePt(f, S, S[1] + 0.008, z), on: (k + ps) % 2 === 1 }, { p: agFacePt(f, S, S[3] - 0.008, z), on: (k + ps + 1) % 2 === 1 });
+    }
+  }
+  // cornicione: una fila di lampadine ferme lungo la fascia dorata
+  for (const f of ['+v', '-v', '+u', '-u']) if (sbSeen(f)) { const [a, b] = agFaceSpan(f, C), n = Math.round((b - a) / 0.09);
+    for (let k = 0; k <= n; k++) out.push({ p: agFacePt(f, C, a + (b - a) * k / n, 23.35), fix: true, on: k % 2 === 0 }); }
+  // cornici dei manifesti sulla facciata: lampadine sopra, sotto e ai lati
+  if (front && sbSeen('+v')) for (const [a, b] of [[1.0, 1.2], [1.58, 1.78]]) {
+    for (let k = 0; k < 5; k++) { const t = a + (b - a) * k / 4; if (t > M[2] + 0.02) out.push({ p: agFacePt('+v', C, t, 11.1), fix: true, on: true }); out.push({ p: agFacePt('+v', C, t, 1.9), fix: true, on: true }); }   // (sopra: non dietro la pensilina)
+    for (let k = 1; k < 4; k++) { const z = 1.9 + 9.2 * k / 4; if (a - 0.012 > M[2] + 0.02 || z < 9) out.push({ p: agFacePt('+v', C, a - 0.012, z), fix: true, on: true }); out.push({ p: agFacePt('+v', C, b + 0.012, z), fix: true, on: true }); }
+  }
+  return out;
+}
+function cinemaFront() { return sbSeen('+v'); }
+
 // ============ Cinema 2x2 ============
 // grande blocco bordeaux con la fascia dorata, ingresso a vetri col tappeto rosso, pensilina con il tabellone dei film e le
 // lampadine che si rincorrono, insegna a bandiera CINEMA, manifesti illuminati sui fianchi, cabina di proiezione sul
@@ -230,6 +258,7 @@ function drawCinema(c, ax, ay, base, r) {
         ...['+u', '-u'].map(face => ({ face, a: C[1], b: C[3], z0: 22.5, z1: 24.2, color: '#d4af37' }))],
         after(bx, top) {
           agFlatRoof(C, top, '#8a8f96', '#e8e6df');
+          if (DETAIL) for (const l of cinemaBulbs(cinemaFront(), false)) { R_C.fillStyle = '#6a5a2a'; R_C.fillRect(l.p[0] - 0.45, l.p[1] - 0.45, 0.9, 0.9); R_C.fillStyle = l.on ? '#fff3b8' : '#e8c766'; R_C.fillRect(l.p[0] - 0.3, l.p[1] - 0.35, 0.6, 0.6); }
           if (!DETAIL || !sbSeen('+v')) return;
           // striscia di pellicola sopra la pensilina: fotogrammi colorati e i buchi
           lsQuad('+v', C, 0.2, 1.34, 14, 20.6, '#1e1e24');
@@ -293,38 +322,31 @@ function drawCinema(c, ax, ay, base, r) {
   ]);
 }
 
-// di notte il cinema fa luce intorno (18/12, l'utente: "il cinema di notte sarebbe figo che fosse un po' più luminoso"):
-// aloni caldi ('lighter', chiamati da nightComposite dopo i lampioni) intorno al tabellone della pensilina, lungo
-// l'insegna a bandiera, sull'atrio e una pozza di luce sul piazzale e sul tappeto rosso. Pulsano piano con le lampadine.
-// Coperti da un edificio disegnato dopo (davanti) non si vedono (nightHidden), come i lampioni
+// di notte il cinema si accende con tante lampadine (18/12, l'utente: "sarebbe figo che fosse un po' più luminoso",
+// poi: gli aloni grandi sembravano "un sistema di fusione", "metti più luci"): ogni lampadina (pensilina e insegna che
+// si rincorrono, cornicione, cornici dei manifesti: cinemaBulbs) ha un puntino chiaro e una lucina piccola intorno
+// ('lighter', chiamata da nightComposite dopo i lampioni). Niente macchie grandi. Coperte da edifici davanti (nightHidden)
 function leisureNightGlow(c, T, z, k, W, H, gl) {
-  if (z < 0.5) return;
-  const red = nightRedSprite();
+  if (z < 1) return;
+  let keep = null;
   for (const b of game.buildings.values()) {
     if (b.kind !== 'cinema' || b.build || b.fire) continue;
-    const r = b.rot || 0, base = game.map[b.ay][b.ax].elev, d = b.ax + b.ay + 2;
-    const P = (u, v, h) => { const q = rotUV(u, v, r), w = iso(b.ax, b.ay, q[0], q[1], base + h / STEP); return [w, w[0] * z + T.e, w[1] * z + T.f]; };
-    const c0 = P(1, 1, 10);
-    if (c0[1] < -120 * z || c0[1] > W + 120 * z || c0[2] < -140 * z || c0[2] > H + 120 * z) continue;
-    const open = b.workers > 0 ? 1 : 0.7, f = (0.9 + 0.1 * Math.sin(animT * 5.3 + b.id)) * k * open;
-    const glow = (p, w, h, a, spr) => {
-      if (nightHidden(p[0][0], p[0][1], d)) return;
-      c.globalAlpha = Math.min(1, a * f); c.drawImage(spr || gl, p[1] - w * z / 2, p[2] - h * z / 2, w * z, h * z);
-    };
-    // la facciata (+v) guarda lo schermo? se no la pensilina e il piazzale stanno dietro il cinema: solo l'insegna
-    const n0 = rotUV(0, 0, r), n1 = rotUV(0, 1, r), front = (n1[0] - n0[0]) + (n1[1] - n0[1]) > 0;
-    glow(P(1.46, 1.36, 23), 18, 46, front ? 0.6 : 0.3);
-    glow(P(1.46, 1.36, 23), 16, 40, front ? 0.45 : 0.2, red);
-    if (!front) continue;
-    glow(P(0.62, 1.74, 0), 84, 34, 0.75);          // pozza di luce sul piazzale
-    glow(P(0.6, 1.5, 0), 40, 18, 0.6);             // sul tappeto rosso, sotto la pensilina
-    glow(P(0.62, 1.42, 11.6), 60, 26, 0.85);        // tabellone e lampadine della pensilina
-    glow(P(0.62, 1.42, 11.6), 26, 10, 0.7);        // il cuore più chiaro
-    glow(P(0.6, 1.3, 4.5), 30, 18, 0.55);          // l'atrio illuminato
-    glow(P(0.62, 1.28, 16), 56, 26, 0.3);          // luce che sale sulla facciata (pellicola e ciak)
-    glow(P(1.46, 1.5, 0), 34, 14, 0.4);            // sotto l'insegna
+    const base = game.map[b.ay][b.ax].elev, d = b.ax + b.ay + 2;
+    const q0 = iso(b.ax, b.ay, 1, 1, base), sx = q0[0] * z + T.e, sy = q0[1] * z + T.f;
+    if (sx < -60 * z || sx > W + 60 * z || sy < -70 * z || sy > H + 40 * z) continue;
+    if (!keep) keep = [SB_R, SB_X, SB_Y, SB_B, R_C];
+    agSet(c, b.ax, b.ay, base, b.rot || 0);
+    const front = cinemaFront(), a = (b.workers > 0 ? 1 : 0.75) * k;
+    for (const l of cinemaBulbs(front, true)) {
+      if (nightHidden(l.p[0], l.p[1], d)) continue;
+      const x = l.p[0] * z + T.e, y = l.p[1] * z + T.f;
+      const s = (l.on ? 1.7 : 1.2) * z;   // lucina intorno (piccola: le lampadine sono vicine e la luce si somma)
+      c.globalAlpha = (l.on ? 0.3 : 0.14) * a; c.drawImage(gl, x - s, y - s, 2 * s, 2 * s);
+      const s2 = (l.on ? 0.6 : 0.45) * z;  // la lampadina
+      c.globalAlpha = (l.on ? 0.95 : 0.5) * a; c.drawImage(gl, x - s2, y - s2, 2 * s2, 2 * s2);
+    }
   }
-  if (DETAIL) animSeen = true;
+  if (keep) { [SB_R, SB_X, SB_Y, SB_B, R_C] = keep; if (DETAIL) animSeen = true; }
 }
 
 // ============ Teatro 3x3 ============
