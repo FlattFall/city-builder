@@ -1270,7 +1270,7 @@ function check(cond, msg) {
     if (mode === 'shop') var unsoldShop = ec; else {
       const never = ec.filter(g => unsoldShop.includes(g));
       check(never.length === 0, 'ogni merce con prezzo si vende' + (never.length ? ': mai vendute ' + never.join(', ') : '') + ' (anche passando dai magazzini: invendute ' + (ec.join(', ') || 'nessuna') + ')');
-      check(['pasta', 'cheese', 'ham', 'beds', 'kitchens', 'coats'].every(g => !ec.includes(g)), 'via magazzini arrivano ai negozi anche pasta, formaggi, carne, letti, cucine, cappotti');
+      check(['pasta', 'cheese', 'ham', 'beds', 'kitchens', 'coats'].every(g => !ec.includes(g)), 'via magazzini arrivano ai negozi anche pasta, formaggi, carne, letti, cucine, cappotti' + (ec.length ? ' (invendute: ' + ec.join(', ') + ')' : ''));
     }
   }
 

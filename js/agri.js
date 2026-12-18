@@ -945,7 +945,7 @@ function drawSupermarket(c, ax, ay, base, r, b) {
     } },
     agPlanter(0.08, 1.33), agPlanter(1.92, 1.33),
     cart(1.34, 1.34), cart(1.4, 1.34), cart(1.46, 1.34),
-    agLamp(0.8, 1.47, 16),
+    agLamp(0.05, 1.86, 16),   // nell'angolo del parcheggio (prima stava davanti alle porte e passava in mezzo alla tettoia)
     ...(b ? lotCarParts(b) : [agVehicle('car', 0.21, 1.66, true, '#3f6fd9'), agVehicle('car', 1.79, 1.66, true, '#5fae4c')]),
     { box: [1.35, 0.04, 1.85, 0.24], h: 11, draw(b) {
       const mx = ax + (b[0] + b[2]) / 2, my = ay + (b[1] + b[3]) / 2;

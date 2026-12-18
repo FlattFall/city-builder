@@ -1113,6 +1113,9 @@ function drawApartment(c, x, y, base, variant, rot, floors) {
 function box(c, ax, ay, base, u0, v0, u1, v1, hp, col) {
   const top = base + hp / STEP;
   const P = (u, v, h) => iso(ax, ay, u, v, h);
+  // pezzi sottili (tettoie, mantovane, fasce): con gli angoli vivi il contorno delle facce strette faceva punte che uscivano
+  const thin = hp < 3 || u1 - u0 < 0.06 || v1 - v0 < 0.06;
+  if (thin) c.lineJoin = 'round';
   poly(c, [P(u0, v1, base), P(u1, v1, base), P(u1, v1, top), P(u0, v1, top)], col.l); // lato sinistro
   poly(c, [P(u1, v1, base), P(u1, v0, base), P(u1, v0, top), P(u1, v1, top)], col.r); // lato destro
   if (DETAIL && hp >= 7 && !col.plain) {
@@ -1123,6 +1126,7 @@ function box(c, ax, ay, base, u0, v0, u1, v1, hp, col) {
     }
   }
   if (col.t) poly(c, [P(u0, v0, top), P(u1, v0, top), P(u1, v1, top), P(u0, v1, top)], SEASON_LOOK === 3 && hp >= 6 ? snowTop(col.t) : col.t);   // sopra (d'inverno con la neve, weather.js)
+  if (thin) c.lineJoin = 'miter';
   if (DETAIL) {
     aline(c, P(u1, v1, base), P(u1, v1, top), '#ffffff', 0.35);                     // spigolo davanti
     if (col.t) { aline(c, P(u0, v1, top), P(u1, v1, top), '#ffffff', 0.3); aline(c, P(u1, v1, top), P(u1, v0, top), '#ffffff', 0.2); }
