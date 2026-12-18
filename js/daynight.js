@@ -77,6 +77,9 @@ function winCollect(q) { const k = WIN_COLLECT.length + 1; WIN_COLLECT.push(q); 
 // vetro disegnato a mano (paint, after) che di notte si accende: si chiama dopo averlo disegnato, con i 4 angoli sullo
 // schermo. always = acceso sempre (insegne e atrio del cinema), altrimenti come le altre finestre (a caso)
 function winGlow(c, q, always) { if (!WIN_COLLECT) return; const k = winCollect(q); if (always) q.always = true; winKeyPaint(c, q, k); }
+// colore-chiave di una nuova luce accesa sempre (per disegnare a mano forme che di notte si accendono, es. le lettere
+// dell'insegna del cinema); null se non si stanno cercando le finestre
+function winKeyColor(q) { if (!WIN_COLLECT) return null; const k = winCollect(q); q.always = true; return 'rgb(3,' + ((k >> 8) & 255) + ',' + (k & 255) + ')'; }
 function winKeyPaint(c, q, k) {
   c.save(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   c.fillStyle = 'rgb(3,' + ((k >> 8) & 255) + ',' + (k & 255) + ')';
@@ -119,7 +122,7 @@ function buildingWindows(b) {
   // ogni finestra con il suo numero a caso (sempre lo stesso): si accende se è sotto la parte di finestre accese;
   // le vetrate grandi (pareti di vetro, fasce della torre) più tenui, se no sembravano insegne al neon
   out.rank = new Float32Array(n + 1); out.big = new Uint8Array(n + 1);
-  list.forEach((q, i) => { out.rank[i + 1] = q.always ? 0 : hash(b.id, i, 91); out.big[i + 1] = Math.abs((q[1][0] - q[0][0]) * (q[3][1] - q[0][1]) - (q[3][0] - q[0][0]) * (q[1][1] - q[0][1])) > 34 ? 1 : 0; });
+  list.forEach((q, i) => { out.rank[i + 1] = q.always ? 0 : hash(b.id, i, 91); out.big[i + 1] = q.always ? 0 : Math.abs((q[1][0] - q[0][0]) * (q[3][1] - q[0][1]) - (q[3][0] - q[0][0]) * (q[1][1] - q[0][1])) > 34 ? 1 : 0; });
   return out;
 }
 // tela delle finestre accese dell'edificio per questa parte di finestre accese (rifatta solo quando la parte cambia)
@@ -275,6 +278,7 @@ function nightComposite(c) {
     c.globalAlpha = 0.75 * k; const s = 7 * z; c.drawImage(gl, hx - s, hy - s, 2 * s, 2 * s);
     c.globalAlpha = 0.42 * k; const pw = 26 * z, ph = 13 * z; c.drawImage(gl, (hx + fx) / 2 - pw / 2, fy - ph / 2 - 2 * z, pw, ph);
   }
+  if (typeof leisureNightGlow === 'function') leisureNightGlow(c, T, z, k, W, H, gl);   // insegne del cinema (leisure.js)
   // da lontano (niente finestre): un puntino di luce calda sugli edifici abitati o al lavoro
   if (z < 1) for (const b of game.buildings.values()) {
     if (b.build || !((isHome(b) && b.residents > 0) || (jobsOf(b) && b.workers))) continue;

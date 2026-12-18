@@ -155,6 +155,7 @@ function lsPoster(k) {
   return (c, P, q) => {
     sbFill(c, q, '#fff6d0');
     const cols = [['#1e2a4a', '#f2c230', '#e0453a'], ['#3a1e3e', '#ff8fd0', '#7ad0ff'], ['#1e3a2a', '#9ce05a', '#f2f2f2'], ['#40201a', '#ffb347', '#5ab0e8']][k % 4];
+    winGlow(c, q, true);   // di notte la cornice del manifesto si accende (cassonetto luminoso), il manifesto resta come di giorno
     sbFill(c, [P(0.1, 0.06), P(0.9, 0.06), P(0.9, 0.94), P(0.1, 0.94)], cols[0]);
     if (!DETAIL) return;
     const m = P(0.5, 0.55); c.fillStyle = cols[1]; c.beginPath(); c.arc(m[0], m[1], 1.1, 0, Math.PI * 2); c.fill();
@@ -268,8 +269,10 @@ function drawCinema(c, ax, ay, base, r) {
         if (!DETAIL) return;
         const n = word.length, lh = Math.min(3.2, 21 / (n * 1.3));
         for (const f of ['+u', '-u']) if (sbSeen(f)) {
-          lsQuad(f, S, S[1] + 0.012, S[3] - 0.012, 12, 34, '#8a1c2a'); lsLettersV(f, S, S[1] + 0.035, S[3] - 0.035, 33, lh, word, '#ffe27a');
-          winGlow(R_C, [agFacePt(f, S, S[1] + 0.03, 12.5), agFacePt(f, S, S[3] - 0.03, 12.5), agFacePt(f, S, S[3] - 0.03, 33.5), agFacePt(f, S, S[1] + 0.03, 33.5)], true);
+          lsQuad(f, S, S[1] + 0.012, S[3] - 0.012, 12, 34, '#8a1c2a');
+          // di notte si accendono le lettere (al neon), il fondo rosso resta scuro
+          const key = winKeyColor([agFacePt(f, S, S[1], 12), agFacePt(f, S, S[3], 12), agFacePt(f, S, S[3], 34), agFacePt(f, S, S[1], 34)]);
+          lsLettersV(f, S, S[1] + 0.035, S[3] - 0.035, 33, lh, word, key || '#ffe27a');
         }
       } },
       { box: S, z: 11.1, h: 24, draw() {
@@ -288,6 +291,40 @@ function drawCinema(c, ax, ay, base, r) {
     bench(1.62, 1.9, true),
     agLamp(0.08, 1.42),
   ]);
+}
+
+// di notte il cinema fa luce intorno (18/12, l'utente: "il cinema di notte sarebbe figo che fosse un po' più luminoso"):
+// aloni caldi ('lighter', chiamati da nightComposite dopo i lampioni) intorno al tabellone della pensilina, lungo
+// l'insegna a bandiera, sull'atrio e una pozza di luce sul piazzale e sul tappeto rosso. Pulsano piano con le lampadine.
+// Coperti da un edificio disegnato dopo (davanti) non si vedono (nightHidden), come i lampioni
+function leisureNightGlow(c, T, z, k, W, H, gl) {
+  if (z < 0.5) return;
+  const red = nightRedSprite();
+  for (const b of game.buildings.values()) {
+    if (b.kind !== 'cinema' || b.build || b.fire) continue;
+    const r = b.rot || 0, base = game.map[b.ay][b.ax].elev, d = b.ax + b.ay + 2;
+    const P = (u, v, h) => { const q = rotUV(u, v, r), w = iso(b.ax, b.ay, q[0], q[1], base + h / STEP); return [w, w[0] * z + T.e, w[1] * z + T.f]; };
+    const c0 = P(1, 1, 10);
+    if (c0[1] < -120 * z || c0[1] > W + 120 * z || c0[2] < -140 * z || c0[2] > H + 120 * z) continue;
+    const open = b.workers > 0 ? 1 : 0.7, f = (0.9 + 0.1 * Math.sin(animT * 5.3 + b.id)) * k * open;
+    const glow = (p, w, h, a, spr) => {
+      if (nightHidden(p[0][0], p[0][1], d)) return;
+      c.globalAlpha = Math.min(1, a * f); c.drawImage(spr || gl, p[1] - w * z / 2, p[2] - h * z / 2, w * z, h * z);
+    };
+    // la facciata (+v) guarda lo schermo? se no la pensilina e il piazzale stanno dietro il cinema: solo l'insegna
+    const n0 = rotUV(0, 0, r), n1 = rotUV(0, 1, r), front = (n1[0] - n0[0]) + (n1[1] - n0[1]) > 0;
+    glow(P(1.46, 1.36, 23), 18, 46, front ? 0.6 : 0.3);
+    glow(P(1.46, 1.36, 23), 16, 40, front ? 0.45 : 0.2, red);
+    if (!front) continue;
+    glow(P(0.62, 1.74, 0), 84, 34, 0.75);          // pozza di luce sul piazzale
+    glow(P(0.6, 1.5, 0), 40, 18, 0.6);             // sul tappeto rosso, sotto la pensilina
+    glow(P(0.62, 1.42, 11.6), 60, 26, 0.85);        // tabellone e lampadine della pensilina
+    glow(P(0.62, 1.42, 11.6), 26, 10, 0.7);        // il cuore più chiaro
+    glow(P(0.6, 1.3, 4.5), 30, 18, 0.55);          // l'atrio illuminato
+    glow(P(0.62, 1.28, 16), 56, 26, 0.3);          // luce che sale sulla facciata (pellicola e ciak)
+    glow(P(1.46, 1.5, 0), 34, 14, 0.4);            // sotto l'insegna
+  }
+  if (DETAIL) animSeen = true;
 }
 
 // ============ Teatro 3x3 ============
