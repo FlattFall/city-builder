@@ -2813,6 +2813,70 @@ function check(cond, msg) {
   });
   check(Object.values(ls).every(v => v === true), 'svago e cultura: cinema e teatro la sera, biblioteca e piscina di giorno, felicità, inverno: ' + JSON.stringify(ls));
 
+  // giustizia, uffici, commercio e stadio (0.41.0): carcere, tribunale, posta, farmacia, banca, centro commerciale, stadio
+  const cv = await page.evaluate(() => {
+    clearVehicles(); __newGame(39, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: ['prison', 'court', 'postOffice', 'bank', 'mall', 'stadium'].every(toolLocked) && !toolLocked('pharmacy') };
+    game.money = 1e7;
+    r.buy = ['policeBig', 'prison', 'court', 'postOffice', 'bank', 'mall', 'cinema', 'theatre', 'stadium'].every(id => buyUnlock(id).ok);
+    const N = game.size, c = N / 2;
+    for (let y = c - 24; y < c + 24; y++) for (let x = c - 24; x < c + 24; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 22; x <= c + 22; x++) useTool('road', x, c);
+    const put = [['policeSmall', c - 2, c - 1], ['prison', c + 2, c - 4], ['court', c + 8, c - 2], ['postOffice', c + 12, c - 1], ['pharmacy', c + 15, c - 1], ['bank', c + 17, c - 3], ['mall', c - 9, c - 4], ['stadium', c + 2, c + 1]];
+    r.build = put.every(([k, x, y]) => { const u = useTool(k, x, y); if (!u.ok) r['no_' + k] = u.msg; return u.ok; });
+    for (let x = c - 21; x < c - 10; x++) useTool('house', x, c - 1);
+    for (let x = c - 21; x < c; x++) useTool('house', x, c + 1);
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    const homes = [...game.buildings.values()].filter(isHome);
+    for (const h of homes) h.residents = 20;
+    game.population = homes.reduce((s, h) => s + h.residents, 0);
+    const st0 = staffOf; window.staffOf = () => 1;
+    const all = put.map(p => B(p[0]));
+    const work = () => { for (const b of all) b.workers = JOBS[b.kind]; };
+    work();
+    // posta: i furgoncini portano la posta alle case
+    for (let i = 0; i < 900; i++) { work(); simUpdate(0.1); }
+    r.post = (B('postOffice').delivered || 0) > 0 && homes.some(h => h.mail > 0);
+    if (!r.post) r.postDbg = [B('postOffice').delivered, homes.filter(h => h.mail > 0).length, B('postOffice')._out].join(',');
+    // farmacia
+    r.pharmacy = pharmacyNear(game.map[c - 1][c + 14].building || homes[0]) !== undefined && pharmacyNear({ kind: 'house', ax: c + 14, ay: c + 1, rot: 0 }) && !pharmacyNear({ kind: 'house', ax: c - 20, ay: c + 1, rot: 0 });
+    // carcere: la volante porta il ladro in carcere, la pena finisce
+    { const cop = B('policeSmall'), t = homes[0], go = findRoute(accessTiles(cop), accessTiles(t));
+      const ok = jailTake(cop, go, t);
+      for (let i = 0; i < 900 && !(B('prison').inmates || []).length; i++) { work(); simUpdate(0.1); }
+      r.jail = ok && (B('prison').inmates || []).length === 1;
+      r.court = courtWorks() && Math.abs(jailSentence() - JAIL.sentence * JAIL.courtMul) < 1e-6 && crimeMul() < 1;
+      justiceTick(JAIL.sentence * JAIL.courtMul + 1);
+      r.release = (B('prison').inmates || []).length === 0; }
+    // felicità
+    { const why = {}, ctx = civicCtx([...game.buildings.values()]);
+      civicHappy({ kind: 'house', ax: c + 3, ay: c + 1, rot: 0 }, why, ctx);
+      r.happy = why.prison === JAIL.unhappy && why.court === JAIL.court.happy; }
+    // banca: prestito e rate
+    { const m0 = game.money; r.loan = takeLoan(BANK.loans[0]) && game.money === m0 + BANK.loans[0] && !takeLoan(BANK.loans[0]);
+      const left = game.bank.loan.left; game.bank.t = 0; bankTick(0.01);
+      r.repay = game.bank.loan.left === left - game.bank.loan.per;
+      r.saveBank = JSON.parse(JSON.stringify(serializeGame())).bank.left === game.bank.loan.left; }
+    // stadio: partita con i tifosi e i biglietti
+    { const s = B('stadium'), m0 = game.money; s.next = 0; s.price = LEISURE.stadium.price;
+      for (let i = 0; i < 5; i++) { work(); simUpdate(0.1); }
+      r.match = s.match > 0 && s.fans > 0 && game.money > m0; delete s.price; }
+    // centro commerciale: vende cibo, vestiti e mobili
+    { const m = B('mall'); r.sells = shopSells('mall', 'bread') && shopSells('mall', 'shirts') && shopSells('mall', 'tables') && !shopSells('mall', 'gasoline') && DEST_KINDS.bakery.includes('mall');
+      m.store.bread = 200; m.store.shirts = 100;
+      for (let i = 0; i < 400; i++) { work(); simUpdate(0.1); }
+      r.mall = (m.store.bread || 0) < 200 && (m.store.shirts || 0) < 100; if (!r.mall) r.mallDbg = [m.work, m.workers, jobsOf(m), m.customers, m.sold, JSON.stringify(m.store), typeof happyBuy === 'function' ? happyBuy() : -1, waterFactor(m), busBoost(m)].join(','); }
+    window.staffOf = st0;
+    // pannelli
+    r.panels = all.every(b => { openBuildingPanel(b); const t = document.getElementById('panel').textContent; closePanel(); return t.length > 20; });
+    r.icons = put.every(p => !!ICONS[p[0]]);
+    r.text = ['Carcere', 'Tribunale', 'Ufficio postale', 'Farmacia', 'Banca', 'Centro commerciale', 'Stadio', 'Sicurezza e giustizia', 'Commercio', 'Rate del prestito'].every(k => DICT.en[k] && DICT.es[k]) && CIVIC_KINDS.every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
+    game.bank = null;
+    return r;
+  });
+  check(Object.values(cv).every(v => v === true), 'giustizia, uffici, commercio e stadio: ' + JSON.stringify(cv));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

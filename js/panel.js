@@ -532,6 +532,7 @@ function renderPanel() {
   if (b.kind === 'hotel') hotelSection(box, b);
   if (b.kind === 'museum') museumSection(box, b);
   if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
+  if (typeof CIVIC_KINDS !== 'undefined' && CIVIC_KINDS.includes(b.kind)) civicSection(box, b);
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
 
   if (isWarehouse(b)) {
@@ -633,7 +634,7 @@ function renderPanel() {
       return need ? TR('Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).', { a: Math.round(have * 10) / 10, b: Math.round(need * 10) / 10, p: Math.min(999, Math.round(have / need * 100)) }) : '';
     }));
     const row = el('div', 'prow pwrapicons', TR('Vende:') + ' ');
-    for (const g of Object.keys(GOODS).filter(g => shopOf(g) === b.kind)) row.appendChild(goodImg(g));
+    for (const g of Object.keys(GOODS).filter(g => shopSells(b.kind, g))) row.appendChild(goodImg(g));
     box.appendChild(row);
   }
   waterBusSection(prod, b);

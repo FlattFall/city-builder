@@ -3,7 +3,7 @@
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
 const START_TOOLS = ['hand', 'road', 'dirt', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'exportHub', 'field', 'demolish', 'raise', 'lower', 'level',
-  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill', 'library'];   // biblioteca da subito (leisure.js)   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
+  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill', 'library', 'pharmacy'];   // farmacia da subito (civic.js)   // biblioteca da subito (leisure.js)   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
 const UNLOCKS = [
@@ -64,6 +64,12 @@ const UNLOCKS = [
   { id: 'cinema', sector: 'Cultura', tools: ['cinema'], cost: 5000 },
   { id: 'pool', sector: 'Cultura', tools: ['pool'], cost: 6000 },
   { id: 'theatre', sector: 'Cultura', tools: ['theatre'], cost: 10000, needs: ['cinema'] },
+  { id: 'stadium', sector: 'Cultura', tools: ['stadium'], cost: 30000, needs: ['theatre'] },
+  { id: 'postOffice', sector: 'Servizi', tools: ['postOffice'], cost: 2000 },
+  { id: 'prison', sector: 'Servizi', tools: ['prison'], cost: 9000, needs: ['policeBig'] },
+  { id: 'court', sector: 'Servizi', tools: ['court'], cost: 8000, needs: ['prison'] },
+  { id: 'bank', sector: 'Commercio', tools: ['bank'], cost: 6000 },
+  { id: 'mall', sector: 'Commercio', tools: ['mall'], cost: 20000, needs: ['bank'] },
   // industria pesante (heavy.js, 0.35.0)
   { id: 'mine', sector: 'Industria', tools: ['mine', 'goodsWarehouse'], cost: 8000, desc: 'Miniera (e magazzino merci): minerale di ferro e carbone dai giacimenti, di più in montagna.' },
   { id: 'steelMill', sector: 'Industria', tools: ['steelMill'], cost: 10000, needs: ['mine'] },

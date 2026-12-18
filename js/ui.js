@@ -72,6 +72,13 @@ const TOOL_INFO = {
   theatre:   { label: 'Teatro (3x3)', cost: BUILDINGS.theatre.cost, desc: 'Il più grande per la felicità della città: spettacoli la sera, biglietti cari e turisti negli hotel vicini.' },
   library:   { label: 'Biblioteca (2x2)', cost: BUILDINGS.library.cost, desc: 'Piccola ed economica: gratis, rende più felici le case vicine, ancora di più le famiglie con i ragazzi a scuola.' },
   pool:      { label: 'Piscina pubblica (3x2)', cost: BUILDINGS.pool.cost, desc: 'Piena d\'estate e chiusa d\'inverno: rende più felici le case vicine e vende i biglietti di giorno.' },
+  stadium:   { label: 'Stadio (6x6)', cost: BUILDINGS.stadium.cost, desc: 'Il più grande di tutti: ogni tanto c\'è una partita, arrivano tifosi da tutta la città e incassi i biglietti. Le case vicine sono più felici e attira turisti.' },
+  prison:    { label: 'Carcere (5x4)', cost: BUILDINGS.prison.cost, desc: 'La polizia ci porta i ladri arrestati: restano dentro un po\' e intanto in città ci sono meno furti. Le case proprio accanto non lo vogliono vicino.' },
+  court:     { label: 'Tribunale (3x2)', cost: BUILDINGS.court.cost, desc: 'Con il tribunale i ladri restano in carcere il doppio e i furti calano ancora: le case vicine si sentono più sicure.' },
+  postOffice: { label: 'Ufficio postale (2x1)', cost: BUILDINGS.postOffice.cost, desc: 'I furgoncini gialli portano la posta alle case vicine: chi la riceve è un po\' più contento.' },
+  pharmacy:  { label: 'Farmacia (1x1)', cost: BUILDINGS.pharmacy.cost, desc: 'Piccola e conveniente: le case vicine si ammalano la metà delle volte e sono più felici.' },
+  bank:      { label: 'Banca (2x3)', cost: BUILDINGS.bank.cost, desc: 'Ti presta i soldi (da restituire con gli interessi) e ti dà ogni minuto un piccolo interesse sui fondi.' },
+  mall:      { label: 'Centro commerciale (6x4)', cost: BUILDINGS.mall.cost, desc: 'Un negozio enorme con il parcheggio: vende cibo, vestiti e mobili a chi abita fino a 40 tile. Le merci arrivano con i furgoni.' },
   mine:      { label: 'Miniera (2x2)', cost: BUILDINGS.mine.cost, desc: 'Estrae minerale di ferro e un po\' di carbone da un giacimento (con lo strumento in mano vedi le zone rossicce: in montagna ce n\'è di più).' },
   steelMill: { label: 'Acciaieria (3x3)', cost: BUILDINGS.steelMill.cost, desc: 'Fonde il minerale di ferro con il carbone e fa l\'acciaio.' },
   carFactory: { label: 'Fabbrica di automobili (3x3)', cost: BUILDINGS.carFactory.cost, desc: 'Con l\'acciaio e il tessuto per i sedili fa automobili e biciclette.' },
@@ -121,7 +128,7 @@ const TOOL_GROUPS = [
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
-  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'policeSmall', 'police', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'exportHub'] },
@@ -132,8 +139,10 @@ const TOOL_GROUPS = [
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse', 'exportHub'] },
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
+  { id: 'justice',  parent: 'public', label: 'Sicurezza e giustizia', tools: ['policeSmall', 'police', 'prison', 'court'] },   // justice.js (0.41.0)
+  { id: 'civic',    parent: 'public', label: 'Uffici e negozi', tools: ['pharmacy', 'postOffice', 'bank', 'mall'] },   // civic.js, mall.js (0.41.0)
   { id: 'tourism',  parent: 'public', label: 'Turismo',   tools: ['hotel', 'museum', 'park', 'bigPark'] },   // tourism.js (0.36.0)
-  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'museum'] },   // leisure.js (0.40.0)
+  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'stadium', 'museum'] },   // leisure.js (0.40.0)
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
   // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
@@ -344,7 +353,7 @@ function chainLines(id) {
   if (POWER[id]) out.push(TR('Energia: {n}', { n: POWER[id].out }) + (POWER[id].perLevel ? ' ' + TR('(+{a} per livello di quota, fino a {b})', { a: POWER[id].perLevel, b: POWER[id].max }) : '') +
     (POWER[id].fuel ? ', ' + TR('brucia 1 {g} ogni {n} s', { g: GOODS[POWER[id].fuel].name.toLowerCase(), n: POWER[id].burn }) : ''));
   if (COUNTER[id]) out.push(TR('Vende al banco: {list} (abitanti entro {r} tile)', { list: Object.keys(GOODS).filter(g => GOODS[g].cat === COUNTER[id].cat).map(g => GOODS[g].name.toLowerCase()).join(', '), r: COUNTER[id].radius }));
-  if (SHOPS[id]) out.push(TR('Vende:') + ' ' + Object.keys(GOODS).filter(g => shopOf(g) === id).map(g => GOODS[g].name.toLowerCase()).join(', '));
+  if (SHOPS[id]) out.push(TR('Vende:') + ' ' + Object.keys(GOODS).filter(g => shopSells(id, g)).map(g => GOODS[g].name.toLowerCase()).join(', '));
   if (DEST_KINDS[id]) out.push(TR('Manda la merce a:') + ' ' + DEST_KINDS[id].map(k => BUILDINGS[k].name.toLowerCase()).join(', '));
   if (JOBS[id]) out.push(TR('Lavoratori: {n}', { n: JOBS[id] }));
   return out;
@@ -385,8 +394,8 @@ function tileIcon(drawTop, scale) {
 
 function bigIcon(drawBuilding, ground, n = 2, m = n) {   // n = lato in tile (3 per l'università), m = l'altro lato (rettangolari)
   return makeIcon(c => {
-    const s = 0.85 * 2 / n;
-    c.setTransform(s, 0, 0, s, 32, 46 - n * TH * s);
+    const k = Math.max(n, m), s = 0.85 * 2 / k;
+    c.setTransform(s, 0, 0, s, 32 - (n - m) * TW * s / 4, 46 - (n + m) / 2 * TH * s);
     for (let u = 0; u < n; u++) for (let v = 0; v < m; v++) {
       const P = (a, b) => iso(0, 0, u + a, v + b, 0);
       poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], ground);
@@ -619,6 +628,13 @@ function buildIcons() {
   ICONS.theatre = bigIcon(c => drawTheatre(c, 0, 0, 0, 0), GROUND.theatre, 3);
   ICONS.library = bigIcon(c => drawLibrary(c, 0, 0, 0, 0), GROUND.library);
   ICONS.pool = bigIcon(c => drawPool(c, 0, 0, 0, 0, 6, 1), GROUND.pool, 3, 2);
+  ICONS.stadium = bigIcon(c => drawStadium(c, 0, 0, 0, 0, false, 0), GROUND.stadium, 6);
+  ICONS.prison = bigIcon(c => drawPrison(c, 0, 0, 0, 0, 4), GROUND.prison, 5, 4);
+  ICONS.court = bigIcon(c => drawCourt(c, 0, 0, 0, 0), GROUND.court, 3, 2);
+  ICONS.postOffice = bigIcon(c => drawPostOffice(c, 0, 0, 0, 0), GROUND.postOffice, 2, 1);
+  ICONS.pharmacy = bigIcon(c => drawPharmacy(c, 0, 0, 0, 0), '#d0ccc2', 1);
+  ICONS.bank = bigIcon(c => drawBank(c, 0, 0, 0, 0), GROUND.bank, 2, 3);
+  ICONS.mall = bigIcon(c => drawMall(c, 0, 0, 0, 0), GROUND.mall, 6, 4);
   ICONS.steelMill = bigIcon(c => drawSteelMill(c, 0, 0, 0, 0), GROUND.steelMill, 3);
   ICONS.carFactory = bigIcon(c => drawCarFactory(c, 0, 0, 0, 0), GROUND.carFactory, 3);
   ICONS.carDealer = bigIcon(c => drawCarDealer(c, 0, 0, 0, 0), GROUND.carDealer);

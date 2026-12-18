@@ -7,7 +7,7 @@
 const TOURISM = {
   hotel: { rooms: 40, radius: 22, price: 2, every: 20 },   // ogni `every` s ogni ospite paga `price` €
   need: 50,                                                 // attrattiva per riempire l'hotel
-  attract: { cinema: 4, theatre: 14, pool: 5, library: 2, museum: 30, bigPark: 14, park: 6, garden: 2, pitch: 3, university: 10, townHall: 5, winery: 8, cemetery: 0 },
+  attract: { stadium: 20, cinema: 4, theatre: 14, pool: 5, library: 2, museum: 30, bigPark: 14, park: 6, garden: 2, pitch: 3, university: 10, townHall: 5, winery: 8, cemetery: 0 },
   sea: { radius: 6, tiles: 25, add: 12 },                   // il mare vicino (spiaggia, porto): +12
   arrive: { airport: 1.5, trainStation: 1.2 },              // come si arriva in città: moltiplica i turisti
   museum: { radius: 16, happy: 4, minPop: 600 },            // cultura: +4 alle case vicine; da 600 abitanti la gente lo vuole (-2 senza)

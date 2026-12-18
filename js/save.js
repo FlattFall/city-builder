@@ -45,6 +45,8 @@ function serializeGame() {
     fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     orders: game.orders ? ordersSave() : undefined,
+    bank: game.bank && game.bank.loan ? { left: game.bank.loan.left, per: game.bank.loan.per, amount: game.bank.loan.amount } : undefined,   // prestito della banca (civic.js)
+    jfree: game.justice ? game.justice.free : undefined,   // ladri liberi (justice.js)
     goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
     day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
     wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
@@ -134,6 +136,8 @@ function loadGame(id) {
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
     game.taxRate = typeof d.taxRate === 'number' ? d.taxRate : null;
     game.orders = null; if (d.orders) ordersLoad(d.orders);
+    game.bank = { loan: d.bank ? { left: d.bank.left, per: d.bank.per, amount: d.bank.amount } : null, t: 60 }; game.post = null;
+    game.justice = null; if (d.jfree) { justiceState().free = d.jfree | 0; }
     game.goals = d.goals ? { level: d.goals.level | 0, claimed: (d.goals.claimed || []).slice() } : { level: -1, claimed: [] };   // -1 = partita di prima: livello preso dagli abitanti senza premio
     game.dayT = typeof d.day === 'number' ? d.day : DAY.start / 24 * DAY.len;
     game.dayN = d.dayN | 0; game.wx = d.wx ? { kind: d.wx.k, t: d.wx.t, dur: d.wx.d, strike: d.wx.s } : null; WXS.seen = -1;   // stagione e meteo (weather.js)

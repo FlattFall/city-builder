@@ -921,3 +921,4 @@ body.touch #roadask button { padding: 9px 14px; font-size: 15px; }
 .gl-step { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: rgba(0,0,0,0.3); opacity: 0.6; }
 .gl-step.on { background: #3fa34d; opacity: 1; }
 .gl-claim { width: 100%; margin-top: 8px; padding: 7px 8px; border-radius: 6px; border: 0; font-weight: bold; cursor: pointer; }
+#panel .pbank { display: flex; gap: 6px; margin: 4px 0 6px; }

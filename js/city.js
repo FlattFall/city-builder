@@ -21,7 +21,7 @@ const HAPPY = { base: 45, grace: 40, noArrive: 30, leave: 22, unhappy: 30, every
 //   pompieri... che mancano tolgono punti invece di non dare niente.
 const FOOD = { need: 0.08, good: 0.75, ok: 0.4, low: 0.15, happyGood: 8, happyOk: 2, happyLow: -6, happyNone: -12, minPop: 15 };
 const EXPECT = { school: 80, park: 150, hall: 250, shops: 400, highSchool: 350, university: 1200 };
-const FOOD_SHOPS = { supermarket: () => SHOPS.supermarket.radius, bakery: () => COUNTER.bakery.radius };
+const FOOD_SHOPS = { supermarket: () => SHOPS.supermarket.radius, bakery: () => COUNTER.bakery.radius, mall: () => SHOPS.mall.radius };
 const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
 // posto di polizia 1x1 (da subito, raggio più piccolo) e stazione 2x2 (da sbloccare): richiesta dell'utente del 09/12
 const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
@@ -29,7 +29,7 @@ const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? 
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 60, stealPer: 0.5, stealMax: 400, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
   food: 'Spesa nei negozi', taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
-  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', cinema: 'Cinema vicino', theatre: 'Teatro vicino', library: 'Biblioteca vicina', pool: 'Piscina vicina', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
+  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', cinema: 'Cinema vicino', theatre: 'Teatro vicino', library: 'Biblioteca vicina', pool: 'Piscina vicina', stadium: 'Stadio vicino', prison: 'Carcere vicino', court: 'Tribunale (giustizia)', post: 'Posta consegnata', pharmacy: 'Farmacia vicina', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
 const PARKS = {
@@ -127,7 +127,7 @@ function houseHappiness(h, ctx) {
   else if (pop >= FOOD.minPop) why.food = FOOD.happyNone;
   // altri negozi (vestiti, mobili, benzina) che vendono davvero: un po' di varietà
   let kinds = 0;
-  for (const k of ['clothingStore', 'furnitureStore', 'gasStation', 'carDealer']) if (ctx.shops.some(s => s.kind === k && (s.sRate || 0) > 0 && distHome(s, h) <= SHOPS[k].radius)) kinds++;
+  for (const k of ['clothingStore', 'furnitureStore', 'gasStation', 'carDealer', 'mall']) if (ctx.shops.some(s => s.kind === k && (s.sRate || 0) > 0 && distHome(s, h) <= SHOPS[k].radius)) kinds++;
   if (kinds) why.shops = HAPPY.others * kinds; else if (pop >= EXPECT.shops) why.shops = HAPPY.fewShops;
   const cop = ctx.police.some(p => distHome(p, h) <= policeRadius(p));
   why.safety = cop ? HAPPY.police : pop < CRIME.minPop ? 0 : -Math.min(18, 4 + Math.round(pop / 50));
@@ -147,6 +147,7 @@ function houseHappiness(h, ctx) {
   const cult = typeof museumHappy === 'function' ? museumHappy(h, ctx) : 0;   // museo vicino (tourism.js)
   if (cult) why.culture = cult; else if (pop >= TOURISM.museum.minPop && ctx.museums && !ctx.museums.length) why.culture = -2;
   if (typeof leisureHappy === 'function') leisureHappy(h, why, ctx.leisure);   // cinema, teatro, biblioteca, piscina (leisure.js)
+  if (typeof civicHappy === 'function') civicHappy(h, why, ctx.civic);   // carcere, tribunale, posta, farmacia (justice.js, civic.js)
   if (ctx.locali && ctx.locali.some(s => distHome(s, h) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
@@ -198,6 +199,7 @@ function updateHappiness() {
     sports: all.filter(b => SPORT[b.kind] && !b.build),
     museums: all.filter(b => b.kind === 'museum' && !b.build && b.workers > 0),
     leisure: typeof leisureCtx === 'function' ? leisureCtx(all) : null,
+    civic: typeof civicCtx === 'function' ? civicCtx(all) : null,
     locali: workingShops(),
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
     waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,
@@ -245,7 +247,7 @@ function crimeTick(dt) {
   if (!targets.length) return;
   const t = targets[Math.floor(Math.random() * targets.length)];
   const cop = policeFor(t);
-  const chance = Math.min(CRIME.max, game.population * CRIME.perResident) * (cop ? CRIME.policeCut : 1);
+  const chance = Math.min(CRIME.max, game.population * CRIME.perResident * (typeof crimeMul === 'function' ? crimeMul() : 1)) * (cop ? CRIME.policeCut : 1);   // ladri liberati e tribunale (justice.js)
   if (Math.random() > chance) return;
   commitTheft(t, cop);
 }
@@ -265,6 +267,8 @@ function commitTheft(t, cop) {
         C.caught++;
         const tb = game.buildings.get(t.id);
         if (tb) tb.theftT = Math.min(tb.theftT, 2);
+        // con un carcere la volante ce lo porta, poi torna alla stazione (justice.js); senza, il ladro tornerà libero
+        if (typeof jailTake === 'function' && jailTake(cop, route, t)) return;
         toast(TR('Ladro arrestato vicino a {name}', { name: buildingLabel(t) }));
         const back = findRoute(route.slice(-1), accessTiles(cop));
         const st = game.buildings.get(cop.id);

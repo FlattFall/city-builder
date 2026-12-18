@@ -19,7 +19,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
   charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c',
-  hotel: '#cfc9bc', museum: '#d8d0bf', cinema: '#cfc9bc', theatre: '#d8d0bf', library: '#cfc9bc', pool: '#e8e4da', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
+  hotel: '#cfc9bc', museum: '#d8d0bf', cinema: '#cfc9bc', theatre: '#d8d0bf', library: '#cfc9bc', pool: '#e8e4da', prison: '#bdb8ae', court: '#d8d0bf', postOffice: '#c9c6bd', bank: '#cfcabe', mall: '#7d8187', stadium: '#cfcabe', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1467,7 +1467,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', LEISURE[b.kind] ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1743,6 +1743,13 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'museum') drawMuseum(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'cinema') drawCinema(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'theatre') drawTheatre(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'prison') drawPrison(c, b.ax, b.ay, base, b.rot || 0, (b.inmates || []).length);
+  else if (b.kind === 'court') drawCourt(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'postOffice') drawPostOffice(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'pharmacy') drawPharmacy(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'bank') drawBank(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'mall') drawMall(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'stadium') drawStadium(c, b.ax, b.ay, base, b.rot || 0, b.match > 0, b.fans, b.score);
   else if (b.kind === 'library') drawLibrary(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'pool') drawPool(c, b.ax, b.ay, base, b.rot || 0, b.swimmers || 0, SEASON_LOOK);
   else if (b.kind === 'steelMill') drawSteelMill(c, b.ax, b.ay, base, b.rot || 0);

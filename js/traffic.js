@@ -436,7 +436,7 @@ function tripCache(S) {
   S.cache = {
     jobs: all.filter(b => jobsOf(b) && (b.workers || 0) > 0 && accessTiles(b).length),
     shops: all.filter(b => SHOPS[b.kind] && (b.workers || 0) > 0 && accessTiles(b).length),
-    parks: all.filter(b => (PARKS[b.kind] || SPORT[b.kind] || (typeof isLeisure === 'function' && isLeisure(b) && (b.workers || 0) > 0)) && accessTiles(b).length),   // anche al campetto, al cinema, a teatro, in piscina
+    parks: all.filter(b => (PARKS[b.kind] || SPORT[b.kind] || (((typeof isLeisure === 'function' && isLeisure(b)) || b.kind === 'stadium') && (b.workers || 0) > 0)) && accessTiles(b).length),   // anche al campetto, al cinema, a teatro, in piscina
     homes: all.filter(b => isHome(b) && (b.residents || 0) > 0 && accessTiles(b).length),
   };
   return S.cache;

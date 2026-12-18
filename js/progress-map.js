@@ -8,7 +8,7 @@
 const PM_SECTORS = [   // ordine intorno al cerchio (dall'alto, in senso orario), colore e edificio del cerchio del settore
   ['Agroalimentare', '#8bbf3a', 'farm'], ['Legno', '#b07a3f', 'sawmill'], ['Tessile', '#b65ec9', 'textileMill'],
   ['Industria', '#8a8f99', 'steelMill'], ['Petrolio', '#e0703a', 'refinery'], ['Energia', '#f2c230', 'windPlant'], ['Rifiuti', '#4fb08a', 'recycling'],
-  ['Servizi', '#e05050', 'hospital'], ['Istruzione', '#4f8ff0', 'university'], ['Parchi', '#3fa34d', 'bigPark'], ['Cultura', '#9b59d0', 'theatre'], ['Turismo', '#e86aa8', 'hotel'],
+  ['Servizi', '#e05050', 'hospital'], ['Istruzione', '#4f8ff0', 'university'], ['Parchi', '#3fa34d', 'bigPark'], ['Cultura', '#9b59d0', 'theatre'], ['Turismo', '#e86aa8', 'hotel'], ['Commercio', '#e0803a', 'mall'],
   ['Strade', '#9aa6b8', 'busDepot'], ['Trasporti', '#d9a441', 'trainStation'],
 ];
 const PM = { S: 2900, RH: 450, R0: 790, RD: 210, stagger: 120, gap: 0.9, minW: 2.1 };

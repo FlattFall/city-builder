@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.40.3';
+const GAME_VERSION = '0.41.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -91,6 +91,14 @@ const BUILDINGS = {
   theatre:   { name: 'Teatro', w: 3, h: 3, cost: 12000, height: 66, group: 'leisure' },
   library:   { name: 'Biblioteca', w: 2, h: 2, cost: 2500, height: 30, group: 'leisure' },
   pool:      { name: 'Piscina pubblica', w: 3, h: 2, cost: 6000, height: 24, group: 'leisure' },
+  stadium:   { name: 'Stadio', w: 6, h: 6, cost: 40000, height: 60, group: 'leisure', anySide: true },   // mall.js (0.41.0): partite con tanta gente
+  // giustizia, uffici e commercio (0.41.0, l'utente: "carcere e cose così", "strutture più grandi e di differenti grandezze")
+  prison:    { name: 'Carcere', w: 5, h: 4, cost: 15000, height: 40, group: 'justice', ents: [2.5] },   // justice.js
+  court:     { name: 'Tribunale', w: 3, h: 2, cost: 8000, height: 46, group: 'justice', ents: [1.5] },
+  postOffice: { name: 'Ufficio postale', w: 2, h: 1, cost: 1500, height: 24, group: 'civic', ents: [0.5] },   // civic.js
+  pharmacy:  { name: 'Farmacia', w: 1, h: 1, cost: 1200, height: 22, group: 'civic' },
+  bank:      { name: 'Banca', w: 2, h: 3, cost: 6000, height: 44, group: 'civic', ents: [0.5] },
+  mall:      { name: 'Centro commerciale', w: 6, h: 4, cost: 30000, height: 40, group: 'civic', ents: [1.5, 4.5] },   // mall.js
   // settore forestale e del legno
   forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 24, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },
@@ -267,6 +275,9 @@ const GOODS = {
   diesel:     { name: 'Gasolio', cat: 'fuel', price: 14, shop: 'gasStation' },
 };
 function shopOf(g) { return GOODS[g].price ? (GOODS[g].shop || 'supermarket') : null; }
+// il centro commerciale (mall.js) vende tutto quello che vendono supermercato, negozio di abbigliamento e mercato dell'arredamento
+const MALL_SELLS = ['supermarket', 'clothingStore', 'furnitureStore'];
+function shopSells(kind, g) { const s = shopOf(g); return !!s && (s === kind || (kind === 'mall' && MALL_SELLS.includes(s))); }
 
 // Ricette: in = materie prime consumate, out = prodotto (1 unità per ciclo)
 const RECIPES = {
@@ -385,6 +396,7 @@ const CAPS = {
   airport: { store: 300 },
   exportHub: { store: 400 },
   mine: { store: 100 }, steelMill: { input: 120, store: 60 }, carFactory: { input: 120, store: 30 }, carDealer: { store: 60 },
+  mall: { store: 500 },
 };
 // Centrali elettriche: out = energia prodotta (con tutto il personale). La centrale a carbone
 // brucia 1 carbone ogni "burn" secondi; l'eolica rende di più in alto (perLevel per livello di quota).
@@ -458,6 +470,8 @@ for (const list of Object.values(DEST_KINDS)) if (!list.includes('airport')) lis
 DEST_KINDS.airport = DEST_KINDS.port.filter(k => k !== 'airport');
 // centro spedizioni (orders.js): tutti gli possono mandare la merce, ma lui prende solo quella che gli ordini chiedono
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('exportHub')) list.push('exportHub');
+// centro commerciale (mall.js): chi manda la merce a un supermercato, a un negozio di vestiti o di mobili la può mandare anche lì
+for (const list of Object.values(DEST_KINDS)) if (!list.includes('mall') && list.some(k => MALL_SELLS.includes(k))) list.push('mall');
 
 // ---------- Supermercato e tasse ----------
 // Negozi: ogni "tick" secondi una parte (buyRate) degli abitanti entro "radius" compra qualcosa
@@ -468,7 +482,8 @@ const SHOPS = {
   furnitureStore: { tick: 20, radius: 30, buyRate: 0.06 },   // i mobili si comprano di rado
   clothingStore: { tick: 15, radius: 28, buyRate: 0.1 },
   gasStation: { tick: 15, radius: 30, buyRate: 0.08 },
-  carDealer: { tick: 30, radius: 40, buyRate: 0.015 },   // un'auto si compra di rado, ma costa tanto (heavy.js)   // le auto degli abitanti fanno benzina
+  carDealer: { tick: 30, radius: 40, buyRate: 0.015 },
+  mall: { tick: 10, radius: 40, buyRate: 0.16 },   // centro commerciale (mall.js): vende la roba di supermercato, vestiti e mobili   // un'auto si compra di rado, ma costa tanto (heavy.js)   // le auto degli abitanti fanno benzina
 };
 const SHOP = SHOPS.supermarket;
 // Miglioramenti (richiesta dell'utente): fino a 3 per fattorie, allevamenti, aziende e fabbriche.
@@ -494,7 +509,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, cinema: 3, theatre: 6, library: 2, pool: 4, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, cinema: 3, theatre: 6, library: 2, pool: 4, stadium: 12, prison: 8, court: 5, postOffice: 3, pharmacy: 2, bank: 4, mall: 20, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

@@ -14,6 +14,8 @@ const LEISURE = {
   theatre: { radius: 20, happy: 6, visit: 0.009, price: 6, ref: 6, max: 18, step: 2, cap: 90, attract: 14 },
   library: { radius: 12, happy: 3, school: 2, visit: 0.02, price: 0, ref: 1, max: 3, step: 1, cap: 60, attract: 2 },
   pool:    { radius: 14, happy: 5, visit: 0.03, price: 2, ref: 2, max: 6, step: 1, cap: 150, attract: 5, season: [1, 1.8, 0.4, 0], happySeason: [4, 6, 3, 1] },
+  // stadio (stadium.js, 0.41.0): non vende a ogni giro come gli altri, solo quando c'è la partita (fuori da LEISURE_KINDS)
+  stadium: { radius: 30, happy: 5, visit: 0.22, price: 8, ref: 8, max: 24, step: 2, cap: 3000, attract: 20 },
 };
 // Prezzo del biglietto (18/12, l'utente: "in tutte queste strutture mettiamo che si possa controllare il prezzo dei
 // biglietti"): b.price (salvato con l'edificio), di base L.price, da 0 a L.max a passi di L.step. d = (prezzo - prezzo di
@@ -77,7 +79,7 @@ function leisureTick(dt) {
 // ---- felicità (city.js houseHappiness): un fattore per tipo, si sommano ----
 function leisureCtx(all) {
   const out = {};
-  for (const k of LEISURE_KINDS) out[k] = all.filter(b => b.kind === k && !b.build && (b.workers || 0) > 0);
+  for (const k of [...LEISURE_KINDS, 'stadium']) out[k] = all.filter(b => b.kind === k && !b.build && (b.workers || 0) > 0);
   return out;
 }
 function leisureHappy(h, why, L) {
@@ -89,6 +91,7 @@ function leisureHappy(h, why, L) {
   put('theatre', LEISURE.theatre.happy);
   put('library', LEISURE.library.happy + (h.edu && Object.keys(h.edu).length ? LEISURE.library.school : 0));   // i ragazzi che vanno a scuola ci studiano
   put('pool', LEISURE.pool.happySeason[leisureSeason()]);
+  put('stadium', LEISURE.stadium.happy);
 }
 // felicità che dà adesso alle case vicine (pannello)
 function leisureHappyNow(b) { const L = LEISURE[b.kind]; return Math.round((b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy) * leisureHappyMul(b)); }
@@ -99,7 +102,20 @@ function leisureSection(box, b) {
   const homes = () => leisureHomes(b).length;
   box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: homes(), r: L.radius, h: leisureHappyNow(b) })));
   box.appendChild(liveText('div', 'pnote', () => TR('Visitatori adesso: {n}', { n: b.visitors || 0 })));
-  // prezzo del biglietto (18/12), come il prezzo del parcheggio
+  leisurePriceUI(box, b);
+  if (leisurePrice(b) || b.earned) box.appendChild(liveText('div', 'pnote', () => TR('Biglietti incassati: {m}', { m: money(Math.round(b.earned || 0)) })));
+  const note = {
+    cinema: TR('Si riempie la sera: il pomeriggio va meno gente, di notte è chiuso.'),
+    theatre: TR('Gli spettacoli sono la sera. Attira anche i turisti negli hotel vicini.'),
+    library: leisurePrice(b) ? TR('Aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }) : TR('Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }),
+    pool: TR('Aperta di giorno, piena d\'estate. D\'inverno è chiusa: le vasche sono coperte.'),
+  }[b.kind];
+  box.appendChild(el('div', 'pnote', note));
+  if (b.kind === 'pool' && poolClosed()) box.appendChild(el('div', 'pnote warn', TR('Chiusa per l\'inverno: riapre in primavera.')));
+}
+// prezzo del biglietto (18/12), come il prezzo del parcheggio (anche lo stadio)
+function leisurePriceUI(box, b) {
+  const L = LEISURE[b.kind];
   box.appendChild(el('div', 'plabel', TR('Prezzo del biglietto')));
   const row = el('div', 'ptax');
   const minus = el('button', 'pstep', '−'), plus = el('button', 'pstep', '+');
@@ -111,15 +127,6 @@ function leisureSection(box, b) {
   const dm = Math.round(leisureDemandMul(b) * 100);
   box.appendChild(el('div', 'pnote', leisurePrice(b) === L.price ? TR('Prezzo normale ({m}). Più caro: meno gente e case vicine meno contente; più economico: più gente e case più felici.', { m: L.price ? money(L.price) : TR('Gratis') })
     : TR('Con questo prezzo viene il {p}% della gente che verrebbe al prezzo normale ({m}) e le case vicine hanno +{h} di felicità.', { p: dm, h: leisureHappyNow(b), m: L.price ? money(L.price) : TR('Gratis') })));
-  if (leisurePrice(b) || b.earned) box.appendChild(liveText('div', 'pnote', () => TR('Biglietti incassati: {m}', { m: money(Math.round(b.earned || 0)) })));
-  const note = {
-    cinema: TR('Si riempie la sera: il pomeriggio va meno gente, di notte è chiuso.'),
-    theatre: TR('Gli spettacoli sono la sera. Attira anche i turisti negli hotel vicini.'),
-    library: leisurePrice(b) ? TR('Aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }) : TR('Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }),
-    pool: TR('Aperta di giorno, piena d\'estate. D\'inverno è chiusa: le vasche sono coperte.'),
-  }[b.kind];
-  box.appendChild(el('div', 'pnote', note));
-  if (b.kind === 'pool' && poolClosed()) box.appendChild(el('div', 'pnote warn', TR('Chiusa per l\'inverno: riapre in primavera.')));
 }
 
 // ============ scritte a pixel sulle facce ============
@@ -127,10 +134,16 @@ const LS_FONT = {
   A: '010101111101101', B: '110101110101110', C: '011100100100011', E: '111100110100111', H: '101101111101101',
   I: '111010010010111', L: '100100100100111', M: '101111101101101', N: '110101101101101', O: '010101101101010',
   P: '110101110100100', R: '110101110101101', S: '011100010001110', T: '111010010010010', Y: '101101010010010',
+  D: '110101101101110', F: '111100110100100', G: '011100101101011', K: '101101110101101', U: '101101101101111',
+  V: '101101101101010', W: '101101101111101',
 };
 const LS_WORDS = {
   cinema: { it: 'CINEMA', en: 'CINEMA', es: 'CINE' }, theatre: { it: 'TEATRO', en: 'THEATRE', es: 'TEATRO' },
   library: { it: 'BIBLIOTECA', en: 'LIBRARY', es: 'BIBLIOTECA' }, pool: { it: 'PISCINA', en: 'POOL', es: 'PISCINA' },
+  stadium: { it: 'STADIO', en: 'STADIUM', es: 'ESTADIO' }, prison: { it: 'CARCERE', en: 'PRISON', es: 'CARCEL' },
+  court: { it: 'TRIBUNALE', en: 'COURT', es: 'TRIBUNAL' }, postOffice: { it: 'POSTE', en: 'POST', es: 'CORREOS' },
+  pharmacy: { it: 'FARMACIA', en: 'PHARMACY', es: 'FARMACIA' }, bank: { it: 'BANCA', en: 'BANK', es: 'BANCO' },
+  mall: { it: 'SHOPPING', en: 'SHOPPING', es: 'SHOPPING' },
 };
 const lsWord = k => (LS_WORDS[k][typeof LANG === 'string' ? LANG : 'it'] || LS_WORDS[k].it);
 function lsQuad(face, B, t0, t1, z0, z1, col) {

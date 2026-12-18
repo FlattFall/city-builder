@@ -647,6 +647,7 @@ function healthTick(dt) {
   if (!homes.length) return;
   if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident)) {
     const h = homes[Math.floor(Math.random() * homes.length)];
+    if (typeof pharmacyPrevents === 'function' && pharmacyPrevents(h)) return;   // farmacia vicina: si cura da solo
     h.sick = { t: HEALTH.wait };
     sendAmbulance(h);
     if (!h.sick.amb) toast(TR('Qualcuno sta male a {name} e non c\'è un ospedale vicino.', { name: buildingLabel(h) }));

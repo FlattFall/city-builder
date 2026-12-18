@@ -100,7 +100,7 @@ function freeFor(b, g) {
     const share = Math.floor(caps.input / activeInputs(b).length);
     return Math.min(caps.input - sumOf(b.input), share - (b.input[g] || 0));
   }
-  if (SHOPS[b.kind]) return shopOf(g) === b.kind ? caps.store - sumOf(b.store) : 0;   // ogni negozio vende le sue merci
+  if (SHOPS[b.kind]) return shopSells(b.kind, g) ? caps.store - sumOf(b.store) : 0;   // ogni negozio vende le sue merci
   if (POWER[b.kind] && POWER[b.kind].fuel === g) return caps.input - sumOf(b.input);      // centrale a carbone
   return 0;
 }
@@ -208,7 +208,7 @@ function takesGood(b, g) {
   if (b.kind === 'exportHub') return hubNeed(g) > 0;   // orders.js
   if (isWarehouse(b)) return warehouseTakes(b.kind, g) && b.accept[g] !== false;
   if (isProcessor(b)) return usesInput(b, g);
-  if (SHOPS[b.kind]) return shopOf(g) === b.kind;
+  if (SHOPS[b.kind]) return shopSells(b.kind, g);
   if (POWER[b.kind]) return POWER[b.kind].fuel === g;
   return false;
 }
@@ -388,7 +388,7 @@ function autoDests(B) {
 // Merci che servono a un edificio: materie prime delle ricette attive o merce da vendere
 function wantedGoods(b) {
   // il supermercato lascia la precedenza a chi la merce la trasforma (es. la farina al panificio)
-  if (SHOPS[b.kind]) return Object.keys(GOODS).filter(g => shopOf(g) === b.kind &&
+  if (SHOPS[b.kind]) return Object.keys(GOODS).filter(g => shopSells(b.kind, g) &&
     ![...game.buildings.values()].some(p => isProcessor(p) && p.workers && roomFor(p, g) >= VAN_MIN_LOAD));
   if (POWER[b.kind]) return POWER[b.kind].fuel ? [POWER[b.kind].fuel] : [];
   return Object.keys(GOODS).filter(g => usesInput(b, g));
@@ -872,7 +872,8 @@ function economyUpdate(dt) {
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   if (typeof tourismTick === 'function') tourismTick(dt);   // turisti negli hotel (tourism.js)
-  if (typeof leisureTick === 'function') leisureTick(dt);   // biglietti di cinema, teatro e piscina (leisure.js)
+  if (typeof leisureTick === 'function') leisureTick(dt);
+  if (typeof civicTick === 'function') civicTick(dt);   // carcere, posta, banca, stadio (civic.js, justice.js, mall.js)   // biglietti di cinema, teatro e piscina (leisure.js)
   statsTick(dt);
 }
 

@@ -314,8 +314,18 @@ const MANUAL = [
     b.appendChild(item('cinema', TR('+{h} entro {r} tile. Si riempie la sera, il pomeriggio va meno gente.', { h: L.cinema.happy, r: L.cinema.radius })));
     b.appendChild(item('pool', TR('+{h} d\'estate entro {r} tile. Aperta di giorno, piena d\'estate; d\'inverno è chiusa e le vasche sono coperte.', { h: L.pool.happySeason[1], r: L.pool.radius })));
     b.appendChild(item('theatre', TR('+{h} entro {r} tile: il più forte. Gli spettacoli sono la sera e i biglietti costano di più. Attira anche i turisti negli hotel vicini.', { h: L.theatre.happy, r: L.theatre.radius })));
+    b.appendChild(item('stadium', TR('Il più grande ({w}x{w}): ogni tanto c\'è una partita e arrivano tifosi da tutta la città, fino a {c}. +{h} entro {r} tile e tanti turisti.', { w: BUILDINGS.stadium.w, c: L.stadium.cap, h: L.stadium.happy, r: L.stadium.radius })));
     b.appendChild(mEl('div', 'man-tip', TR('Il prezzo del biglietto si sceglie nel pannello di ogni edificio (anche la biblioteca può farsi pagare). Più è caro, meno gente ci va e meno le case vicine sono contente; più è economico, fino a gratis, più gente e case più felici.')));
     b.appendChild(mEl('div', 'man-tip', TR('Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.')));
+  } },
+
+  { id: 'civic', title: 'Giustizia, uffici e commercio', icon: 'court', build(b) {
+    b.appendChild(item('prison', TR('La polizia ci porta i ladri che arresta ({c} posti): restano dentro {m} minuti di gioco. Senza carcere tornano liberi e i furti aumentano. Le case entro {r} tile non lo vogliono vicino ({h}).', { c: JAIL.cap, m: Math.round(JAIL.sentence / 60), r: JAIL.near, h: JAIL.unhappy })));
+    b.appendChild(item('court', TR('Con i giudici al lavoro i furti in tutta la città calano del {p}% e le pene sono doppie. Le case entro {r} tile si sentono più sicure (+{h}).', { p: Math.round((1 - JAIL.courtCut) * 100), r: JAIL.court.radius, h: JAIL.court.happy })));
+    b.appendChild(item('pharmacy', TR('C\'è da subito: le case entro {r} tile si ammalano la metà delle volte (+{h}).', { r: PHARMACY.radius, h: PHARMACY.happy })));
+    b.appendChild(item('postOffice', TR('I furgoncini gialli portano la posta alle case entro {r} tile: chi la riceve è più contento (+{h}).', { r: POST.radius, h: POST.happy })));
+    b.appendChild(item('bank', TR('Presta {a} da restituire con il {p}% in più in {n} rate al minuto, e ti dà ogni minuto un piccolo interesse sui fondi.', { a: BANK.loans.map(euro).join(' / '), p: Math.round(BANK.rate * 100), n: BANK.minutes })));
+    b.appendChild(item('mall', TR('Il negozio più grande: vende cibo, vestiti e mobili a chi abita entro {r} tile. Mandagli le merci come agli altri negozi.', { r: SHOPS.mall.radius })));
   } },
 
   { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
