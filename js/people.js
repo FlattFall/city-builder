@@ -207,6 +207,28 @@ function pedsOnRoadRemoved(x, y) {
 // le braccia con le maniche e le mani, il collo, la testa con gli occhi quando viene verso lo schermo e sei
 // pettinature (corti, lunghi, coda, chignon, calvo, berretto con la visiera verso dove cammina). Borsa della
 // spesa in mano, zaino per gli studenti, a volte un cane al guinzaglio che trotta dietro.
+// Passante che entra (o esce) da una porta buia (18/12, l'utente: "come le macchine nel tunnel, ma per la gente che entra
+// nel supermercato"): disegnato su una tela piccola, scurito solo nei suoi pixel (k = 0..1) e copiato con la trasparenza
+// alpha, così sparisce piano nel buio
+const PDARK = { cv: null, g: null };
+function drawPedDark(c, v, k, alpha = 1) {
+  if (alpha <= 0.01) return;
+  if (k <= 0.01 && alpha >= 0.99) { drawPed(c, v); return; }
+  const T = c.getTransform(), s = T.a;
+  if (T.b || T.c || s !== T.d || !DETAIL) { const ga = c.globalAlpha; c.globalAlpha = ga * alpha; try { drawPed(c, v); } finally { c.globalAlpha = ga; } return; }
+  const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h), W = Math.ceil(26 * s), H = Math.ceil(28 * s);
+  if (!PDARK.cv) { PDARK.cv = document.createElement('canvas'); PDARK.g = PDARK.cv.getContext('2d'); }
+  const cv = PDARK.cv, g = PDARK.g;
+  if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+  const ox = Math.round(x0 * s + T.e - 13 * s), oy = Math.round(y0 * s + T.f - 23 * s);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  g.setTransform(s, 0, 0, s, T.e - ox, T.f - oy);
+  drawPed(g, v);
+  if (k > 0.01) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(14,16,22,' + k.toFixed(3) + ')'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= alpha;
+  c.drawImage(cv, 0, 0, W, H, ox, oy, W, H);
+  c.restore();
+}
 function drawPed(c, v) {
   if (!DETAIL) return;
   const { mx, my, h } = v.pos;

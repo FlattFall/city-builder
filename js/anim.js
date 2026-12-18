@@ -205,7 +205,19 @@ function pedDoorStep(p) {
 // ---------- a piedi al supermercato (17/12, l'utente: chi arrivava a piedi spariva in mezzo al parcheggio) ----------
 // Punti nel mondo dal marciapiede della strada davanti, sulle strisce pedonali, fino alla soglia e dentro la bussola
 // (lì si sparisce piano nel buio, shopInside); null se `rt` non è la strada davanti al parcheggio (allora come prima)
-const SHOP_IN = 0.09;
+const SHOP_IN = 0.13;
+// buio della porta (come le auto nel tunnel): ci si scurisce da SHOP_DARK tile prima della soglia fino a quasi nero dentro
+// la bussola, e negli ultimi passi dentro si sparisce. Restituisce [scuro 0..1, trasparenza]
+const SHOP_DARK = 0.2;
+function shopShade(b, u, v) {
+  const D = parkOf(b).door;
+  if (!D || Math.abs(u - D[0]) > 0.2) return [0, 1];
+  const t = (D[1] + SHOP_DARK - v) / (SHOP_DARK + SHOP_IN);
+  if (t <= 0) return [0, 1];
+  const a = Math.min(1, t), k = 0.93 * a * a * (3 - 2 * a);
+  const g = D[1] - SHOP_IN * 0.4, al = v < g ? Math.max(0, (v - (D[1] - SHOP_IN)) / (SHOP_IN * 0.6)) : 1;
+  return [k, al * al * (3 - 2 * al)];
+}
 function shopDoorWalk(b, rt) {
   const P = PARK[b.kind];
   if (!P || !P.door || P.gates || !rt || typeof lotW !== 'function') return null;
@@ -307,7 +319,8 @@ function lotParts(c, lot, items, ax, ay) {
       if (top == null || top > 4 || q.draw) continue;
       if (it.b[0] < b[2] && it.b[2] > b[0] && it.b[1] < b[3] && it.b[3] > b[1]) z = Math.max(z, top);
     }
-    items.push({ p: { z, h: 8, ped: p, draw() { drawPed(c, p); } }, b, i: items.length, depth: b[2] + b[3] });
+    const sh = lot.sd && lot.b ? (q => shopShade(lot.b, q[0], q[1]))(lotL(lot.b, p.pos.mx, p.pos.my)) : null;   // davanti alla porta del supermercato
+    items.push({ p: { z, h: 8, ped: p, draw() { if (sh) drawPedDark(c, p, sh[0], sh[1]); else drawPed(c, p); } }, b, i: items.length, depth: b[2] + b[3] });
   }
   doorLeafItems(c, lot, items, ax, ay);
 }
@@ -784,7 +797,8 @@ function lotCarParts(b) {
     if (PD && Math.abs(o.u - PD[0]) < 0.2 && bx[1] < PD[1] + 0.002) { bx[1] = PD[1] + 0.002; bx[3] = Math.max(bx[3], bx[1] + 0.004); }   // sulla soglia: davanti alla bussola, non dentro
     out.push({ box: bx, h: 8, draw(bb) {
       const mx = SB_X + (bb[0] + bb[2]) / 2, my = SB_Y + (bb[1] + bb[3]) / 2;
-      drawPed(R_C, shopPedView(o, mx, my, SB_B, SB_R));
+      const [k, al] = shopShade(b, o.u, o.v);
+      drawPedDark(R_C, shopPedView(o, mx, my, SB_B, SB_R), k, al);
     } });
   }
   b._shopIn = inside;
@@ -819,9 +833,8 @@ function shopInside(c, b, q, base) {
   c.save(); c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.clip();
   for (const o of ins.slice().sort((x, y) => x.v - y.v)) {
     const w = lotW(b, o.u, o.v);
-    drawPed(c, shopPedView(o, w[0], w[1], base, b.rot || 0));
-    const a = Math.min(0.95, Math.max(0, (PD[1] - o.v) / SHOP_IN) * 0.95);
-    c.fillStyle = 'rgba(30,42,50,' + a.toFixed(3) + ')'; c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    const [k, al] = shopShade(b, o.u, o.v);
+    drawPedDark(c, shopPedView(o, w[0], w[1], base, b.rot || 0), k, al);
   }
   c.restore();
 }

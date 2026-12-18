@@ -934,8 +934,11 @@ function drawSupermarket(c, ax, ay, base, r, b) {
         }
         for (const u of [1 - o, 1 + o]) aline(c, P(u, v, 0), P(u, v, 9.6), '#ffffff', 0.9);
       } },
-      { box: [0.76, FV, 1.24, FV + 0.2], h: 1.4, z: 11, col: { l: RED, r: '#a82c26', t: '#e8574e', plain: true } },
     ] },
+    // pensilina A PARTE (18/12, l'utente: "quando entravano le persone la tettoia per un secondo passava sopra"): nel
+    // gruppo allargava il riquadro della bussola fino a v 1.44, chi stava sulla soglia ci finiva dentro e il gruppo
+    // (bussola e pensilina) a volte si disegnava dopo di lui. Da sola sta sopra le teste (z 11) e si disegna dopo
+    { box: [0.76, FV, 1.24, FV + 0.2], h: 1.4, z: 11, col: { l: RED, r: '#a82c26', t: '#e8574e', plain: true } },
     sbAwning(0.18, 0.76, FV, 11, [RED, '#f4f1e6'], 0.1),
     sbAwning(1.24, 1.82, FV, 11, [RED, '#f4f1e6'], 0.1),
     agShopWindow(0.2, 0.74, FV), agShopWindow(1.26, 1.8, FV),
