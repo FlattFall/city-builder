@@ -1467,7 +1467,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'prison' ? Math.min(40, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {

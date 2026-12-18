@@ -96,5 +96,6 @@ function setLanguage(l) {
   if (progressIsOpen()) renderProgress();
   if (statsIsOpen()) renderStats();
   if (menuIsOpen()) showMenuPage(document.querySelector('.menu-page:not([hidden])').dataset.page);
+  if (typeof farReset === 'function') farReset();   // insegne degli edifici nella lingua nuova anche da lontano
   requestDraw();
 }
