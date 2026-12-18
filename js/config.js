@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.39.3';
+const GAME_VERSION = '0.40.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -86,6 +86,11 @@ const BUILDINGS = {
   // turismo (tourism.js, 0.36.0): hotel che si riempie secondo le attrazioni vicine, museo
   hotel:     { name: 'Hotel', w: 2, h: 2, cost: 6000, height: 92, group: 'tourism' },
   museum:    { name: 'Museo', w: 2, h: 2, cost: 7000, height: 36, group: 'tourism' },
+  // svago e cultura (leisure.js, 0.40.0): cinema, teatro, biblioteca, piscina pubblica
+  cinema:    { name: 'Cinema', w: 2, h: 2, cost: 5000, height: 36, group: 'leisure' },
+  theatre:   { name: 'Teatro', w: 3, h: 3, cost: 12000, height: 66, group: 'leisure' },
+  library:   { name: 'Biblioteca', w: 2, h: 2, cost: 2500, height: 30, group: 'leisure' },
+  pool:      { name: 'Piscina pubblica', w: 3, h: 2, cost: 6000, height: 24, group: 'leisure' },
   // settore forestale e del legno
   forestry:  { name: 'Azienda forestale', w: 2, h: 2, cost: 800, height: 24, group: 'wood' },
   sawmill:   { name: 'Segheria', w: 2, h: 2, cost: 1300, height: 24, group: 'wood' },
@@ -489,7 +494,7 @@ const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
-  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
+  charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, cinema: 3, theatre: 6, library: 2, pool: 4, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
 function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }

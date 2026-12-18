@@ -872,6 +872,7 @@ function economyUpdate(dt) {
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   if (typeof tourismTick === 'function') tourismTick(dt);   // turisti negli hotel (tourism.js)
+  if (typeof leisureTick === 'function') leisureTick(dt);   // biglietti di cinema, teatro e piscina (leisure.js)
   statsTick(dt);
 }
 

@@ -19,7 +19,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
   charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c',
-  hotel: '#cfc9bc', museum: '#d8d0bf', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
+  hotel: '#cfc9bc', museum: '#d8d0bf', cinema: '#cfc9bc', theatre: '#d8d0bf', library: '#cfc9bc', pool: '#e8e4da', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1467,7 +1467,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', LEISURE[b.kind] ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1741,6 +1741,10 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'mine') drawMine(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'hotel') drawHotel(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'museum') drawMuseum(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'cinema') drawCinema(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'theatre') drawTheatre(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'library') drawLibrary(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'pool') drawPool(c, b.ax, b.ay, base, b.rot || 0, b.swimmers || 0, SEASON_LOOK);
   else if (b.kind === 'steelMill') drawSteelMill(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carFactory') drawCarFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carDealer') drawCarDealer(c, b.ax, b.ay, base, b.rot || 0);
@@ -2507,6 +2511,9 @@ function drawFrameInner(linePlan) {
     // parchi: la zona delle case che diventano più felici, in verde
     const pk = PARKS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && PARKS[sel.kind] ? sel : null;
     if (pk) { const R = PARKS[pk.kind].radius, W = BUILDINGS[pk.kind].w - 1; return { x0: pk.ax - R, y0: pk.ay - R, x1: pk.ax + W + R, y1: pk.ay + W + R, forest: true }; }
+    // svago e cultura: le case più felici (leisure.js)
+    const ls = LEISURE_KINDS.includes(game.tool) && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && LEISURE_KINDS.includes(sel.kind) ? sel : null;
+    if (ls) { const R = LEISURE[ls.kind].radius, D = dimsOf(ls); return { x0: ls.ax - R, y0: ls.ay - R, x1: ls.ax + D.w - 1 + R, y1: ls.ay + D.h - 1 + R, forest: true }; }
     // hotel: la zona delle attrazioni; museo: le case più felici (tourism.js)
     const tu = (game.tool === 'hotel' || game.tool === 'museum') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && (sel.kind === 'hotel' || sel.kind === 'museum') ? sel : null;
     if (tu) { const R = tu.kind === 'hotel' ? TOURISM.hotel.radius : TOURISM.museum.radius, D = dimsOf(tu); return { x0: tu.ax - R, y0: tu.ay - R, x1: tu.ax + D.w - 1 + R, y1: tu.ay + D.h - 1 + R, forest: true }; }

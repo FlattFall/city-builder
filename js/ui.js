@@ -68,6 +68,10 @@ const TOOL_INFO = {
   cannery:   { label: 'Conservificio del pesce (2x2)', cost: BUILDINGS.cannery.cost, desc: 'Trasforma il pesce in scatolette e filetti, che si vendono al supermercato.' },
   hotel:     { label: 'Hotel (2x2)', cost: BUILDINGS.hotel.cost, desc: 'I turisti arrivano se intorno ci sono cose belle da vedere (museo, parchi, campetto, università, il mare): pagano la camera e spendono in città. Con l\'aeroporto o la stazione ne arrivano di più.' },
   museum:    { label: 'Museo (2x2)', cost: BUILDINGS.museum.cost, desc: 'La grande attrazione: porta turisti agli hotel vicini e rende più felici le case intorno (cultura).' },
+  cinema:    { label: 'Cinema (2x2)', cost: BUILDINGS.cinema.cost, desc: 'Rende più felici le case vicine e vende i biglietti: si riempie la sera.' },
+  theatre:   { label: 'Teatro (3x3)', cost: BUILDINGS.theatre.cost, desc: 'Il più grande per la felicità della città: spettacoli la sera, biglietti cari e turisti negli hotel vicini.' },
+  library:   { label: 'Biblioteca (2x2)', cost: BUILDINGS.library.cost, desc: 'Piccola ed economica: gratis, rende più felici le case vicine, ancora di più le famiglie con i ragazzi a scuola.' },
+  pool:      { label: 'Piscina pubblica (3x2)', cost: BUILDINGS.pool.cost, desc: 'Piena d\'estate e chiusa d\'inverno: rende più felici le case vicine e vende i biglietti di giorno.' },
   mine:      { label: 'Miniera (2x2)', cost: BUILDINGS.mine.cost, desc: 'Estrae minerale di ferro e un po\' di carbone da un giacimento (con lo strumento in mano vedi le zone rossicce: in montagna ce n\'è di più).' },
   steelMill: { label: 'Acciaieria (3x3)', cost: BUILDINGS.steelMill.cost, desc: 'Fonde il minerale di ferro con il carbone e fa l\'acciaio.' },
   carFactory: { label: 'Fabbrica di automobili (3x3)', cost: BUILDINGS.carFactory.cost, desc: 'Con l\'acciaio e il tessuto per i sedili fa automobili e biciclette.' },
@@ -129,6 +133,7 @@ const TOOL_GROUPS = [
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
   { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'coalPlant', 'charcoalKiln'] },
   { id: 'tourism',  parent: 'public', label: 'Turismo',   tools: ['hotel', 'museum', 'park', 'bigPark'] },   // tourism.js (0.36.0)
+  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'museum'] },   // leisure.js (0.40.0)
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
   // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
@@ -610,6 +615,10 @@ function buildIcons() {
   ICONS.mine = bigIcon(c => drawMine(c, 0, 0, 0, 0), GROUND.mine);
   ICONS.hotel = bigIcon(c => drawHotel(c, 0, 0, 0, 0), GROUND.hotel);
   ICONS.museum = bigIcon(c => drawMuseum(c, 0, 0, 0, 0), GROUND.museum);
+  ICONS.cinema = bigIcon(c => drawCinema(c, 0, 0, 0, 0), GROUND.cinema);
+  ICONS.theatre = bigIcon(c => drawTheatre(c, 0, 0, 0, 0), GROUND.theatre, 3);
+  ICONS.library = bigIcon(c => drawLibrary(c, 0, 0, 0, 0), GROUND.library);
+  ICONS.pool = bigIcon(c => drawPool(c, 0, 0, 0, 0, 6, 1), GROUND.pool, 3, 2);
   ICONS.steelMill = bigIcon(c => drawSteelMill(c, 0, 0, 0, 0), GROUND.steelMill, 3);
   ICONS.carFactory = bigIcon(c => drawCarFactory(c, 0, 0, 0, 0), GROUND.carFactory, 3);
   ICONS.carDealer = bigIcon(c => drawCarDealer(c, 0, 0, 0, 0), GROUND.carDealer);

@@ -307,6 +307,16 @@ const MANUAL = [
     b.appendChild(mEl('div', 'man-tip', TR('Con un aeroporto arrivano il 50% di turisti in più, con una stazione dei treni il 20%.')));
   } },
 
+  { id: 'leisure', title: 'Svago e cultura', icon: 'theatre', build(b) {
+    const L = LEISURE;
+    b.appendChild(mEl('p', null, TR('Cinema, teatro, biblioteca e piscina rendono più felici le case vicine: ognuno conta per conto suo, quindi si sommano. Servono lavoratori. Cinema, teatro e piscina vendono anche i biglietti a chi abita vicino (voce "Biglietti" nella finestra Produzione).')));
+    b.appendChild(item('library', TR('Gratis e aperta di giorno. +{h} entro {r} tile, +{s} in più per le famiglie con i ragazzi a scuola.', { h: L.library.happy, r: L.library.radius, s: L.library.school })));
+    b.appendChild(item('cinema', TR('+{h} entro {r} tile. Si riempie la sera, il pomeriggio va meno gente.', { h: L.cinema.happy, r: L.cinema.radius })));
+    b.appendChild(item('pool', TR('+{h} d\'estate entro {r} tile. Aperta di giorno, piena d\'estate; d\'inverno è chiusa e le vasche sono coperte.', { h: L.pool.happySeason[1], r: L.pool.radius })));
+    b.appendChild(item('theatre', TR('+{h} entro {r} tile: il più forte. Gli spettacoli sono la sera e i biglietti costano di più. Attira anche i turisti negli hotel vicini.', { h: L.theatre.happy, r: L.theatre.radius })));
+    b.appendChild(mEl('div', 'man-tip', TR('Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.')));
+  } },
+
   { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
     b.appendChild(mEl('p', null, TR('Da {n} abitanti case e attività fanno <b>spazzatura</b> (le fabbriche di più). Se nessun camion passa a prenderla compare il sacco nero sopra l\'edificio e la gente è meno felice.', { n: WASTE.minPop })));
     b.appendChild(item('landfill'));

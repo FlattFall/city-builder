@@ -2763,6 +2763,45 @@ function check(cond, msg) {
   });
   check(Object.values(tu).every(v => v === true), 'turismo: hotel con le attrazioni vicine, museo e cultura: ' + JSON.stringify(tu));
 
+  // svago e cultura (leisure.js, 0.40.0): cinema, teatro, biblioteca, piscina
+  const ls = await page.evaluate(() => {
+    clearVehicles(); __newGame(38, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: toolLocked('cinema') && toolLocked('theatre') && toolLocked('pool') && !toolLocked('library') };
+    game.money = 1e7;
+    r.buy = buyUnlock('cinema').ok && buyUnlock('pool').ok && buyUnlock('theatre').ok && !toolLocked('theatre');
+    const N = game.size, c = N / 2;
+    for (let y = c - 12; y < c + 12; y++) for (let x = c - 12; x < c + 12; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    r.build = ['cinema', c - 8, c - 8, 'theatre', c - 3, c - 8, 'library', c + 3, c - 8, 'pool', c - 8, c + 2].reduce((ok, v, i, a) => i % 3 ? ok : ok && useTool(a[i], a[i + 1], a[i + 2]).ok, true);
+    for (let i = 0; i < 6; i++) useTool('house', c + i - 2, c - 4);
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    const bs = LEISURE_KINDS.map(B);
+    for (const h of game.buildings.values()) if (isHome(h)) h.residents = 40;
+    const st0 = staffOf, dh0 = dayHour; window.staffOf = () => 1; window.__noDayNight = false;
+    for (const b of bs) b.workers = JOBS[b.kind];
+    const m0 = (game.leisure && game.leisure.earned) || 0;
+    window.dayHour = () => 20;   // la sera: cinema e teatro pieni
+    for (let i = 0; i < 220; i++) { for (const b of bs) b.workers = JOBS[b.kind]; simUpdate(0.1); }
+    r.evening = B('cinema').visitors > 0 && B('theatre').visitors > 0 && B('library').visitors === 0;
+    r.money = game.leisure.earned > m0;
+    window.dayHour = () => 12;
+    game.dayN = 3;   // estate
+    for (let i = 0; i < 220; i++) { for (const b of bs) b.workers = JOBS[b.kind]; simUpdate(0.1); }
+    r.day = B('pool').visitors > 0 && B('library').visitors > 0 && B('theatre').visitors === 0 && B('pool').swimmers > 0;
+    if (!r.day) r.dayDbg = [B('pool').visitors, B('library').visitors, B('theatre').visitors, B('pool').swimmers].join(',');
+    const home = { kind: 'house', ax: c, ay: c - 4, rot: 0, edu: { school: 1 } }, why = {};
+    leisureHappy(home, why, leisureCtx([...game.buildings.values()]));
+    r.happy = why.cinema === LEISURE.cinema.happy && why.theatre === LEISURE.theatre.happy && why.library === LEISURE.library.happy + LEISURE.library.school && why.pool > 0;
+    window.__noWeather = false; game.dayN = 9;   // inverno: piscina chiusa
+    r.winter = !weatherOn() || (poolClosed() && leisureVisitors(B('pool')) === 0);
+    window.__noWeather = true;
+    window.staffOf = st0; window.dayHour = dh0; window.__noDayNight = true;
+    openBuildingPanel(B('pool')); r.panel = /Visitatori|Visitors|Visitantes/.test(document.getElementById('panel').textContent); closePanel();
+    r.text = ['Cinema', 'Teatro', 'Biblioteca', 'Piscina pubblica', 'Cultura', 'Svago e cultura', 'Biglietti', 'Cinema vicino', 'Piscina vicina'].every(k => DICT.en[k] && DICT.es[k]) && LEISURE_KINDS.every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
+    return r;
+  });
+  check(Object.values(ls).every(v => v === true), 'svago e cultura: cinema e teatro la sera, biblioteca e piscina di giorno, felicità, inverno: ' + JSON.stringify(ls));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

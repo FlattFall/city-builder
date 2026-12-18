@@ -1404,3 +1404,30 @@ Object.assign(DICT.es, {
   "Trascina di lato dalla punta del ponte per girare": "Arrastra de lado desde la punta del puente para girar",
   "Per girare la punta del ponte deve essere in piano: allungalo di un tile dritto": "Para girar, la punta del puente tiene que estar plana: alárgalo una casilla recto",
 });
+
+// svago e cultura (leisure.js, 0.40.0)
+Object.assign(TOOL_TEXT.es, {
+  cinema: { label: "Cine (2x2)", desc: "Hace más felices las casas cercanas y vende entradas: se llena por la noche." },
+  theatre: { label: "Teatro (3x3)", desc: "El más fuerte para la felicidad de la ciudad: funciones por la noche, entradas caras y turistas en los hoteles cercanos." },
+  library: { label: "Biblioteca (2x2)", desc: "Pequeña y barata: gratis, hace más felices las casas cercanas, aún más a las familias con niños en el colegio." },
+  pool: { label: "Piscina pública (3x2)", desc: "Llena en verano y cerrada en invierno: hace más felices las casas cercanas y vende entradas de día." },
+});
+Object.assign(DICT.es, {
+  "Cinema": "Cine", "Teatro": "Teatro", "Biblioteca": "Biblioteca", "Piscina pubblica": "Piscina pública", "Cultura": "Cultura", "Svago e cultura": "Ocio y cultura",
+  "Cinema vicino": "Cine cerca", "Teatro vicino": "Teatro cerca", "Biblioteca vicina": "Biblioteca cerca", "Piscina vicina": "Piscina cerca",
+  "Biglietti": "Entradas", "Cinema, teatro e piscina vendono i biglietti a chi abita vicino": "Cine, teatro y piscina venden entradas a quien vive cerca",
+  "Rende più felici le {n} case entro {r} tile (+{h}).": "Hace más felices las {n} casas a menos de {r} casillas (+{h}).",
+  "Visitatori adesso: {n}": "Visitantes ahora: {n}",
+  "Biglietti incassati: {m}": "Entradas vendidas: {m}",
+  "Si riempie la sera: il pomeriggio va meno gente, di notte è chiuso.": "Se llena por la noche: por la tarde va menos gente, de madrugada está cerrado.",
+  "Gli spettacoli sono la sera. Attira anche i turisti negli hotel vicini.": "Las funciones son por la noche. También atrae turistas a los hoteles cercanos.",
+  "Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).": "Gratis y abierta de día. Las familias con niños en el colegio son aún más felices (+{n}).",
+  "Aperta di giorno, piena d'estate. D'inverno è chiusa: le vasche sono coperte.": "Abierta de día, llena en verano. En invierno está cerrada: las piscinas están cubiertas.",
+  "Chiusa per l'inverno: riapre in primavera.": "Cerrada por el invierno: vuelve a abrir en primavera.",
+  "Cinema, teatro, biblioteca e piscina rendono più felici le case vicine: ognuno conta per conto suo, quindi si sommano. Servono lavoratori. Cinema, teatro e piscina vendono anche i biglietti a chi abita vicino (voce \"Biglietti\" nella finestra Produzione).": "Cine, teatro, biblioteca y piscina hacen más felices las casas cercanas: cada uno cuenta por su cuenta, así que se suman. Necesitan trabajadores. Cine, teatro y piscina también venden entradas a quien vive cerca (\"Entradas\" en la ventana Producción).",
+  "Gratis e aperta di giorno. +{h} entro {r} tile, +{s} in più per le famiglie con i ragazzi a scuola.": "Gratis y abierta de día. +{h} a menos de {r} casillas, +{s} más para las familias con niños en el colegio.",
+  "+{h} entro {r} tile. Si riempie la sera, il pomeriggio va meno gente.": "+{h} a menos de {r} casillas. Se llena por la noche, por la tarde va menos gente.",
+  "+{h} d'estate entro {r} tile. Aperta di giorno, piena d'estate; d'inverno è chiusa e le vasche sono coperte.": "+{h} en verano a menos de {r} casillas. Abierta de día, llena en verano; en invierno está cerrada y las piscinas están cubiertas.",
+  "+{h} entro {r} tile: il più forte. Gli spettacoli sono la sera e i biglietti costano di più. Attira anche i turisti negli hotel vicini.": "+{h} a menos de {r} casillas: el más fuerte. Las funciones son por la noche y las entradas cuestan más. También atrae turistas a los hoteles cercanos.",
+  "Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.": "Con uno de estos edificios en la mano, o pulsándolo con la Mano, ves en verde la zona de las casas que se vuelven más felices.",
+});

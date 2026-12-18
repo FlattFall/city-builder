@@ -531,6 +531,7 @@ function renderPanel() {
   if (SPORT[b.kind]) pitchSection(box, b);
   if (b.kind === 'hotel') hotelSection(box, b);
   if (b.kind === 'museum') museumSection(box, b);
+  if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
 
   if (isWarehouse(b)) {

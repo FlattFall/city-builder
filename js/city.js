@@ -29,7 +29,7 @@ const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? 
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 60, stealPer: 0.5, stealMax: 400, memory: 90, radius: 7, icon: 14 };
 const HAPPY_LABELS = { water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
   food: 'Spesa nei negozi', taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
-  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
+  school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', cinema: 'Cinema vicino', theatre: 'Teatro vicino', library: 'Biblioteca vicina', pool: 'Piscina vicina', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
 // migliore che hanno vicino (+`happy`). Niente lavoratori né strada (infra, green).
 const PARKS = {
@@ -146,6 +146,7 @@ function houseHappiness(h, ctx) {
   if (sport) why.sport = sport;
   const cult = typeof museumHappy === 'function' ? museumHappy(h, ctx) : 0;   // museo vicino (tourism.js)
   if (cult) why.culture = cult; else if (pop >= TOURISM.museum.minPop && ctx.museums && !ctx.museums.length) why.culture = -2;
+  if (typeof leisureHappy === 'function') leisureHappy(h, why, ctx.leisure);   // cinema, teatro, biblioteca, piscina (leisure.js)
   if (ctx.locali && ctx.locali.some(s => distHome(s, h) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
@@ -196,6 +197,7 @@ function updateHappiness() {
     parks: all.filter(b => PARKS[b.kind] && !b.build),
     sports: all.filter(b => SPORT[b.kind] && !b.build),
     museums: all.filter(b => b.kind === 'museum' && !b.build && b.workers > 0),
+    leisure: typeof leisureCtx === 'function' ? leisureCtx(all) : null,
     locali: workingShops(),
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
     waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,

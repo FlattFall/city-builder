@@ -74,6 +74,9 @@ function isNightWindow(d) {
 const WIN_S = 2;
 let WIN_CV = null;
 function winCollect(q) { const k = WIN_COLLECT.length + 1; WIN_COLLECT.push(q); return k; }
+// vetro disegnato a mano (paint, after) che di notte si accende: si chiama dopo averlo disegnato, con i 4 angoli sullo
+// schermo. always = acceso sempre (insegne e atrio del cinema), altrimenti come le altre finestre (a caso)
+function winGlow(c, q, always) { if (!WIN_COLLECT) return; const k = winCollect(q); if (always) q.always = true; winKeyPaint(c, q, k); }
 function winKeyPaint(c, q, k) {
   c.save(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   c.fillStyle = 'rgb(3,' + ((k >> 8) & 255) + ',' + (k & 255) + ')';
@@ -116,7 +119,7 @@ function buildingWindows(b) {
   // ogni finestra con il suo numero a caso (sempre lo stesso): si accende se è sotto la parte di finestre accese;
   // le vetrate grandi (pareti di vetro, fasce della torre) più tenui, se no sembravano insegne al neon
   out.rank = new Float32Array(n + 1); out.big = new Uint8Array(n + 1);
-  list.forEach((q, i) => { out.rank[i + 1] = hash(b.id, i, 91); out.big[i + 1] = Math.abs((q[1][0] - q[0][0]) * (q[3][1] - q[0][1]) - (q[3][0] - q[0][0]) * (q[1][1] - q[0][1])) > 34 ? 1 : 0; });
+  list.forEach((q, i) => { out.rank[i + 1] = q.always ? 0 : hash(b.id, i, 91); out.big[i + 1] = Math.abs((q[1][0] - q[0][0]) * (q[3][1] - q[0][1]) - (q[3][0] - q[0][0]) * (q[1][1] - q[0][1])) > 34 ? 1 : 0; });
   return out;
 }
 // tela delle finestre accese dell'edificio per questa parte di finestre accese (rifatta solo quando la parte cambia)

@@ -42,6 +42,7 @@ function pedTarget(b) {
   if (SHOPS[b.kind]) return 4;          // ai negozi si va più volentieri
   if (SCHOOLS[b.kind]) return 4;        // studenti che vanno a scuola (city.js)
   if (b.kind === 'museum') return 4;    // turisti e abitanti al museo (tourism.js)
+  if (typeof isLeisure === 'function' && isLeisure(b)) return 4;   // cinema, teatro, biblioteca, piscina (leisure.js)
   if (isHome(b)) return 1;
   return 2;                             // lavoro
 }

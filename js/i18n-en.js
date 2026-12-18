@@ -1406,3 +1406,30 @@ Object.assign(DICT.en, {
   "Trascina di lato dalla punta del ponte per girare": "Drag sideways from the tip of the bridge to turn",
   "Per girare la punta del ponte deve essere in piano: allungalo di un tile dritto": "To turn, the tip of the bridge must be flat: extend it straight by one tile",
 });
+
+// svago e cultura (leisure.js, 0.40.0)
+Object.assign(TOOL_TEXT.en, {
+  cinema: { label: "Cinema (2x2)", desc: "Makes nearby homes happier and sells tickets: it fills up in the evening." },
+  theatre: { label: "Theatre (3x3)", desc: "The strongest for the city's happiness: shows in the evening, expensive tickets and tourists in nearby hotels." },
+  library: { label: "Library (2x2)", desc: "Small and cheap: free, makes nearby homes happier, even more the families with kids at school." },
+  pool: { label: "Public pool (3x2)", desc: "Full in summer and closed in winter: makes nearby homes happier and sells tickets during the day." },
+});
+Object.assign(DICT.en, {
+  "Cinema": "Cinema", "Teatro": "Theatre", "Biblioteca": "Library", "Piscina pubblica": "Public pool", "Cultura": "Culture", "Svago e cultura": "Leisure and culture",
+  "Cinema vicino": "Cinema nearby", "Teatro vicino": "Theatre nearby", "Biblioteca vicina": "Library nearby", "Piscina vicina": "Pool nearby",
+  "Biglietti": "Tickets", "Cinema, teatro e piscina vendono i biglietti a chi abita vicino": "Cinema, theatre and pool sell tickets to people living nearby",
+  "Rende più felici le {n} case entro {r} tile (+{h}).": "Makes the {n} homes within {r} tiles happier (+{h}).",
+  "Visitatori adesso: {n}": "Visitors now: {n}",
+  "Biglietti incassati: {m}": "Tickets sold: {m}",
+  "Si riempie la sera: il pomeriggio va meno gente, di notte è chiuso.": "It fills up in the evening: fewer people in the afternoon, closed at night.",
+  "Gli spettacoli sono la sera. Attira anche i turisti negli hotel vicini.": "Shows are in the evening. It also brings tourists to nearby hotels.",
+  "Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).": "Free and open during the day. Families with kids at school are even happier (+{n}).",
+  "Aperta di giorno, piena d'estate. D'inverno è chiusa: le vasche sono coperte.": "Open during the day, full in summer. In winter it is closed: the pools are covered.",
+  "Chiusa per l'inverno: riapre in primavera.": "Closed for the winter: it reopens in spring.",
+  "Cinema, teatro, biblioteca e piscina rendono più felici le case vicine: ognuno conta per conto suo, quindi si sommano. Servono lavoratori. Cinema, teatro e piscina vendono anche i biglietti a chi abita vicino (voce \"Biglietti\" nella finestra Produzione).": "Cinema, theatre, library and pool make nearby homes happier: each one counts on its own, so they add up. They need workers. Cinema, theatre and pool also sell tickets to people living nearby (\"Tickets\" in the Production window).",
+  "Gratis e aperta di giorno. +{h} entro {r} tile, +{s} in più per le famiglie con i ragazzi a scuola.": "Free and open during the day. +{h} within {r} tiles, +{s} more for families with kids at school.",
+  "+{h} entro {r} tile. Si riempie la sera, il pomeriggio va meno gente.": "+{h} within {r} tiles. It fills up in the evening, fewer people in the afternoon.",
+  "+{h} d'estate entro {r} tile. Aperta di giorno, piena d'estate; d'inverno è chiusa e le vasche sono coperte.": "+{h} in summer within {r} tiles. Open during the day, full in summer; in winter it is closed and the pools are covered.",
+  "+{h} entro {r} tile: il più forte. Gli spettacoli sono la sera e i biglietti costano di più. Attira anche i turisti negli hotel vicini.": "+{h} within {r} tiles: the strongest. Shows are in the evening and tickets cost more. It also brings tourists to nearby hotels.",
+  "Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.": "With one of these buildings in hand, or clicking it with the Hand, you see in green the area of the homes that get happier.",
+});
