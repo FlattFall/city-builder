@@ -749,7 +749,7 @@ function drawPool32(c, ax, ay, base, r, swimmers, season) {
         for (let z = 2; z < 19; z += 2.4) enLn(agP(ST[0] + 0.02, ST[3] + 0.02, z), agP(ST[0] + 0.12, ST[3] + 0.02, z + 1), '#9aa1a9', 0.4);   // scalini
       } },
     ] },
-    { box: [2.22, 0.34, 2.9, 0.86], h: 20, draw() {
+    { box: [2.22, 0.36, 2.9, 0.86], h: 20, draw() {   // parte da v 0.36: la torre (pali fino a 0.355) gli sta tutta dietro o tutta davanti
       const cc = R_C, pts = [], N = 26, cu = 2.6, cv = 0.56;
       for (let k = 0; k <= N; k++) { const s = k / N, a = -Math.PI / 2 + s * Math.PI * 1.25, rad = 0.2 + s * 0.04; pts.push(agP(cu + Math.cos(a) * rad, cv + Math.sin(a) * rad * 0.9 + s * 0.12, 19.5 - s * 18.6)); }
       const path = () => { cc.beginPath(); pts.forEach((p, i) => i ? cc.lineTo(p[0], p[1]) : cc.moveTo(p[0], p[1])); };

@@ -11,7 +11,7 @@ const PM_SECTORS = [   // ordine intorno al cerchio (dall'alto, in senso orario)
   ['Servizi', '#e05050', 'hospital'], ['Istruzione', '#4f8ff0', 'university'], ['Parchi', '#3fa34d', 'bigPark'], ['Cultura', '#9b59d0', 'theatre'], ['Turismo', '#e86aa8', 'hotel'], ['Commercio', '#e0803a', 'mall'],
   ['Strade', '#9aa6b8', 'busDepot'], ['Trasporti', '#d9a441', 'trainStation'],
 ];
-const PM = { S: 2900, RH: 450, R0: 790, RD: 210, stagger: 120, gap: 0.9, minW: 2.1 };
+const PM = { S: 2900, RH: 530, R0: 830, RD: 210, stagger: 120, gap: 0.9, minW: 2.1 };   // RH 530 (era 450): con 15 settori i cerchi di Turismo e Commercio si toccavano
 const PM_HI = {};   // immagini grandi degli edifici (3x le icone)
 
 // immagine spostata in mezzo alla tela (alcune icone, come la stazione 4x2, non erano centrate)

@@ -279,6 +279,7 @@ function nightComposite(c) {
     c.globalAlpha = 0.42 * k; const pw = 26 * z, ph = 13 * z; c.drawImage(gl, (hx + fx) / 2 - pw / 2, fy - ph / 2 - 2 * z, pw, ph);
   }
   if (typeof leisureNightGlow === 'function') leisureNightGlow(c, T, z, k, W, H, gl);   // insegne del cinema (leisure.js)
+  if (typeof stadiumNightGlow === 'function') stadiumNightGlow(c, T, z, k, W, H);   // fari dello stadio durante la partita (mall.js)
   // da lontano (niente finestre): un puntino di luce calda sugli edifici abitati o al lavoro
   if (z < 1) for (const b of game.buildings.values()) {
     if (b.build || !((isHome(b) && b.residents > 0) || (jobsOf(b) && b.workers))) continue;

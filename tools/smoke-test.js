@@ -2860,13 +2860,23 @@ function check(cond, msg) {
       r.saveBank = JSON.parse(JSON.stringify(serializeGame())).bank.left === game.bank.loan.left; }
     // stadio: partita con i tifosi e i biglietti
     { const s = B('stadium'), m0 = game.money; s.next = 0; s.price = LEISURE.stadium.price;
-      for (let i = 0; i < 5; i++) { work(); simUpdate(0.1); }
+      for (let i = 0; i < 15; i++) { work(); simUpdate(0.1); }   // i tempi di posta, carcere e stadio vanno una volta al secondo
       r.match = s.match > 0 && s.fans > 0 && game.money > m0; delete s.price; }
     // centro commerciale: vende cibo, vestiti e mobili
     { const m = B('mall'); r.sells = shopSells('mall', 'bread') && shopSells('mall', 'shirts') && shopSells('mall', 'tables') && !shopSells('mall', 'gasoline') && DEST_KINDS.bakery.includes('mall');
       m.store.bread = 200; m.store.shirts = 100;
       for (let i = 0; i < 400; i++) { work(); simUpdate(0.1); }
-      r.mall = (m.store.bread || 0) < 200 && (m.store.shirts || 0) < 100; if (!r.mall) r.mallDbg = [m.work, m.workers, jobsOf(m), m.customers, m.sold, JSON.stringify(m.store), typeof happyBuy === 'function' ? happyBuy() : -1, waterFactor(m), busBoost(m)].join(','); }
+      r.mall = (m.store.bread || 0) < 200 && (m.store.shirts || 0) < 100;
+      // due negozi tra le destinazioni: la merce va prima al più vuoto (prima il primo della lista prendeva tutto)
+      game.rotation = 2; const u1 = useTool('supermarket', c + 9, c + 1), u2 = useTool('warehouse', c + 12, c + 1); game.rotation = 0;   // a sud della strada, girati verso di lei
+      const sm = [...game.buildings.values()].find(b => b.kind === 'supermarket'), bk = [...game.buildings.values()].find(b => b.kind === 'warehouse');
+      if (sm && bk) {
+        const s0 = m.sold || 0;
+        for (const k in m.store) delete m.store[k]; sm.store = {}; bk.dests = [sm.id, m.id]; bk.store = { bread: 120 }; m.expect = {}; sm.expect = {};
+        const got = () => (sm.store.bread || 0) + ((sm.expect || {}).bread || 0) + (sm.sold || 0) > 0 && (m.store.bread || 0) + ((m.expect || {}).bread || 0) + (m.sold || 0) - s0 > 0;
+        for (let i = 0; i < 600 && !got(); i++) { work(); sm.workers = JOBS.supermarket; bk.workers = JOBS.warehouse; simUpdate(0.1); }
+        r.twoShops = got();
+      } else r.twoShops = 'non piazzati ' + u1.msg + ' / ' + u2.msg; if (!r.mall) r.mallDbg = [m.work, m.workers, jobsOf(m), m.customers, m.sold, JSON.stringify(m.store), typeof happyBuy === 'function' ? happyBuy() : -1, waterFactor(m), busBoost(m)].join(','); }
     window.staffOf = st0;
     // pannelli
     r.panels = all.every(b => { openBuildingPanel(b); const t = document.getElementById('panel').textContent; closePanel(); return t.length > 20; });

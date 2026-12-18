@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.41.1';
+const GAME_VERSION = '0.41.2';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -481,9 +481,9 @@ const SHOPS = {
   supermarket: { tick: 10, radius: 25, buyRate: 0.25 },
   furnitureStore: { tick: 20, radius: 30, buyRate: 0.06 },   // i mobili si comprano di rado
   clothingStore: { tick: 15, radius: 28, buyRate: 0.1 },
-  gasStation: { tick: 15, radius: 30, buyRate: 0.08 },
-  carDealer: { tick: 30, radius: 40, buyRate: 0.015 },
-  mall: { tick: 10, radius: 40, buyRate: 0.16 },   // centro commerciale (mall.js): vende la roba di supermercato, vestiti e mobili   // un'auto si compra di rado, ma costa tanto (heavy.js)   // le auto degli abitanti fanno benzina
+  gasStation: { tick: 15, radius: 30, buyRate: 0.08 },   // le auto degli abitanti fanno benzina
+  carDealer: { tick: 30, radius: 40, buyRate: 0.015 },   // un'auto si compra di rado, ma costa tanto (heavy.js)
+  mall: { tick: 10, radius: 40, buyRate: 0.16 },   // centro commerciale (mall.js): vende la roba di supermercato, vestiti e mobili
 };
 const SHOP = SHOPS.supermarket;
 // Miglioramenti (richiesta dell'utente): fino a 3 per fattorie, allevamenti, aziende e fabbriche.

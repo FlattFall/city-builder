@@ -11,7 +11,7 @@
 // parcheggio con il cellulare), tribunale 3x2 (palazzo di pietra con il portico a sei colonne, il frontone con la
 // bilancia, la cupola, la scritta, le bandiere e la statua). Si seguono le regole di docs/come-disegnare-edifici.md.
 
-const JAIL = { cap: 40, sentence: 900, courtMul: 2, near: 6, unhappy: -3, freeMul: 0.1, freeMax: 0.8, freeDecay: 240,
+const JAIL = { cap: 40, sentence: 900, courtMul: 2, near: 6, unhappy: -3, freeMul: 0.1, freeMax: 0.5, freeDecay: 240,
   courtCut: 0.8, court: { radius: 16, happy: 2 } };
 
 function justiceState() {
@@ -247,8 +247,8 @@ function drawPrison54(c, ax, ay, base, r, inmates) {
             cc.fillStyle = '#f4f1e8'; cc.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.35 : 0.8; cc.lineTo(Math.cos(a) * rr, -0.1 + Math.sin(a) * rr); } cc.closePath(); cc.fill();
           });
         } },
-      { box: [2.25, 3.42, 2.75, 3.62], z: 8.5, h: 0.8, col: hflat('#2f4f86', '#24406c', '#3a5f9c') },   // pensilina dell'ingresso
     ] },
+    { box: [2.25, 3.42, 2.75, 3.62], z: 8.5, h: 0.8, col: hflat('#2f4f86', '#24406c', '#3a5f9c') },   // pensilina dell'ingresso (fuori dal gruppo: girata la copre la palazzina)
     // piazzale: cellulare, auto, bandiere, lampioni, sbarra
     agVehicle('van', 4.0, 3.55, true, '#f4f4f4', 0.16),
     agVehicle('car', 0.3, 3.36, true), agVehicle('car', 0.64, 3.36, true), agVehicle('car', 0.98, 3.36, true), agVehicle('car', 1.32, 3.36, true),

@@ -374,6 +374,7 @@ const MANUAL = [
   { id: 'shops', title: 'Negozi, vendite e soldi', icon: 'supermarket', build(b) {
     b.appendChild(mEl('p', null, TR('I clienti di un negozio sono gli abitanti delle case vicine. Per ogni cosa venduta incassi il <b>{n}%</b> del prezzo come tasse.', { n: Math.round(taxRate() * 100) })));
     for (const [k, S] of Object.entries(SHOPS)) {
+      if (k === 'mall') { b.appendChild(item(k, TR('Vende tutto quello che vendono supermercato, negozio di abbigliamento e mercato dell\'arredamento, a chi abita entro {r} tile. Le merci arrivano con i furgoni come negli altri negozi.', { r: S.radius }))); continue; }
       b.appendChild(item(k, TR('Clienti entro {n} tile.', { n: S.radius })));
       const row = mEl('div', 'chain-row');
       for (const g of Object.keys(GOODS).filter(g => shopOf(g) === k)) {

@@ -62,7 +62,7 @@ function drawMall64(c, ax, ay, base, r) {
   }
   const cars = [];
   for (const [u0, u1] of [[0.15, 1.3], [1.7, 4.3], [4.7, 5.85]]) { const n = Math.round((u1 - u0) / 0.24); for (let k = 0; k < n; k++) { const u = u0 + (u1 - u0) * (k + 0.5) / n; cars.push(agVehicle('car', u, 3.02, true, null, 0.13), agVehicle('car', u, 3.62, true, null, 0.13)); } }
-  const atrium = u => ({ group: [
+  const atrium = u => [   // atrio e pensilina sono pezzi separati: girato, l'atrio deve coprire la pensilina che gli sta dietro
     { box: [u - 0.38, 2.3, u + 0.38, 2.62], h: 28, col: GLASS, doors: [
       { face: '+v', a: u - 0.16, b: u + 0.16, z1: 8, color: '#2f3a40', paint(c2, P, q) { sbFill(c2, q, '#2f3a40'); sbFill(c2, [P(0.06, 0), P(0.94, 0), P(0.94, 0.92), P(0.06, 0.92)], '#bfe0f0'); winGlow(c2, [P(0.06, 0), P(0.94, 0), P(0.94, 0.92), P(0.06, 0.92)], true); if (DETAIL) aline(c2, P(0.5, 0), P(0.5, 0.92), '#2f3a40', 1, 0.6); } },
       ...['+v', '+u', '-u'].map(face => ({ face, a: face === '+v' ? u - 0.38 : 2.3, b: face === '+v' ? u + 0.38 : 2.62, z0: 24, z1: 28, color: TEAL }))],
@@ -73,7 +73,7 @@ function drawMall64(c, ax, ay, base, r) {
         if (sbSeen('+v')) { const BB = [u - 0.38, 2.3, u + 0.38, 2.62]; lsLetters('+v', BB, u - word.length * 0.04, u + word.length * 0.04, 26, 2.2, word, '#ffffff'); }
       } },
     { box: [u - 0.3, 2.62, u + 0.3, 2.78], z: 9, h: 0.9, col: hflat(TEAL, '#167570', '#2aa8a2') },   // pensilina
-  ] });
+  ];
   // insegne dei negozi sulla facciata: riquadri colorati con le icone
   const brands = [['#e0453a', 'bread'], ['#3f6fd9', 'shirts'], ['#2fa37a', 'tables'], ['#8a4fd9', 'shoes'], ['#f2a12a', 'cheese'], ['#d9562b', 'jackets']];
   drawParts2(c, ax, ay, base, r, [
@@ -107,7 +107,7 @@ function drawMall64(c, ax, ay, base, r) {
       { box: [1.3, 0.4, 1.8, 0.75], z: H, h: 4, col: hflat('#dcdfe2', '#b8bcc2', '#eef0f2'), after(bx, top) { if (DETAIL) for (const u of [1.42, 1.68]) { const p = agP(u, 0.575, 26.1); R_C.strokeStyle = '#6a7078'; R_C.lineWidth = 0.4; R_C.beginPath(); R_C.ellipse(p[0], p[1], 2, 1, 0, 0, Math.PI * 2); R_C.stroke(); } } },
       { box: [3.6, 0.4, 4.3, 0.75], z: H, h: 4, col: hflat('#dcdfe2', '#b8bcc2', '#eef0f2'), after(bx, top) { if (DETAIL) for (const u of [3.75, 4.15]) { const p = agP(u, 0.575, 26.1); R_C.strokeStyle = '#6a7078'; R_C.lineWidth = 0.4; R_C.beginPath(); R_C.ellipse(p[0], p[1], 2, 1, 0, 0, Math.PI * 2); R_C.stroke(); } } },
     ] },
-    atrium(1.5), atrium(4.5),
+    ...atrium(1.5), ...atrium(4.5),
     // totem con la scritta, lampioni, carrelli, camion alla banchina dietro
     { group: [
       { box: [5.68, 3.05, 5.84, 3.2], h: 32, col: hflat('#2f3a40', '#20282c', '#3f4a50'), after() {
@@ -127,51 +127,76 @@ function drawMall64(c, ax, ay, base, r) {
 // spalti a gradoni (strisce di altezza diversa che salgono verso fuori), tribuna principale coperta dietro (-v) con il
 // tabellone, quattro torri dei fari negli angoli, campo con le righe e le porte; durante la partita gente sugli spalti
 // e giocatori in campo
+const FAN_COLS = ['#f4f1e8', '#e0453a', '#3a3f47', '#e8b48a'];
 function drawStadium(c, ax, ay, base, r, match, fans, score) { withRotSize(6, () => drawStadium6(c, ax, ay, base, r, match, fans || 0, score || [0, 0])); }
 function drawStadium6(c, ax, ay, base, r, match, fans, score) {
   agSet(c, ax, ay, base, r);
   const CON = '#b9b4aa', SEAT = { N: '#2f5fa8', S: '#c83a3a', W: '#e0b62a', E: '#e0b62a' };
   groundRect(c, ax, ay, base, [0.03, 0.03, 5.97, 5.97], r, '#cfcabe');
-  groundRect(c, ax, ay, base, [1.42, 1.72, 4.58, 4.28], r, '#3f8a3a');
-  groundRect(c, ax, ay, base, [1.6, 1.9, 4.4, 4.1], r, '#4fa046');
+  // il campo resta verde anche d'inverno (prato riscaldato): niente seasonGreen come negli altri prati
+  const pitchRect = (bx, col) => { const [u0, v0, u1, v1] = rotBox(bx, r); poly(c, [iso(ax, ay, u0, v0, base), iso(ax, ay, u1, v0, base), iso(ax, ay, u1, v1, base), iso(ax, ay, u0, v1, base)], col); };
+  pitchRect([1.42, 1.72, 4.58, 4.28], '#3f8a3a');
+  pitchRect([1.6, 1.9, 4.4, 4.1], '#4fa046');
   if (DETAIL) {
-    for (let k = 0; k < 8; k++) if (k % 2) groundRect(c, ax, ay, base, [1.6 + k * 0.35, 1.9, 1.95 + k * 0.35, 4.1], r, '#5aad4f');   // strisce del prato
+    for (let k = 0; k < 8; k++) if (k % 2) pitchRect([1.6 + k * 0.35, 1.9, 1.95 + k * 0.35, 4.1], '#5aad4f');   // strisce del prato
     const L = (pts, cl) => groundLine(c, ax, ay, base, r, pts, 'rgba(255,255,255,0.85)', 0.6, cl);
     L([[1.65, 1.95], [4.35, 1.95], [4.35, 4.05], [1.65, 4.05]], true); L([[3, 1.95], [3, 4.05]]);
     L(ellipsePts(3, 3, 0.32, 0.32, 24), true);
     for (const s of [-1, 1]) { const ue = s < 0 ? 1.65 : 4.35, ui = ue - s * 0.45; L([[ue, 2.45], [ui, 2.45], [ui, 3.55], [ue, 3.55]]); const ug = ue - s * 0.18; L([[ue, 2.75], [ug, 2.75], [ug, 3.25], [ue, 3.25]]); }
   }
-  // gradoni: una striscia per gradino; i gradini salgono verso fuori
-  const tier = (B, h, side) => ({ box: B, h, col: { l: CON, r: shadeC(CON, -0.15), t: SEAT[side] }, after(bx, top) {
+  // gradoni: una striscia per gradino; i gradini salgono verso fuori. I tifosi seduti stanno nel disegno del gradone
+  // (fermi: l'edificio resta in memoria), un solo fill per colore; saltano solo i gruppi di ultras (pezzi piccoli a parte).
+  // 18/12: prima saltavano tutti, ~1800 fillRect a fotogramma e quasi tutto lo stadio da ridisegnare (6-11 ms)
+  const fansOn = (P, a0, a1, h, side, skip, jump) => {
+    const dens = Math.min(1, fans / 1500), step = 0.055 / Math.max(0.35, dens), team = SEAT[side === 'S' ? 'S' : 'N'];
+    const groups = new Map(), add = (col, x, y, w, hh) => { let a = groups.get(col); if (!a) groups.set(col, a = []); a.push(x, y, w, hh); };
+    for (let t = a0 + 0.03, k = 0; t < a1 - 0.02; t += step, k++) {
+      if (skip && t > skip[0] && t < skip[1]) continue;
+      const p = P(t, h), j = jump && Math.sin(animT * 7 + k * 1.7 + h) > 0.3 ? 0.8 : 0;
+      add((k * 7 + h) % 5 === 0 ? '#f2c230' : (k % 3 === 0 || jump ? team : FAN_COLS[k % 4]), p[0] - 0.4, p[1] - 1.6 - j, 0.8, 1.2);
+      add('#e8b48a', p[0] - 0.3, p[1] - 2.2 - j, 0.6, 0.6);
+    }
+    for (const [col, a] of groups) { R_C.fillStyle = col; R_C.beginPath(); for (let i = 0; i < a.length; i += 4) R_C.rect(a[i], a[i + 1], a[i + 2], a[i + 3]); R_C.fill(); }
+  };
+  const ULTRAS = [2.62, 3.38];   // tratto (lungo u) dei gruppi di ultras sui gradoni N[1] e S[3]
+  const tier = (B, h, side, ultras) => ({ box: B, h, col: { l: CON, r: shadeC(CON, -0.15), t: SEAT[side], nosnow: true }, after(bx, top) {
     if (!DETAIL) return;
     const alongU = side === 'N' || side === 'S', a0 = alongU ? B[0] : B[1], a1 = alongU ? B[2] : B[3];
     const m = alongU ? (B[1] + B[3]) / 2 : (B[0] + B[2]) / 2;
     const P = (t, z) => alongU ? agP(t, m, z) : agP(m, t, z);
     // file di sedili (righe più chiare) e scalette
     for (let t = a0 + 0.35; t < a1 - 0.1; t += 0.7) { const p = P(t, h), q = alongU ? agP(t, side === 'N' ? B[1] : B[3], h) : agP(side === 'W' ? B[0] : B[2], t, h); enLn(p, q, 'rgba(230,226,215,0.9)', 0.6); }
-    if (!match || !fans) return;
-    // tifosi: puntini colorati che saltellano
+    if (match && fans) fansOn(P, a0, a1, h, side, ultras ? ULTRAS : null, false);
+  } });
+  // ultras che saltano con le bandiere: appoggiati sul loro gradone (z = altezza del gradone), così si ordinano da soli
+  const ultras = (B, h, side) => ({ box: [ULTRAS[0], B[1], ULTRAS[1], B[3]], z: h, h: 10, draw() {   // h: anche le bandiere
+    if (!match || !fans || !DETAIL) return;
     animSeen = true;
-    const dens = Math.min(1, fans / 1500), step = 0.055 / Math.max(0.35, dens);
-    for (let t = a0 + 0.03, k = 0; t < a1 - 0.02; t += step, k++) {
-      const p = P(t, h), j = Math.sin(animT * 7 + k * 1.7 + h) > 0.6 ? 0.7 : 0;
-      R_C.fillStyle = (k * 7 + h) % 5 === 0 ? '#f2c230' : (k % 3 === 0 ? SEAT[side === 'S' ? 'S' : 'N'] : ['#f4f1e8', '#e0453a', '#3a3f47', '#e8b48a'][k % 4]);
-      R_C.fillRect(p[0] - 0.4, p[1] - 1.6 - j, 0.8, 1.2);
-      R_C.fillStyle = '#e8b48a'; R_C.fillRect(p[0] - 0.3, p[1] - 2.2 - j, 0.6, 0.6);
+    const m = (B[1] + B[3]) / 2, P = (t, z) => agP(t, m, z);
+    fansOn(P, ULTRAS[0] - 0.03, ULTRAS[1] + 0.02, h, side, null, true);
+    for (const [t, ph] of [[2.78, 0], [3.2, 1.7]]) {   // bandiere che sventolano
+      const p = P(t, h), s = Math.sin(animT * 5 + ph), top = [p[0] + s * 0.6, p[1] - 7];
+      enLn([p[0], p[1] - 1], top, '#5a5f67', 0.35);
+      sbFill(R_C, [top, [top[0] + 3.2, top[1] + 0.4 + s * 0.6], [top[0] + 3.2, top[1] + 2.2 + s * 0.6], [top[0], top[1] + 1.8]], SEAT[side === 'S' ? 'S' : 'N']);
+      sbFill(R_C, [[top[0], top[1] + 0.9], [top[0] + 3.2, top[1] + 1.3 + s * 0.6], [top[0] + 3.2, top[1] + 1.75 + s * 0.6], [top[0], top[1] + 1.35]], '#ffffff');
     }
   } });
   const N = [], S = [], W = [], E = [];
   const nv = [1.7, 1.4, 1.1, 0.8, 0.45], sv = [4.3, 4.6, 4.9, 5.2, 5.55];
-  for (let k = 0; k < 4; k++) { N.push(tier([1.4, nv[k + 1], 4.6, nv[k]], 3 + k * 3.2, 'N')); S.push(tier([1.4, sv[k], 4.6, sv[k + 1]], 2.5 + k * 2.2, 'S')); }
+  for (let k = 0; k < 4; k++) { N.push(tier([1.4, nv[k + 1], 4.6, nv[k]], 3 + k * 3.2, 'N', k === 1)); S.push(tier([1.4, sv[k], 4.6, sv[k + 1]], 2.5 + k * 2.2, 'S', k === 3)); }
   const wu = [1.4, 1.1, 0.8, 0.5, 0.3], eu = [4.6, 4.9, 5.2, 5.5, 5.7];
   for (let k = 0; k < 4; k++) { W.push(tier([wu[k + 1], 1.72, wu[k], 4.28], 2.5 + k * 2.2, 'W')); E.push(tier([eu[k], 1.72, eu[k + 1], 4.28], 2.5 + k * 2.2, 'E')); }
   const word = lsWord('stadium');
   // tettoia della tribuna principale sui pilastri dietro, con il tabellone e la scritta
-  const roof = { group: [
-    ...[1.5, 2.3, 3.1, 3.9, 4.5].map(u => ({ box: [u - 0.03, 0.42, u + 0.03, 0.48], h: 22, col: hflat('#d8dce2', '#b4bac2', '#eef0f3') })),
-    { box: [1.35, 0.4, 4.65, 1.35], z: 22, h: 1.4, col: hflat('#eef0f3', '#c9cdd3', '#dfe3e8'), after(bx, top) {
+  // pilastri dietro il gradone più alto (che parte da v 0.45): pezzi a parte, così i gradoni davanti li coprono
+  const pillars = [1.5, 2.3, 3.1, 3.9, 4.5].map(u => ({ box: [u - 0.03, 0.36, u + 0.03, 0.42], h: 22, col: hflat('#d8dce2', '#b4bac2', '#eef0f3') }));
+  // tettoia e tabellone: per l'ordine il pezzo è solo la striscia dietro i gradoni (v 0.36-0.44), così sta sempre tutto
+  // dietro o tutto davanti alla tribuna e ai suoi tifosi; dentro si disegnano tettoia e tabellone veri (18/12: con il
+  // riquadro di tutta la tettoia l'ordine faceva un giro tettoia -> gradone davanti -> tifosi -> tettoia)
+  const roofParts = [
+    { box: [1.35, 0.36, 4.65, 1.35], z: 22, h: 1.4, col: hflat('#eef0f3', '#c9cdd3', '#dfe3e8'), after(bx, top) {
       if (!DETAIL) return;
-      for (const f of ['+v', '-v']) if (sbSeen(f)) lsQuad(f, [1.35, 0.4, 4.65, 1.35], 1.35, 4.65, 22, 23.4, SEAT.N);
+      for (const f of ['+v', '-v']) if (sbSeen(f)) lsQuad(f, [1.35, 0.36, 4.65, 1.35], 1.35, 4.65, 22, 23.4, SEAT.N);
       for (let u = 1.6; u < 4.5; u += 0.4) enLn(agP(u, 0.42, 23.5), agP(u, 1.33, 23.5), 'rgba(150,160,170,0.6)', 0.4);
     } },
     { box: [2.55, 0.46, 3.45, 0.56], z: 23.4, h: 9, col: hflat('#2a2f36', '#1e2328', '#3a4048'), after() {   // tabellone
@@ -187,7 +212,8 @@ function drawStadium6(c, ax, ay, base, r, match, fans, score) {
         lsQuad(f, BB, 2.98, 3.02, 25, 25.5, '#ff5a3a'); lsQuad(f, BB, 2.98, 3.02, 26, 26.5, '#ff5a3a');
       }
     } },
-  ] };
+  ];
+  const roof = { box: [1.35, 0.36, 4.65, 0.44], z: 22, h: 11, draw() { for (const q of roofParts) drawPart2(R_C, SB_X, SB_Y, SB_B, SB_R, q, rotBox(q.box, SB_R)); } };
   // torre dei fari: traliccio con il pannello di lampade (di notte acceso)
   const light = (u, v) => ({ box: [u - 0.08, v - 0.08, u + 0.08, v + 0.08], h: 48, draw() {
     const p = agP(u, v, 0), t = agP(u, v, 44), c2 = R_C;
@@ -221,7 +247,7 @@ function drawStadium6(c, ax, ay, base, r, match, fans, score) {
     { box: [u - 0.02, 2.78, u + 0.02, 3.22], z: 4, h: 0.5, col: hflat('#ffffff', '#dcdcdc', '#ffffff') },
   ] });
   drawParts2(c, ax, ay, base, r, [
-    ...N, ...S, ...W, ...E, roof,
+    ...N, ...S, ...W, ...E, ultras(N[1].box, N[1].h, 'N'), ultras(S[3].box, S[3].h, 'S'), ...pillars, roof,
     goal(1.65, -1), goal(4.35, 1), players,
     light(0.55, 0.55), light(5.45, 0.55), light(0.55, 5.45), light(5.45, 5.45),
     // scritta sul retro della tribuna sud (che guarda fuori) e biglietterie negli angoli
@@ -233,4 +259,39 @@ function drawStadium6(c, ax, ay, base, r, match, fans, score) {
       ...['+v', '-v'].map(face => ({ face, a: u - 0.1, b: u + 0.1, z0: 2, z1: 5, color: '#9fc4e0' })), ...['+u', '-u'].map(face => ({ face, a: v - 0.06, b: v + 0.06, z0: 2, z1: 5, color: '#9fc4e0' }))] })),
     pbFlag(1.2, 5.75, 18, [SEAT.N, '#ffffff']), pbFlag(4.8, 5.75, 18, [SEAT.S, '#ffffff']),
   ]);
+}
+
+// ---- di notte (daynight.js nightComposite, dopo i lampioni): con la partita i fari sono accesi e il campo è illuminato ----
+// luce bianca (lo sprite caldo dei lampioni sembrava una lampada a olio sul prato), fatta una volta
+function stadiumLightSprite() {
+  if (stadiumLightSprite.g) return stadiumLightSprite.g;
+  const g = document.createElement('canvas'); g.width = g.height = 64;
+  const x = g.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(235,245,255,1)'); r.addColorStop(0.45, 'rgba(215,232,255,0.55)'); r.addColorStop(1, 'rgba(200,220,255,0)');
+  x.fillStyle = r; x.fillRect(0, 0, 64, 64);
+  return (stadiumLightSprite.g = g);
+}
+function stadiumNightGlow(c, T, z, k, W, H) {
+  if (z < 0.5) return;
+  for (const b of game.buildings.values()) {
+    if (b.kind !== 'stadium' || b.build || b.fire || !(b.match > 0)) continue;
+    const base = game.map[b.ay][b.ax].elev, d = b.ax + b.ay + 12;
+    const m = iso(b.ax, b.ay, 3, 3, base), cx = m[0] * z + T.e, cy = m[1] * z + T.f;
+    if (cx < -160 * z || cx > W + 160 * z || cy < -160 * z || cy > H + 120 * z) continue;
+    const g = stadiumLightSprite();
+    // il campo illuminato tutto uguale (il rettangolo del campo, girato come lo stadio) e un alone morbido sugli spalti
+    const rb = withRotSize(6, () => rotBox([1.55, 1.85, 4.45, 4.15], b.rot || 0));
+    const pts = [[rb[0], rb[1]], [rb[2], rb[1]], [rb[2], rb[3]], [rb[0], rb[3]]].map(([u, v]) => { const q = iso(b.ax, b.ay, u, v, base); return [q[0] * z + T.e, q[1] * z + T.f]; });
+    c.globalAlpha = 0.3 * k; c.fillStyle = '#cfe0ff';
+    c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill();
+    c.globalAlpha = 0.16 * k; c.drawImage(g, cx - 96 * z, cy - 48 * z, 192 * z, 96 * z);
+    // i pannelli dei fari sulle quattro torri
+    for (const [u, v] of [[0.55, 0.55], [5.45, 0.55], [0.55, 5.45], [5.45, 5.45]]) {
+      const p = iso(b.ax, b.ay, u + (3 - u) * 0.01, v + (3 - v) * 0.01, base + 46 / STEP);
+      if (nightHidden(p[0], p[1], d)) continue;
+      const x = p[0] * z + T.e, y = p[1] * z + T.f;
+      c.globalAlpha = 0.8 * k; c.drawImage(g, x - 4.5 * z, y - 4.5 * z, 9 * z, 9 * z);
+      c.globalAlpha = 0.22 * k; c.drawImage(g, x - 14 * z, y - 14 * z, 28 * z, 28 * z);
+    }
+  }
 }

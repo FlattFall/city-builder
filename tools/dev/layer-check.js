@@ -50,6 +50,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
         if (it.mode === 'look') b.look = it.i; if (it.mode === 'variant') b.variant = it.i; if (it.mode === 'animal') b.animal = ANIMALS[it.i];
         if (it.kind === 'livestock') b.level = 3; if (it.kind === 'landfill') b.fill = 0.5 * WASTE.landfillCap; if (it.kind === 'pitch') b.players = 8;
         b.workers = jobsOf(b) || 0; if (it.kind === 'sewage') b.flow = 100;
+        if (it.kind === 'stadium') { b.match = 1e9; b.fans = 2000; b.score = [2, 1]; } if (it.kind === 'prison') b.inmates = new Array(6).fill(1e9); if (it.kind === 'pool') b.swimmers = 10;   // con la partita, i detenuti, i nuotatori
         made.push({ id: b.id, name: it.kind + (it.mode ? '/' + it.i : '') + ' r' + it.r });
       }
       x += D.w + 3; rowH = Math.max(rowH, D.h);

@@ -1125,7 +1125,7 @@ function box(c, ax, ay, base, u0, v0, u1, v1, hp, col) {
       aline(c, P(u1, v1, h), P(u1, v0, h), '#000000', 0.09);
     }
   }
-  if (col.t) poly(c, [P(u0, v0, top), P(u1, v0, top), P(u1, v1, top), P(u0, v1, top)], SEASON_LOOK === 3 && hp >= 6 ? snowTop(col.t) : col.t);   // sopra (d'inverno con la neve, weather.js)
+  if (col.t) poly(c, [P(u0, v0, top), P(u1, v0, top), P(u1, v1, top), P(u0, v1, top)], SEASON_LOOK === 3 && hp >= 6 && !col.nosnow ? snowTop(col.t) : col.t);   // sopra (d'inverno con la neve, weather.js; nosnow: gradoni dello stadio, puliti per la partita)
   if (thin) c.lineJoin = 'miter';
   if (DETAIL) {
     aline(c, P(u1, v1, base), P(u1, v1, top), '#ffffff', 0.35);                     // spigolo davanti
@@ -1467,7 +1467,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'prison' ? Math.min(40, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1505,7 +1505,21 @@ function bcacheRender0(b, x, y, s, base, ref) {
   return { cv: cut.cv, x0: x0 + cut.L / s, y0: y0 + cut.T / s, px: cut.w * cut.h, w: cut.w, h: cut.h, s };
 }
 // l'edificio cambia nel tempo? (si disegna due volte in piccolo con animT diversi e si confrontano i pixel)
-function bcacheAnimKey(b) { return b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0); }
+// stato che decide se un edificio si muove (18/12: lo stadio vuoto è fermo, con la partita no; il carcere si muove solo con i
+// detenuti nel cortile; la piscina d'inverno è chiusa): senza, il primo edificio visto fermo restava fermo per sempre
+// (tifosi immobili sugli spalti) e il rilievo veloce degli edifici a strati non vedeva i pezzi che si muovono
+function bcacheAnimState(b) {
+  switch (b.kind) {
+    case 'stadium': return b.match > 0 ? 'm' : '';
+    case 'prison': return (b.inmates || []).length ? 'i' : '';
+    case 'pool': return (b.swimmers | 0) + ',' + (SEASON_LOOK | 0);
+    case 'pitch': return (b.players | 0) > 0 ? 'p' : '';
+    case 'sewage': return b.flow > 0 ? 'f' : '';
+    case 'landfill': return b.closed ? 'c' : '';
+  }
+  return '';
+}
+function bcacheAnimKey(b) { return b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0) + '|' + bcacheAnimState(b); }
 function bcacheAnimated(b, x, y, base) {
   const k = bcacheAnimKey(b);
   if (BCACHE_ANIM.has(k)) return BCACHE_ANIM.get(k);

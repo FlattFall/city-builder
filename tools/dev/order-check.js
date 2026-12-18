@@ -3,10 +3,16 @@
 const path=require('path');const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();
 await p.goto('file://'+path.resolve(process.env.GAME || path.join(__dirname, '..', '..'), 'index.html'));await p.waitForTimeout(300);
-const res=await p.evaluate(()=>{
-  const S=4, W=400, H=400, OX=200, OY=230;
+const res=await p.evaluate((only)=>{
+  let S=4, W=400, H=400, OX=200, OY=230;
   const mk=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(S,0,0,S,OX,OY);return c;};
   const jobs=[];
+  // edifici nuovi (0.40-0.41): svago, giustizia, uffici, commercio, stadio
+  const big={prison:5,mall:6,stadium:6,theatre:3,pool:3,court:3,bank:3};
+  for (const [name,fn] of [['cinema',(c,r)=>drawCinema(c,0,0,0,r)],['theatre',(c,r)=>drawTheatre(c,0,0,0,r)],['library',(c,r)=>drawLibrary(c,0,0,0,r)],['pool',(c,r)=>drawPool(c,0,0,0,r,6,1)],
+    ['prison',(c,r)=>drawPrison(c,0,0,0,r,6)],['court',(c,r)=>drawCourt(c,0,0,0,r)],['postOffice',(c,r)=>drawPostOffice(c,0,0,0,r)],['pharmacy',(c,r)=>drawPharmacy(c,0,0,0,r)],
+    ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])]])
+    for (let r=0;r<4;r++) jobs.push([name,0,r,fn]);
   for (const [name,fn] of [['school',(c,r,v)=>drawSchool(c,0,0,0,r)],['highSchool',(c,r,v)=>drawHighSchool(c,0,0,0,r)],['university',(c,r,v)=>drawUniversity(c,0,0,0,r)],
     ['garden',(c,r,v)=>drawGarden(c,0,0,0,r,v)],['park',(c,r,v)=>drawPark(c,0,0,0,r,v)],['bigPark',(c,r,v)=>drawBigPark(c,0,0,0,r,v)],
     // case (richiesta dell'utente del 01/12: rivedere tutte le case dai 4 lati)
@@ -15,13 +21,15 @@ const res=await p.evaluate(()=>{
     for (let v=0; v<(name.includes('ark')||name==='garden'?5:name==='townHouse'||name==='midHouse'?4:name.startsWith('condo')?2:1); v++) for (let r=0;r<4;r++) jobs.push([name,v,r,fn]);
   const errs=[]; const old=drawPart2; DETAIL=true; FINE=true;
   for (const [name,v,r,fn] of jobs) {
+    if (only && !only.includes(name)) continue;
+    const n0=big[name]||2; S=n0>=5?1.6:n0>=3?2.6:4; W=H=n0>=5?620:440; OX=W/2; OY=n0>=5?120:H*0.42;
     const list=[];
     drawPart2=function(c,ax,ay,base,rr,pp,bb){ list.push({pp,bb:bb.slice(),args:[...arguments].slice(1)}); return old.apply(this,arguments); };
     // per gli edifici in withRotSize, ricordo anche ROT_SIZE al momento del disegno
-    const _old=drawPart2; drawPart2=function(){ const it=_old.apply(this,arguments); list[list.length-1].rs=ROT_SIZE; return it; };
+    const _old=drawPart2; drawPart2=function(){ const it=_old.apply(this,arguments); list[list.length-1].rs=ROT_SIZE; list[list.length-1].rh=ROT_H; return it; };
     fn(mk(),r,v);
     drawPart2=old;
-    const masks=list.map(it=>{const c=mk(); const rs=ROT_SIZE; ROT_SIZE=it.rs; old(c,...it.args); ROT_SIZE=rs; return c.getImageData(0,0,W,H).data;});
+    const masks=list.map(it=>{const c=mk(); const rs=ROT_SIZE, rh=ROT_H, rc=(typeof R_C!=='undefined')?R_C:null; ROT_SIZE=it.rs; ROT_H=it.rh; if(rc) R_C=c; old(c,...it.args); if(rc) R_C=rc; ROT_SIZE=rs; ROT_H=rh; return c.getImageData(0,0,W,H).data;});
     const behind=(a,b)=>{const e=1e-6;return a[2]<=b[0]+e||a[3]<=b[1]+e;};
     for (let i=0;i<list.length;i++) for (let j=i+1;j<list.length;j++) {
       const grow=it=>{ const bb=it.bb; if(!it.pp.draw||it.pp.h!==16) return bb; const h=(bb[2]-bb[0])/2, e=Math.max(0,0.18-h); return [bb[0]-e,bb[1]-e,bb[2]+e,bb[3]+e]; };   // albero: la chioma vera
@@ -33,6 +41,6 @@ const res=await p.evaluate(()=>{
     }
   }
   return errs;
-});
+}, process.env.ONLY ? process.env.ONLY.split(',') : null);
 console.log(res.length? res.join('\n') : 'nessun errore di ordine');
 await b.close();})();

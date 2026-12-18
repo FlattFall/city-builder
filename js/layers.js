@@ -424,7 +424,7 @@ function layerMerge(rects, max) {
   }
   return R;
 }
-function layerKindKey(b) { return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.small ? 1 : 0, b.closed ? 1 : 0, b.fillStep | 0, b.kind === 'pitch' ? b.players | 0 : 0, FINE ? 1 : 0].join('|'); }
+function layerKindKey(b) { return [b.kind, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.small ? 1 : 0, b.closed ? 1 : 0, b.fillStep | 0, b.kind === 'pitch' ? b.players | 0 : 0, FINE ? 1 : 0, bcacheAnimState(b)].join('|'); }
 // il piano dell'edificio b (rilievo fatto), o null se non c'è ancora (si fa un po' per fotogramma) o non si può
 function layerPlan(b, x, y, base, sig, anim) {
   const key = b.id * 2 + (FINE ? 1 : 0);

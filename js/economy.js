@@ -268,8 +268,16 @@ function pushGoods(b) {
   const loop = to => isWarehouse(b) && isWarehouse(to) && to.dests.includes(b.id);
   let why = '';
   // il centro spedizioni (ordini accettati) passa per primo: prende solo quello che gli ordini chiedono (orders.js)
-  const order = b.dests.some(id => { const w = game.buildings.get(id); return w && w.kind === 'exportHub'; })
+  let order = b.dests.some(id => { const w = game.buildings.get(id); return w && w.kind === 'exportHub'; })
     ? [...b.dests].sort((p, q) => (game.buildings.get(q).kind === 'exportHub') - (game.buildings.get(p).kind === 'exportHub')) : b.dests;
+  // più negozi tra le destinazioni (es. supermercato e centro commerciale): prima il più vuoto, merce in viaggio compresa
+  // (18/12: prima il primo della lista prendeva tutto finché aveva posto e il secondo restava sempre senza)
+  const shopAt = order.map((id, i) => SHOPS[game.buildings.get(id).kind] ? i : -1).filter(i => i >= 0);
+  if (shopAt.length > 1) {
+    const load = id => { const w = game.buildings.get(id); return (sumOf(w.store) + sumOf(w.expect || {})) / ((CAPS[w.kind] || {}).store || 100); };
+    const sorted = shopAt.map(i => order[i]).sort((p, q) => load(p) - load(q));
+    order = [...order]; shopAt.forEach((i, k) => { order[i] = sorted[k]; });
+  }
   for (const id of order) {
     const to = game.buildings.get(id);
     // due magazzini che si mandano la merce a vicenda la farebbero girare all'infinito

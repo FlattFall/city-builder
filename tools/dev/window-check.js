@@ -5,6 +5,7 @@ const path = require('path'); const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   await p.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html')); await p.waitForTimeout(300);
+  if (process.env.ONLY) await p.evaluate(o => { window.__ONLY = o.split(','); }, process.env.ONLY);
   const res = await p.evaluate(() => {
     const errs = [];
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d');
@@ -12,6 +13,12 @@ const path = require('path'); const { chromium } = require('playwright');
     for (let v = 1; v <= 4; v++) jobs.push(['townHouse' + v, cc => TOWN_LOOKS[v](cc, 0, 0, 0, 0)]);
     for (let v = 0; v < 4; v++) jobs.push(['midHouse' + (v + 1), cc => MID_LOOKS[v](cc, 0, 0, 0, 0)]);
     for (const k of ['condoPop', 'condoLux']) for (let v = 0; v < 2; v++) jobs.push([k + (v + 1), cc => CONDO_LOOKS[k][v](cc, 0, 0, 0, 0)]);
+    // edifici nuovi (0.40-0.41)
+    for (const [k, fn] of [['cinema', cc => drawCinema(cc, 0, 0, 0, 0)], ['theatre', cc => drawTheatre(cc, 0, 0, 0, 0)], ['library', cc => drawLibrary(cc, 0, 0, 0, 0)], ['pool', cc => drawPool(cc, 0, 0, 0, 0, 6, 1)],
+      ['prison', cc => drawPrison(cc, 0, 0, 0, 0, 6)], ['court', cc => drawCourt(cc, 0, 0, 0, 0)], ['postOffice', cc => drawPostOffice(cc, 0, 0, 0, 0)], ['pharmacy', cc => drawPharmacy(cc, 0, 0, 0, 0)],
+      ['bank', cc => drawBank(cc, 0, 0, 0, 0)], ['mall', cc => drawMall(cc, 0, 0, 0, 0)], ['stadium', cc => drawStadium(cc, 0, 0, 0, 0, true, 1500, [2, 1])]])
+      if (!window.__ONLY || window.__ONLY.includes(k)) jobs.push([k, fn]);
+    if (window.__ONLY) jobs.splice(0, jobs.length, ...jobs.filter(j => window.__ONLY.includes(j[0])));
     const old = drawParts2;
     for (const [name, fn] of jobs) {
       let parts = [];

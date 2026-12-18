@@ -15,27 +15,30 @@ const PHARMACY = { radius: 8, happy: 2, cut: 0.5 };
 const BANK = { loans: [10000, 25000, 50000], rate: 0.15, minutes: 20, every: 60, interest: 0.001, interestMax: 150 };
 
 // ---- tempo ----
+// Tutto quello che conta i secondi (posta, carcere, stadio) va una volta al secondo di gioco con il tempo accumulato:
+// un giro su tutti gli edifici al secondo invece che a ogni passo della simulazione (0.1 s).
 function civicTick(dt) {
-  if (typeof justiceTick === 'function') justiceTick(dt);
-  postTick(dt);
   bankTick(dt);
-  if (typeof stadiumTick === 'function') stadiumTick(dt);
+  const S = game.post || (game.post = { acc: 0 });
+  S.acc += dt;
+  if (S.acc < 1) return;
+  const step = S.acc; S.acc = 0;
+  if (typeof justiceTick === 'function') justiceTick(step);
+  postTick(step);
+  if (typeof stadiumTick === 'function') stadiumTick(step);
 }
 
 // ---- posta ----
-function postTick(dt) {
-  const S = game.post || (game.post = { acc: 0 });
-  S.acc += dt;
-  const sec = S.acc >= 1; if (sec) S.acc -= 1;
+function postTick(step) {
   for (const b of game.buildings.values()) {
-    if (sec && isHome(b) && b.mail > 0) b.mail = Math.max(0, b.mail - 1);
+    if (b.mail > 0 && isHome(b)) { b.mail = Math.max(0, b.mail - step); continue; }
     if (b.kind !== 'postOffice' || b.build || !(b.workers > 0)) continue;
-    if ((b._pt = (b._pt == null ? 2 : b._pt) - dt * Math.min(1, staffOf(b))) > 0) continue;
+    if ((b._pt = (b._pt == null ? 2 : b._pt) - step * Math.min(1, staffOf(b))) > 0) continue;
     b._pt = POST.every;
     if ((b._out || 0) >= POST.vans) continue;
     // la casa abitata che aspetta la posta da più tempo
     let best = null, bm = Infinity;
-    for (const h of game.buildings.values()) if (isHome(h) && !h.build && h.residents > 0 && !h._mailCome && distHome(b, h) <= POST.radius && (h.mail || 0) < bm) { bm = h.mail || 0; best = h; }
+    for (const h of game.buildings.values()) if (isHome(h) && !h.build && h.residents > 0 && !h._mailCome && (h.mail || 0) < bm && distHome(b, h) <= POST.radius) { bm = h.mail || 0; best = h; }
     if (!best || bm > POST.memory * 0.5) continue;
     best._mailCome = true; b._out = (b._out || 0) + 1;
     const h = best;
@@ -79,6 +82,7 @@ function takeLoan(amount) {
   const total = Math.round(amount * (1 + BANK.rate));
   B.loan = { left: total, per: Math.ceil(total / BANK.minutes), amount };
   game.money += amount; game.dirty = true; updateHud();
+  if (game.stats && game.stats.m0 != null) game.stats.m0 += amount;   // il prestito non è un guadagno nella finestra Produzione
   toast(TR('Prestito di {m}: lo restituisci in {n} rate da {p} al minuto.', { m: money(amount), n: BANK.minutes, p: money(B.loan.per) }), 5000, 'ok');
   return true;
 }
@@ -305,7 +309,7 @@ function drawBank23(c, ax, ay, base, r) {
       { box: TW, z: 16, h: 26, col: GLASS, doors: [
         ...['+v', '-v'].flatMap(face => [3.5, 8.5, 13.5, 18.5].map(z => ({ face, a: TW[0], b: TW[2], z0: z, z1: z + 0.9, color: NAVY }))),
         ...['+u', '-u'].flatMap(face => [3.5, 8.5, 13.5, 18.5].map(z => ({ face, a: TW[1], b: TW[3], z0: z, z1: z + 0.9, color: NAVY }))),
-        ...['+v', '-v'].flatMap(face => [0.6, 0.9, 1.2, 1.5].flatMap(a => [0.6, 5.4, 10.4, 15.4, 20.4].map(z => ({ face, a: a - 0.13, b: a + 0.13, z0: z, z1: z + 2.7, color: '#a9cfe6', win: true })))),
+        ...['+v', '-v'].flatMap(face => [0.55, 0.85, 1.15, 1.45].flatMap(a => [0.6, 5.4, 10.4, 15.4, 20.4].map(z => ({ face, a: a - 0.13, b: a + 0.13, z0: z, z1: z + 2.7, color: '#a9cfe6', win: true })))),
         ...['+u', '-u'].flatMap(face => [0.75, 1.05, 1.35, 1.7].flatMap(a => [0.6, 5.4, 10.4, 15.4, 20.4].map(z => ({ face, a: a - 0.13, b: a + 0.13, z0: z, z1: z + 2.7, color: '#a9cfe6', win: true }))))],
         after(bx, top) {
           agFlatRoof(TW, top, '#6f7f8f', '#c9d4de');
