@@ -10,11 +10,20 @@
 
 const LEISURE = {
   every: 20,
-  cinema:  { radius: 14, happy: 4, visit: 0.03, price: 3, cap: 120, attract: 4 },
-  theatre: { radius: 20, happy: 6, visit: 0.009, price: 6, cap: 90, attract: 14 },
-  library: { radius: 12, happy: 3, school: 2, visit: 0.02, price: 0, cap: 60, attract: 2 },
-  pool:    { radius: 14, happy: 5, visit: 0.03, price: 2, cap: 150, attract: 5, season: [1, 1.8, 0.4, 0], happySeason: [4, 6, 3, 1] },
+  cinema:  { radius: 14, happy: 4, visit: 0.03, price: 3, ref: 3, max: 9, step: 1, cap: 120, attract: 4 },
+  theatre: { radius: 20, happy: 6, visit: 0.009, price: 6, ref: 6, max: 18, step: 2, cap: 90, attract: 14 },
+  library: { radius: 12, happy: 3, school: 2, visit: 0.02, price: 0, ref: 1, max: 3, step: 1, cap: 60, attract: 2 },
+  pool:    { radius: 14, happy: 5, visit: 0.03, price: 2, ref: 2, max: 6, step: 1, cap: 150, attract: 5, season: [1, 1.8, 0.4, 0], happySeason: [4, 6, 3, 1] },
 };
+// Prezzo del biglietto (18/12, l'utente: "in tutte queste strutture mettiamo che si possa controllare il prezzo dei
+// biglietti"): b.price (salvato con l'edificio), di base L.price, da 0 a L.max a passi di L.step. d = (prezzo - prezzo di
+// base) / ref: più caro (d > 0) = meno visitatori (x e^(-0.8 d)) e le case vicine meno contente (fino a un quarto del
+// bonus); più economico fino a gratis = fino a +30% di visitatori e +50% di felicità. Al prezzo di base tutto come prima.
+// L'incasso più alto sta poco sopra il prezzo di base (finché la sala non è piena): si sceglie tra soldi e felicità.
+const leisurePrice = b => (b.price == null ? LEISURE[b.kind].price : b.price);
+function leisurePriceD(b) { const L = LEISURE[b.kind]; return Math.max(-1, (leisurePrice(b) - L.price) / L.ref); }
+function leisureDemandMul(b) { const d = leisurePriceD(b); return d <= 0 ? 1 - 0.3 * d : Math.exp(-0.8 * d); }
+function leisureHappyMul(b) { const d = leisurePriceD(b); return d <= 0 ? 1 - 0.5 * d : Math.max(0.25, 1 - 0.5 * d); }
 const LEISURE_KINDS = ['cinema', 'theatre', 'library', 'pool'];
 const isLeisure = b => !!(b && LEISURE[b.kind] && LEISURE_KINDS.includes(b.kind));
 
@@ -46,7 +55,7 @@ function leisureVisitors(b) {
   if (!leisureWorks(b)) return 0;
   let res = 0;
   for (const h of leisureHomes(b)) res += h.residents || 0;
-  let mul = leisureHourMul(b.kind) * Math.min(1, staffOf(b));
+  let mul = leisureHourMul(b.kind) * Math.min(1, staffOf(b)) * leisureDemandMul(b);
   if (b.kind === 'pool') mul *= L.season[leisureSeason()] * (typeof tourismWxMul === 'function' ? Math.min(1.2, tourismWxMul()) : 1);
   return Math.min(L.cap, Math.round(res * L.visit * mul));
 }
@@ -58,7 +67,7 @@ function leisureTick(dt) {
   let money = 0;
   for (const b of game.buildings.values()) {
     if (!isLeisure(b)) continue;
-    const v = leisureVisitors(b), m = v * LEISURE[b.kind].price * taxRate() / TAX_RATE;
+    const v = leisureVisitors(b), m = v * leisurePrice(b) * taxRate() / TAX_RATE;
     b.visitors = v; b.earned = (b.earned || 0) + m; money += m;
     if (b.kind === 'pool') { const s = v <= 0 ? 0 : v < 15 ? 3 : v < 45 ? 6 : 10; if (s !== b.swimmers) { b.swimmers = s; } }
   }
@@ -73,24 +82,40 @@ function leisureCtx(all) {
 }
 function leisureHappy(h, why, L) {
   if (!L) return;
-  const near = k => L[k].some(b => distHome(b, h) <= LEISURE[k].radius);
-  if (near('cinema')) why.cinema = LEISURE.cinema.happy;
-  if (near('theatre')) why.theatre = LEISURE.theatre.happy;
-  if (near('library')) why.library = LEISURE.library.happy + (h.edu && Object.keys(h.edu).length ? LEISURE.library.school : 0);   // i ragazzi che vanno a scuola ci studiano
-  if (near('pool')) why.pool = LEISURE.pool.happySeason[leisureSeason()];
+  // il migliore tra quelli vicini (il prezzo cambia quanto rende felici)
+  const near = k => { let m = 0; for (const b of L[k]) if (distHome(b, h) <= LEISURE[k].radius) m = Math.max(m, leisureHappyMul(b)); return m; };
+  const put = (k, base) => { const m = near(k); if (m > 0) why[k] = Math.round(base * m); };
+  put('cinema', LEISURE.cinema.happy);
+  put('theatre', LEISURE.theatre.happy);
+  put('library', LEISURE.library.happy + (h.edu && Object.keys(h.edu).length ? LEISURE.library.school : 0));   // i ragazzi che vanno a scuola ci studiano
+  put('pool', LEISURE.pool.happySeason[leisureSeason()]);
 }
+// felicità che dà adesso alle case vicine (pannello)
+function leisureHappyNow(b) { const L = LEISURE[b.kind]; return Math.round((b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy) * leisureHappyMul(b)); }
 
 // ---- pannello ----
 function leisureSection(box, b) {
   const L = LEISURE[b.kind];
   const homes = () => leisureHomes(b).length;
-  box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: homes(), r: L.radius, h: b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy })));
+  box.appendChild(liveText('div', 'pnote', () => TR('Rende più felici le {n} case entro {r} tile (+{h}).', { n: homes(), r: L.radius, h: leisureHappyNow(b) })));
   box.appendChild(liveText('div', 'pnote', () => TR('Visitatori adesso: {n}', { n: b.visitors || 0 })));
-  if (L.price) box.appendChild(liveText('div', 'pnote', () => TR('Biglietti incassati: {m}', { m: money(Math.round(b.earned || 0)) })));
+  // prezzo del biglietto (18/12), come il prezzo del parcheggio
+  box.appendChild(el('div', 'plabel', TR('Prezzo del biglietto')));
+  const row = el('div', 'ptax');
+  const minus = el('button', 'pstep', '−'), plus = el('button', 'pstep', '+');
+  const set = dv => { b.price = Math.max(0, Math.min(L.max, leisurePrice(b) + dv)); game.dirty = true; renderPanel(); };
+  minus.addEventListener('click', () => set(-L.step)); plus.addEventListener('click', () => set(L.step));
+  minus.disabled = leisurePrice(b) <= 0; plus.disabled = leisurePrice(b) >= L.max;
+  row.append(minus, el('b', 'ptax-v', leisurePrice(b) ? money(leisurePrice(b)) : TR('Gratis')), plus);
+  box.appendChild(row);
+  const dm = Math.round(leisureDemandMul(b) * 100);
+  box.appendChild(el('div', 'pnote', leisurePrice(b) === L.price ? TR('Prezzo normale ({m}). Più caro: meno gente e case vicine meno contente; più economico: più gente e case più felici.', { m: L.price ? money(L.price) : TR('Gratis') })
+    : TR('Con questo prezzo viene il {p}% della gente che verrebbe al prezzo normale ({m}) e le case vicine hanno +{h} di felicità.', { p: dm, h: leisureHappyNow(b), m: L.price ? money(L.price) : TR('Gratis') })));
+  if (leisurePrice(b) || b.earned) box.appendChild(liveText('div', 'pnote', () => TR('Biglietti incassati: {m}', { m: money(Math.round(b.earned || 0)) })));
   const note = {
     cinema: TR('Si riempie la sera: il pomeriggio va meno gente, di notte è chiuso.'),
     theatre: TR('Gli spettacoli sono la sera. Attira anche i turisti negli hotel vicini.'),
-    library: TR('Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }),
+    library: leisurePrice(b) ? TR('Aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }) : TR('Gratis e aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).', { n: L.school }),
     pool: TR('Aperta di giorno, piena d\'estate. D\'inverno è chiusa: le vasche sono coperte.'),
   }[b.kind];
   box.appendChild(el('div', 'pnote', note));

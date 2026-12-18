@@ -1432,4 +1432,9 @@ Object.assign(DICT.en, {
   "+{h} d'estate entro {r} tile. Aperta di giorno, piena d'estate; d'inverno è chiusa e le vasche sono coperte.": "+{h} in summer within {r} tiles. Open during the day, full in summer; in winter it is closed and the pools are covered.",
   "+{h} entro {r} tile: il più forte. Gli spettacoli sono la sera e i biglietti costano di più. Attira anche i turisti negli hotel vicini.": "+{h} within {r} tiles: the strongest. Shows are in the evening and tickets cost more. It also brings tourists to nearby hotels.",
   "Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.": "With one of these buildings in hand, or clicking it with the Hand, you see in green the area of the homes that get happier.",
+  "Prezzo del biglietto": "Ticket price",
+  "Prezzo normale ({m}). Più caro: meno gente e case vicine meno contente; più economico: più gente e case più felici.": "Normal price ({m}). More expensive: fewer people and nearby homes less happy; cheaper: more people and happier homes.",
+  "Con questo prezzo viene il {p}% della gente che verrebbe al prezzo normale ({m}) e le case vicine hanno +{h} di felicità.": "At this price {p}% of the people who would come at the normal price ({m}) come, and nearby homes get +{h} happiness.",
+  "Aperta di giorno. Le famiglie con i ragazzi a scuola sono ancora più felici (+{n}).": "Open during the day. Families with kids at school are even happier (+{n}).",
+  "Il prezzo del biglietto si sceglie nel pannello di ogni edificio (anche la biblioteca può farsi pagare). Più è caro, meno gente ci va e meno le case vicine sono contente; più è economico, fino a gratis, più gente e case più felici.": "You choose the ticket price in each building's panel (the library can charge too). The more expensive, the fewer people go and the less happy nearby homes are; the cheaper, down to free, the more people and the happier the homes.",
 });

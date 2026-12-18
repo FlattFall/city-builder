@@ -2792,12 +2792,23 @@ function check(cond, msg) {
     const home = { kind: 'house', ax: c, ay: c - 4, rot: 0, edu: { school: 1 } }, why = {};
     leisureHappy(home, why, leisureCtx([...game.buildings.values()]));
     r.happy = why.cinema === LEISURE.cinema.happy && why.theatre === LEISURE.theatre.happy && why.library === LEISURE.library.happy + LEISURE.library.school && why.pool > 0;
+    // prezzo del biglietto (18/12): più caro = meno gente e meno felicità, gratis = di più; si salva con l'edificio
+    { const cin = B('cinema'); window.dayHour = () => 20;
+      const v0 = leisureVisitors(cin); cin.price = 9; const v1 = leisureVisitors(cin), h1 = {}; leisureHappy(home, h1, leisureCtx([...game.buildings.values()]));
+      cin.price = 0; const v2 = leisureVisitors(cin), h2 = {}; leisureHappy(home, h2, leisureCtx([...game.buildings.values()]));
+      const lib = B('library'); lib.price = 2; window.dayHour = () => 12; const lv = leisureVisitors(lib), lt = game.leisure.earned;
+      for (let i = 0; i < 220; i++) { for (const b of bs) b.workers = JOBS[b.kind]; simUpdate(0.1); }
+      r.price = v1 < v0 && v2 >= v0 && h1.cinema < LEISURE.cinema.happy && h2.cinema > LEISURE.cinema.happy && lv > 0 && game.leisure.earned > lt && buildingData(cin).price === 0;
+      if (!r.price) r.priceDbg = [v0, v1, v2, h1.cinema, h2.cinema, lv].join(',');
+      delete cin.price; delete lib.price; window.dayHour = () => 12; }
     window.__noWeather = false; game.dayN = 9;   // inverno: piscina chiusa
     r.winter = !weatherOn() || (poolClosed() && leisureVisitors(B('pool')) === 0);
     window.__noWeather = true;
     window.staffOf = st0; window.dayHour = dh0; window.__noDayNight = true;
-    openBuildingPanel(B('pool')); r.panel = /Visitatori|Visitors|Visitantes/.test(document.getElementById('panel').textContent); closePanel();
-    r.text = ['Cinema', 'Teatro', 'Biblioteca', 'Piscina pubblica', 'Cultura', 'Svago e cultura', 'Biglietti', 'Cinema vicino', 'Piscina vicina'].every(k => DICT.en[k] && DICT.es[k]) && LEISURE_KINDS.every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
+    openBuildingPanel(B('pool')); r.panel = /Visitatori|Visitors|Visitantes/.test(document.getElementById('panel').textContent);
+    { const pb = [...document.querySelectorAll('#panel .ptax .pstep')], before = leisurePrice(B('pool')); if (pb[1]) pb[1].click(); r.priceBtn = leisurePrice(B('pool')) === before + 1; delete B('pool').price; }
+    closePanel();
+    r.text = ['Cinema', 'Teatro', 'Biblioteca', 'Piscina pubblica', 'Cultura', 'Svago e cultura', 'Biglietti', 'Cinema vicino', 'Piscina vicina', 'Prezzo del biglietto'].every(k => DICT.en[k] && DICT.es[k]) && LEISURE_KINDS.every(k => TOOL_TEXT.en[k] && TOOL_TEXT.es[k]);
     return r;
   });
   check(Object.values(ls).every(v => v === true), 'svago e cultura: cinema e teatro la sera, biblioteca e piscina di giorno, felicità, inverno: ' + JSON.stringify(ls));
