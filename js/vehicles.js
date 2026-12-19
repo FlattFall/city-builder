@@ -949,7 +949,7 @@ function vehSpriteKey(v, d) {
   if (k === 'car') return 'c' + carModel(v) + (v.color || '') + d;
   if (k === 'van') return v.farm ? 'f' + (v.load > 0 ? v.good || '' : '-') + d : 'v' + (v.stripe || '') + d;
   if (k === 'police' || k === 'fire' || k === 'ambulance' || k === 'garbage') return k + lightPhase(v) + d;   // le luci che lampeggiano
-  if (k === 'hearse' || k === 'bus') return k + d;
+  if (k === 'hearse' || k === 'bus') return k + (v.livery || '') + d;
   return null;
 }
 function drawVehicleSprite(c, v) {
@@ -968,7 +968,7 @@ function drawVehicleSprite(c, v) {
     let cut;
     VEH_POSE = null;
     try {
-      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, farm: v.farm, good: v.good, load: v.load, calm: v.calm,
+      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, livery: v.livery, farm: v.farm, good: v.good, load: v.load, calm: v.calm,
         pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [F.dx, F.dy]], seg: 0 });
     } finally { cut = cacheCut(W, H, s, VSPR_SHEET); VEH_POSE = pose; animSeen = as; }
     e = cut ? { cv: cut.cv, dx: cut.L - B.ox * s, dy: cut.T - B.oy * s, w: cut.w, h: cut.h, px: cut.w * cut.h } : { cv: null, px: 1 };
@@ -1424,12 +1424,12 @@ function drawGarbagePro(c, v, mx, my, h, d) {
 function drawBusPro(c, v, mx, my, h, d) {
   const K = vehKit(c, mx, my, h, d), { LP, fill, ln, part, front, nearSide, lit } = K;
   const L = 0.37, W = 0.125, WR = 1.2, WA = 0.044, z0 = 1.2, zt = 9.1, axles = [-L + 0.1, L - 0.09];
-  const Y = '#ffcc33';
+  const Y = v.livery || '#ffcc33', Y2 = v.livery ? shade(v.livery, -0.14) : '#e0a820';   // livery: pullman della squadra (arena.js)
   K.shadow(L, W);
   K.wheels(axles, -nearSide * (W - 0.012), WR, WA, false);
   K.bumper(!front, L, W, z0 - 0.05, z0 + 0.6);
   part(-L + 0.01, L - 0.01, -L + 0.01, L - 0.01, W * 0.86, W * 0.86, z0 - 0.6, z0, n => lit(n) ? '#5f646b' : '#53575e', '#53575e');
-  part(-L, L, -L + 0.004, L - 0.004, W, W * 0.985, z0, zt, n => lit(n) ? Y : '#e0a820', '#f2f2f2');
+  part(-L, L, -L + 0.004, L - 0.004, W, W * 0.985, z0, zt, n => lit(n) ? Y : Y2, '#f2f2f2');
   const wn = nearSide * W * 1.003;
   K.sq(-L + 0.03, L - 0.15, wn, 5.0, 7.7, '#2b3f55');   // fascia dei finestrini
   if (DETAIL) {

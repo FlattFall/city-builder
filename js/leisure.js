@@ -16,6 +16,7 @@ const LEISURE = {
   pool:    { radius: 14, happy: 5, visit: 0.03, price: 2, ref: 2, max: 6, step: 1, cap: 150, attract: 5, season: [1, 1.8, 0.4, 0], happySeason: [4, 6, 3, 1] },
   // stadio (stadium.js, 0.41.0): non vende a ogni giro come gli altri, solo quando c'è la partita (fuori da LEISURE_KINDS)
   stadium: { radius: 30, happy: 5, visit: 0.22, price: 8, ref: 8, max: 24, step: 2, cap: 3000, attract: 20 },
+  stadiumPro: { radius: 40, happy: 7, visit: 0.3, price: 14, ref: 14, max: 40, step: 2, cap: 9000, attract: 30 },   // stadio professionale (arena.js, 0.42.0)
 };
 // Prezzo del biglietto (18/12, l'utente: "in tutte queste strutture mettiamo che si possa controllare il prezzo dei
 // biglietti"): b.price (salvato con l'edificio), di base L.price, da 0 a L.max a passi di L.step. d = (prezzo - prezzo di
@@ -79,7 +80,7 @@ function leisureTick(dt) {
 // ---- felicità (city.js houseHappiness): un fattore per tipo, si sommano ----
 function leisureCtx(all) {
   const out = {};
-  for (const k of [...LEISURE_KINDS, 'stadium']) out[k] = all.filter(b => b.kind === k && !b.build && (b.workers || 0) > 0);
+  for (const k of [...LEISURE_KINDS, 'stadium', 'stadiumPro']) out[k] = all.filter(b => b.kind === k && !b.build && (b.workers || 0) > 0);
   return out;
 }
 function leisureHappy(h, why, L) {
@@ -91,7 +92,9 @@ function leisureHappy(h, why, L) {
   put('theatre', LEISURE.theatre.happy);
   put('library', LEISURE.library.happy + (h.edu && Object.keys(h.edu).length ? LEISURE.library.school : 0));   // i ragazzi che vanno a scuola ci studiano
   put('pool', LEISURE.pool.happySeason[leisureSeason()]);
-  put('stadium', LEISURE.stadium.happy);
+  // stadio: conta il migliore tra lo stadio e lo stadio professionale (stesso fattore "Stadio vicino")
+  const st = Math.max(near('stadium') * LEISURE.stadium.happy, near('stadiumPro') * LEISURE.stadiumPro.happy);
+  if (st > 0) why.stadium = Math.round(st);
 }
 // felicità che dà adesso alle case vicine (pannello)
 function leisureHappyNow(b) { const L = LEISURE[b.kind]; return Math.round((b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy) * leisureHappyMul(b)); }
@@ -136,6 +139,9 @@ const LS_FONT = {
   P: '110101110100100', R: '110101110101101', S: '011100010001110', T: '111010010010010', Y: '101101010010010',
   D: '110101101101110', F: '111100110100100', G: '011100101101011', K: '101101110101101', U: '101101101101111',
   V: '101101101101010', W: '101101101111101',
+  // cifre (maxischermi dello stadio professionale, arena.js)
+  0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
+  5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111', '-': '000000111000000',
 };
 const LS_WORDS = {
   cinema: { it: 'CINEMA', en: 'CINEMA', es: 'CINE' }, theatre: { it: 'TEATRO', en: 'THEATRE', es: 'TEATRO' },
@@ -144,6 +150,7 @@ const LS_WORDS = {
   court: { it: 'TRIBUNALE', en: 'COURT', es: 'TRIBUNAL' }, postOffice: { it: 'POSTE', en: 'POST', es: 'CORREOS' },
   pharmacy: { it: 'FARMACIA', en: 'PHARMACY', es: 'FARMACIA' }, bank: { it: 'BANCA', en: 'BANK', es: 'BANCO' },
   mall: { it: 'SHOPPING', en: 'SHOPPING', es: 'SHOPPING' },
+  stadiumPro: { it: 'ARENA', en: 'ARENA', es: 'ARENA' }, arenaGoal: { it: 'GOL', en: 'GOAL', es: 'GOL' },
 };
 const lsWord = k => (LS_WORDS[k][typeof LANG === 'string' ? LANG : 'it'] || LS_WORDS[k].it);
 function lsQuad(face, B, t0, t1, z0, z1, col) {

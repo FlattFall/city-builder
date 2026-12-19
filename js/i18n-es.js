@@ -1488,7 +1488,7 @@ Object.assign(DICT.es, {
   "Restituzione del prestito della banca": "Devolución del préstamo del banco",
   "Cinema, teatro, piscina e stadio vendono i biglietti": "Cine, teatro, piscina y estadio venden entradas",
   "Giustizia, uffici e commercio": "Justicia, oficinas y comercio",
-  "Il più grande ({w}x{w}): ogni tanto c'è una partita e arrivano tifosi da tutta la città, fino a {c}. +{h} entro {r} tile e tanti turisti.": "El más grande ({w}x{w}): de vez en cuando hay un partido y llegan aficionados de toda la ciudad, hasta {c}. +{h} a menos de {r} casillas y muchos turistas.",
+  "Lo stadio della città ({w}x{w}): ogni tanto c'è una partita e arrivano tifosi da tutta la città, fino a {c}. +{h} entro {r} tile e tanti turisti.": "El estadio de la ciudad ({w}x{w}): de vez en cuando hay un partido y llegan aficionados de toda la ciudad, hasta {c}. +{h} a menos de {r} casillas y muchos turistas.",
   "La polizia ci porta i ladri che arresta ({c} posti): restano dentro {m} minuti di gioco. Senza carcere tornano liberi e i furti aumentano. Le case entro {r} tile non lo vogliono vicino ({h}).": "La policía trae aquí a los ladrones que detiene ({c} plazas): se quedan dentro {m} minutos de juego. Sin cárcel quedan libres y los robos aumentan. Las casas a menos de {r} casillas no la quieren cerca ({h}).",
   "Con i giudici al lavoro i furti in tutta la città calano del {p}% e le pene sono doppie. Le case entro {r} tile si sentono più sicure (+{h}).": "Con los jueces trabajando los robos bajan un {p}% en toda la ciudad y las condenas son el doble. Las casas a menos de {r} casillas se sienten más seguras (+{h}).",
   "C'è da subito: le case entro {r} tile si ammalano la metà delle volte (+{h}).": "Está desde el principio: las casas a menos de {r} casillas enferman la mitad de veces (+{h}).",
@@ -1497,11 +1497,24 @@ Object.assign(DICT.es, {
   "Il negozio più grande: vende cibo, vestiti e mobili a chi abita entro {r} tile. Mandagli le merci come agli altri negozi.": "La tienda más grande: vende comida, ropa y muebles a quien vive a menos de {r} casillas. Mándale mercancías como a las otras tiendas.",
 });
 Object.assign(TOOL_TEXT.es, {
-  stadium: { label: "Estadio (6x6)", desc: "El más grande de todos: de vez en cuando hay un partido, llegan aficionados de toda la ciudad y cobras las entradas. Las casas cercanas están más contentas y atrae turistas." },
+  stadium: { label: "Estadio (6x6)", desc: "El estadio de la ciudad: de vez en cuando hay un partido, llegan aficionados de toda la ciudad y cobras las entradas. Las casas cercanas están más contentas y atrae turistas." },
   prison: { label: "Cárcel (5x4)", desc: "La policía trae aquí a los ladrones detenidos: se quedan dentro un tiempo y mientras tanto hay menos robos en la ciudad. Las casas justo al lado no la quieren cerca." },
   court: { label: "Tribunal (3x2)", desc: "Con el tribunal los ladrones se quedan en la cárcel el doble y los robos bajan aún más: las casas cercanas se sienten más seguras." },
   postOffice: { label: "Oficina de correos (2x1)", desc: "Las furgonetas amarillas llevan el correo a las casas cercanas: quien lo recibe está un poco más contento." },
   pharmacy: { label: "Farmacia (1x1)", desc: "Pequeña y barata: las casas cercanas enferman la mitad de veces y están más contentas." },
   bank: { label: "Banco (2x3)", desc: "Te presta dinero (a devolver con intereses) y te da cada minuto un pequeño interés sobre los fondos." },
   mall: { label: "Centro comercial (6x4)", desc: "Una tienda enorme con aparcamiento: vende comida, ropa y muebles a quien vive hasta a 40 casillas. Las mercancías llegan en furgoneta." },
+});
+// stadio professionale (0.42.0)
+Object.assign(DICT.es, {
+  "Stadio professionale": "Estadio profesional",
+  "Partita allo stadio professionale: {n} tifosi, biglietti {m}, diritti TV {t}.": "Partido en el estadio profesional: {n} aficionados, entradas {m}, derechos de TV {t}.",
+  "Diritti TV incassati: {m}": "Derechos de TV cobrados: {m}",
+  "Vengono tifosi da tutta la città, fino a {c}. Ogni partita porta anche i diritti TV ({t}) e i gol si vedono in diretta sui maxischermi. Le case entro {r} tile sono più contente (+{h}).": "Vienen aficionados de toda la ciudad, hasta {c}. Cada partido trae también los derechos de TV ({t}) y los goles se ven en directo en las pantallas gigantes. Las casas a menos de {r} casillas están más contentas (+{h}).",
+  "Lo stadio delle grandi partite ({w}x{h}): partite più lunghe, anche la sera, con i gol in diretta sui maxischermi e fino a {c} tifosi. Ogni partita porta anche i diritti TV ({t}). +{p} entro {r} tile e tantissimi turisti.": "El estadio de los grandes partidos ({w}x{h}): partidos más largos, también por la noche, con los goles en directo en las pantallas gigantes y hasta {c} aficionados. Cada partido trae también los derechos de TV ({t}). +{p} a menos de {r} casillas y muchísimos turistas.",
+  "Diritti TV": "Derechos de TV",
+  "Le partite dello stadio professionale trasmesse in televisione": "Los partidos del estadio profesional retransmitidos por televisión",
+});
+Object.assign(TOOL_TEXT.es, {
+  stadiumPro: { label: "Estadio profesional (10x8)", desc: "El estadio de los grandes partidos: techo, pantallas gigantes y dos anillos de gradas. Partidos más largos y con más aficionados, goles en directo, entradas y derechos de TV. Las casas cercanas están más contentas y atrae muchos turistas." },
 });

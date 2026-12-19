@@ -18,7 +18,7 @@ const VW = +(process.env.VW || 560), VH = +(process.env.VH || 460);
     const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
     drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
     const x0 = 40, y0 = 40;
-    for (let y = y0 - 5; y < y0 + 9; y++) for (let x = x0 - 5; x < x0 + 12; x++) {
+    for (let y = y0 - 5; y < y0 + 13; y++) for (let x = x0 - 5; x < x0 + 14; x++) {
       const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id);
       t.building = null; if (t.path) setPath(x, y, null); t.field = null; t.tree = false; t.type = T.GRASS; t.elev = 3; t.bridge = null; t.main = false;
     }

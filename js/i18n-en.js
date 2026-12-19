@@ -1490,7 +1490,7 @@ Object.assign(DICT.en, {
   "Restituzione del prestito della banca": "Paying back the bank loan",
   "Cinema, teatro, piscina e stadio vendono i biglietti": "Cinema, theatre, pool and stadium sell tickets",
   "Giustizia, uffici e commercio": "Justice, offices and commerce",
-  "Il più grande ({w}x{w}): ogni tanto c'è una partita e arrivano tifosi da tutta la città, fino a {c}. +{h} entro {r} tile e tanti turisti.": "The biggest ({w}x{w}): every so often there's a match and fans come from the whole city, up to {c}. +{h} within {r} tiles and lots of tourists.",
+  "Lo stadio della città ({w}x{w}): ogni tanto c'è una partita e arrivano tifosi da tutta la città, fino a {c}. +{h} entro {r} tile e tanti turisti.": "The city stadium ({w}x{w}): every so often there's a match and fans come from the whole city, up to {c}. +{h} within {r} tiles and lots of tourists.",
   "La polizia ci porta i ladri che arresta ({c} posti): restano dentro {m} minuti di gioco. Senza carcere tornano liberi e i furti aumentano. Le case entro {r} tile non lo vogliono vicino ({h}).": "The police bring the thieves they arrest here ({c} places): they stay inside for {m} game minutes. Without a prison they go free and thefts increase. Homes within {r} tiles don't want it nearby ({h}).",
   "Con i giudici al lavoro i furti in tutta la città calano del {p}% e le pene sono doppie. Le case entro {r} tile si sentono più sicure (+{h}).": "With the judges at work thefts drop by {p}% across the whole city and sentences are doubled. Homes within {r} tiles feel safer (+{h}).",
   "C'è da subito: le case entro {r} tile si ammalano la metà delle volte (+{h}).": "Available from the start: homes within {r} tiles get sick half as often (+{h}).",
@@ -1499,11 +1499,24 @@ Object.assign(DICT.en, {
   "Il negozio più grande: vende cibo, vestiti e mobili a chi abita entro {r} tile. Mandagli le merci come agli altri negozi.": "The biggest shop: it sells food, clothes and furniture to people living within {r} tiles. Send it goods like the other shops.",
 });
 Object.assign(TOOL_TEXT.en, {
-  stadium: { label: "Stadium (6x6)", desc: "The biggest of all: every so often there's a match, fans come from the whole city and you collect the tickets. Nearby homes are happier and it attracts tourists." },
+  stadium: { label: "Stadium (6x6)", desc: "The city stadium: every so often there's a match, fans come from the whole city and you collect the tickets. Nearby homes are happier and it attracts tourists." },
   prison: { label: "Prison (5x4)", desc: "The police bring arrested thieves here: they stay inside for a while and meanwhile there are fewer thefts in town. The homes right next to it don't want it nearby." },
   court: { label: "Court (3x2)", desc: "With the court thieves stay in prison twice as long and thefts drop further: nearby homes feel safer." },
   postOffice: { label: "Post office (2x1)", desc: "The yellow vans bring mail to nearby homes: those who get it are a bit happier." },
   pharmacy: { label: "Pharmacy (1x1)", desc: "Small and cheap: nearby homes get sick half as often and are happier." },
   bank: { label: "Bank (2x3)", desc: "It lends you money (to be paid back with interest) and gives you a little interest on your funds every minute." },
   mall: { label: "Shopping mall (6x4)", desc: "A huge shop with a car park: it sells food, clothes and furniture to people living up to 40 tiles away. Goods arrive by van." },
+});
+// stadio professionale (0.42.0)
+Object.assign(DICT.en, {
+  "Stadio professionale": "Professional stadium",
+  "Partita allo stadio professionale: {n} tifosi, biglietti {m}, diritti TV {t}.": "Match at the professional stadium: {n} fans, tickets {m}, TV rights {t}.",
+  "Diritti TV incassati: {m}": "TV rights earned: {m}",
+  "Vengono tifosi da tutta la città, fino a {c}. Ogni partita porta anche i diritti TV ({t}) e i gol si vedono in diretta sui maxischermi. Le case entro {r} tile sono più contente (+{h}).": "Fans come from the whole city, up to {c}. Every match also brings TV rights ({t}) and the goals are shown live on the big screens. Homes within {r} tiles are happier (+{h}).",
+  "Lo stadio delle grandi partite ({w}x{h}): partite più lunghe, anche la sera, con i gol in diretta sui maxischermi e fino a {c} tifosi. Ogni partita porta anche i diritti TV ({t}). +{p} entro {r} tile e tantissimi turisti.": "The stadium for the big matches ({w}x{h}): longer matches, in the evening too, with the goals live on the big screens and up to {c} fans. Every match also brings TV rights ({t}). +{p} within {r} tiles and loads of tourists.",
+  "Diritti TV": "TV rights",
+  "Le partite dello stadio professionale trasmesse in televisione": "Matches at the professional stadium shown on television",
+});
+Object.assign(TOOL_TEXT.en, {
+  stadiumPro: { label: "Professional stadium (10x8)", desc: "The stadium for the big matches: roof, big screens and two rings of stands. Longer matches with more fans, live goals, tickets and TV rights. Nearby homes are happier and it attracts lots of tourists." },
 });

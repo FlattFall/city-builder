@@ -2887,6 +2887,43 @@ function check(cond, msg) {
   });
   check(Object.values(cv).every(v => v === true), 'giustizia, uffici, commercio e stadio: ' + JSON.stringify(cv));
 
+  // stadio professionale (0.42.0): si sblocca dopo lo stadio, partita con i gol che arrivano durante la partita, diritti TV,
+  // felicità come lo stadio (il migliore dei due), disegno in tutte le rotazioni, pannello, salvataggio
+  const spro = await page.evaluate(() => {
+    clearVehicles(); __newGame(41, 128); game.started = true; if (menuIsOpen()) closeMenu();
+    const r = { locked: toolLocked('stadiumPro') };
+    game.money = 1e7;
+    r.needs = !buyUnlock('stadiumPro').ok;   // serve prima lo stadio
+    r.buy = ['cinema', 'theatre', 'stadium', 'stadiumPro'].every(id => buyUnlock(id).ok) && !toolLocked('stadiumPro');
+    const N = game.size, c = N / 2;
+    for (let y = c - 8; y < c + 12; y++) for (let x = c - 8; x < c + 16; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 6; x <= c + 12; x++) useTool('road', x, c + 8);
+    const u = useTool('stadiumPro', c, c); r.build = u.ok; if (!u.ok) r.msg = u.msg;
+    const s = [...game.buildings.values()].find(b => b.kind === 'stadiumPro');
+    if (!s) return r;
+    for (let x = c - 6; x <= c + 12; x++) useTool('house', x, c + 9);
+    const homes = [...game.buildings.values()].filter(isHome); for (const h of homes) h.residents = 3;
+    game.population = homes.reduce((n, h) => n + h.residents, 0);
+    const st0 = staffOf; window.staffOf = () => 1;
+    const m0 = game.money; s.next = 0;
+    for (let i = 0; i < 15; i++) { s.workers = JOBS.stadiumPro; simUpdate(0.1); }
+    r.match = s.match > 0 && s.fans > 0 && (s.score || []).join() === '0,0' && s.tv === STADIUM_PRO.tv && game.money > m0;
+    if (!r.match) r.dbg = [s.match, s.fans, (s.score || []).join(), s.tv, game.money - m0, game.population].join(',');
+    const plan = (s.goalPlan || []).length;
+    for (let i = 0; i < STADIUM_PRO.dur * 10 + 20; i++) { s.workers = JOBS.stadiumPro; simUpdate(0.1); }
+    r.goals = s.match === 0 && s.score[0] + s.score[1] === plan && !s.goalPlan && s.fans === 0;
+    window.staffOf = st0;
+    { const why = {}; leisureHappy(homes[4], why, leisureCtx([...game.buildings.values()])); r.happy = why.stadium === LEISURE.stadiumPro.happy; }
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 400; const g = cv.getContext('2d'); g.translate(200, 100);
+      r.draw = true; for (let k = 0; k < 4; k++) try { drawStadiumPro(g, 0, 0, 0, k, k % 2 === 0, 5000, [1, 2], { match: 30, _goalAt: animT - 1, _goalSide: 1 }); } catch (e) { r.draw = e.message; } }
+    { openBuildingPanel(s); const t = document.getElementById('panel').textContent; closePanel(); r.panel = t.includes(money(Math.round(s.tv))); }
+    { const d = JSON.parse(JSON.stringify(serializeGame())); loadGame(d); const s2 = [...game.buildings.values()].find(b => b.kind === 'stadiumPro'); r.save = !!s2 && s2.tv === STADIUM_PRO.tv && s2.matches === 1; }
+    r.text = !!(DICT.en['Stadio professionale'] && DICT.es['Stadio professionale'] && TOOL_TEXT.en.stadiumPro && TOOL_TEXT.es.stadiumPro && DICT.en['Diritti TV'] && DICT.es['Diritti TV'] && LS_WORDS.stadiumPro && ICONS.stadiumPro);
+    return r;
+  });
+  check(Object.values(spro).every(v => v === true), 'stadio professionale: ' + JSON.stringify(spro));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

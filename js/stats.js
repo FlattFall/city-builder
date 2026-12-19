@@ -58,6 +58,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   goals: ['Premi', 'Livelli della città e obiettivi raggiunti'],
   tourism: ['Turismo', 'I turisti degli hotel pagano la camera e spendono in città'],
   leisure: ['Biglietti', 'Cinema, teatro, piscina e stadio vendono i biglietti'],
+  tv: ['Diritti TV', 'Le partite dello stadio professionale trasmesse in televisione'],
   bank: ['Interessi della banca', 'La banca ti dà ogni minuto un piccolo interesse sui fondi'],
   loan: ['Rate del prestito', 'Restituzione del prestito della banca'],
 };

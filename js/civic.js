@@ -105,11 +105,11 @@ function civicHappy(h, why, C) {
 }
 
 // ---- pannelli ----
-const CIVIC_KINDS = ['prison', 'court', 'postOffice', 'pharmacy', 'bank', 'mall', 'stadium'];
+const CIVIC_KINDS = ['prison', 'court', 'postOffice', 'pharmacy', 'bank', 'mall', 'stadium', 'stadiumPro'];
 function civicSection(box, b) {
   if (b.kind === 'prison') return prisonSection(box, b);
   if (b.kind === 'court') return courtSection(box, b);
-  if (b.kind === 'stadium' && typeof stadiumSection === 'function') return stadiumSection(box, b);
+  if ((b.kind === 'stadium' || b.kind === 'stadiumPro') && typeof stadiumSection === 'function') return stadiumSection(box, b);
   if (b.kind === 'mall') {
     box.appendChild(el('div', 'pnote', TR('Vende tutto quello che vendono supermercato, negozio di abbigliamento e mercato dell\'arredamento, a chi abita entro {r} tile. Le merci arrivano con i furgoni come negli altri negozi.', { r: SHOPS.mall.radius })));
     return;

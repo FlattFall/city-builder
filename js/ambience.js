@@ -4,7 +4,7 @@
 // il mare (onde, gabbiani), il bosco (vento tra le foglie, uccellini, l'ascia dell'azienda forestale) e le
 // fabbriche (ronzio e colpi di metallo). Tutto fatto dal codice con Web Audio, come la musica: niente file.
 // Più si è vicini più si sente (da zoom 2 in su, `AMB_ZOOM`); da lontano silenzio. Volume: Opzioni -> Effetti sonori.
-const AMB = { ready: false, out: null, layers: {}, w: { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, animals: {} }, scanT: 0, zf: 0 };
+const AMB = { ready: false, out: null, layers: {}, w: { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, crowd: 0, animals: {} }, scanT: 0, zf: 0, goal: 0 };
 const AMB_ZOOM = z => z < 2 ? 0 : z < 3 ? 0.45 : z < 4 ? 0.7 : z < 6 ? 0.88 : 1;
 function sfxVolume() { return Math.pow((settings.volume.sfx || 0) / 100, 1.5) * 0.9; }
 
@@ -41,6 +41,7 @@ function ambInit() {
   AMB.layers.sea = loop(brown, 'lowpass', 900, 0.4, 0.13, 0.6);        // onde
   AMB.layers.sea2 = loop(white, 'bandpass', 2800, 0.6, 0.11, 0.85);    // risacca
   AMB.layers.leaves = loop(white, 'bandpass', 2200, 0.35, 0.08, 0.5);  // fruscio leggero di foglie e campi
+  AMB.layers.crowd = loop(white, 'bandpass', 950, 0.8, 0.21, 0.4);    // brusio del pubblico allo stadio durante la partita (0.42.0)
   AMB.rain = loop(white, 'bandpass', 3800, 0.45, 0.17, 0.25, AMB.wxOut);   // pioggia (weather.js)
   AMB.rain2 = loop(brown, 'lowpass', 700, 0.5, 0.05, 0.2, AMB.wxOut);      // il rumore più pieno della pioggia forte
   // ronzio delle fabbriche
@@ -52,7 +53,7 @@ function ambInit() {
 
 // Cosa c'è al centro dello schermo: pesi 0..1 per ogni tipo di suono
 function ambScan() {
-  const w = { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, animals: {} };
+  const w = { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, crowd: 0, goal: 0, animals: {} };
   if (!game.started || !game.map) return w;
   const z = zoomLevel(), c = tileFromWorld((view.w / 2 - cam.x) / z, (view.h / 2 - cam.y) / z);
   const R = Math.max(3, Math.min(12, Math.round(Math.min(view.w, view.h * 2) / (TW * z) * 0.55)));
@@ -75,12 +76,13 @@ function ambScan() {
       else if (isProcessor(b) || POWER[b.kind] || b.kind === 'refinery' || b.kind === 'port' || b.kind === 'oilWell') w.industry += k * (staffOf(b) > 0 ? 1 : 0.3);
       else if (isWarehouse(b)) w.industry += k * 0.3;
       else if (b.kind === 'forestry' && !seen.has(b) && staffOf(b) > 0 && !b.full) { seen.add(b); w.chop += 1; }
+      else if ((b.kind === 'stadium' || b.kind === 'stadiumPro') && b.match > 0 && b.fans > 0) { w.crowd += k * Math.min(1, b.fans / 1500); if (b._goalAt > w.goal) w.goal = b._goalAt; }   // partita in corso
     }
   }
   for (const v of vehicles) if (v.pos && v.kind !== 'ship' && Math.hypot(v.pos.mx - c.x, v.pos.my - c.y) < R) w.traffic += 2.5;
   const n = k => Math.min(1, k / (tot * 0.22));   // un quinto dello schermo pieno = volume pieno
   w.city = n(w.city); w.traffic = Math.min(1, w.traffic / (tot * 0.12)); w.farm = n(w.farm); w.sea = Math.min(1, w.sea / (tot * 0.35));
-  w.forest = Math.min(1, w.forest / (tot * 0.35)); w.industry = Math.min(1, w.industry / (tot * 0.1)); w.chop = Math.min(1, w.chop);
+  w.forest = Math.min(1, w.forest / (tot * 0.35)); w.industry = Math.min(1, w.industry / (tot * 0.1)); w.chop = Math.min(1, w.chop); w.crowd = Math.min(1, w.crowd / (tot * 0.15));
   for (const a in w.animals) w.animals[a] = Math.min(1, w.animals[a] / 4);
   return w;
 }
@@ -123,16 +125,19 @@ function ambUpdate(dt) {
     if (chance(0.14 * (w.animals.pigFarm || 0))) ambOink();
     if (chance(0.18 * w.chop)) ambChop();
     if (chance(0.12 * w.industry)) ambClank();
+    if (chance(0.16 * w.crowd)) ambCheer(0.6 + Math.random() * 0.5);   // il pubblico che si accende ogni tanto
+    if (w.crowd > 0 && w.goal > AMB.goal) { if (AMB.goal) ambCheer(2.2); AMB.goal = w.goal; }   // gol! (stadio professionale)
   }
 }
 
 // Volumi (richiesta dell'utente: livellare musica e ambiente): gli strati continui stanno bassi, sotto la musica;
 // sono i suoni singoli (versi, auto, voci) a farsi sentire. Misurati con amb-render.js.
-const AMB_LV = { traffic: 0.11, sea: 0.11, sea2: 0.05, leaves: 0.028, hum: 0.006, fx: 2.2 };
+const AMB_LV = { traffic: 0.11, sea: 0.11, sea2: 0.05, leaves: 0.028, hum: 0.006, crowd: 0.05, fx: 2.2 };
 // volume di ogni strato continuo (il rumore filtrato in basso è debole: per questo i numeri sono alti)
 function ambLevels(w, paused) {
   return { traffic: paused ? 0 : AMB_LV.traffic * Math.max(w.traffic, w.city * 0.5),
-    sea: AMB_LV.sea * w.sea, sea2: AMB_LV.sea2 * w.sea, leaves: AMB_LV.leaves * Math.max(w.forest, w.farm * 0.6), hum: paused ? 0 : AMB_LV.hum * w.industry };
+    sea: AMB_LV.sea * w.sea, sea2: AMB_LV.sea2 * w.sea, leaves: AMB_LV.leaves * Math.max(w.forest, w.farm * 0.6), hum: paused ? 0 : AMB_LV.hum * w.industry,
+    crowd: paused ? 0 : AMB_LV.crowd * w.crowd };
 }
 // ---- suoni singoli ----
 function ambDest(pan) {   // uscita con la posizione a destra/sinistra
@@ -222,6 +227,11 @@ function ambOink() {   // maiale: due grugniti
 function ambChop() {   // ascia sul legno: tre colpi
   const t = ambNow(), dest = ambDest();
   for (let i = 0; i < 3; i++) { ambNoise(t + i * 0.55, 0.07, 0.12, 'bandpass', 950, 2, dest); ambOsc('sine', 190, t + i * 0.55, 0.09, 0.08, { glide: [[0.08, 120]], dest, hold: 0.1 }); }
+}
+function ambCheer(k) {   // il pubblico: un'ondata di voci che sale e scende (k = quanto forte e lunga; il gol 2.2)
+  const t = ambNow(), dur = 1.1 + 0.9 * k, dest = ambDest(Math.random() * 0.6 - 0.3);
+  ambNoise(t, dur, 0.045 * k, 'bandpass', 700, 0.9, dest, 1300);
+  ambNoise(t + 0.05, dur * 0.9, 0.02 * k, 'bandpass', 1900, 1.2, dest, 2600);
 }
 function ambClank() {   // colpo di metallo in fabbrica
   const t = ambNow(), dest = ambDest();

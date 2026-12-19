@@ -43,7 +43,7 @@ function pedTarget(b) {
   if (SCHOOLS[b.kind]) return 4;        // studenti che vanno a scuola (city.js)
   if (b.kind === 'museum') return 4;    // turisti e abitanti al museo (tourism.js)
   if (typeof isLeisure === 'function' && isLeisure(b)) return 4;   // cinema, teatro, biblioteca, piscina (leisure.js)
-  if (b.kind === 'stadium') return b.match > 0 ? 6 : 1;   // allo stadio si va soprattutto quando c'è la partita (mall.js)
+  if (b.kind === 'stadium' || b.kind === 'stadiumPro') return b.match > 0 ? 6 : 1;   // allo stadio si va soprattutto quando c'è la partita (mall.js)
   if (b.kind === 'mall') return 4;
   if (b.kind === 'postOffice' || b.kind === 'pharmacy' || b.kind === 'bank') return 2;   // uffici (civic.js)
   if (isHome(b)) return 1;

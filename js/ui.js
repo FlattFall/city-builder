@@ -72,7 +72,8 @@ const TOOL_INFO = {
   theatre:   { label: 'Teatro (3x3)', cost: BUILDINGS.theatre.cost, desc: 'Il più grande per la felicità della città: spettacoli la sera, biglietti cari e turisti negli hotel vicini.' },
   library:   { label: 'Biblioteca (2x2)', cost: BUILDINGS.library.cost, desc: 'Piccola ed economica: gratis, rende più felici le case vicine, ancora di più le famiglie con i ragazzi a scuola.' },
   pool:      { label: 'Piscina pubblica (3x2)', cost: BUILDINGS.pool.cost, desc: 'Piena d\'estate e chiusa d\'inverno: rende più felici le case vicine e vende i biglietti di giorno.' },
-  stadium:   { label: 'Stadio (6x6)', cost: BUILDINGS.stadium.cost, desc: 'Il più grande di tutti: ogni tanto c\'è una partita, arrivano tifosi da tutta la città e incassi i biglietti. Le case vicine sono più felici e attira turisti.' },
+  stadium:   { label: 'Stadio (6x6)', cost: BUILDINGS.stadium.cost, desc: 'Lo stadio della città: ogni tanto c\'è una partita, arrivano tifosi da tutta la città e incassi i biglietti. Le case vicine sono più felici e attira turisti.' },
+  stadiumPro: { label: 'Stadio professionale (10x8)', cost: BUILDINGS.stadiumPro.cost, desc: 'Lo stadio delle grandi partite: tetto, maxischermi e due anelli di tribune. Partite più lunghe e con più tifosi, i gol in diretta, i biglietti e i diritti TV. Le case vicine sono più felici e attira tanti turisti.' },
   prison:    { label: 'Carcere (5x4)', cost: BUILDINGS.prison.cost, desc: 'La polizia ci porta i ladri arrestati: restano dentro un po\' e intanto in città ci sono meno furti. Le case proprio accanto non lo vogliono vicino.' },
   court:     { label: 'Tribunale (3x2)', cost: BUILDINGS.court.cost, desc: 'Con il tribunale i ladri restano in carcere il doppio e i furti calano ancora: le case vicine si sentono più sicure.' },
   postOffice: { label: 'Ufficio postale (2x1)', cost: BUILDINGS.postOffice.cost, desc: 'I furgoncini gialli portano la posta alle case vicine: chi la riceve è un po\' più contento.' },
@@ -142,7 +143,7 @@ const TOOL_GROUPS = [
   { id: 'justice',  parent: 'public', label: 'Sicurezza e giustizia', tools: ['policeSmall', 'police', 'prison', 'court'] },   // justice.js (0.41.0)
   { id: 'civic',    parent: 'public', label: 'Uffici e negozi', tools: ['pharmacy', 'postOffice', 'bank', 'mall'] },   // civic.js, mall.js (0.41.0)
   { id: 'tourism',  parent: 'public', label: 'Turismo',   tools: ['hotel', 'museum', 'park', 'bigPark'] },   // tourism.js (0.36.0)
-  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'stadium', 'museum'] },   // leisure.js (0.40.0)
+  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'stadium', 'stadiumPro', 'museum'] },   // leisure.js (0.40.0)
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
   // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
@@ -629,6 +630,7 @@ function buildIcons() {
   ICONS.library = bigIcon(c => drawLibrary(c, 0, 0, 0, 0), GROUND.library);
   ICONS.pool = bigIcon(c => drawPool(c, 0, 0, 0, 0, 6, 1), GROUND.pool, 3, 2);
   ICONS.stadium = bigIcon(c => drawStadium(c, 0, 0, 0, 0, false, 0), GROUND.stadium, 6);
+  ICONS.stadiumPro = bigIcon(c => drawStadiumPro(c, 0, 0, 0, 0, false, 0), GROUND.stadiumPro, 10, 8);
   ICONS.prison = bigIcon(c => drawPrison(c, 0, 0, 0, 0, 4), GROUND.prison, 5, 4);
   ICONS.court = bigIcon(c => drawCourt(c, 0, 0, 0, 0), GROUND.court, 3, 2);
   ICONS.postOffice = bigIcon(c => drawPostOffice(c, 0, 0, 0, 0), GROUND.postOffice, 2, 1);

@@ -10,38 +10,62 @@
 // gente e in campo i giocatori; di notte i fari sono accesi.
 
 const STADIUM = { every: 360, dur: 90, open: [14, 23], cars: 24 };
+// stadio professionale 10x8 (arena.js, 0.42.0): partite più lunghe, più spesso e anche la sera tardi, più auto, i gol
+// durante la partita (goals: quanti al massimo) e i diritti TV a ogni partita
+const STADIUM_PRO = { every: 300, dur: 120, open: [14, 23.5], cars: 40, tv: 1800, goals: 6 };
 
+const isStadium = b => !!b && (b.kind === 'stadium' || b.kind === 'stadiumPro');
+const stadiumCfg = b => b.kind === 'stadiumPro' ? STADIUM_PRO : STADIUM;
 function stadiumTick(dt) {
   for (const b of game.buildings.values()) {
-    if (b.kind !== 'stadium' || b.build) continue;
-    if (b.match > 0) { b.match = Math.max(0, b.match - dt); if (!b.match) b.fans = 0; continue; }
-    b.next = (b.next == null ? STADIUM.every * 0.5 : b.next) - dt;
+    if (!isStadium(b) || b.build) continue;
+    const S = stadiumCfg(b);
+    if (b.match > 0) {
+      b.match = Math.max(0, b.match - dt);
+      // stadio professionale: i gol arrivano durante la partita (goalPlan = [secondi che mancano, squadra], dal primo)
+      if (b.goalPlan) while (b.goalPlan.length && b.match <= b.goalPlan[0][0]) { const side = b.goalPlan.shift()[1]; b.score[side]++; b._goalAt = animT; b._goalSide = side; }
+      if (!b.match) { b.fans = 0; b.goalPlan = null; }
+      continue;
+    }
+    b.next = (b.next == null ? S.every * 0.5 : b.next) - dt;
     if (b.next > 0 || !(b.workers > 0)) continue;
-    if (typeof dayNightOn === 'function' && dayNightOn()) { const h = dayHour(); if (h < STADIUM.open[0] || h >= STADIUM.open[1]) continue; }
-    b.next = STADIUM.every;
+    if (typeof dayNightOn === 'function' && dayNightOn()) { const h = dayHour(); if (h < S.open[0] || h >= S.open[1]) continue; }
+    b.next = S.every;
     startMatch(b);
   }
 }
 function startMatch(b) {
-  const L = LEISURE.stadium;
+  const L = LEISURE[b.kind], S = stadiumCfg(b), pro = b.kind === 'stadiumPro';
   const fans = Math.min(L.cap, Math.round((game.population || 0) * L.visit * Math.min(1, staffOf(b)) * leisureDemandMul(b)));
-  b.match = STADIUM.dur; b.fans = fans; b.matches = (b.matches || 0) + 1;
-  b.score = [Math.floor(Math.random() * 4), Math.floor(Math.random() * 3)];
+  b.match = S.dur; b.fans = fans; b.matches = (b.matches || 0) + 1;
+  const goals = [Math.floor(Math.random() * 4), Math.floor(Math.random() * 3)];
+  if (pro) {   // si parte da 0 a 0, i gol a caso durante la partita (si vedono sui maxischermi)
+    b.score = [0, 0]; b.goalPlan = [];
+    for (const side of [0, 1]) for (let k = 0; k < goals[side]; k++) b.goalPlan.push([S.dur * (0.05 + Math.random() * 0.9), side]);
+    b.goalPlan.sort((x, y) => y[0] - x[0]);
+  } else b.score = goals;
   const m = Math.round(fans * leisurePrice(b) * taxRate() / TAX_RATE);
-  if (m > 0) { game.money += m; b.earned = (b.earned || 0) + m; noteMoney('leisure', m); updateHud(); }
-  if (fans > 0) toast(TR('Partita allo stadio: {n} tifosi, biglietti {m}.', { n: fans, m: money(m) }), 4000, 'ok');
+  if (m > 0) { game.money += m; b.earned = (b.earned || 0) + m; noteMoney('leisure', m); }
+  let tv = 0;   // diritti TV (stadio professionale): a ogni partita, anche con pochi tifosi
+  if (pro) { tv = Math.round(S.tv * Math.min(1, staffOf(b))); if (tv > 0) { game.money += tv; b.tv = (b.tv || 0) + tv; noteMoney('tv', tv); } }
+  if (m > 0 || tv > 0) updateHud();
+  if (fans > 0 || tv > 0) toast(pro ? TR('Partita allo stadio professionale: {n} tifosi, biglietti {m}, diritti TV {t}.', { n: fans, m: money(m), t: money(tv) })
+    : TR('Partita allo stadio: {n} tifosi, biglietti {m}.', { n: fans, m: money(m) }), 4000, 'ok');
   // auto dei tifosi verso lo stadio (tornano a casa da sole, come gli altri viaggi)
   const homes = [...game.buildings.values()].filter(h => isHome(h) && h.residents > 0 && !h.build);
-  const n = Math.min(STADIUM.cars, Math.ceil(fans / 30));
+  const n = Math.min(S.cars, Math.ceil(fans / 30));
   for (let i = 0; i < n && homes.length; i++) { const h = homes[Math.floor(Math.random() * homes.length)]; if (typeof spawnCommute === 'function') spawnCommute(h, b, h, false, 2); }
 }
 function stadiumSection(box, b) {
-  const L = LEISURE.stadium;
+  const L = LEISURE[b.kind], S = stadiumCfg(b), pro = b.kind === 'stadiumPro';
   box.appendChild(liveText('div', 'pnote', () => b.match > 0 ? TR('Partita in corso: {n} tifosi, {a} a {c}.', { n: b.fans || 0, a: (b.score || [0, 0])[0], c: (b.score || [0, 0])[1] })
-    : TR('Prossima partita tra circa {s} s.', { s: Math.max(0, Math.round(b.next == null ? STADIUM.every * 0.5 : b.next)) })));
+    : TR('Prossima partita tra circa {s} s.', { s: Math.max(0, Math.round(b.next == null ? S.every * 0.5 : b.next)) })));
   box.appendChild(liveText('div', 'pnote', () => TR('Partite giocate: {n} · Biglietti incassati: {m}', { n: b.matches || 0, m: money(Math.round(b.earned || 0)) })));
+  if (pro) box.appendChild(liveText('div', 'pnote', () => TR('Diritti TV incassati: {m}', { m: money(Math.round(b.tv || 0)) })));
   leisurePriceUI(box, b);
-  box.appendChild(el('div', 'pnote', TR('Vengono tifosi da tutta la città: più abitanti, più biglietti. Le case entro {r} tile sono più contente (+{h}). Con giorno e notte si gioca il pomeriggio e la sera.', { r: L.radius, h: leisureHappyNow(b) })));
+  box.appendChild(el('div', 'pnote', pro
+    ? TR('Vengono tifosi da tutta la città, fino a {c}. Ogni partita porta anche i diritti TV ({t}) e i gol si vedono in diretta sui maxischermi. Le case entro {r} tile sono più contente (+{h}).', { c: L.cap, t: money(S.tv), r: L.radius, h: leisureHappyNow(b) })
+    : TR('Vengono tifosi da tutta la città: più abitanti, più biglietti. Le case entro {r} tile sono più contente (+{h}). Con giorno e notte si gioca il pomeriggio e la sera.', { r: L.radius, h: leisureHappyNow(b) })));
 }
 
 // ============ Centro commerciale 6x4 ============
