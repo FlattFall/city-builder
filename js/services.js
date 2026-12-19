@@ -645,8 +645,8 @@ function healthTick(dt) {
   if (game.population < HEALTH.minPop) return;
   const homes = [...game.buildings.values()].filter(h => isHome(h) && h.residents > 0 && !h.sick && !h.fire);
   if (!homes.length) return;
-  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident) * lawFx('sick')) {   // prevenzione, divieto di fumo (laws.js)
-    const h = homes[Math.floor(Math.random() * homes.length)];
+  const h = homes[Math.floor(Math.random() * homes.length)];   // prima la casa: dove l'aria è inquinata ci si ammala di più (pollution.js)
+  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident) * lawFx('sick') * pollSick(h)) {   // prevenzione, divieto di fumo (laws.js)
     if (typeof pharmacyPrevents === 'function' && pharmacyPrevents(h)) return;   // farmacia vicina: si cura da solo
     h.sick = { t: HEALTH.wait };
     sendAmbulance(h);

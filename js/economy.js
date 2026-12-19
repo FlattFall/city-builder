@@ -429,7 +429,7 @@ function pullGoods(b) {
 function farmCap(f) { return Math.max(CAPS.farm.store, 2 * (f.fields || 0) * FARM.yieldPerField); }
 function updateFarm(f, dt) {
   // cresce solo se ha campi, personale e posto in inventario; più personale = più veloce
-  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul();   // stagione e pioggia (weather.js)
+  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul() * pollCrop(f);   // stagione e pioggia (weather.js), aria inquinata (pollution.js)
   const cap = farmCap(f), crop = (f.fields || 0) * FARM.yieldPerField;
   f.full = sumOf(f.store) + crop > cap;   // non c'è posto per il prossimo raccolto intero: si aspetta
   if (f.fields > 0 && staff > 0 && !f.full) {
@@ -878,6 +878,7 @@ function economyUpdate(dt) {
   updateWater(dt);
   busTick(dt);
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
+  if (typeof pollTick === 'function') pollTick(dt);   // inquinamento dell'aria (pollution.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   if (typeof tourismTick === 'function') tourismTick(dt);   // turisti negli hotel (tourism.js)

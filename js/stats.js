@@ -176,6 +176,8 @@ function renderStats() {
   const red = (game.traffic && game.traffic.map === game.map && game.traffic.red) || 0;
   if (tm) { const pc = n => Math.round(n / tm.tot * 100) + '%'; card(TR('Come si muove la gente'), TR('{a} in auto', { a: pc(tm.car) }), '', TR('{b} in bus · {c} a piedi', { b: pc(tm.bus), c: pc(tm.walk) })); }
   card(TR('Strade intasate'), String(red), red ? 'neg' : '', TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) }));
+  { const P = pollCity(); if (P.n) { const lv = pollLevel(P.avg), pc = Math.round(P.bad / P.n * 100);   // inquinamento (pollution.js)
+    card(TR('Aria'), TR(POLL_WORDS[lv]), pc >= 25 ? 'neg' : pc ? '' : 'pos', TR('{p}% degli abitanti respira aria inquinata', { p: pc })); } }
   box.appendChild(cards);
 
   // ---------- cosa produci ----------

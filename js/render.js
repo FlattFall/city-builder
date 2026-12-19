@@ -2571,6 +2571,7 @@ function drawFrameInner(linePlan) {
     else if (!(GRD.active && groundSkip(x, y)) && !drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);   // terreno già nei blocchi (groundcache.js)
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
+    if (game.mapView === 'pollution' && !game.map[y][x].building) drawPollTile(ctx, x, y);   // mappa dell'inquinamento (mapviews.js)
     if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -2625,6 +2626,7 @@ function drawFrameInner(linePlan) {
     for (let y = r.y0; y <= r.y1; y++) for (let x = rowA(y), xb = rowB(y); x <= xb; x++) {
       if (!visible(x, y)) continue;
       if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
+      if (game.mapView === 'pollution') drawPollTile(ctx, x, y);   // da lontano anche sotto gli edifici (sono già nelle immagini)
       if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -2663,6 +2665,7 @@ function drawFrameInner(linePlan) {
   drawBridgeHover(ctx);   // il ponte sotto il mouse, sopra a tutto
   if (pipeViewOn()) drawPipeOverlay(ctx);   // mappa dei tubi sopra tutto (anche sotto le case)
   if (game.trafficView) drawTrafficOverlay(ctx);   // vista del traffico (traffic.js, tasto T)
+  else if (game.mapView) drawMapView(ctx);   // mappe a colori: inquinamento, felicità, criminalità, servizi (mapviews.js)
   if ((game.tool === 'roadCurve' || game.tool === 'mwRamp') && game.cloverPlan) drawCloverPlan(ctx, game.cloverPlan);   // svincolo, anello, uscita in anteprima (interchange.js, ramps.js)
   if (game.tool === 'mwRamp' || game.tool === 'roadCurve') drawRampStart(ctx);   // tile del primo clic dell'uscita
   if (typeof drawBusLineOverlay === 'function') drawBusLineOverlay(ctx);   // giro della linea del bus scelta (buslines.js)
@@ -2672,7 +2675,7 @@ function drawFrameInner(linePlan) {
   if (jobToolPreview()) drawJobPreview(ctx, game.hover);   // quanti lavoratori troverebbe qui
   if (ELEC_TOOLS.includes(game.tool)) drawPowerIcons(ctx);
   if (typeof drawFireHose === 'function') drawFireHose(ctx);   // getto d'acqua dei pompieri (services.js)
-  drawWorkerIcons(ctx);
+  if (!game.trafficView && !game.mapView) drawWorkerIcons(ctx);   // con una mappa a colori le icone si tolgono: si vedono i colori
   for (const v of vehicles) if (v.crash > 0 && v.pos) drawCrash(ctx, v);   // incidenti: sopra a tutto, si devono vedere
   if (sel) drawOwnVehicles(ctx, sel);
   DETAIL = true; FINE = true;   // icone e altri disegni fuori dal fotogramma: sempre dettagliati

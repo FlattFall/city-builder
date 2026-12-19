@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.43.0';
+const GAME_VERSION = '0.44.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -531,6 +531,7 @@ const COSTS = {
   demolishField: 1,
   clearForest: 2,
   terrain: 15,        // per ogni livello alzato o abbassato
+  tree: 10,           // un albero piantato (pollution.js: gli alberi puliscono l'aria)
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')

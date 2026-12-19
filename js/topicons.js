@@ -95,6 +95,23 @@ function topIcon(draw) {
     }
     shine(c, 19, 3, 26, 52, 9);
   });
+  // mappe a colori (mapviews.js): cartina piegata in tre con le zone verdi, gialle e rosse e la puntina rossa
+  TOP_ICONS.maps = topIcon(c => {
+    const P = [[6, 16, 23, 11], [23, 11, 41, 16], [41, 16, 58, 11]];
+    const panel = ([x0, t0, x1, t1]) => { c.beginPath(); c.moveTo(x0, t0); c.lineTo(x1, t1); c.lineTo(x1, t1 + 38); c.lineTo(x0, t0 + 38); c.closePath(); };
+    shadow(c, true); c.fillStyle = '#d9d2bc'; for (const p of P) { panel(p); c.fill(); } shadow(c, false);
+    P.forEach((p, i) => { panel(p); c.fillStyle = lin(c, p[0], 0, p[2], 0, i === 1 ? ['#e2dcc8', '#f6f2e4'] : ['#fbf8ee', '#e4ddc8']); c.fill(); });
+    c.save(); c.beginPath(); for (const [x0, t0, x1, t1] of P) { c.moveTo(x0, t0); c.lineTo(x1, t1); c.lineTo(x1, t1 + 38); c.lineTo(x0, t0 + 38); c.closePath(); } c.clip();
+    for (const [x, y, rx, ry, col] of [[16, 36, 11, 9, 'rgba(70,190,90,0.85)'], [33, 26, 9, 8, 'rgba(250,200,50,0.85)'], [49, 41, 10, 8, 'rgba(235,70,60,0.85)'], [30, 46, 7, 5, 'rgba(250,200,50,0.75)']]) {
+      c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0.3, 0, 7); c.fill();
+    }
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(4, 40); c.quadraticCurveTo(26, 28, 36, 36); c.quadraticCurveTo(46, 44, 60, 30); c.stroke();
+    c.restore();
+    c.strokeStyle = 'rgba(90,80,60,0.35)'; c.lineWidth = 1.2; for (const x of [23, 41]) { c.beginPath(); c.moveTo(x, x === 23 ? 11 : 16); c.lineTo(x, x === 23 ? 49 : 54); c.stroke(); }
+    shadow(c, true); c.fillStyle = lin(c, 40, 4, 52, 24, ['#ff8a7a', '#c8261e']);
+    c.beginPath(); c.arc(46, 13, 7, Math.PI * 0.85, Math.PI * 2.15); c.lineTo(46, 30); c.closePath(); c.fill(); shadow(c, false);
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(46, 13, 2.6, 0, 7); c.fill();
+  });
   // progressi: lucchetto dorato aperto
   TOP_ICONS.progress = topIcon(c => {
     c.strokeStyle = lin(c, 0, 4, 0, 30, ['#e8ecf0', '#9aa2ac']); c.lineWidth = 7;
@@ -157,7 +174,7 @@ function initTopIcons() {
     }
     img.src = TOP_ICONS[icon];
   };
-  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'traffic'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('goals-btn', 'goals'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
+  put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'maps'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('goals-btn', 'goals'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
   put('music-btn', typeof musicIsOn === 'function' && !musicIsOn() ? 'musicOff' : 'music');
   put('fs-btn', 'fullscreen');
   for (const b of document.querySelectorAll('#speed-btns button')) {

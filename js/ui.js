@@ -114,6 +114,7 @@ const TOOL_INFO = {
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
   busDepot: { label: 'Deposito dei bus (3x4)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
   demolish:  { label: 'Demolisci', desc: 'Toglie edifici, strade, ponti, tunnel, campi e alberi. Trascinando toglie solo cose dello stesso tipo del primo clic. Un edificio demolito ti ridà il 75% del costo.' },
+  plantTree: { label: 'Pianta alberi', cost: COSTS.tree, desc: 'Trascina sul prato per piantare un bosco: gli alberi puliscono l\'aria intorno (meno inquinamento) e l\'azienda forestale ha più legna. Si tolgono con la ruspa.' },
   raise:     { label: 'Alza terreno', cost: COSTS.terrain, desc: 'Alza il terreno di un livello (solo dove non ci sono strade o edifici).' },
   lower:     { label: 'Abbassa terreno', cost: COSTS.terrain, desc: "Abbassa il terreno di un livello; a quota 0 diventa acqua." },
   level:     { label: 'Livella terreno', cost: COSTS.terrain, desc: 'Trascina: porta tutto alla quota del primo tile.' },
@@ -150,7 +151,7 @@ const TOOL_GROUPS = [
   { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
   { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
   { id: 'air',      parent: 'transport', label: 'Aerei',  tools: ['airport'] },   // airport.js (09/12)
-  { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level'] },
+  { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level', 'plantTree'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
 const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' }, transport: { key: '6', label: 'Trasporti', section: 'bus' } };
@@ -662,6 +663,17 @@ function buildIcons() {
   ICONS.raise = terrainIcon(7, 'up');
   ICONS.lower = terrainIcon(0, 'down');
   ICONS.level = terrainIcon(3, 'flat');
+  // pianta alberi: tre alberi sul prato con la piantina e il segno più (pollution.js)
+  ICONS.plantTree = tileIcon((c, P) => {
+    diamond(c, P, COLORS[T.GRASS][0]);
+    const fine = FINE, det = DETAIL; FINE = true; DETAIL = true;
+    for (const [sx, sy, hx, hy] of [[-4, -6, 3, 7], [-11, -1, 11, 4], [4, -1, 6, 2]]) drawTree(c, sx, sy, hx, hy);
+    FINE = fine; DETAIL = det;
+    const m = P(0.78, 0.82);
+    c.fillStyle = '#1a1c2c'; c.beginPath(); c.arc(m[0], m[1] - 1, 4.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#7fe06a'; c.beginPath(); c.arc(m[0], m[1] - 1, 3.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.fillRect(m[0] - 2, m[1] - 1.5, 4, 1); c.fillRect(m[0] - 0.5, m[1] - 3, 1, 4);
+  });
 
   // mano (per spostare la mappa)
   ICONS.hand = makeIcon(c => {

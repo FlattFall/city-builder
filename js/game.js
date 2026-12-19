@@ -482,6 +482,7 @@ function newGame(seed, size) {
   game.underground = false;
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
   { const tb = typeof document !== 'undefined' && document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
+  game.mapView = null; if (typeof mapViewUi === 'function') mapViewUi();   // mappe a colori (mapviews.js)
   game.buildings = new Map();
   game.nextId = 1;
   game.trains = []; game.nextTrainId = 1; game.trainNet = null;   // treni (trains.js)
@@ -635,6 +636,13 @@ function checkTool(tool, x, y) {
     if (!isBuildable(t)) return { msg: TR('Qui non si può costruire') };
     return null;
   }
+  if (tool === 'plantTree') {   // pianta alberi (pollution.js: puliscono l'aria)
+    if (t.type === T.FOREST || t.tree) return { silent: true };
+    if (t.building || t.path || t.field) return { msg: TR('Gli alberi vanno sul prato libero') };
+    if (bridgeOver(t)) return { msg: TR("Sopra c'è un ponte") };
+    if (t.type !== T.GRASS) return { msg: TR('Gli alberi si piantano solo sul prato') };
+    return null;
+  }
   if (tool === 'raise' || tool === 'lower' || tool === 'level') {
     if (t.building || t.path) return { msg: TR('Libera il terreno prima di modellarlo') };
     if (t.bridge) return { msg: isTunnel(bridgeAt(x, y)) ? TR("Sotto c'è un tunnel") : TR("Sopra c'è un ponte") };
@@ -749,6 +757,7 @@ function toolCost(tool, x, y) {
   if (tool === 'field') return t.field ? 0 : COSTS.field;
   if (tool === 'pipe') return COSTS.pipe;
   if (tool === 'raise' || tool === 'lower') return COSTS.terrain;
+  if (tool === 'plantTree') return COSTS.tree;
   if (tool === 'level') return COSTS.terrain * Math.abs((game.levelTarget ?? t.elev) - t.elev);
   if (BUILDINGS[tool]) return BUILDINGS[tool].cost;
   if (tool === 'demolish') {
@@ -812,6 +821,9 @@ function useTool(tool, x, y) {
     if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
     if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)
     if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
+  } else if (tool === 'plantTree') {   // il prato diventa bosco (Ctrl+Z lo rimette com'era)
+    noteTerrainUndo(x, y, toolCost(tool, x, y));
+    t.type = T.FOREST;
   } else if (tool === 'raise' || tool === 'lower' || tool === 'level') {
     const target = tool === 'raise' ? t.elev + 1 : tool === 'lower' ? t.elev - 1 : game.levelTarget;
     noteTerrainUndo(x, y, toolCost(tool, x, y));

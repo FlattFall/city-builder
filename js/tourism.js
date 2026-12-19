@@ -26,7 +26,7 @@ function hotelAttraction(b) {
   }
   const S = TOURISM.sea, sea = typeof seaNear === 'function' ? seaNear(b, S.radius) : 0;
   if (sea >= S.tiles) att += S.add;
-  return { att, list, sea: sea >= S.tiles };
+  return { att: att * pollTourism(b), list, sea: sea >= S.tiles };   // l'aria inquinata tiene lontani i turisti (pollution.js)
 }
 function tourismArrive() {
   let m = 1;

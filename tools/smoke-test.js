@@ -2967,6 +2967,43 @@ function check(cond, msg) {
   });
   check(Object.values(laws).every(v => v === true), 'ordinanze del municipio: ' + JSON.stringify(laws));
 
+  // inquinamento e mappe a colori (0.44.0): la centrale sporca l'aria vicino e non lontano, felicità e malati, gli alberi
+  // piantati la puliscono (e Ctrl+Z), filtri antismog, mappe con il tasto T, pulsante e schede, traduzioni
+  const poll = await page.evaluate(() => {
+    clearVehicles(); __newGame(44, 128); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e6; unlockAll();
+    const N = game.size, c = N / 2, r = {};
+    for (let y = c - 16; y < c + 16; y++) for (let x = c - 16; x < c + 16; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 15; x <= c + 15; x++) useTool('road', x, c);
+    useTool('coalPlant', c - 6, c - 3); const cp = game.map[c - 3][c - 6].building; cp.workers = jobsOf(cp); cp.power = 40;
+    useTool('house', c - 4, c + 1); const h = game.map[c + 1][c - 4].building; h.residents = 3;
+    useTool('house', c + 14, c + 1); const far = game.map[c + 1][c + 14].building; far.residents = 3;
+    game.population = 6;
+    for (let i = 0; i < 4; i++) pollUpdate();
+    const p0 = pollOf(h);
+    r.near = p0 > 0.3 && pollOf(far) < 0.05;
+    { const why = {}; pollHappy(h, why); r.happy = why.pollution < 0 && pollSick(h) > 1; }
+    const m0 = game.money;
+    for (let x = c - 9; x <= c; x++) for (let y = c + 2; y <= c + 6; y++) useTool('plantTree', x, y);
+    r.trees = game.map[c + 3][c - 5].type === T.FOREST && m0 - game.money === 50 * COSTS.tree;
+    for (let i = 0; i < 4; i++) pollUpdate();
+    r.clean = pollOf(h) < p0;
+    r.noRoad = !useTool('plantTree', c, c).ok;
+    startTerrainStroke(); useTool('plantTree', c + 5, c + 5); r.undo = undoTerrain() && game.map[c + 5][c + 5].type === T.GRASS;
+    game.goals = { level: 3, claimed: [] }; useTool('townHall', c + 4, c - 2);
+    const e0 = pollEmission(cp); setLaw('smogFilters', true, true); r.filters = Math.abs(pollEmission(cp) / e0 - 0.5) < 1e-9;
+    setMapView('pollution'); drawFrame(); r.view = game.mapView === 'pollution' && !document.getElementById('view-legend').hidden;
+    for (const v of ['happy', 'crime', 'services', 'traffic']) { setMapView(v); drawFrame(); }
+    r.traffic = game.trafficView && !game.mapView;
+    setMapView(null); r.off = document.getElementById('view-legend').hidden;
+    return r;
+  });
+  await page.keyboard.press('t'); poll.key = await page.evaluate(() => currentMapView() === 'traffic'); await page.keyboard.press('t');
+  await page.click('#traffic-btn'); await page.click('#view-legend .mv-tab[data-view="pollution"]'); poll.tab = await page.evaluate(() => game.mapView === 'pollution');
+  await page.click('#view-legend .mv-close'); poll.close = await page.evaluate(() => !currentMapView());
+  Object.assign(poll, await page.evaluate(() => { const r = {}; for (const l of ['en', 'es']) { setLanguage(l); missingText.clear(); for (const v of ['traffic', 'pollution', 'happy', 'crime', 'services']) setMapView(v); setMapView(null); openManual('pollution'); closeManual(); openStats(); closeStats(); openLaws(); closeLaws(); r['tr_' + l] = !missingText.size || [...missingText].join('|'); } setLanguage('it'); return r; }));
+  check(Object.values(poll).every(v => v === true), 'inquinamento e mappe a colori: ' + JSON.stringify(poll));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

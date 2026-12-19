@@ -318,6 +318,15 @@ const MANUAL = [
     }
   } },
 
+  { id: 'pollution', title: 'Inquinamento e mappe a colori', icon: 'plantTree', build(b) {
+    b.appendChild(mEl('p', null, TR("Fabbriche, centrali, discariche, porto, aeroporto e traffico <b>sporcano l'aria</b> intorno: più lavorano, più inquinano, e lo sporco si allarga per qualche tile. Le case con l'aria inquinata sono meno felici (fino a {h}) e ci si ammala di più; i campi crescono meno e gli hotel attirano meno turisti.", { h: -POLL.happyMax })));
+    b.appendChild(item('plantTree'));
+    b.appendChild(mEl('p', null, TR("<b>Alberi e parchi puliscono l'aria</b>: un bosco tra le fabbriche e le case toglie gran parte dello sporco. Con lo strumento <b>Pianta alberi</b> (gruppo Demolisci) trascini sul prato e nasce un bosco; le case con l'aria pulita e gli alberi vicini sono più contente (+{c}).", { c: POLL.cleanHappy })));
+    b.appendChild(mEl('div', 'man-tip', TR('Nel municipio ci sono anche due ordinanze contro lo smog: i <b>filtri antismog</b> per fabbriche e centrali e la <b>zona a traffico limitato</b>.')));
+    b.appendChild(mEl('h4', null, TR('Mappe a colori')));
+    b.appendChild(mEl('p', null, TR('Il pulsante <b>Mappe</b> in alto (tasto <b>{k}</b>) colora la città per capire subito dove sono i problemi: <b>traffico</b> (strade intasate), <b>inquinamento</b> (aria sporca e chi la sporca), <b>felicità</b> delle case, <b>criminalità</b> (case protette dalla polizia, scoperte o con un furto da poco) e <b>servizi</b> (quanti ne mancano a ogni casa: polizia, pompieri, clinica o ospedale, scuola, parco). In alto a sinistra scegli la mappa e leggi la legenda.', { k: keyName(keyOf('traffic')).toUpperCase() })));
+  } },
+
   { id: 'tourism', title: 'Turismo', icon: 'hotel', build(b) {
     const H = TOURISM.hotel, M = TOURISM.museum;
     b.appendChild(item('hotel', TR('Ha {n} camere. Si riempie secondo l\'attrattiva della zona entro {r} tile: museo, parchi, campetto, università, cantina, municipio e il mare vicino (piena con {a}). Ogni ospite paga {p} € ogni {s} s (di più con le tasse più alte).', { n: H.rooms, r: H.radius, a: TOURISM.need, p: H.price, s: H.every })));

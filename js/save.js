@@ -91,6 +91,7 @@ function loadGame(id) {
   clearVehicles();
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
   { const tb = document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
+  game.mapView = null; if (typeof mapViewUi === 'function') mapViewUi();   // mappe a colori (mapviews.js)
   game.size = d.size;
   game.seed = d.seed;
   game.money = d.money;

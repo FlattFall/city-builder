@@ -6,7 +6,7 @@
 // - Si sbloccano con il livello della città (CITY_LEVELS in goals.js: `level` = indice).
 // - Effetti: LAW_FX = prodotto dei moltiplicatori `fx` delle ordinanze accese; nel codice lawFx('crime') ecc.
 //   (1 = niente). Chiavi: power, water, bills, trash, recycle, accidents, slow, crime, sick, fire, locali, fare, walk,
-//   jobsSad, tourists. Felicità: `happy` per tutte le case, `happyNear` per le case vicine a una fermata servita
+//   jobsSad, tourists, smog e carSmog (pollution.js), walkTrips (viaggi a piedi, traffic.js). Felicità: `happy` per tutte le case, `happyNear` per le case vicine a una fermata servita
 //   (lawHappy -> fattore 'laws' in houseHappiness).
 // - Costo al minuto (lawCost): fixed €, per100 € ogni 100 abitanti, perDepot € per deposito di bus o treni,
 //   perUnemployed € per disoccupato; `loss: 'bills'` = non si paga, si incassa meno (bollette scontate).
@@ -22,6 +22,10 @@ const LAWS = [
     desc: 'La città paga una parte della corrente delle famiglie: incassi meno bollette, ma la gente è più contenta.', cost: { loss: 'bills' }, fx: { bills: 0.6 }, happy: 3 },
   { id: 'recycle', cat: 'env', level: 2, icon: 'recycling', name: 'Raccolta differenziata',
     desc: 'Le famiglie dividono carta, plastica, vetro e metallo: meno spazzatura da raccogliere e il riciclaggio rende di più.', cost: { per100: 10 }, fx: { trash: 0.8, recycle: 1.25 } },
+  { id: 'smogFilters', cat: 'env', level: 2, icon: 'coalPlant', name: 'Filtri antismog',
+    desc: 'Fabbriche, centrali e impianti montano i filtri sui camini: sporcano l\'aria la metà. Costa per ogni edificio che inquina.', cost: { perPolluter: 8 }, fx: { smog: 0.5 } },
+  { id: 'carFree', cat: 'env', level: 3, icon: 'park', name: 'Zona a traffico limitato',
+    desc: 'Il centro è chiuso alle auto: più gente va a piedi, le auto inquinano meno, ma chi guida è un po\' scontento.', cost: { fixed: 40, per100: 2 }, fx: { carSmog: 0.6, walkTrips: 1.5 }, happy: -1 },
   { id: 'speed30', cat: 'safe', level: 0, icon: 'road', name: 'Limite di 30 all\'ora',
     desc: 'Nelle strade normali e di terra si va piano: molti meno incidenti e quartieri più tranquilli, ma in auto si arriva un po\' più tardi. Viali e autostrade restano veloci.', cost: { fixed: 20, per100: 2 }, fx: { accidents: 0.4, slow: 0.85 }, happy: 1 },
   { id: 'watch', cat: 'safe', level: 1, icon: 'policeSmall', name: 'Vigilanza di quartiere',
@@ -46,6 +50,7 @@ const LAW_FX_INFO = {
   recycle: ['Materiali riciclati', 1], accidents: ['Incidenti', -1], slow: ['Velocità nelle strade normali', 1], crime: ['Furti', -1],
   sick: ['Malati', -1], fire: ['Incendi', -1], locali: ['Vendite di bar e locali', 1], fare: ['Biglietti di treni e tram', 1],
   walk: ['Distanza a piedi fino alle fermate', 1], jobsSad: ['Scontento per la disoccupazione', -1], tourists: ['Turisti negli hotel', 1],
+  smog: ['Inquinamento di fabbriche e centrali', -1], carSmog: ['Inquinamento delle auto', -1], walkTrips: ['Gente che va a piedi', 1],
 };
 const LAW_BILL = 20;          // ogni quanti secondi di gioco si paga
 const LAW_SLOW_PATHS = new Set(['road', 'oneway', 'dirt']);   // strade dove vale il limite di 30
@@ -105,6 +110,7 @@ function lawCost(l, pay) {
   let m = (c.fixed || 0) + (c.per100 || 0) * pop / 100;
   if (c.perDepot) m += c.perDepot * transitDepots();
   if (c.perUnemployed) m += c.perUnemployed * Math.max(0, pop - (game.employed || 0));
+  if (c.perPolluter) { let n = 0; for (const b of game.buildings.values()) if (typeof isPolluter === 'function' && isPolluter(b)) n++; m += c.perPolluter * n; }
   return m;
 }
 function lawsTotal(pay) {
@@ -206,11 +212,12 @@ function lawRule(l) {   // come si calcola il costo
   if (c.per100) parts.push(TR('{m} ogni 100 abitanti', { m: money(c.per100) }));
   if (c.perDepot) parts.push(TR('{m} per deposito di bus o treni', { m: money(c.perDepot) }));
   if (c.perUnemployed) parts.push(TR('{m} per disoccupato', { m: money(c.perUnemployed) }));
+  if (c.perPolluter) parts.push(TR('{m} per edificio che inquina', { m: money(c.perPolluter) }));
   return parts.join(' + ');
 }
 function lawCostText(l) {
   const c = l.cost || {};
-  if (!c.loss && !c.fixed && !c.per100 && !c.perDepot && !c.perUnemployed) return TR('Costo: niente');
+  if (!c.loss && !c.fixed && !c.per100 && !c.perDepot && !c.perUnemployed && !c.perPolluter) return TR('Costo: niente');
   if (c.loss === 'bills') return TR('Costo adesso: circa {m} al minuto di bollette in meno', { m: money(Math.round(lawCost(l))) });
   return TR('Costo adesso: {m} al minuto ({r})', { m: money(Math.round(lawCost(l))), r: lawRule(l) });
 }

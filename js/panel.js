@@ -534,6 +534,7 @@ function renderPanel() {
   if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
   if (typeof CIVIC_KINDS !== 'undefined' && CIVIC_KINDS.includes(b.kind)) civicSection(box, b);
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
+  pollPanelNote(box, b);   // inquina l'aria (pollution.js)
 
   if (isWarehouse(b)) {
     prod.appendChild(goodsList(() => b.store, TR('Vuoto.')));

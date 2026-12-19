@@ -18,7 +18,7 @@ const KEY_ACTIONS = [
   { id: 'goals', label: 'Livello della città e obiettivi', def: 'g' },
   { id: 'laws', label: 'Ordinanze del municipio', def: 'l' },
   { id: 'underground', label: 'Sottosuolo (tubi)', def: 'u' },
-  { id: 'traffic', label: 'Vista del traffico', def: 't' },
+  { id: 'traffic', label: 'Mappe a colori (traffico, inquinamento...)', def: 't' },
 ];
 const SETTINGS_KEY = 'citybuilder.settings';
 const settings = { keys: {}, volume: { music: 70, sfx: 80 } };
@@ -61,7 +61,7 @@ function refreshKeyLabels() {
   set('orders-btn', TR('Ordini') + ' (' + keyName(keyOf('orders')) + ')');
   set('goals-btn', TR('Obiettivi') + ' (' + keyName(keyOf('goals')) + ')');
   set('under-btn', TR('Sottosuolo') + ' (' + keyName(keyOf('underground')) + ')');
-  set('traffic-btn', TR('Traffico') + ' (' + keyName(keyOf('traffic')) + ')');
+  set('traffic-btn', TR('Mappe') + ' (' + keyName(keyOf('traffic')) + ')');
   set('look-btn', '🏠 ' + TR('Aspetto') + ' (' + keyName(keyOf('look')) + ')');
   const help = document.getElementById('help');
   if (help) help.innerHTML = TR('Sinistro: usa lo strumento<br>Mano: trascina la mappa, clic su edificio = info<br>Destro/centrale + trascina: muovi | Rotella: zoom<br>{up}{left}{down}{right}/frecce: muovi | 0-9: strumenti | {r}: ruota | {v}: aspetto casa<br>{m}: manuale | {p}: progressi | Esc: menu<br>{sp}: pausa | ▶ ▶▶ ▶▶▶ in alto: velocità', {

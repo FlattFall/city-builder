@@ -155,6 +155,7 @@ function houseHappiness(h, ctx) {
   if (ctx.svc) servicesHappy(h, why, ctx.svc);
   const lh = lawHappy(h);   // ordinanze del municipio (laws.js)
   if (lh) why.laws = lh;
+  pollHappy(h, why);   // aria inquinata o pulita (pollution.js)
   if (ctx.waste) wasteHappy(h, why, ctx.waste);   // spazzatura, puzza della discarica, fumo (waste.js)   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
