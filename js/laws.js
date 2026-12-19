@@ -6,7 +6,8 @@
 // - Si sbloccano con il livello della città (CITY_LEVELS in goals.js: `level` = indice).
 // - Effetti: LAW_FX = prodotto dei moltiplicatori `fx` delle ordinanze accese; nel codice lawFx('crime') ecc.
 //   (1 = niente). Chiavi: power, water, bills, trash, recycle, accidents, slow, crime, sick, fire, locali, fare, walk,
-//   jobsSad, tourists, smog e carSmog (pollution.js), walkTrips (viaggi a piedi, traffic.js). Felicità: `happy` per tutte le case, `happyNear` per le case vicine a una fermata servita
+//   jobsSad, tourists, smog e carSmog (pollution.js), walkTrips (viaggi a piedi, traffic.js), seats (posti nelle scuole,
+//   city.js), commute (viaggi in più nell'ora di punta, traffic.js), offices (soldi degli uffici, offices.js). Felicità: `happy` per tutte le case, `happyNear` per le case vicine a una fermata servita
 //   (lawHappy -> fattore 'laws' in houseHappiness).
 // - Costo al minuto (lawCost): fixed €, per100 € ogni 100 abitanti, perDepot € per deposito di bus o treni,
 //   perUnemployed € per disoccupato; `loss: 'bills'` = non si paga, si incassa meno (bollette scontate).
@@ -40,6 +41,10 @@ const LAWS = [
     desc: 'Niente biglietti: la gente cammina più volentieri fino alle fermate e chi abita vicino è più contento. Non incassi più i biglietti di treni e tram.', cost: { perDepot: 40 }, fx: { fare: 0, walk: 1.5 }, happyNear: 2 },
   { id: 'benefit', cat: 'city', level: 2, icon: 'townHall', name: 'Sussidio di disoccupazione',
     desc: 'Chi non trova lavoro riceve un aiuto: la disoccupazione rende molto meno scontenti. Costa per ogni disoccupato.', cost: { perUnemployed: 1 }, fx: { jobsSad: 0.3 } },
+  { id: 'scholarships', cat: 'city', level: 2, icon: 'school', name: 'Borse di studio',
+    desc: 'La città paga gli studi: nelle scuole e all\'università c\'è un quarto di posti in più, così più gente studia e può lavorare negli uffici.', cost: { per100: 6 }, fx: { seats: 1.25 }, happy: 1 },
+  { id: 'smartWorking', cat: 'city', level: 3, icon: 'officeSmall', name: 'Lavoro da casa',
+    desc: 'Chi lavora in ufficio a volte resta a casa: nell\'ora di punta ci sono molte meno auto e la gente è più contenta, ma gli uffici rendono un po\' meno.', cost: {}, fx: { commute: 0.5, offices: 0.9 }, happy: 2 },
   { id: 'tourismAds', cat: 'city', level: 3, icon: 'hotel', name: 'Promozione turistica',
     desc: 'Pubblicità della città in televisione e sui giornali: negli hotel arrivano più turisti.', cost: { fixed: 150 }, fx: { tourists: 1.3 } },
 ];
@@ -51,6 +56,7 @@ const LAW_FX_INFO = {
   sick: ['Malati', -1], fire: ['Incendi', -1], locali: ['Vendite di bar e locali', 1], fare: ['Biglietti di treni e tram', 1],
   walk: ['Distanza a piedi fino alle fermate', 1], jobsSad: ['Scontento per la disoccupazione', -1], tourists: ['Turisti negli hotel', 1],
   smog: ['Inquinamento di fabbriche e centrali', -1], carSmog: ['Inquinamento delle auto', -1], walkTrips: ['Gente che va a piedi', 1],
+  seats: ['Posti nelle scuole', 1], commute: ['Auto in più nell\'ora di punta', -1], offices: ['Soldi degli uffici', 1],
 };
 const LAW_BILL = 20;          // ogni quanti secondi di gioco si paga
 const LAW_SLOW_PATHS = new Set(['road', 'oneway', 'dirt']);   // strade dove vale il limite di 30

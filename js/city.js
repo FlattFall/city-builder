@@ -164,7 +164,7 @@ function houseHappiness(h, ctx) {
 }
 function happyBlocksArrival(h) { return !game.freePeople && game.population >= HAPPY.grace && h.happy != null && h.happy < HAPPY.noArrive; }
 // ---- scuole ----
-function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }
+function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * lawFx('seats') * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }   // borse di studio (laws.js)
 function schoolReach(s, h) { return distHome(s, h) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
 function updateSchools(all) {
   const houses = all.filter(b => isHome(b));

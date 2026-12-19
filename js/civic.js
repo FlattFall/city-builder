@@ -26,6 +26,7 @@ function civicTick(dt) {
   if (typeof justiceTick === 'function') justiceTick(step);
   postTick(step);
   if (typeof stadiumTick === 'function') stadiumTick(step);
+  if (typeof officesTick === 'function') officesTick(step);   // uffici (offices.js)
 }
 
 // ---- posta ----

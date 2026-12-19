@@ -112,6 +112,7 @@ function statusHelp(b, st) {
   if (st === 'noWorkers' || st === 'fewWorkers') {
     const J = jobsNear(b);
     if (!J.homes) return TR('Nessuna casa entro {n} tile: costruisci delle case qui vicino (o portaci la gente con il bus).', { n: J.R });
+    if (J.req) return officeStatusHelp(b, J);   // uffici: ci lavora solo chi ha studiato (offices.js)
     if (!J.free) return TR('Le case qui vicino (entro {n} tile) lavorano già tutte: costruisci altre case vicino.', { n: J.R });
     return TR('Servono abitanti che vivano entro {n} tile per lavorare qui.', { n: J.R });
   }
@@ -516,6 +517,7 @@ function renderPanel() {
   if (isHome(b)) {
     box.appendChild(barWithLabels(() => b.residents, houseLevelCap(b), () => TR('Abitanti: {a} / {b}', { a: b.residents, b: houseCap(b) }), () => b.incoming ? TR('In arrivo: {n}', { n: b.incoming }) : ''));
     box.appendChild(liveText('div', 'pnote', () => TR('Lavorano: {a} - disoccupati: {b}', { a: b.employed || 0, b: Math.max(0, b.residents - (b.employed || 0)) })));
+    if (typeof homeEduNote === 'function') homeEduNote(box, b);   // fin dove ha studiato (uffici, offices.js)
     houseHappySection(box, b);
     if (isShopHome(b)) shopSection(box, b);   // bar, pizzeria... al piano terra (shops.js)
   }
@@ -533,6 +535,7 @@ function renderPanel() {
   if (b.kind === 'museum') museumSection(box, b);
   if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
   if (typeof CIVIC_KINDS !== 'undefined' && CIVIC_KINDS.includes(b.kind)) civicSection(box, b);
+  if (typeof isOffice === 'function' && isOffice(b)) officeSection(box, b);   // uffici (offices.js)
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
   pollPanelNote(box, b);   // inquina l'aria (pollution.js)
 

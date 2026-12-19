@@ -281,6 +281,7 @@ function nightComposite(c) {
   if (typeof leisureNightGlow === 'function') leisureNightGlow(c, T, z, k, W, H, gl);   // insegne del cinema (leisure.js)
   if (typeof stadiumNightGlow === 'function') stadiumNightGlow(c, T, z, k, W, H);   // fari dello stadio durante la partita (mall.js)
   if (typeof arenaNightGlow === 'function') arenaNightGlow(c, T, z, k, W, H);   // stadio professionale: strisce LED, fari, campo illuminato (arena.js)
+  if (typeof officeNightGlow === 'function') officeNightGlow(c, T, z, k, W, H, gl);   // lanterna e luce rossa del grattacielo (offices.js)
   // da lontano (niente finestre): un puntino di luce calda sugli edifici abitati o al lavoro
   if (z < 1) for (const b of game.buildings.values()) {
     if (b.build || !((isHome(b) && b.residents > 0) || (jobsOf(b) && b.workers))) continue;

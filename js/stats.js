@@ -62,6 +62,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   bank: ['Interessi della banca', 'La banca ti dà ogni minuto un piccolo interesse sui fondi'],
   loan: ['Rate del prestito', 'Restituzione del prestito della banca'],
   laws: ['Ordinanze', 'Il costo delle ordinanze del municipio'],
+  offices: ['Imposte degli uffici', 'Le aziende negli uffici pagano ogni minuto secondo quanti ci lavorano'],
 };
 const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie delle merci]
   ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink']],
@@ -117,14 +118,15 @@ function renderStats() {
   const pop = game.population || 0, jobless = Math.max(0, pop - (game.employed || 0));
   if (pop >= 10 && jobless / pop > 0.2) tips.push(['warn', TR('{n} abitanti senza lavoro: costruisci fattorie, fabbriche o negozi vicino alle case (le imposte le pagano solo quelli che lavorano).', { n: jobless })]);
   {   // attività ferme senza lavoratori o senza destinazione (15/12)
-    let noW = 0, noD = 0;
+    let noW = 0, noD = 0, noO = 0;
     for (const b of game.buildings.values()) {
       if (isHome(b) || b.build || !jobsOf(b)) continue;
-      if (!b.workers) noW++;
+      if (!b.workers) { if (typeof isOffice === 'function' && isOffice(b)) noO++; else noW++; }
       if (b.dests && !b.dests.length && destKindsOf(b).length && sumOf(b.store || {}) > 0) noD++;
     }
     if (noW) tips.push(['warn', TR('{n} attività senza lavoratori: le case sono troppo lontane (entro {r} tile) o la gente lavora già. Costruisci case vicino.', { n: noW, r: JOB_RADIUS })]);
     if (noD) tips.push(['warn', TR('{n} attività hanno merce pronta ma nessuna destinazione: aprile e premi "+ Aggiungi destinazione".', { n: noD })]);
+    if (noO) tips.push(['warn', TR('{n} uffici senza lavoratori: negli uffici lavora solo chi ha studiato. Costruisci scuole (elementare, superiore, università) vicino alle case.', { n: noO })]);
   }
   if (en.imported > 0) tips.push(['warn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.')]);
   if (en.wasted > 0) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);

@@ -19,7 +19,7 @@ const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supe
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
   charcoalKiln: '#7a6a50', coalPlant: '#7a7a74', solarPlant: '#a9c48a', refinery: '#8f8f88', port: '#9a9a92', oilWell: '#8a7a5a', gasStation: '#8f8f88', fishery: '#aaa69b', cannery: '#a7a59e', winery: '#c9b48c',
-  hotel: '#cfc9bc', museum: '#d8d0bf', cinema: '#cfc9bc', theatre: '#d8d0bf', library: '#cfc9bc', pool: '#e8e4da', prison: '#bdb8ae', court: '#d8d0bf', postOffice: '#c9c6bd', bank: '#cfcabe', mall: '#7d8187', stadium: '#cfcabe', stadiumPro: '#d6d0c2', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
+  hotel: '#cfc9bc', museum: '#d8d0bf', cinema: '#cfc9bc', theatre: '#d8d0bf', library: '#cfc9bc', pool: '#e8e4da', prison: '#bdb8ae', court: '#d8d0bf', postOffice: '#c9c6bd', bank: '#cfcabe', mall: '#7d8187', officeSmall: '#cdc9bf', officeMid: '#cfcbc1', officeTower: '#d4d0c6', stadium: '#cfcabe', stadiumPro: '#d6d0c2', mine: '#9b8a78', steelMill: '#8d8a84', carFactory: '#9a9a92', carDealer: '#c9c6bd' };   // terreno sotto gli edifici grandi
 
 // colori delle case: muri (l = lato sinistro, r = destro), tetto, falda dietro, persiane
 const HOUSE_STYLES = [
@@ -1764,6 +1764,9 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'pharmacy') drawPharmacy(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'bank') drawBank(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'mall') drawMall(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'officeSmall') drawOfficeSmall(c, b.ax, b.ay, base, b.rot || 0);   // offices.js
+  else if (b.kind === 'officeMid') drawOfficeMid(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'officeTower') drawOfficeTower(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'stadium') drawStadium(c, b.ax, b.ay, base, b.rot || 0, b.match > 0, b.fans, b.score);
   else if (b.kind === 'stadiumPro') drawStadiumPro(c, b.ax, b.ay, base, b.rot || 0, b.match > 0, b.fans, b.score, b);
   else if (b.kind === 'library') drawLibrary(c, b.ax, b.ay, base, b.rot || 0);
@@ -2773,6 +2776,8 @@ function drawJobPreview(c, h) {
   if (!JOB_PV || JOB_PV.key !== key || now - JOB_PV.t > 250) JOB_PV = { key, t: now, J: jobsNear({ kind: game.tool, ax: h.x, ay: h.y, rot: game.rotation }) };
   const J = JOB_PV.J, need = JOBS[game.tool];
   const text = !J.homes ? TR('Nessuna casa entro {r} tile: qui non lavorerebbe nessuno', { r: J.R })
+    : J.req && !J.eduHomes ? TR('Nessuna casa entro {r} tile ha studiato abbastanza: qui non lavorerebbe nessuno', { r: J.R })   // uffici (offices.js)
+    : J.req ? TR('Lavoratori che hanno studiato entro {r} tile: {n} (ne servono {m})', { r: J.R, n: J.free, m: need })
     : TR('Lavoratori liberi entro {r} tile: {n} (ne servono {m})', { r: J.R, n: J.free, m: need });
   const z = zoomLevel(), p = iso(h.x, h.y, 1, 1, game.map[h.y][h.x].elev);
   const sx = p[0] * z + Math.round(cam.x), sy = p[1] * z + Math.round(cam.y) + (game.tool === 'forestry' ? 50 : 26);

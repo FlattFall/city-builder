@@ -8,10 +8,12 @@ const res=await p.evaluate((only)=>{
   const mk=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(S,0,0,S,OX,OY);return c;};
   const jobs=[];
   // edifici nuovi (0.40-0.41): svago, giustizia, uffici, commercio, stadio
-  const big={prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3};
+  const big={prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3,officeMid:3,officeTower:3};
   for (const [name,fn] of [['cinema',(c,r)=>drawCinema(c,0,0,0,r)],['theatre',(c,r)=>drawTheatre(c,0,0,0,r)],['library',(c,r)=>drawLibrary(c,0,0,0,r)],['pool',(c,r)=>drawPool(c,0,0,0,r,6,1)],
     ['prison',(c,r)=>drawPrison(c,0,0,0,r,6)],['court',(c,r)=>drawCourt(c,0,0,0,r)],['postOffice',(c,r)=>drawPostOffice(c,0,0,0,r)],['pharmacy',(c,r)=>drawPharmacy(c,0,0,0,r)],
-    ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])],['stadiumPro',(c,r)=>drawStadiumPro(c,0,0,0,r,true,9000,[2,1],{match:60})]])
+    ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])],['stadiumPro',(c,r)=>drawStadiumPro(c,0,0,0,r,true,9000,[2,1],{match:60})],
+    // uffici e grattacieli (0.45.0)
+    ['officeSmall',(c,r)=>drawOfficeSmall(c,0,0,0,r)],['officeMid',(c,r)=>drawOfficeMid(c,0,0,0,r)],['officeTower',(c,r)=>drawOfficeTower(c,0,0,0,r)]])
     for (let r=0;r<4;r++) jobs.push([name,0,r,fn]);
   for (const [name,fn] of [['school',(c,r,v)=>drawSchool(c,0,0,0,r)],['highSchool',(c,r,v)=>drawHighSchool(c,0,0,0,r)],['university',(c,r,v)=>drawUniversity(c,0,0,0,r)],
     ['garden',(c,r,v)=>drawGarden(c,0,0,0,r,v)],['park',(c,r,v)=>drawPark(c,0,0,0,r,v)],['bigPark',(c,r,v)=>drawBigPark(c,0,0,0,r,v)],
@@ -23,6 +25,7 @@ const res=await p.evaluate((only)=>{
   for (const [name,v,r,fn] of jobs) {
     if (only && !only.includes(name)) continue;
     const n0=big[name]||2; S=n0>=5?1.6:n0>=3?2.6:4; W=H=n0>=5?620:440; OX=W/2; OY=n0>=5?120:H*0.42;
+    if (name==='officeTower'||name==='officeMid') { S=2; W=440; H=name==='officeTower'?560:440; OY=H-140; }   // alti: tutta la torre dentro la tela
     const list=[];
     drawPart2=function(c,ax,ay,base,rr,pp,bb){ list.push({pp,bb:bb.slice(),args:[...arguments].slice(1)}); return old.apply(this,arguments); };
     // per gli edifici in withRotSize, ricordo anche ROT_SIZE al momento del disegno

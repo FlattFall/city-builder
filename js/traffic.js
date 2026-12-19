@@ -520,7 +520,7 @@ function tripsTick(dt) {
   if (!game.population) return;
   const C = tripCache(S);
   if (!C.homes.length) return;
-  let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? TRIPS.waveMul : 1) * tripHourMul();   // di notte si esce poco (daynight.js)
+  let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? 1 + (TRIPS.waveMul - 1) * lawFx('commute') : 1) * tripHourMul();   // di notte si esce poco (daynight.js); lavoro da casa = ora di punta più leggera (laws.js)
   n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
   for (let i = 0; i < Math.min(n, 12); i++) {
     // una casa a caso, pesata sugli abitanti

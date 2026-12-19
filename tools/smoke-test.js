@@ -16,6 +16,7 @@ function check(cond, msg) {
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
   await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -3003,6 +3004,59 @@ function check(cond, msg) {
   await page.click('#view-legend .mv-close'); poll.close = await page.evaluate(() => !currentMapView());
   Object.assign(poll, await page.evaluate(() => { const r = {}; for (const l of ['en', 'es']) { setLanguage(l); missingText.clear(); for (const v of ['traffic', 'pollution', 'happy', 'crime', 'services']) setMapView(v); setMapView(null); openManual('pollution'); closeManual(); openStats(); closeStats(); openLaws(); closeLaws(); r['tr_' + l] = !missingText.size || [...missingText].join('|'); } setLanguage('it'); return r; }));
   check(Object.values(poll).every(v => v === true), 'inquinamento e mappe a colori: ' + JSON.stringify(poll));
+
+  // uffici e grattacieli (0.45.0): ci lavora solo chi ha studiato (scuola elementare, superiore, università), le scuole
+  // prendono gli insegnanti per prime, soldi ogni 20 s, senza corrente la metà, consumi, ordinanze, pannelli, salvataggio
+  const off = await page.evaluate(() => {
+    clearVehicles(); __newGame(44, 128); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e6; unlockAll();
+    const N = game.size, c = N / 2, r = {};
+    for (let y = c - 12; y < c + 12; y++) for (let x = c - 16; x < c + 16; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 15; x <= c + 15; x++) useTool('road', x, c);
+    for (let x = c - 14; x <= c + 14; x++) useTool('houseTown', x, c + 1);
+    const at = (k, x, y) => { const q = useTool(k, x, y); return q.ok ? game.map[y][x].building : null; };
+    const small = at('officeSmall', c - 6, c - 2), mid = at('officeMid', c + 2, c - 2), tower = at('officeTower', c - 13, c - 3);
+    r.built = !!(small && mid && tower);
+    const homes = [...game.buildings.values()].filter(isHome);
+    for (const h of homes) { h.residents = houseLevelCap(h); h.powered = 1; }
+    game.population = homes.reduce((n, h) => n + h.residents, 0);
+    const UJ = window.__updateJobs0 || updateJobs;   // quello vero (le prove di prima lo avvolgono: lavoratori sempre pieni)
+    const step = () => { UJ(); updateHappiness(); UJ(); };
+    step();
+    r.none = small.workers === 0 && mid.workers === 0 && tower.workers === 0 && buildingStatus(small) === 'noWorkers' && /scuola elementare/.test(statusHelp(small, 'noWorkers'));
+    const school = at('school', c - 2, c + 2);
+    step();
+    r.school = school.workers === jobsOf(school) && small.workers === jobsOf(small) && mid.workers === 0 && tower.workers === 0;
+    at('highSchool', c + 4, c + 2); at('university', c + 8, c + 2);
+    step();
+    r.all = mid.workers === jobsOf(mid) && tower.workers === jobsOf(tower) && homes.some(h => homeEduLevel(h) === 3);
+    r.near = jobsNear({ kind: 'officeTower', ax: c - 13, ay: c - 3, rot: 0 }).eduHomes > 0;
+    for (const o of [small, mid, tower]) o.powered = 1;
+    let paid = 0; const nm = noteMoney; noteMoney = (k, v) => { if (k === 'offices') paid += v; return nm(k, v); };
+    game.offices = null; officesTick(20);   // stato nuovo: dopo 20 s paga quello che hanno reso
+    noteMoney = nm;
+    const expect = (small.workers * 5 + mid.workers * 6 + tower.workers * 8) * 20 / 60;
+    r.money = paid > 0 && Math.abs(paid - Math.floor(expect)) <= 1;
+    const r1 = officeRate(small); small.powered = 0; r.noPower = Math.abs(officeRate(small) / r1 - 0.5) < 1e-9; small.powered = 1;
+    r.use = consumerDemand(tower) === GRID.perBusiness * 8 * lawFx('power') && waterDemand(small) === WATER.perBusiness * 2 * lawFx('water');
+    game.goals = { level: 3, claimed: [] }; at('townHall', c + 8, c - 3);
+    const s0 = schoolSeats(school);
+    r.scholar = setLaw('scholarships', true, true) && schoolSeats(school) > s0;
+    const o0 = officeRate(mid);
+    r.smart = setLaw('smartWorking', true, true) && Math.abs(officeRate(mid) / o0 - 0.9) < 1e-9 && lawFx('commute') === 0.5;
+    openBuildingPanel(tower); renderPanel(); r.panel = /Rende adesso/.test(document.getElementById('panel').innerText); closePanel();
+    openBuildingPanel(homes[10]); renderPanel(); r.homePanel = /Istruzione/.test(document.getElementById('panel').innerText); closePanel();
+    r.locked = (() => { resetUnlocks(); const a = toolLocked('officeSmall') === false && toolLocked('officeMid') && toolLocked('officeTower'); unlockAll(); return a; })();
+    const d = JSON.parse(JSON.stringify(serializeGame())); loadGame(d);
+    const t2 = [...game.buildings.values()].find(b => b.kind === 'officeTower');
+    for (const h of game.buildings.values()) if (isHome(h)) h.residents = houseLevelCap(h);
+    UJ(); updateHappiness(); UJ();
+    r.saved = !!t2 && t2.workers > 0;
+    for (const l of ['en', 'es']) { setLanguage(l); missingText.clear(); openManual('offices'); closeManual(); openLaws(); closeLaws(); openStats(); closeStats(); for (const k of ['officeSmall', 'officeMid', 'officeTower']) { chainLines(k); showToolDesc(k); } for (const b of [t2, [...game.buildings.values()].find(isHome)]) { openBuildingPanel(b); renderPanel(); closePanel(); } r['tr_' + l] = !missingText.size || [...missingText].join('|'); }
+    setLanguage('it');
+    return r;
+  });
+  check(Object.values(off).every(v => v === true), 'uffici e grattacieli: ' + JSON.stringify(off));
 
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {

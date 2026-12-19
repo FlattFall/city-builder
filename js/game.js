@@ -549,20 +549,28 @@ function updateJobs() {
   const all = [...game.buildings.values()];
   const houses = [];
   for (const b of all) if (isHome(b)) { b.employed = 0; houses.push(b); }
-  const n = houses.length, X0 = new Int16Array(n), Y0 = new Int16Array(n), X1 = new Int16Array(n), Y1 = new Int16Array(n), free = new Int32Array(n);
-  for (let i = 0; i < n; i++) { const h = houses[i], e = dimsOf(h); X0[i] = h.ax; Y0[i] = h.ay; X1[i] = h.ax + e.w - 1; Y1[i] = h.ay + e.h - 1; free[i] = h.residents || 0; }
+  const n = houses.length, X0 = new Int16Array(n), Y0 = new Int16Array(n), X1 = new Int16Array(n), Y1 = new Int16Array(n), free = new Int32Array(n), EL = new Int8Array(n);
+  const edu = typeof officeEdu === 'function';   // uffici (offices.js): ci lavora solo chi ha studiato
+  for (let i = 0; i < n; i++) { const h = houses[i], e = dimsOf(h); X0[i] = h.ax; Y0[i] = h.ay; X1[i] = h.ax + e.w - 1; Y1[i] = h.ay + e.h - 1; free[i] = h.residents || 0; if (edu) EL[i] = homeEduLevel(h); }
   const linked = typeof busLinked === 'function';
   let total = 0, first = 0;   // first = prima casa con qualcuno ancora senza lavoro
-  for (const b of all.sort((a, c) => a.id - c.id)) {
+  let order = all.sort((a, c) => a.id - c.id);
+  // 0.45.0: con almeno un ufficio prima le scuole (gli insegnanti: senza, niente posti e niente istruzione), poi gli uffici
+  // dal grattacielo in giù (vogliono chi ha studiato), poi tutti gli altri come sempre. Senza uffici l'ordine è quello di prima.
+  if (edu && order.some(b => officeEdu(b.kind))) {
+    const sch = order.filter(b => SCHOOLS[b.kind]), off = order.filter(b => officeEdu(b.kind)).sort((a, c) => officeEdu(c.kind) - officeEdu(a.kind) || a.id - c.id);
+    order = [...sch, ...off, ...order.filter(b => !SCHOOLS[b.kind] && !officeEdu(b.kind))];
+  }
+  for (const b of order) {
     const need = jobsOf(b);
     if (!need) continue;
     b.workers = 0;
     if (b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
-    const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind);
+    const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind), req = edu ? officeEdu(b.kind) : 0;
     while (first < n && free[first] <= 0) first++;
     for (let i = first; i < n; i++) {
       if (b.workers >= need) break;
-      if (free[i] <= 0) continue;
+      if (free[i] <= 0 || (req && EL[i] < req)) continue;
       const dx = Math.max(bx0 - X1[i], 0, X0[i] - bx1), dy = Math.max(by0 - Y1[i], 0, Y0[i] - by1);
       if ((dx > dy ? dx : dy) > R && !(linked && busLinked(houses[i], b))) continue;   // vicino, o con il bus
       const take = Math.min(free[i], need - b.workers);
@@ -577,14 +585,17 @@ function updateJobs() {
 // che non lavorano ancora (chi va col bus da lontano non si conta qui).
 function jobsNear(b) {
   const d = dimsOf(b), R = jobRadiusOf(b.kind), x0 = b.ax, y0 = b.ay, x1 = b.ax + d.w - 1, y1 = b.ay + d.h - 1;
-  let homes = 0, free = 0, people = 0;
+  const req = typeof officeEdu === 'function' ? officeEdu(b.kind) : 0;   // uffici: contano solo le case dove si è studiato abbastanza
+  let homes = 0, free = 0, people = 0, eduHomes = 0;
   for (const h of game.buildings.values()) {
     if (!isHome(h) || h === b) continue;
     const e = dimsOf(h), dx = Math.max(x0 - (h.ax + e.w - 1), 0, h.ax - x1), dy = Math.max(y0 - (h.ay + e.h - 1), 0, h.ay - y1);
     if (Math.max(dx, dy) > R) continue;
-    homes++; people += h.residents || 0; free += Math.max(0, (h.residents || 0) - (h.employed || 0));
+    homes++;
+    if (req && homeEduLevel(h) < req) continue;
+    eduHomes++; people += h.residents || 0; free += Math.max(0, (h.residents || 0) - (h.employed || 0));
   }
-  return { R, homes, free, people };
+  return { R, homes, free, people, req, eduHomes };
 }
 
 // Viale e autostrada a carreggiate (traffic.js): la fila a sinistra del senso di marcia si costruisce da

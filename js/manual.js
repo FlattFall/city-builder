@@ -356,6 +356,16 @@ const MANUAL = [
     b.appendChild(item('mall', TR('Il negozio più grande: vende cibo, vestiti e mobili a chi abita entro {r} tile. Mandagli le merci come agli altri negozi.', { r: SHOPS.mall.radius })));
   } },
 
+  { id: 'offices', title: 'Uffici e grattacieli', icon: 'officeTower', build(b) {   // offices.js (0.45.0)
+    b.appendChild(mEl('p', null, TR('Negli <b>uffici</b> lavora solo chi ha <b>studiato</b>: non fanno merce, ma le aziende pagano ogni minuto secondo quanti ci lavorano (voce "Imposte degli uffici" nella finestra Produzione). Più è alto l\'ufficio, più studio serve e più rende ogni lavoratore. Sono nella scheda <b>Uffici e negozi</b> di Servizi pubblici.')));
+    b.appendChild(item('officeSmall', TR('C\'è da subito. {n} lavoratori che hanno fatto almeno la scuola elementare; ognuno rende {m} al minuto.', { n: JOBS.officeSmall, m: euro(OFFICE.officeSmall.rate) })));
+    b.appendChild(item('officeMid', TR('Si sblocca nei Progressi (Commercio). {n} lavoratori che hanno fatto almeno la scuola superiore; ognuno rende {m} al minuto.', { n: JOBS.officeMid, m: euro(OFFICE.officeMid.rate) })));
+    b.appendChild(item('officeTower', TR('Il più alto della città, si sblocca dopo il palazzo di uffici e l\'università. {n} lavoratori che hanno fatto l\'università; ognuno rende {m} al minuto.', { n: JOBS.officeTower, m: euro(OFFICE.officeTower.rate) })));
+    b.appendChild(mEl('p', null, TR('Una casa ha <b>studiato</b> quando la sua gente va a una scuola: c\'è posto ed è abbastanza vicina (o ci si arriva con il bus). Conta la scuola più alta: chi va all\'università può lavorare in tutti gli uffici, chi fa la superiore nel palazzo e nella palazzina, chi fa l\'elementare solo nella palazzina. Lo vedi nel pannello della casa ("Istruzione").')));
+    b.appendChild(mEl('div', 'man-tip', TR('Senza corrente un ufficio rende la metà, e consuma più corrente e acqua di una fabbrica. Con l\'ufficio in mano vedi quanti lavoratori che hanno studiato ci sono intorno.')));
+    b.appendChild(mEl('div', 'man-tip', TR('Nel municipio ci sono due ordinanze per gli uffici: le <b>borse di studio</b> (un quarto di posti in più nelle scuole) e il <b>lavoro da casa</b> (meno auto nell\'ora di punta, ma gli uffici rendono un po\' meno).')));
+  } },
+
   { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {
     b.appendChild(mEl('p', null, TR('Da {n} abitanti case e attività fanno <b>spazzatura</b> (le fabbriche di più). Se nessun camion passa a prenderla compare il sacco nero sopra l\'edificio e la gente è meno felice.', { n: WASTE.minPop })));
     b.appendChild(item('landfill'));

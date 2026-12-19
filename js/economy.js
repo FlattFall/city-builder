@@ -650,7 +650,7 @@ function updatePower(b, dt) {
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
 function isConsumer(b) { const d = BUILDINGS[b.kind]; return !d.infra && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }
-function consumerDemand(b) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness) * lawFx('power'); }   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
+function consumerDemand(b) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness * (BUILDINGS[b.kind].use || 1)) * lawFx('power'); }   // use: gli uffici consumano di più (offices.js)   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
   const t = game.map[y][x];
