@@ -53,7 +53,7 @@ function ambInit() {
 
 // Cosa c'è al centro dello schermo: pesi 0..1 per ogni tipo di suono
 function ambScan() {
-  const w = { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, crowd: 0, goal: 0, animals: {} };
+  const w = { city: 0, traffic: 0, farm: 0, sea: 0, forest: 0, industry: 0, chop: 0, crowd: 0, goal: 0, protest: 0, animals: {} };
   if (!game.started || !game.map) return w;
   const z = zoomLevel(), c = tileFromWorld((view.w / 2 - cam.x) / z, (view.h / 2 - cam.y) / z);
   const R = Math.max(3, Math.min(12, Math.round(Math.min(view.w, view.h * 2) / (TW * z) * 0.55)));
@@ -84,6 +84,7 @@ function ambScan() {
   w.city = n(w.city); w.traffic = Math.min(1, w.traffic / (tot * 0.12)); w.farm = n(w.farm); w.sea = Math.min(1, w.sea / (tot * 0.35));
   w.forest = Math.min(1, w.forest / (tot * 0.35)); w.industry = Math.min(1, w.industry / (tot * 0.1)); w.chop = Math.min(1, w.chop); w.crowd = Math.min(1, w.crowd / (tot * 0.15));
   for (const a in w.animals) w.animals[a] = Math.min(1, w.animals[a] / 4);
+  if (typeof protestAmbWeight === 'function') w.protest = protestAmbWeight(c.x, c.y, R);   // corteo e presidio (protest.js)
   return w;
 }
 
@@ -127,6 +128,7 @@ function ambUpdate(dt) {
     if (chance(0.12 * w.industry)) ambClank();
     if (chance(0.16 * w.crowd)) ambCheer(0.6 + Math.random() * 0.5);   // il pubblico che si accende ogni tanto
     if (w.crowd > 0 && w.goal > AMB.goal) { if (AMB.goal) ambCheer(2.2); AMB.goal = w.goal; }   // gol! (stadio professionale)
+    if (w.protest > 0.05 && (AMB.chantT = (AMB.chantT || 0) - step) <= 0) { AMB.chantT = 2.2 + Math.random() * 1.6; ambChant(w.protest); }   // il coro dei manifestanti (protest.js)
   }
 }
 
@@ -137,7 +139,7 @@ const AMB_LV = { traffic: 0.11, sea: 0.11, sea2: 0.05, leaves: 0.028, hum: 0.006
 function ambLevels(w, paused) {
   return { traffic: paused ? 0 : AMB_LV.traffic * Math.max(w.traffic, w.city * 0.5),
     sea: AMB_LV.sea * w.sea, sea2: AMB_LV.sea2 * w.sea, leaves: AMB_LV.leaves * Math.max(w.forest, w.farm * 0.6), hum: paused ? 0 : AMB_LV.hum * w.industry,
-    crowd: paused ? 0 : AMB_LV.crowd * w.crowd };
+    crowd: paused ? 0 : AMB_LV.crowd * Math.max(w.crowd, w.protest * 0.7) };
 }
 // ---- suoni singoli ----
 function ambDest(pan) {   // uscita con la posizione a destra/sinistra

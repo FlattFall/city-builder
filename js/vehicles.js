@@ -27,7 +27,7 @@ function parkedCar(x, y, slot, maxL = 1) {
   return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: list[Math.floor(hash(x * 5 + k, y + e * 11, 93) * list.length) % list.length] };
 }
 
-function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); if (typeof marchClear === 'function') marchClear(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -536,7 +536,7 @@ function blockedAhead(v) {
   return null;
 }
 function shipHalfW(v) { return v.shipType === 'fishing' ? FISH_HW : SHIP_HW; }
-function halfLen(v) { return v.kind === 'ship' ? (v.shipType === 'fishing' ? FISH_HL : SHIP_HL) : v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
+function halfLen(v) { return v.kind === 'march' ? 0.07 : v.kind === 'ship' ? (v.shipType === 'fishing' ? FISH_HL : SHIP_HL) : v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
 // Collegamenti tra strade e vicini di ogni nodo: si ricordano finché strade, terreno, ponti e svincoli restano gli stessi
 // (13/12; prima solo dentro un passo). Per sicurezza si rifanno comunque ogni SIM_MEMO_STEPS passi. Valgono solo dentro
@@ -599,6 +599,7 @@ function simUpdate0(dt) {
   if (moveInTimer <= 0) { moveInTimer = MOVE_IN_EVERY; spawnResident(); }
   economyUpdate(dt);
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
+  if (typeof marchUpdate === 'function') marchUpdate(dt);   // corteo delle manifestazioni (protest.js)
   if (typeof lotsUpdate === 'function') lotsUpdate(dt);   // parcheggio del supermercato (anim.js)
   if (typeof parkingUpdate === 'function') parkingUpdate(dt);   // auto di casa: chi scende, chi parte (parking.js)
   if (typeof cityUpdate === 'function') cityUpdate(dt);   // felicità, ladri e polizia (city.js)
@@ -657,6 +658,7 @@ function onBridgeRemoved(b) {
 function onRoadRemoved(x, y) {
   if (typeof parkingOnRoadRemoved === 'function') parkingOnRoadRemoved(x, y);
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
+  if (typeof marchOnRoadRemoved === 'function') marchOnRoadRemoved(x, y);   // corteo (protest.js)
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
   const k = nodeKey(x, y, 0);
   const gone = vehicles.filter(v => v.keys.has(k));
@@ -749,10 +751,11 @@ function vehiclesByTile() {
   if (typeof trainDrawList === 'function' && game.trains && game.trains.length) all = all.concat(trainDrawList());   // e i vagoni dei treni
   const parkedOn = typeof parkedDrawList === 'function' && zoomLevel() >= 1 && pk().list.length > 0;
   if (parkedOn) all = all.concat(parkedDrawList());   // auto parcheggiate in strada (parking.js)
+  if (typeof MARCH !== 'undefined' && MARCH.g) all = all.concat(marchDrawList());   // corteo e presidio delle manifestazioni (protest.js)
   if (typeof LOT_PEDS !== 'undefined') LOT_PEDS.clear();
   for (const v of all) {
     let p = vehiclePos(v);
-    if (parkedOn && v.kind === 'ped') p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
+    if (parkedOn && v.kind === 'ped' && !v.march) p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
     v._f = null; v._slope = 0; v._fade = 1; v._tun = null;
     if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
       v._strip = null;
@@ -779,7 +782,7 @@ function vehiclesByTile() {
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
     const dd = v.pts ? vehicleDir(v) : 1, F = v.kind === 'ship' && v.pts ? shipHeading(v) : DIRS[dd];   // la nave anche in diagonale
-    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? (v.shipType === 'fishing' ? [FISH_HL + 0.08, FISH_HL + 0.4, FISH_HW + 0.06] : [SHIP_HL + 0.1, SHIP_HL + (v.hold > 0 ? 0.1 : 0.55), SHIP_HW + 0.04]) : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? [0.06, 0.06, 0.06] : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
+    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? (v.shipType === 'fishing' ? [FISH_HL + 0.08, FISH_HL + 0.4, FISH_HW + 0.06] : [SHIP_HL + 0.1, SHIP_HL + (v.hold > 0 ? 0.1 : 0.55), SHIP_HW + 0.04]) : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? (v.banner ? [0.08, 0.08, 0.22] : [0.06, 0.06, 0.06]) : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
@@ -867,7 +870,7 @@ function vehicleDir(v) {
 function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
-  if (v.kind === 'ped') { drawPed(c, v); return; }
+  if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else drawPed(c, v); return; }   // manifestanti (protest.js)
   if (v._tun || v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
   drawVehicle1(c, v);
 }

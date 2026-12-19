@@ -1,12 +1,12 @@
 // Partite giocate da un "bot" per controllare l'economia (11/12, richiesta dell'utente).
-//   NODE_PATH=/opt/npm-tools/node_modules [OPT='{"free":1}'] node tools/dev/eco/play.js <strategia> [minuti] [seme]
+//   NODE_PATH=/opt/npm-tools/node_modules [OPT='{"free":1}'] [PROTEST=1] node tools/dev/eco/play.js <strategia> [minuti] [seme]
 // Mappa piatta 128: strada principale (riga 64, da bordo a bordo), linea dell'alta tensione (riga 68, gratis come
 // nel gioco), mare a sud (y >= 110), bosco a est. Il bot costruisce con i prezzi veri partendo da START_MONEY.
 const path = require('path'); const fs = require('fs'); const { chromium } = require('playwright');
 const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = +(process.argv[4] || 7);
 (async () => {
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
-  await page.addInitScript(() => { localStorage.setItem('citybuilder.lang', 'it'); localStorage.setItem('citybuilder.tutorial', 'off'); });
+  await page.addInitScript(pr => { localStorage.setItem('citybuilder.lang', 'it'); localStorage.setItem('citybuilder.tutorial', 'off'); if (!pr) window.__noProtest = true; }, !!process.env.PROTEST);   // manifestazioni (protest.js): spente, se no lo sciopero cambia le misure; PROTEST=1 per accenderle
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto('file://' + path.resolve(path.join(__dirname, '../../../index.html'))); await page.waitForTimeout(300);
   await page.evaluate(([STRAT, SEED]) => {
@@ -105,7 +105,8 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
       let jobs = 0, workers = 0; for (const b of game.buildings.values()) if (!isHome(b)) { jobs += jobsOf(b) || 0; workers += b.workers || 0; }
       const inc = Object.assign({}, E.income); E.income = {};
       const sp = Object.assign({}, E.spendBy); E.spendBy = {};
-      E.log.push({ m: E.log.length + 1, money: Math.round(game.money), pop: res, cap: homes.reduce((a, h) => a + houseCap(h), 0), emp, jobs, workers, happy: game.happy == null ? null : Math.round(game.happy), homes: homes.length, bld: game.buildings.size, inc, sp, cars: vehicles.length, red: game.traffic ? game.traffic.red : 0, water: game.waterSum ? JSON.stringify(game.waterSum) : '', grid: game.grid ? { gen: game.grid.gen, dem: game.grid.demand, imp: game.grid.imported } : null });
+      E.log.push({ m: E.log.length + 1, money: Math.round(game.money), pop: res, cap: homes.reduce((a, h) => a + houseCap(h), 0), emp, jobs, workers, happy: game.happy == null ? null : Math.round(game.happy), homes: homes.length, bld: game.buildings.size, inc, sp, cars: vehicles.length, red: game.traffic ? game.traffic.red : 0, water: game.waterSum ? JSON.stringify(game.waterSum) : '', grid: game.grid ? { gen: game.grid.gen, dem: game.grid.demand, imp: game.grid.imported } : null,
+        prot: game.protest ? (game.protest.state + (game.protest.cause ? ':' + game.protest.cause + game.protest.level : '') + ' ' + Object.entries(game.protest.meter).map(([k, v]) => k + '=' + v.toFixed(2)).join(',') + ' ' + (game.protest.eval ? Object.entries(game.protest.eval.avg).map(([k, v]) => k + Math.round(v)).join(',') : '')) : '' });   // manifestazioni (protest.js)
     }, chunk);
   }
   const out = await page.evaluate(() => {
@@ -131,7 +132,7 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
   for (const r of out.log) if (r.m % 5 === 0 || r.m <= 3) {
     const inc = Object.entries(r.inc).map(([k, v]) => k + ':' + Math.round(v)).join(' ');
     const sp = Object.entries(r.sp).map(([k, v]) => k + ':' + Math.round(v)).join(' ');
-    console.log(`min ${r.m}: € ${r.money} | ab ${r.pop}/${r.cap} occ ${r.emp} posti ${r.jobs} lav ${r.workers} | fel ${r.happy} | case ${r.homes} ed ${r.bld} | entrate ${inc} | spese ${sp} | auto ${r.cars} rosse ${r.red}`);
+    console.log(`min ${r.m}: € ${r.money} | ab ${r.pop}/${r.cap} occ ${r.emp} posti ${r.jobs} lav ${r.workers} | fel ${r.happy} | case ${r.homes} ed ${r.bld} | entrate ${inc} | spese ${sp} | auto ${r.cars} rosse ${r.red}${r.prot ? ' | prot ' + r.prot : ''}`);
   }
   console.log('azioni', out.acts.map(a => Math.round(a[0] / 60) + "':" + a[1]).join(', '));
   console.log('fallite', JSON.stringify(out.fail)); console.log('edifici', JSON.stringify(out.kinds));

@@ -2680,6 +2680,7 @@ function drawFrameInner(linePlan) {
   if (typeof drawFireHose === 'function') drawFireHose(ctx);   // getto d'acqua dei pompieri (services.js)
   if (!game.trafficView && !game.mapView) drawWorkerIcons(ctx);   // con una mappa a colori le icone si tolgono: si vedono i colori
   for (const v of vehicles) if (v.crash > 0 && v.pos) drawCrash(ctx, v);   // incidenti: sopra a tutto, si devono vedere
+  if (typeof drawProtestPin === 'function' && !game.trafficView && !game.mapView) drawProtestPin(ctx);   // corteo visto da lontano (protest.js)
   if (sel) drawOwnVehicles(ctx, sel);
   DETAIL = true; FINE = true;   // icone e altri disegni fuori dal fotogramma: sempre dettagliati
 }

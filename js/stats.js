@@ -137,6 +137,7 @@ function renderStats() {
   for (const b of game.buildings.values()) { for (const [g, q] of Object.entries(b.store || {})) addTo(stock, g, q); for (const [g, q] of Object.entries(b.input || {})) addTo(stock, g, q); }
   const piling = Object.keys(GOODS).filter(g => perMinute('made', g) > 0.5 && perMinute('used', g) + perMinute('sold', g) < perMinute('made', g) * 0.3 && (stock[g] || 0) > 40);
   if (piling.length) tips.push(['info', TR('Si accumulano senza essere usati o venduti: {list}. Mandali a un negozio, a una fabbrica che li usa o a un magazzino.', { list: piling.slice(0, 4).map(g => GOODS[g].name).join(', ') })]);
+  if (typeof protestTip === 'function') { const pt = protestTip(); if (pt) tips.unshift(['warn', pt]); }   // manifestazione o gente scontenta (protest.js)
   if (!tips.length && run > 0) tips.push(['ok', TR('Tutto a posto: la città guadagna. Per guadagnare di più fai prodotti lavorati (valgono di più) e vendili nei negozi.')]);
   if (tips.length) {
     box.appendChild(el('h3', 'pg-sector', '💡 ' + TR('Consigli')));

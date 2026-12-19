@@ -429,7 +429,7 @@ function pullGoods(b) {
 function farmCap(f) { return Math.max(CAPS.farm.store, 2 * (f.fields || 0) * FARM.yieldPerField); }
 function updateFarm(f, dt) {
   // cresce solo se ha campi, personale e posto in inventario; più personale = più veloce
-  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul() * pollCrop(f);   // stagione e pioggia (weather.js), aria inquinata (pollution.js)
+  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul() * pollCrop(f) * strikeMul();   // sciopero (protest.js)   // stagione e pioggia (weather.js), aria inquinata (pollution.js)
   const cap = farmCap(f), crop = (f.fields || 0) * FARM.yieldPerField;
   f.full = sumOf(f.store) + crop > cap;   // non c'è posto per il prossimo raccolto intero: si aspetta
   if (f.fields > 0 && staff > 0 && !f.full) {
@@ -489,7 +489,7 @@ function gridBoost(b) { return 1 + GRID.boost * ((b && b.powered) || 0); }   // 
 
 function updateLivestock(b, dt) {
   const L = natureOf(b), cap = CAPS[b.kind].store;
-  let staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b);
+  let staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul();
   if (L.oil) {   // pozzo e piattaforma: in proporzione al giacimento sotto
     if (b.oil === undefined) b.oil = oilUnder(b.kind, b.ax, b.ay);
     staff *= depositMul(b.oil);
@@ -527,7 +527,7 @@ function updateLivestock(b, dt) {
 
 // Trasformatori: a ogni ciclo ogni ricetta attiva con le materie prime fa 1 prodotto
 function updateProducer(b, dt) {
-  const staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b);
+  const staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul();
   const cap = CAPS[b.kind].store;
   b.full = sumOf(b.store) >= cap;
   if (staff > 0 && !b.full) {
@@ -558,7 +558,7 @@ function updateProducer(b, dt) {
 // Supermercato: gli abitanti delle case vicine comprano; le tasse vanno al giocatore
 function updateShop(b, dt) {
   const S = SHOPS[b.kind];
-  const staff = (b.workers || 0) / jobsOf(b) * waterFactor(b) * busBoost(b);
+  const staff = (b.workers || 0) / jobsOf(b) * waterFactor(b) * busBoost(b) * strikeMul();
   pullGoods(b);
   if (!staff) return;
   b.work += dt * staff / S.tick;
@@ -878,6 +878,7 @@ function economyUpdate(dt) {
   updateWater(dt);
   busTick(dt);
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
+  if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
   if (typeof pollTick === 'function') pollTick(dt);   // inquinamento dell'aria (pollution.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)

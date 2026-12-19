@@ -156,6 +156,7 @@ function houseHappiness(h, ctx) {
   const lh = lawHappy(h);   // ordinanze del municipio (laws.js)
   if (lh) why.laws = lh;
   pollHappy(h, why);   // aria inquinata o pulita (pollution.js)
+  if (typeof protestHappy === 'function') protestHappy(h, why);   // dopo una protesta: promessa mantenuta o no (protest.js)
   if (ctx.waste) wasteHappy(h, why, ctx.waste);   // spazzatura, puzza della discarica, fumo (waste.js)   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
@@ -362,6 +363,7 @@ function houseHappySection(box, h) {
 }
 // municipio: tasse e felicità di tutta la città
 function townHallSection(box, b) {
+  if (typeof protestPanelSection === 'function') protestPanelSection(box);   // manifestazione in corso o gente scontenta (protest.js)
   box.appendChild(el('div', 'plabel', TR('Tasse sulle vendite')));
   const row = el('div', 'ptax');
   const minus = el('button', 'pstep', '−'), plus = el('button', 'pstep', '+');

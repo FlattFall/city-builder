@@ -1,6 +1,6 @@
 // "Scimmia": gioca a caso con mouse e tastiera veri (strumenti, clic, trascinamenti, tasti, zoom, pannelli, finestre,
 // salva e carica) e raccoglie gli errori della pagina. Serve a trovare gli errori che le prove scritte a mano non vedono.
-// Uso: NODE_PATH=/opt/npm-tools/node_modules [SEED=1] [STEPS=1500] [TOWN=1 | SAVE=file.json] [W=1280 H=720] [PHONE=1] node tools/dev/monkey-test.js
+// Uso: NODE_PATH=/opt/npm-tools/node_modules [SEED=1] [STEPS=1500] [TOWN=1 | SAVE=file.json] [W=1280 H=720] [PHONE=1] [PROTEST=1] node tools/dev/monkey-test.js
 //   TOWN=1: nella città di prova con tutti gli edifici (perf-town.js); altrimenti una mappa nuova a caso
 //   PHONE=1: schermo da telefono in orizzontale
 // Con un errore: stampa l'errore e le ultime azioni fatte (con lo stesso SEED rifà le stesse azioni).
@@ -24,6 +24,7 @@ const { chromium } = require('playwright');
   else if (process.env.SAVE) await page.evaluate(([txt]) => { localStorage.removeItem(SAVE_KEY); importSave(txt); loadGame(readSaves()[0].id); game.started = true; closeMenu(); }, [fs.readFileSync(process.env.SAVE, 'utf8')]);
   else await page.evaluate(s => { newGame(s, 128); game.started = true; closeMenu(); centerCamera(); }, 1000 + seed % 1000);
   await page.evaluate(() => { unlockAll(); game.money = 1e9; game.speed = 2; if (window.__town) __center(__town.HX + 20, __town.Y0 + 30, 2); });
+  if (process.env.PROTEST) await page.evaluate(() => { const P = protestState(); P.eval = protestEval(); const k = Object.keys(PROTEST_CAUSES).sort((a, b) => (P.eval.avg[a] || 0) - (P.eval.avg[b] || 0))[0]; protestStart(k); P.march.next = 0; });   // PROTEST=1: manifestazione subito (protest.js)
   const KEYS = ['1', '2', '3', '4', '5', '6', '0', 'r', 'v', 't', 'u', 'c', 'm', 'p', 'o', 'g', ' ', 'Escape', 'Escape', 'q', 'e', 'Enter', 'w', 'a', 's', 'd', 'ArrowLeft', 'ArrowUp'];
   const steps = +(process.env.STEPS || 1500);
   const pt = () => [Math.round(60 + rnd() * (W - 120)), Math.round(70 + rnd() * (H - 190))];

@@ -34,7 +34,7 @@ function officeRate(b) {
   if (!O || b.build) return 0;
   const w = staffOf(b) * (jobsOf(b) || 0);
   if (!(w > 0)) return 0;
-  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE;
+  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1);   // sciopero (protest.js)
 }
 function officesState() {
   if (!game.offices || game.offices.map !== game.map) game.offices = { map: game.map, acc: 0, t: OFFICE_PAY, rate: 0 };

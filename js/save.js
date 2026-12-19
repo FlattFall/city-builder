@@ -49,6 +49,7 @@ function serializeGame() {
     jfree: game.justice ? game.justice.free : undefined,   // ladri liberi (justice.js)
     goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
     laws: typeof lawsSave === 'function' ? lawsSave() : undefined,   // ordinanze del municipio (laws.js)
+    protest: typeof protestSave === 'function' ? protestSave() : undefined,   // malcontento e manifestazioni (protest.js)
     day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
     wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined, from: b.from || undefined })),
@@ -145,6 +146,7 @@ function loadGame(id) {
     game.dayN = d.dayN | 0; game.wx = d.wx ? { kind: d.wx.k, t: d.wx.t, dur: d.wx.d, strike: d.wx.s } : null; WXS.seen = -1;   // stagione e meteo (weather.js)
     game.freePeople = !!d.fp;
     if (typeof lawsLoad === 'function') lawsLoad(d.laws);   // ordinanze del municipio (laws.js)
+    game.protest = null; if (typeof protestLoad === 'function') protestLoad(d.protest);   // malcontento e manifestazioni (protest.js)
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato
     game.nextId = d.nextId || 1;

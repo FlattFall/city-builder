@@ -279,6 +279,24 @@ function drawPed(c, v) {
     dot(hd[0], hd[1] + 0.2, 0.38, skin);
     return hd;
   };
+  // manifestanti (protest.js): braccio alzato con il cartello, la bandiera o il pugno (k = 0 giù come quando si cammina,
+  // 1 alzato sopra la testa), megafono davanti alla bocca, striscione tenuto con tutte e due le mani
+  const PI = v.prot && v.prot.item;
+  const armUp = (side, k) => {
+    const sh = [x0 + side * 1.05, shY + 0.3];
+    const ed = [sh[0] + side * 0.15 + sx * sw * 0.55, sh[1] + 1.4 + sy * sw * 0.3], hdd = [ed[0] + sx * sw * 0.6, ed[1] + 1.3 + sy * sw * 0.3];
+    const eu = [sh[0] + side * 0.5, sh[1] - 1.0], hu = [sh[0] + side * 0.42, sh[1] - 2.45];
+    const eb = [ed[0] + (eu[0] - ed[0]) * k, ed[1] + (eu[1] - ed[1]) * k], hd = [hdd[0] + (hu[0] - hdd[0]) * k, hdd[1] + (hu[1] - hdd[1]) * k];
+    const col = side < 0 ? shadeC(sleeve, -0.15) : sleeve;
+    line(sh, eb, col, 0.7); line(eb, hd, v.jacket || !v.short ? col : skin, 0.6);
+    dot(hd[0], hd[1] + 0.2 * (1 - k), 0.38 + 0.12 * k, skin);
+    return hd;
+  };
+  const armMega = () => {
+    const sh = [x0 + 1.05, shY + 0.3], eb = [x0 + 1.4, shY + 0.7], hd = [x0 + 0.6 + sx * 0.45, shY - 1.15 + sy * 0.2];
+    line(sh, eb, sleeve, 0.7); line(eb, hd, v.jacket || !v.short ? sleeve : skin, 0.6); dot(hd[0], hd[1], 0.4, skin);
+    return hd;
+  };
   const pack = () => { const px = x0 - sx * 0.9, py = shY + 0.4 - sy * 0.45; c.fillStyle = v.pack; c.fillRect(px - 0.9, py, 1.8, 2.3); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(px, py, 0.9, 2.3); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(px - 0.9, py, 1.8, 0.35); };
   if (v.pack && !back) pack();
   // casse in braccio (il fattorino del furgone, anim.js): davanti al petto, dietro la schiena se va via dallo schermo
@@ -293,7 +311,7 @@ function drawPed(c, v) {
     }
   };
   if (v.crate && back) crate();
-  arm(-1, v.crate ? 0.55 : -sw);
+  arm(-1, v.crate || PI === 'hold' ? 0.55 : -sw);
   // busto: un po' più largo sulle spalle, lato destro in ombra, colletto
   c.fillStyle = top; c.beginPath(); c.moveTo(x0 - 1.1, shY); c.quadraticCurveTo(x0, shY - 0.45, x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 - 0.9, hipY - 0.2); c.closePath(); c.fill();
   c.fillStyle = 'rgba(0,0,0,0.17)'; c.beginPath(); c.moveTo(x0 + 0.2, shY - 0.2); c.lineTo(x0 + 1.1, shY); c.lineTo(x0 + 0.9, hipY - 0.2); c.lineTo(x0 + 0.2, hipY - 0.2); c.closePath(); c.fill();
@@ -301,7 +319,7 @@ function drawPed(c, v) {
     for (const sd of [-1, 1]) { c.fillStyle = sd < 0 ? v.jacket : shadeC(v.jacket, -0.15); c.beginPath(); c.moveTo(x0 + sd * 1.15, shY); c.lineTo(x0 + sd * (back ? 0.05 : 0.4), shY - 0.1); c.lineTo(x0 + sd * (back ? 0.05 : 0.45), hipY + 0.2); c.lineTo(x0 + sd * 0.98, hipY + 0.2); c.closePath(); c.fill(); }
   } else if (!v.dress) line([x0 - 0.9, hipY - 0.25], [x0 + 0.9, hipY - 0.25], 'rgba(0,0,0,0.35)', 0.35);   // cintura
   if (v.thief) { c.fillStyle = '#f2f2f2'; c.fillRect(x0 - 0.9, shY + 0.7, 1.8, 0.4); c.fillRect(x0 - 0.88, shY + 1.6, 1.76, 0.4); }   // ladro: maglia a righe (city.js)
-  const hand = v.crate ? arm(1, 0.55) : arm(1, sw);
+  const hand = v.crate || PI === 'hold' ? arm(1, 0.55) : PI === 'mega' ? armMega() : PI && PI !== 'none' ? armUp(1, protLift(v)) : arm(1, sw);
   if (v.crate && !back) crate();
   if (v.pack && back) pack();
   if (v.bag) {                                                                    // borsa della spesa in mano, con il manico
@@ -327,6 +345,7 @@ function drawPed(c, v) {
     if (hs === 3) dot(hx - sx * 0.3, hy - 1, 0.55, hair);                             // chignon
   }
   if (!back) { c.fillStyle = '#2b2b30'; c.fillRect(hx - 0.45 + sx * 0.3, hy + 0.05, 0.28, 0.28); c.fillRect(hx + 0.2 + sx * 0.3, hy + 0.05, 0.28, 0.28); }   // occhi
+  if (PI && PI !== 'hold' && PI !== 'none' && typeof drawProtItem === 'function') drawProtItem(c, v, hand, x0, y0, sx, sy, back, line);   // cartello, bandiera, megafono
   if (v.dog && !back) dog();
   if (WX_UMB && v.umb) drawUmbrella(c, x0, hy, v, sx);   // piove: l'ombrello aperto (weather.js)
   c.lineCap = 'butt';

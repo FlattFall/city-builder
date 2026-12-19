@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; });   // niente cantieri né notte nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; });   // niente cantieri, notte né manifestazioni nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -3047,7 +3047,7 @@ function check(cond, msg) {
     openBuildingPanel(tower); renderPanel(); r.panel = /Rende adesso/.test(document.getElementById('panel').innerText); closePanel();
     openBuildingPanel(homes[10]); renderPanel(); r.homePanel = /Istruzione/.test(document.getElementById('panel').innerText); closePanel();
     r.locked = (() => { resetUnlocks(); const a = toolLocked('officeSmall') === false && toolLocked('officeMid') && toolLocked('officeTower'); unlockAll(); return a; })();
-    const d = JSON.parse(JSON.stringify(serializeGame())); loadGame(d);
+    saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
     const t2 = [...game.buildings.values()].find(b => b.kind === 'officeTower');
     for (const h of game.buildings.values()) if (isHome(h)) h.residents = houseLevelCap(h);
     UJ(); updateHappiness(); UJ();
@@ -3057,6 +3057,84 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(off).every(v => v === true), 'uffici e grattacieli: ' + JSON.stringify(off));
+
+  // manifestazioni e scioperi (0.46.0): lo scontento sale con una causa che dura (avviso), poi la manifestazione con lo
+  // sciopero, il corteo con lo striscione fino al municipio (le auto dietro aspettano, quelle nell'altra corsia no), il
+  // presidio, la promessa (non mantenuta = sciopero generale, mantenuta = più felicità), la fine da sola, salvataggio, testi
+  const pr = await page.evaluate(() => {
+    window.__noProtest = false;
+    clearVehicles(); __newGame(45, 128); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e6; unlockAll();
+    const N = game.size, c = N / 2, r = {}, UJ = window.__updateJobs0 || updateJobs;
+    for (let y = c - 14; y < c + 14; y++) for (let x = c - 18; x < c + 18; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 17; x <= c + 17; x++) { useTool('road', x, c); useTool('road', x, c + 6); }
+    for (let y = c; y <= c + 6; y++) { useTool('road', c - 17, y); useTool('road', c + 17, y); }
+    for (let x = c - 15; x <= c - 2; x++) { game.rotation = 0; useTool('houseTown', x, c + 1); game.rotation = 2; useTool('houseTown', x, c + 5); }
+    game.rotation = 0; useTool('townHall', c + 6, c - 2);
+    const hall = game.map[c - 2][c + 6].building;
+    game.freePeople = true; game.dayT = 10 / 24 * DAY.len;
+    for (let i = 0; i < 30; i++) simUpdate(0.1);
+    UJ(); updateHappiness(); UJ();
+    const P = protestState(), causes = Object.assign({}, PROTEST_CAUSES);
+    for (const k in PROTEST_CAUSES) if (k !== 'taxes') delete PROTEST_CAUSES[k];   // qui si prova solo la causa delle tasse (nella città di prova mancano anche lavoro e negozi)
+    protestTick(PROTEST.every); r.calm = P.state === 'none' && !protestTop();   // tasse normali: niente
+    game.taxRate = TAX.max; updateHappiness();
+    for (let t = 0; t < PROTEST.build * 0.45; t += 2) protestTick(2);
+    const w = protestTop(); r.warn = !!w && w.mode === 'warn' && w.cause === 'taxes';
+    protestCardTick(true); const card = document.getElementById('protest'); r.card = !card.hidden && /scontenta/.test(card.innerText);
+    for (let t = 0; t < PROTEST.build * 0.6; t += 2) protestTick(2);
+    r.active = P.state === 'active' && P.cause === 'taxes' && P.level === 1 && Math.abs(strikeMul() - (1 - PROTEST.strike[1])) < 1e-9;
+    protestCardTick(true); r.cardActive = /Manifestazione/.test(card.innerText) && /Incontra i manifestanti/.test(card.innerText);
+    P.march.next = 0;
+    for (let i = 0; i < 40; i++) simUpdate(0.1);
+    const g = MARCH.g;
+    r.march = !!g && g.phase === 'march' && !!g.path && g.people.reduce((n, p) => n + (p.banner ? 2 : 1), 0) >= PROTEST.minPeople && !!g.people[0].banner && !!g.spots.banner && g.F.b === hall;
+    if (!r.march) r.march = JSON.stringify({ g: !!g, ph: g && g.phase, path: !!(g && g.path), n: g && g.people.length, b: !!(g && g.people[0].banner), sb: !!(g && g.spots.banner), hall: !!(g && g.F.b === hall), fb: g && g.F.b && g.F.b.kind });
+    // un'auto dietro al corteo, nella stessa corsia, aspetta; una nell'altra corsia no
+    const lead = g.people.find(p => p.banner);
+    vGridBuild();
+    const f = [lead.fx, lead.fy], n = [-f[1], f[0]], h = lead.h;
+    const car = (dx, dy, dir) => ({ kind: 'car', seg: 0, s: 0, pts: [[dx, dy, h, 1, 0], [dx + f[0] * dir, dy + f[1] * dir, h, 1, 0]] });
+    const behind = car(lead.x - f[0] * 0.42, lead.y - f[1] * 0.42, 1), o = blockedAhead(behind);
+    r.carWaits = !!o && !!o.march;
+    const other = car(lead.x + f[0] * 0.42 - n[0] * 0.32, lead.y + f[1] * 0.42 - n[1] * 0.32, -1);
+    r.otherLane = !blockedAhead(other);
+    try { cam.zi = 4; protestGoTo(); drawFrame(); r.draw = true; } catch (e) { r.draw = e.message; }
+    for (let i = 0; i < 2000 && MARCH.g && MARCH.g.phase === 'march'; i++) simUpdate(0.1);
+    for (let i = 0; i < 300; i++) simUpdate(0.1);
+    r.rally = !!MARCH.g && MARCH.g.phase === 'rally' && MARCH.g.people.filter(p => p.st === 'stand').length >= 10;
+    try { protestGoTo(); drawFrame(); r.drawRally = true; } catch (e) { r.drawRally = e.message; }
+    openBuildingPanel(hall); renderPanel(); r.panel = /Incontra i manifestanti/.test(document.getElementById('panel').innerText); closePanel();
+    r.canPromise = protestCanPromise();
+    r.promised = protestPromise() && P.state === 'promised' && strikeMul() === 1 && (!MARCH.g || MARCH.g.phase === 'leave') && !protestCanPromise();
+    for (let t = 0; t < PROTEST.promise + 4; t += 2) protestTick(2);
+    r.broken = P.state === 'active' && P.level === 2 && !!P.mood && P.mood.key === 'promiseBroken' && Math.abs(strikeMul() - (1 - PROTEST.strike[2])) < 1e-9 && !protestCanPromise();
+    updateHappiness();
+    const home = [...game.buildings.values()].find(b => isHome(b) && b.residents);
+    r.mood = home.happyWhy.promiseBroken === PROTEST.happyBroken;
+    game.taxRate = TAX_RATE; updateHappiness();
+    for (let t = 0; t < PROTEST.endTime + 6; t += 2) protestTick(2);
+    r.won = P.state === 'none' && P.mood.key === 'protestWon' && strikeMul() === 1;
+    // promessa mantenuta
+    game.taxRate = TAX.max; updateHappiness(); P.cool = 0; protestStart('taxes'); protestPromise();
+    game.taxRate = TAX_RATE; updateHappiness();
+    for (let t = 0; t < PROTEST.endTime + 6; t += 2) protestTick(2);
+    r.kept = P.state === 'none' && P.mood.key === 'promiseKept';
+    // salvataggio
+    Object.assign(PROTEST_CAUSES, causes);
+    game.taxRate = TAX.max; updateHappiness(); P.cool = 0; protestStart('taxes'); P.meter.jobs = 0.5;
+    saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
+    r.saved = !!game.protest && game.protest.state === 'active' && game.protest.cause === 'taxes' && game.protest.meter.jobs === 0.5 && !MARCH.g;
+    // sotto il minimo di abitanti nessuno protesta
+    const E = { avg: { taxes: -30 }, pop: PROTEST.minPop - 1 }; r.minPop = !protestBad(E, 'taxes');
+    // testi
+    for (const l of ['en', 'es']) { setLanguage(l); missingText.clear(); openManual('protest'); closeManual(); protestCardTick(true); openStats(); closeStats(); openBuildingPanel(hall); renderPanel(); closePanel(); r['tr_' + l] = missingText.size === 0 || [...missingText].join(' | '); }
+    setLanguage('it');
+    Object.assign(PROTEST_CAUSES, causes);
+    window.__noProtest = true; MARCH.g = null; game.protest = null; game.taxRate = null; protestCardTick(true);
+    return r;
+  });
+  check(Object.values(pr).every(v => v === true), 'manifestazioni e scioperi: ' + JSON.stringify(pr));
 
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
