@@ -650,7 +650,7 @@ function updatePower(b, dt) {
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
 function isConsumer(b) { const d = BUILDINGS[b.kind]; return !d.infra && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }
-function consumerDemand(b) { return isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness; }   // d'inverno il riscaldamento (weather.js)
+function consumerDemand(b) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness) * lawFx('power'); }   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
   const t = game.map[y][x];
@@ -826,7 +826,7 @@ function updateGrid(gen, dt) {
     g.billTimer += GRID.billEvery;
     let pay = 0;
     for (const b of all) if (isHome(b)) pay += (b.residents || 0) * GRID.bill * (b.powered || 0);
-    pay = Math.round(pay);
+    pay = Math.round(pay * lawFx('bills'));   // bollette scontate (laws.js)
     const cost = Math.round(imported * ELEC.importPrice), sold = Math.round(exported * ELEC.exportPrice);
     g.lastBills = pay; g.lastImport = cost; g.lastExport = sold;
     if (pay || cost || sold) {
@@ -877,6 +877,7 @@ function economyUpdate(dt) {
   updateGrid(gen, dt);
   updateWater(dt);
   busTick(dt);
+  if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   if (typeof tourismTick === 'function') tourismTick(dt);   // turisti negli hotel (tourism.js)

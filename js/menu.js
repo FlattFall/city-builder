@@ -233,6 +233,7 @@ function initMenu() {
       if (statsIsOpen()) { closeStats(); return; }
       if (ordersIsOpen()) { closeOrders(); return; }
       if (goalsIsOpen()) { closeGoals(); return; }
+      if (lawsIsOpen()) { closeLaws(); return; }
       if (typeof depotIsOpen === 'function' && depotIsOpen()) { closeDepot(); return; }
       if (typeof airWinOpen === 'function' && airWinOpen()) { closeAirWin(); return; }
       if (typeof busLinesOpen === 'function' && busLinesOpen()) { closeBusLines(); return; }

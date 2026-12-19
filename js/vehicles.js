@@ -169,7 +169,7 @@ function nodeSpeed(x, y, L) {
   if (L >= 2) { const nd = RAMP.nodes[L - 2]; return (nd && nd.speed) || CLOVER.speed; }
   const t = game.map[y][x];
   if (L) { const b = game.bridges.get(t.bridge.id); return b && b.path ? PATHS[b.path].speed : BRIDGE.speed; }
-  return (PATHS[t.path] && PATHS[t.path].speed) || 1;
+  return ((PATHS[t.path] && PATHS[t.path].speed) || 1) * lawRoadSpeed(t.path);   // limite di 30 (laws.js)
 }
 function findRoute(starts, goals, avoid) {   // avoid: chiavi dei nodi da non attraversare (bus che non deve fare inversione)
   if (!starts.length || !goals.length) return null;
@@ -245,7 +245,7 @@ function routePoints(tiles, fromOutside, toOutside) {
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
     const P = PATHS[t.path];
-    return { L: 0, off: P && P.pair ? 0.2 : P && P.oneway ? 0 : 0.18, speed: (P && P.speed) || 1, pair: P && P.pair };
+    return { L: 0, off: P && P.pair ? 0.2 : P && P.oneway ? 0 : 0.18, speed: ((P && P.speed) || 1) * lawRoadSpeed(t.path), pair: P && P.pair };
   });
   // viale e autostrada a carreggiate: 2 corsie. Chi deve girare a sinistra va nella corsia interna
   // (verso lo spartitraffico), chi gira a destra in quella esterna; gli altri restano nella loro
@@ -672,7 +672,7 @@ function accidentTick(dt) {
   game.accidentTimer = ACCIDENT.every;
   // solo veicoli che si muovono: chi è fermo in coda o all'incrocio non fa incidenti (segnalazione dell'utente)
   const road = vehicles.filter(v => (v.kind === 'car' || v.kind === 'van' || v.kind === 'bus') && !(v.crash > 0) && v.seg > 0 && !((v.waited || 0) > 0) && !((v.jWait || 0) > 0) && !vehiclePos(v).layer);
-  if (!road.length || Math.random() > Math.min(ACCIDENT.maxChance, road.length * ACCIDENT.perVehicle)) return;
+  if (!road.length || Math.random() > Math.min(ACCIDENT.maxChance, road.length * ACCIDENT.perVehicle) * lawFx('accidents')) return;   // limite di 30 (laws.js)
   causeAccident(road[Math.floor(Math.random() * road.length)]);
 }
 function causeAccident(v) {

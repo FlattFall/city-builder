@@ -34,6 +34,7 @@ function loop(now) {
   statsUpdate(dt);
   if (typeof ordersUpdate === 'function') ordersUpdate(dt);
   if (typeof goalsUpdate === 'function') goalsUpdate(dt);
+  if (typeof lawsUpdate === 'function') lawsUpdate(dt);   // ordinanze (laws.js)
   updateClock(); nightRedraw();   // orologio in alto e ridisegno quando il cielo cambia (daynight.js)
   ambUpdate(dt);   // suoni d'ambiente secondo quello che si vede (ambience.js)
   // l'acqua si anima ~8 volte al secondo (solo se si vede e lo zoom è vicino: da lontano costerebbe troppo)

@@ -305,7 +305,7 @@ function updateShopHome(b, dt) {
   const A = SHOP_ACTS[shopAct(b)], staff = staffOf(b);
   const customers = customersNear(b, SHOP_CFG.serve);
   b.customers = customers;
-  let meals = staff > 0 ? Math.ceil(customers * SHOP_CFG.buyRate * staff * (typeof happyBuy === 'function' ? happyBuy() : 1)) : 0;
+  let meals = staff > 0 ? Math.ceil(customers * SHOP_CFG.buyRate * staff * (typeof happyBuy === 'function' ? happyBuy() : 1) * lawFx('locali')) : 0;   // divieto di fumo (laws.js)
   const have = Object.keys(b.pantry).filter(g => b.pantry[g] > 0);
   b.noInput = customers > 0 && staff > 0 && !have.length;
   let i = b.cursor || 0;

@@ -627,7 +627,7 @@ function fireTick(dt) {
   const all = [...game.buildings.values()].filter(b => canBurn(b) && !b.fire && ((isHome(b) && b.residents > 0) || b.workers > 0));
   if (!all.length) return;
   const t = all[Math.floor(Math.random() * all.length)];
-  const chance = Math.min(FIRE.max, game.population * FIRE.perResident) * (fireStationFor(t) ? FIRE.stationCut : 1);
+  const chance = Math.min(FIRE.max, game.population * FIRE.perResident) * (fireStationFor(t) ? FIRE.stationCut : 1) * lawFx('fire');   // rilevatori di fumo (laws.js)
   if (Math.random() < chance) igniteBuilding(t);
 }
 
@@ -645,7 +645,7 @@ function healthTick(dt) {
   if (game.population < HEALTH.minPop) return;
   const homes = [...game.buildings.values()].filter(h => isHome(h) && h.residents > 0 && !h.sick && !h.fire);
   if (!homes.length) return;
-  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident)) {
+  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident) * lawFx('sick')) {   // prevenzione, divieto di fumo (laws.js)
     const h = homes[Math.floor(Math.random() * homes.length)];
     if (typeof pharmacyPrevents === 'function' && pharmacyPrevents(h)) return;   // farmacia vicina: si cura da solo
     h.sick = { t: HEALTH.wait };

@@ -2924,6 +2924,49 @@ function check(cond, msg) {
   });
   check(Object.values(spro).every(v => v === true), 'stadio professionale: ' + JSON.stringify(spro));
 
+  // ordinanze del municipio (0.43.0): servono il municipio e il livello, effetti, costo al minuto, felicità,
+  // salvataggio, municipio demolito = sospese, fondi finiti = spente, finestra e traduzioni
+  const laws = await page.evaluate(() => {
+    clearVehicles(); __newGame(43, 128); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e6;
+    const N = game.size, c = N / 2, r = {};
+    for (let y = c - 14; y < c + 14; y++) for (let x = c - 14; x < c + 14; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false });
+    recount(); game.rotation = 0;
+    for (let x = c - 13; x <= c + 13; x++) useTool('road', x, c);
+    r.noHall = !setLaw('saveEnergy', true, true);
+    useTool('townHall', c - 4, c - 2);
+    for (let x = c - 12; x <= c + 12; x++) useTool('house', x, c + 1);
+    const homes = [...game.buildings.values()].filter(isHome); for (const h of homes) { h.residents = 3; h.powered = 1; }
+    game.population = homes.reduce((n, h) => n + h.residents, 0);
+    game.goals = { level: 0, claimed: [] };
+    r.locked = !setLaw('watch', true, true);
+    const d0 = consumerDemand(homes[0]);
+    r.energy = setLaw('saveEnergy', true, true) && Math.abs(consumerDemand(homes[0]) / d0 - 0.85) < 1e-9;
+    game.goals.level = 3;
+    r.watch = setLaw('watch', true, true) && lawFx('crime') === 0.75;
+    setLaw('speed30', true, true);
+    r.speed = Math.abs(nodeSpeed(c, c, 0) - 0.85) < 1e-9 && lawFx('accidents') === 0.4;
+    updateHappiness(); r.happy = homes[3].happyWhy.laws === 2;
+    const l0 = (stats().cur.money || {}).laws || 0;
+    for (let i = 0; i < 220; i++) simUpdate(0.1);
+    r.paid = -(((stats().cur.money || {}).laws || 0) - l0) === Math.round(lawsTotal(true) * LAW_BILL / 60);
+    for (const h of homes) h.powered = 1;
+    setLaw('billCut', true, true); r.bills = lawFx('bills') === 0.6 && lawCost(LAW_BY_ID.billCut) > 0 && lawCost(LAW_BY_ID.billCut, true) === 0;
+    { const d = JSON.parse(JSON.stringify(serializeGame())); loadGame(d); r.save = lawsState().on.length === 4 && lawFx('crime') === 0.75; }
+    { const hall = townHallOf(); useTool('demolish', hall.ax, hall.ay); for (let i = 0; i < 12; i++) simUpdate(0.1); r.suspended = !townHallOf() && lawFx('crime') === 1 && lawsTotal() === 0 && lawsState().on.length === 4; }
+    useTool('townHall', c - 4, c - 2); for (let i = 0; i < 12; i++) simUpdate(0.1);
+    r.back = lawFx('crime') === 0.75;
+    game.money = 0; for (let i = 0; i < 220; i++) simUpdate(0.1);
+    r.broke = lawsState().on.length === 0;
+    game.money = 1e6;
+    openLaws(); r.win = lawsIsOpen() && document.querySelectorAll('#laws .lw-card').length === LAWS.length;
+    document.querySelector('#laws .lw-btn[data-law="prevention"]').click(); r.click = lawOn('prevention') && lawFx('sick') === 0.7;
+    openStats(); r.oneWin = !lawsIsOpen(); closeStats();
+    for (const l of ['en', 'es']) { setLanguage(l); missingText.clear(); openLaws(); closeLaws(); openManual('laws'); closeManual(); openBuildingPanel(townHallOf()); renderPanel(); closePanel(); r['tr_' + l] = !missingText.size || [...missingText].join('|'); }
+    setLanguage('it');
+    return r;
+  });
+  check(Object.values(laws).every(v => v === true), 'ordinanze del municipio: ' + JSON.stringify(laws));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

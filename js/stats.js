@@ -61,6 +61,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   tv: ['Diritti TV', 'Le partite dello stadio professionale trasmesse in televisione'],
   bank: ['Interessi della banca', 'La banca ti dà ogni minuto un piccolo interesse sui fondi'],
   loan: ['Rate del prestito', 'Restituzione del prestito della banca'],
+  laws: ['Ordinanze', 'Il costo delle ordinanze del municipio'],
 };
 const STATS_SECTORS = [   // settori della produzione: [nome, icona, categorie delle merci]
   ['Agroalimentare', 'farm', ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink']],

@@ -300,6 +300,24 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR('Il <b>campetto da calcio</b> rende più felici le case entro {r} tile (+{h}) e si somma al parco. Quando vicino abita gente, ci giocano dei ragazzi: più abitanti, più giocatori (fino a {n}). Con la Mano puoi cambiare il fondo: erba, terra battuta o sintetico.', { r: SPORT.pitch.radius, h: SPORT.pitch.happy, n: SPORT.pitch.maxPlayers })));
   } },
 
+  { id: 'laws', title: 'Ordinanze del municipio', icon: 'townHall', build(b) {
+    b.appendChild(mEl('p', null, TR('Le <b>ordinanze</b> sono le leggi della città: le scegli nel pannello del municipio (<b>Apri le ordinanze</b>) o con il tasto <b>{k}</b>. Ognuna costa ogni minuto e cambia qualcosa: puoi accenderle e spegnerle quando vuoi. Senza municipio restano sospese, senza effetti e senza costi.', { k: keyName(keyOf('laws')).toUpperCase() })));
+    b.appendChild(mEl('p', null, TR('Molte si sbloccano quando la città sale di livello (finestra Obiettivi). Il costo di solito cresce con gli abitanti; se i fondi finiscono il municipio le sospende tutte.')));
+    for (const [cat, title] of LAW_CATS) {
+      b.appendChild(mEl('h4', null, TR(title)));
+      for (const l of LAWS) if (l.cat === cat) {
+        const d = mEl('div', 'man-law'), t = mEl('div');
+        d.appendChild(mImg(ICONS[l.icon], 'man-law-icon'));
+        t.appendChild(mEl('b', null, TR(l.name)));
+        t.appendChild(mEl('div', null, TR(l.desc)));
+        t.appendChild(mEl('div', 'man-law-fx', lawChips(l).map(([g, s]) => '<span class="' + (g ? 'up' : 'down') + '">' + s + '</span>').join(' · ')));
+        const rule = lawRule(l);
+        t.appendChild(mEl('div', 'man-law-cost', (rule ? TR('Costo: {r}', { r: rule }) : TR('Costo: niente')) + (l.level ? ' · ' + TR('dal livello {l}', { l: TR(CITY_LEVELS[l.level].name) }) : '')));
+        d.appendChild(t); b.appendChild(d);
+      }
+    }
+  } },
+
   { id: 'tourism', title: 'Turismo', icon: 'hotel', build(b) {
     const H = TOURISM.hotel, M = TOURISM.museum;
     b.appendChild(item('hotel', TR('Ha {n} camere. Si riempie secondo l\'attrattiva della zona entro {r} tile: museo, parchi, campetto, università, cantina, municipio e il mare vicino (piena con {a}). Ogni ospite paga {p} € ogni {s} s (di più con le tasse più alte).', { n: H.rooms, r: H.radius, a: TOURISM.need, p: H.price, s: H.every })));

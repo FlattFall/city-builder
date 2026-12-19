@@ -506,7 +506,7 @@ function wasteTick(dt) {
   for (const b of game.buildings.values()) {
     if (on && makesWaste(b)) {
       const r = isHome(b) ? b.residents * WASTE.perRes : b.workers * WASTE.perWorker * (isProcessor(b) ? WASTE.procMul : 1);
-      b.trash = Math.min(trashWarn(b) * 2.5, (b.trash || 0) + r * dt);
+      b.trash = Math.min(trashWarn(b) * 2.5, (b.trash || 0) + r * dt * lawFx('trash'));   // raccolta differenziata (laws.js)
     }
     if (!isWasteSite(b)) continue;
     const staff = staffOf(b);
@@ -520,7 +520,7 @@ function wasteTick(dt) {
       const q = Math.min(b.waste || 0, WASTE.recRate * staff * dt);
       if (q > 0) {
         b.waste -= q;
-        const good = q * WASTE.recShare;
+        const good = q * Math.min(1, WASTE.recShare * lawFx('recycle'));
         b.made = b.made || {};
         for (const [k, , share] of REC_MATS) b.made[k] = (b.made[k] || 0) + good * share;
         b.residue = (b.residue || 0) + q - good;

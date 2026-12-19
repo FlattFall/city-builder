@@ -119,6 +119,7 @@ function houseHappiness(h, ctx) {
   if (WATER.required && (h.watered || 0) < 0.5) why.water = HAPPY.noUtil;
   if ((h.powered || 0) < 0.5) why.power = HAPPY.noUtil;
   if (h.residents > 0) why.jobs = Math.round(((h.employed || 0) / h.residents - HAPPY.jobsAt) * HAPPY.jobsMul);
+  if (why.jobs < 0) why.jobs = Math.round(why.jobs * lawFx('jobsSad'));   // sussidio di disoccupazione (laws.js)
   // spesa: pezzi al minuto per abitante dei negozi di alimentari vicini, rispetto a quanti ne servono
   let supply = 0, foodNear = false;
   for (const s of ctx.food) if (distHome(s, h) <= FOOD_SHOPS[s.kind]()) { foodNear = true; supply += (s.sRate || 0) / Math.max(1, s.customers || 0); }
@@ -152,6 +153,8 @@ function houseHappiness(h, ctx) {
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino
   if (ctx.svc) servicesHappy(h, why, ctx.svc);
+  const lh = lawHappy(h);   // ordinanze del municipio (laws.js)
+  if (lh) why.laws = lh;
   if (ctx.waste) wasteHappy(h, why, ctx.waste);   // spazzatura, puzza della discarica, fumo (waste.js)   // pompieri, incendi, ospedale, cimitero (services.js)
   let v = HAPPY.base;
   for (const k in why) v += why[k];
@@ -247,7 +250,7 @@ function crimeTick(dt) {
   if (!targets.length) return;
   const t = targets[Math.floor(Math.random() * targets.length)];
   const cop = policeFor(t);
-  const chance = Math.min(CRIME.max, game.population * CRIME.perResident * (typeof crimeMul === 'function' ? crimeMul() : 1)) * (cop ? CRIME.policeCut : 1);   // ladri liberati e tribunale (justice.js)
+  const chance = Math.min(CRIME.max, game.population * CRIME.perResident * (typeof crimeMul === 'function' ? crimeMul() : 1)) * (cop ? CRIME.policeCut : 1) * lawFx('crime');   // vigilanza di quartiere (laws.js)   // ladri liberati e tribunale (justice.js)
   if (Math.random() > chance) return;
   commitTheft(t, cop);
 }
@@ -369,6 +372,7 @@ function townHallSection(box, b) {
   row.appendChild(el('span', 'ptax-eff ' + (eff > 0 ? 'up' : eff < 0 ? 'down' : ''), TR('Felicità {n}', { n: (eff > 0 ? '+' : '') + eff })));
   box.appendChild(row);
   box.appendChild(el('div', 'pnote', TR('Più tasse = più soldi dai negozi, ma la gente è meno felice. Si parte dal {n}%.', { n: Math.round(TAX_RATE * 100) })));
+  lawsPanelSection(box);   // ordinanze (laws.js)
   box.appendChild(el('div', 'plabel', TR('La città')));
   happyBar(box, () => game.happy, TR('Felicità media'));
   happyFactorRows(box, cityHappyWhy());

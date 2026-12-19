@@ -888,7 +888,7 @@ function arriveStop(t, r) {
   t.target = r.target;
   if (!b) return;
   let earn = 0;
-  if (r.pass > 0) { earn += r.pass * TRAIN.ticket; t.carried = (t.carried || 0) + r.pass; b.served = (b.served || 0) + r.pass; r.off = r.pass; r.pass = 0; }
+  if (r.pass > 0) { earn += r.pass * TRAIN.ticket * lawFx('fare'); t.carried = (t.carried || 0) + r.pass; b.served = (b.served || 0) + r.pass; r.off = r.pass; r.pass = 0; }
   const seats = trainSeats(t);
   if (seats && b.waiting >= 1) { const n = Math.min(Math.floor(b.waiting), seats); b.waiting -= n; r.pass = n; r.on = n; }
   if (b.kind === 'trainStation') {
@@ -1023,7 +1023,7 @@ function buildTrainNet() {
     const stops = trainStops(t);
     if (stops.length < 2 || !TRAIN_RUN.has(t.id)) continue;
     for (const s of stops) {
-      const [cx, cy] = centerOf(s), walk = s.kind === 'tramStop' ? TRAIN.tramWalk : TRAIN.walk;
+      const [cx, cy] = centerOf(s), walk = (s.kind === 'tramStop' ? TRAIN.tramWalk : TRAIN.walk) * lawFx('walk');   // trasporti gratis: si cammina di più (laws.js)
       let people = 0;
       for (const b of all) {
         if (BUILDINGS[b.kind].infra || isTrainStop(b) || b.kind === 'trainDepot') continue;

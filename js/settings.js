@@ -16,6 +16,7 @@ const KEY_ACTIONS = [
   { id: 'stats', label: 'Produzione della città', def: 'c' },
   { id: 'orders', label: 'Ordini delle altre città', def: 'o' },
   { id: 'goals', label: 'Livello della città e obiettivi', def: 'g' },
+  { id: 'laws', label: 'Ordinanze del municipio', def: 'l' },
   { id: 'underground', label: 'Sottosuolo (tubi)', def: 'u' },
   { id: 'traffic', label: 'Vista del traffico', def: 't' },
 ];

@@ -35,7 +35,7 @@ function buildBusNet() {
     if (!K) continue;
     for (const b of all) {
       if (b.kind === 'busStop' || b.kind === 'busDepot' || BUILDINGS[b.kind].infra) continue;
-      if (distToBuilding(b, s.ax, s.ay) > BUS.walk) continue;
+      if (distToBuilding(b, s.ax, s.ay) > BUS.walk * lawFx('walk')) continue;   // trasporti gratis (laws.js)
       if (!near.has(b.id)) near.set(b.id, new Set());
       for (const k of K) near.get(b.id).add(k);
     }

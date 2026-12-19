@@ -1,7 +1,7 @@
 // Finestre grandi (produzione, ordini, obiettivi, manuale, progressi, deposito dei treni, aeroporto, linee dei bus):
 // aprendone una si chiudono le altre (prove del 16/12: con il deposito aperto il tasto O apriva gli ordini sotto)
 function closeBigWindows(keep) {
-  const W = [['stats', 'closeStats', 'statsIsOpen'], ['orders', 'closeOrders', 'ordersIsOpen'], ['goals', 'closeGoals', 'goalsIsOpen'], ['manual', 'closeManual', 'manualIsOpen'],
+  const W = [['stats', 'closeStats', 'statsIsOpen'], ['orders', 'closeOrders', 'ordersIsOpen'], ['goals', 'closeGoals', 'goalsIsOpen'], ['laws', 'closeLaws', 'lawsIsOpen'], ['manual', 'closeManual', 'manualIsOpen'],
     ['progress', 'closeProgress', 'progressIsOpen'], ['depot', 'closeDepot', 'depotIsOpen'], ['air', 'closeAirWin', 'airWinOpen'], ['bus', 'closeBusLines', 'busLinesOpen']];
   for (const [k, close, isOpen] of W) if (k !== keep && typeof window[close] === 'function' && typeof window[isOpen] === 'function' && window[isOpen]()) window[close]();
 }
