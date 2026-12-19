@@ -66,6 +66,7 @@ const UNLOCKS = [
   { id: 'theatre', sector: 'Cultura', tools: ['theatre'], cost: 10000, needs: ['cinema'] },
   { id: 'stadium', sector: 'Cultura', tools: ['stadium'], cost: 30000, needs: ['theatre'] },
   { id: 'stadiumPro', sector: 'Cultura', tools: ['stadiumPro'], cost: 60000, needs: ['stadium'] },   // arena.js (0.42.0)
+  { id: 'amusePark', sector: 'Cultura', tools: ['amusePark'], cost: 15000, needs: ['cinema'] },   // parco divertimenti (amuse.js, 0.47.0)
   { id: 'postOffice', sector: 'Servizi', tools: ['postOffice'], cost: 2000 },
   { id: 'prison', sector: 'Servizi', tools: ['prison'], cost: 9000, needs: ['policeBig'] },
   { id: 'court', sector: 'Servizi', tools: ['court'], cost: 8000, needs: ['prison'] },

@@ -3136,6 +3136,71 @@ function check(cond, msg) {
   });
   check(Object.values(pr).every(v => v === true), 'manifestazioni e scioperi: ' + JSON.stringify(pr));
 
+  // parco divertimenti (0.47.0): ingresso, editor (vialetti e strutture solo da lì), collegamento ai vialetti, visitatori,
+  // incassi, felicità, chiuso di notte, ruspa sui vialetti, salvataggio, demolizione dell'ingresso, sblocco, traduzioni
+  const apk = await page.evaluate(() => {
+    clearVehicles(); __newGame(52, 128); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7; unlockAll();
+    const N = game.size, c = N / 2, r = {};
+    for (let y = c - 22; y < c + 14; y++) for (let x = c - 22; x < c + 22; x++) Object.assign(game.map[y][x], { type: T.GRASS, path: null, main: false, field: false, farm: null, building: null, bridge: null, rb: null, elev: 2, tree: false, ap: 0 });
+    recount(); game.terrVer++; game.rotation = 0;
+    for (let x = c - 20; x <= c + 20; x++) useTool('road', x, c);
+    for (let x = c - 18; x <= c + 18; x++) useTool('houseTown', x, c + 1);
+    const ex = c - 2, ey = c - 2;
+    r.entrance = useTool('amusePark', ex, ey).ok;
+    const e = game.map[ey][ex].building;
+    onAmuseParkPlaced(e);   // come col mouse: i primi vialetti dietro l'ingresso e l'editor aperto
+    r.editor = parkEditOpen() && game.parkEdit === e.id && !!game.map[ey - 1][ex + 1].ap && !!game.map[ey - 2][ex + 2].ap;
+    closeParkEditor();
+    r.onlyEditor = !useTool('apPath', ex + 1, ey - 3).ok && !useTool('apCarousel', ex - 4, ey - 6).ok;
+    game.parkEdit = e.id;
+    for (let y = ey - 3; y >= ey - 8; y--) useTool('apPath', ex + 1, y);
+    for (let x = ex - 6; x <= ex + 8; x++) useTool('apPath', x, ey - 6);
+    r.paths = [...Array(6).keys()].every(i => game.map[ey - 3 - i][ex + 1].ap === e.id);
+    r.notOnPath = !useTool('apIce', ex + 1, ey - 4).ok;
+    r.outside = !useTool('apGarden', ex + 3 + AP.radius + 2, ey - 6).ok;
+    const at = (k, x, y, rot) => { game.rotation = rot || 0; const q = useTool(k, x, y); game.rotation = 0; return q.ok ? game.map[y][x].building : null; };
+    const wheel = at('apWheel', ex - 5, ey - 8), car = at('apCarousel', ex + 3, ey - 8), ice = at('apIce', ex + 2, ey - 5), wc = at('apWC', ex + 3, ey - 5), lone = at('apGarden', ex - 9, ey - 2);
+    r.items = !!(wheel && car && ice && wc && lone) && wheel.park === e.id;
+    apLink(e);
+    r.linked = wheel._apLinked && car._apLinked && ice._apLinked && !lone._apLinked && apStatus(lone) === 'noPath' && buildingStatus(lone) === 'noPath';
+    game.parkEdit = null;
+    const homes = [...game.buildings.values()].filter(isHome);
+    for (const h of homes) h.residents = houseLevelCap(h);
+    game.population = homes.reduce((n, h) => n + h.residents, 0);
+    let got = 0; const nm = noteMoney; noteMoney = (k, v) => { if (k === 'amusement') got += v; return nm(k, v); };
+    let walk = 0;
+    for (let i = 0; i < 400; i++) { e.workers = jobsOf(e); simUpdate(0.1); walk = Math.max(walk, AP_WALK.list.length); }
+    noteMoney = nm;
+    r.visitors = e.apIn > 1 && e.apOpen && wheel.apRun === true && !lone.apRun && got > 0 && walk > 0;
+    updateHappiness();
+    r.happy = homes.some(h => h.happyWhy && h.happyWhy.funpark > 0);
+    const dn = window.__noDayNight; window.__noDayNight = false; const d0 = game.dayT; game.dayT = 2 / 24 * DAY.len;
+    r.night = dayNightOn() ? apHourMul() === 0 : true; game.dayT = d0; window.__noDayNight = dn;
+    openBuildingPanel(e); renderPanel(); r.panel = /Visitatori nel parco/.test(document.getElementById('panel').innerText) && !!document.querySelector('#panel .pupgrade'); closePanel();
+    r.demolish = useTool('demolish', ex + 8, ey - 6).ok && !game.map[ey - 6][ex + 8].ap;
+    const nAp = () => { let n = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (game.map[y][x].ap) n++; return n; };
+    const n0 = nAp();
+    saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
+    const e2 = [...game.buildings.values()].find(b => b.kind === 'amusePark'), w2 = [...game.buildings.values()].find(b => b.kind === 'apWheel');
+    apLink(e2);
+    r.saved = nAp() === n0 && n0 > 0 && !!w2 && w2._apLinked && game.map[ey - 6][ex].ap === e2.id;
+    r.remove = useTool('demolish', e2.ax, e2.ay).ok && nAp() === 0;
+    r.locked = (() => { resetUnlocks(); const a = toolLocked('amusePark'); unlockAll(); return a; })();
+    for (const l of ['en', 'es']) {
+      setLanguage(l); missingText.clear(); openManual('amuse'); closeManual();
+      useTool('amusePark', ex, ey); const e3 = game.map[ey][ex].building; openParkEditor(e3);
+      for (const sct of AP_SECTIONS) { AP_ED.sec = sct[0]; apEdBuild(); } closeParkEditor();
+      openBuildingPanel(e3); renderPanel(); closePanel(); statusHelp(e3, 'noWorkers');
+      for (const k of ['amusePark', 'apPath', ...AP_KINDS]) { chainLines(k); showToolDesc && showToolDesc(k); }
+      openStats(); closeStats();
+      r['tr_' + l] = missingText.size === 0 || [...missingText].join(' | ');
+      useTool('demolish', ex, ey);
+    }
+    setLanguage('it');
+    return r;
+  });
+  check(Object.values(apk).every(v => v === true), 'parco divertimenti: ' + JSON.stringify(apk));
+
   // correzioni del giro di prove del 16/12: ordini collegati da soli, merce rimasta nel centro, rifiuti sotto minPop, finestre
   const fx = await page.evaluate(() => {
     clearVehicles(); __newGame(37, 128); unlockAll(); game.started = true; if (menuIsOpen()) closeMenu(); game.money = 1e7;

@@ -348,6 +348,7 @@ function drawPed(c, v) {
   if (PI && PI !== 'hold' && PI !== 'none' && typeof drawProtItem === 'function') drawProtItem(c, v, hand, x0, y0, sx, sy, back, line);   // cartello, bandiera, megafono
   if (v.dog && !back) dog();
   if (WX_UMB && v.umb) drawUmbrella(c, x0, hy, v, sx);   // piove: l'ombrello aperto (weather.js)
+  else if (v.balloon && typeof drawBalloon === 'function') drawBalloon(c, v, hand, back);   // palloncino del parco divertimenti (amuse.js)
   c.lineCap = 'butt';
   animSeen = true;
 }

@@ -999,3 +999,41 @@ body.tut-open #view-legend { top: auto; bottom: 120px; }
 .mv-stat { margin-top: 6px; color: #ffd966; }
 .mv-tip { margin-top: 6px; opacity: 0.8; font-size: 11px; }
 @media (max-width: 820px), (max-height: 520px) { #view-legend { width: 220px; padding: 6px 8px; font-size: 11px; left: 6px; } .mv-tab { padding: 2px 7px; font-size: 11px; } .mv-tip { display: none; } }
+
+/* ---- editor del parco divertimenti (amuse.js, 0.47.0) ---- */
+#apark-ed {
+  position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 5;
+  width: min(900px, calc(100vw - 20px)); box-sizing: border-box;
+  background: rgba(28, 22, 44, .94); border: 2px solid #ff8ad8; border-radius: 8px; padding: 6px 8px 8px;
+  color: #f4f4f4; font-size: 12px;
+}
+#apark-ed[hidden] { display: none; }
+body.ap-edit #toolbar, body.ap-edit #submenu { display: none !important; }
+body.ap-edit #toolname { bottom: 206px; }
+body.ap-edit #rotate-btn, body.ap-edit #look-btn { bottom: 226px; }
+body.ap-edit #toast { bottom: 262px; }
+.ape-head { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+.ape-title { color: #ffb3e6; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ape-live { flex: 1; color: #d8d2ea; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ape-done { font: inherit; cursor: pointer; padding: 3px 12px; background: #2f8f4a; color: #fff; border: 1px solid #7fe09a; border-radius: 4px; font-weight: bold; }
+.ape-tools, .ape-tabs { display: inline-flex; gap: 4px; margin: 0 8px 5px 0; vertical-align: middle; flex-wrap: wrap; }
+.ape-tool, .ape-tab { font: inherit; cursor: pointer; color: #f4f4f4; background: #34284e; border: 1px solid #5a4a80; border-radius: 4px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 4px; }
+.ape-tool img { width: 26px; height: 20px; }
+.ape-tool.on { border-color: #ffd966; background: #4a3f78; }
+.ape-tab.on { background: #ff8ad8; color: #2a1a3a; border-color: #ffc2ec; font-weight: bold; }
+.ape-grid { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.ape-item { flex: 0 0 auto; width: 96px; font: inherit; cursor: pointer; color: #f4f4f4; background: #2c2440; border: 2px solid #4a3d6a; border-radius: 5px; padding: 3px 4px 4px; display: flex; flex-direction: column; align-items: center; }
+.ape-item:hover { background: #3a3058; }
+.ape-item.on { border-color: #ffd966; background: #4a3f78; }
+.ape-item.poor { opacity: .55; }
+.ape-item img { width: 64px; height: 48px; display: block; }
+.ape-name { font-size: 11px; line-height: 1.15; text-align: center; min-height: 2.3em; display: flex; align-items: center; }
+.ape-cost { font-size: 10px; color: #ffd966; }
+@media (max-width: 820px), (max-height: 520px) {
+  #apark-ed { bottom: 4px; padding: 4px 6px 6px; }
+  .ape-item { width: 80px; }
+  .ape-item img { width: 48px; height: 36px; }
+  .ape-name { font-size: 10px; }
+  body.ap-edit #toolname { bottom: 168px; }
+  body.ap-edit #rotate-btn, body.ap-edit #look-btn { bottom: 186px; }
+}

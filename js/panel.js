@@ -109,6 +109,7 @@ function statusIcon(st) {
 function hasShipping(b) { return !!b.dests && destKindsOf(b).length > 0; }
 // la spiegazione del problema (quella che prima stava sempre scritta nel pannello)
 function statusHelp(b, st) {
+  if (BUILDINGS[b.kind].apark && typeof apStatusHelp === 'function') { const m = apStatusHelp(b, st); if (m) return m; }   // parco divertimenti (amuse.js)
   if (st === 'noWorkers' || st === 'fewWorkers') {
     const J = jobsNear(b);
     if (!J.homes) return TR('Nessuna casa entro {n} tile: costruisci delle case qui vicino (o portaci la gente con il bus).', { n: J.R });
@@ -536,6 +537,8 @@ function renderPanel() {
   if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
   if (typeof CIVIC_KINDS !== 'undefined' && CIVIC_KINDS.includes(b.kind)) civicSection(box, b);
   if (typeof isOffice === 'function' && isOffice(b)) officeSection(box, b);   // uffici (offices.js)
+  if (b.kind === 'amusePark' && typeof amuseSection === 'function') amuseSection(box, b);   // parco divertimenti (amuse.js)
+  else if (typeof isApItem === 'function' && isApItem(b)) apItemSection(box, b);
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js
   pollPanelNote(box, b);   // inquina l'aria (pollution.js)
 

@@ -147,7 +147,8 @@ function houseHappiness(h, ctx) {
   if (sport) why.sport = sport;
   const cult = typeof museumHappy === 'function' ? museumHappy(h, ctx) : 0;   // museo vicino (tourism.js)
   if (cult) why.culture = cult; else if (pop >= TOURISM.museum.minPop && ctx.museums && !ctx.museums.length) why.culture = -2;
-  if (typeof leisureHappy === 'function') leisureHappy(h, why, ctx.leisure);   // cinema, teatro, biblioteca, piscina (leisure.js)
+  if (typeof leisureHappy === 'function') leisureHappy(h, why, ctx.leisure);
+  if (typeof apHappy === 'function') apHappy(h, why);   // parco divertimenti (amuse.js)   // cinema, teatro, biblioteca, piscina (leisure.js)
   if (typeof civicHappy === 'function') civicHappy(h, why, ctx.civic);   // carcere, tribunale, posta, farmacia (justice.js, civic.js)
   if (ctx.locali && ctx.locali.some(s => distHome(s, h) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;

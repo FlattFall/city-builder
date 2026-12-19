@@ -878,6 +878,7 @@ function economyUpdate(dt) {
   updateWater(dt);
   busTick(dt);
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
+  if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
   if (typeof pollTick === 'function') pollTick(dt);   // inquinamento dell'aria (pollution.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
@@ -910,6 +911,7 @@ function buildingStatus(b) {
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
   if (b.kind === 'tramStop' || b.kind === 'trainStation' || b.kind === 'trainDepot') return trainBldStatus(b);   // trains.js
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
+  if (BUILDINGS[b.kind].apark) return typeof apStatus === 'function' ? apStatus(b) : null;   // strutture del parco divertimenti (amuse.js)
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
   if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
   if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)

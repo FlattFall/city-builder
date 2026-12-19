@@ -239,6 +239,7 @@ function initMenu() {
       if (typeof busLinesOpen === 'function' && busLinesOpen()) { closeBusLines(); return; }
       if (!document.getElementById('submenu').hidden) { closeSubmenu(); return; }
       if (game.fieldMode) { exitFieldMode(); return; }
+      if (game.parkEdit) { closeParkEditor(); return; }   // editor del parco divertimenti (amuse.js)
       if (panelIsOpen()) { closePanel(); return; }
     }
     if (!menuOpen) { if (game.started) openMenu(); return; }

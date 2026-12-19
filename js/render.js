@@ -1306,6 +1306,8 @@ function drawHouseDoor(c, q, d, lerp, open) {
 function partBefore(A, B) {
   if (B.after && B.after.has(A)) return true;     // l'anta di una porta aperta va dopo il muro della sua porta (anim.js)
   if (A.after && A.after.has(B)) return false;
+  if (B.p && B.p.afterP && B.p.afterP.has(A.p)) return true;   // pezzo che deve stare sopra altri pezzi scelti (carrelli delle giostre sui binari, amuse-rides.js)
+  if (A.p && A.p.afterP && A.p.afterP.has(B.p)) return false;
   const a = A.b, b = B.b, e = 1e-6;
   const aBehind = a[2] <= b[0] + e || a[3] <= b[1] + e;
   const bBehind = b[2] <= a[0] + e || b[3] <= a[1] + e;
@@ -1467,7 +1469,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1518,6 +1520,7 @@ function bcacheAnimState(b) {
     case 'sewage': return b.flow > 0 ? 'f' : '';
     case 'landfill': return b.closed ? 'c' : '';
   }
+  if (BUILDINGS[b.kind] && BUILDINGS[b.kind].apark) return b.apRun ? 'r' : '';   // giostre del parco: si muovono solo quando lavorano (amuse.js)
   return '';
 }
 function bcacheAnimKey(b) { return b.kind + '|' + (b.variant | 0) + '|' + (b.look | 0) + '|' + (b.animal || '') + '|' + (b.level | 0) + '|' + (FINE ? 1 : 0) + '|' + bcacheAnimState(b); }
@@ -1774,6 +1777,8 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'steelMill') drawSteelMill(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carFactory') drawCarFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'carDealer') drawCarDealer(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'amusePark') drawAmusePark(c, b.ax, b.ay, base, b.rot || 0);   // parco divertimenti (amuse-bld.js)
+  else if (BUILDINGS[b.kind].apark) drawApBuilding(c, b, base);
 }
 
 // ---------- Tile ----------
@@ -1912,8 +1917,8 @@ function tileCacheSig(x, y) {
       let v = -1, w = 0;
       if (row && X >= 0 && X < N) {
         const t = row[X];
-        v = (t.path ? TILE_PATH_NUM[t.path] | 0 : 0) | (((t.dir ?? 7) & 7) << 5) | ((t.elev & 255) << 8) | ((t.type & 31) << 16) | (t.building ? 1 << 21 : 0) | (t.rb ? 1 << 22 : 0) | (t.main ? 1 << 23 : 0) | (t.ramp ? 1 << 24 : 0);
-        w = t.bridge ? t.bridge.id + 1 : 0;
+        v = (t.path ? TILE_PATH_NUM[t.path] | 0 : 0) | (((t.dir ?? 7) & 7) << 5) | ((t.elev & 255) << 8) | ((t.type & 31) << 16) | (t.building ? 1 << 21 : 0) | (t.rb ? 1 << 22 : 0) | (t.main ? 1 << 23 : 0) | (t.ramp ? 1 << 24 : 0) | (t.ap ? 1 << 25 : 0);
+        w = (t.bridge ? t.bridge.id + 1 : 0) + (t.ap ? (t.ap + 1) * 65536 : 0);
       }
       h1 = Math.imul(h1 ^ v, 16777619); h1 = Math.imul(h1 ^ w, 16777619);
       h2 = (Math.imul(h2, 0x9E3779B1) + v + Math.imul(w, 40503)) | 0; h2 ^= h2 >>> 15;
@@ -1940,7 +1945,7 @@ function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
   }
   const h = cornerHeights(x, y), top = Math.max(...h);
   // margini: solo gli alberi escono di molto sopra il tile; sotto basta arrivare al vicino più basso (muri)
-  const tall = t.tree || t.type === T.FOREST || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
+  const tall = t.tree || t.type === T.FOREST || t.ap || (t.path && PATHS[t.path].wire), mx = tall ? 16 : 6, x0 = Math.floor(iso(x, y, 0, 1, 0)[0] - mx), x1 = Math.ceil(iso(x, y, 1, 0, 0)[0] + mx);
   let low = Math.min(...h);
   for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) low = Math.min(low, inMap(x + dx, y + dy) ? game.map[y + dy][x + dx].elev : 0);
   const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
@@ -1969,7 +1974,7 @@ function tileCacheContent(x, y, t) {
   let extra = '';
   if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
   if (t.building) extra += 'B' + (t.building.kind === 'livestock' ? t.building.animal : t.building.kind);   // il suolo sotto l'edificio (colore secondo il tipo)
-  else if (!t.path && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
+  else if (!t.path && !t.ap && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
   if (typeof treeCutState === 'function' && treeCutState(x, y)) return null;   // albero che cade: animato
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
   return tileCacheSig(x, y) + extra;
@@ -2033,6 +2038,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   else if (t.path === 'highway' || t.path === 'motorway') top = slopeShade(x, y, HW_COLORS);
   else if (t.path === 'dirt') top = slopeShade(x, y, DIRT_COLORS);
   else if (t.field) top = SOIL;
+  else if (t.ap) top = AP_PAVE;   // vialetto del parco divertimenti (amuse-bld.js)
   else if (t.building && GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind]) top = GROUND[t.building.kind === 'livestock' ? t.building.animal : t.building.kind];
   else if (detail && t.type !== T.WATER) top = varyTone(top, hash(x, y, 7));   // un po' di variazione: il prato non sembra una scacchiera
   if (t.type === T.WATER) top = waterTone(x, y, top);   // più chiara vicino alla riva, più scura al largo
@@ -2105,6 +2111,7 @@ function drawTile(c, x, y, detail, onlyTop) {
     return;
   }
   if (t.ramp) { drawRampTile(c, x, y, detail); return; }   // rampe dello svincolo sul prato (interchange.js)
+  if (t.ap) { drawApTile(c, P, x, y, detail); return; }   // vialetto del parco divertimenti (amuse-bld.js)
   if (t.field) { const [crop, stage] = fieldLook(t); drawField(c, P, crop, stage); return; }
 
   const sx = (x - y) * TW / 2;
@@ -2244,7 +2251,7 @@ function withPreview(p, draw) {
   const tool = game.tool;
   const t = game.map[p.y][p.x];
   const saved = footprint(BUILDINGS[tool] ? tool : 'house', p.x, p.y).map(q => [q, game.map[q.y][q.x].building]);
-  const savedField = t.field, savedPipe = t.pipe;
+  const savedField = t.field, savedPipe = t.pipe, savedAp = t.ap;
   const old = { path: t.path, main: t.main, dir: t.dir }, railPrev = [];
   if (PATHS[tool]) {
     if (old.path) t.path = tool; else setPath(p.x, p.y, tool);
@@ -2252,6 +2259,7 @@ function withPreview(p, draw) {
     updateRoundabouts();
   }
   else if (tool === 'field') t.field = true;
+  else if (tool === 'apPath' && !checkTool('apPath', p.x, p.y)) t.ap = game.parkEdit;   // vialetto del parco (amuse.js)
   else if (tool === 'pipe' && !checkTool('pipe', p.x, p.y)) t.pipe = true;
   else if (BUILDINGS[tool]) {
     const hl = houseToolLevel(tool);
@@ -2270,7 +2278,7 @@ function withPreview(p, draw) {
       if (old.dir === undefined) delete t.dir;
       updateRoundabouts();
     }
-    t.field = savedField; t.pipe = savedPipe;
+    t.field = savedField; t.pipe = savedPipe; t.ap = savedAp;
     for (const [q, b] of saved) game.map[q.y][q.x].building = b;
   }
 }
@@ -2518,6 +2526,9 @@ function drawFrameInner(linePlan) {
   // quota di ogni tile, così segue il terreno (prima una linea sola alla quota della fattoria sembrava
   // sollevata e non si capiva quali tile ne facevano parte)
   const fArea = (() => {
+    // parco divertimenti: la zona dove si mettono vialetti e giostre (editor aperto o ingresso in mano), in rosa (amuse.js)
+    const ae = game.parkEdit ? game.buildings.get(game.parkEdit) : game.tool === 'amusePark' && game.hover ? { kind: 'amusePark', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : null;
+    if (ae) { const R = AP.radius, D = dimsOf(ae); return { x0: ae.ax - R, y0: ae.ay - R, x1: ae.ax + D.w - 1 + R, y1: ae.ay + D.h - 1 + R, apark: true }; }
     const f = game.fieldMode ? game.buildings.get(game.fieldMode) : (game.tool === 'farm' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : null);
     if (f) { const R = FARM.fieldRadius; return { x0: f.ax - R, y0: f.ay - R, x1: f.ax + 1 + R, y1: f.ay + 1 + R }; }
     // azienda forestale: la zona dove prende il legno (in mano o selezionata), in verde (richiesta dell'utente)
@@ -2558,9 +2569,9 @@ function drawFrameInner(linePlan) {
   const drawAreaTile = (x, y) => {
     const h = cornerHeights(x, y), P = k => iso(x, y, CORNERS[k][0], CORNERS[k][1], h[k]);
     const pts = [0, 1, 2, 3].map(P);
-    ctx.fillStyle = fArea.forest ? 'rgba(120, 230, 110, 0.15)' : fArea.elec ? 'rgba(111, 227, 255, 0.13)' : fArea.jobs ? 'rgba(255, 160, 80, 0.11)' : 'rgba(255, 217, 102, 0.16)';
+    ctx.fillStyle = fArea.apark ? 'rgba(255, 120, 210, 0.16)' : fArea.forest ? 'rgba(120, 230, 110, 0.15)' : fArea.elec ? 'rgba(111, 227, 255, 0.13)' : fArea.jobs ? 'rgba(255, 160, 80, 0.11)' : 'rgba(255, 217, 102, 0.16)';
     ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = fArea.forest ? '#8dff7a' : fArea.elec ? '#6fe3ff' : fArea.jobs ? '#ffa860' : '#ffd966'; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = fArea.apark ? '#ff8ad8' : fArea.forest ? '#8dff7a' : fArea.elec ? '#6fe3ff' : fArea.jobs ? '#ffa860' : '#ffd966'; ctx.lineWidth = 1.4;
     for (let d = 0; d < 4; d++) {
       if (inArea(x + DIRS[d].dx, y + DIRS[d].dy)) continue;   // bordo solo verso fuori
       const [a, b] = EDGES[d];

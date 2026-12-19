@@ -354,6 +354,18 @@ const MANUAL = [
     b.appendChild(mEl('div', 'man-tip', TR('Con uno di questi edifici in mano, o cliccandolo con la Mano, vedi in verde la zona delle case che diventano più felici.')));
   } },
 
+  { id: 'amuse', title: 'Parco divertimenti', icon: 'amusePark', build(b) {   // amuse.js (0.47.0)
+    b.appendChild(mEl('p', null, TR('Si costruisce l\'<b>ingresso</b> con la biglietteria (si sblocca nei Progressi, Cultura): davanti la strada, dietro il parco. Appena lo metti si apre l\'<b>editor del parco</b>: in rosa la zona del parco (fino a {r} tile dall\'ingresso), in basso i vialetti, la ruspa e 20 strutture divise in quattro schede.', { r: AP.radius })));
+    b.appendChild(item('apPath', TR('Trascina i vialetti partendo dall\'ingresso: è lì che cammina la gente. Ogni struttura deve toccare con un lato un vialetto collegato all\'ingresso, altrimenti è ferma (icona del vialetto mancante).')));
+    b.appendChild(item('apCoaster', TR('Le grandi attrazioni (montagne russe, rapide, ruota panoramica, torre, nave pirata) costano tanto ma portano più divertimento e più posti.')));
+    b.appendChild(item('apCarousel', TR('Le giostre più piccole costano poco: giostra a cavalli, tazze, autoscontri, calcinculo, casa stregata, scivolo, montagne russe per bambini.')));
+    b.appendChild(item('apIce', TR('Chioschi, ristorante e negozio: ogni visitatore spende qualcosa in più del biglietto. Senza cibo la gente viene meno volentieri.')));
+    b.appendChild(item('apWC', TR('Ne serve almeno uno ogni tanto: senza bagni viene meno gente.')));
+    b.appendChild(item('apFountain', TR('Fontana, aiuole e palco abbelliscono il parco: un po\' di divertimento in più senza lavoratori.')));
+    b.appendChild(mEl('p', null, TR('Il parco è aperto dalle {a} alle {b} e d\'inverno o con la pioggia viene meno gente. Arrivano gli abitanti fino a {d} tile e i turisti degli hotel vicini. Si incassano i biglietti (il prezzo si sceglie nel pannello dell\'ingresso) e quello che la gente spende nei chioschi; ogni struttura ha la sua manutenzione al minuto e i suoi lavoratori. Le case entro {h} tile sono più felici.', { a: AP.open[0], b: '23:30', d: AP.reach, h: AP.happyR })));
+    b.appendChild(mEl('div', 'man-tip', TR('Il pannello dell\'ingresso dice quanta gente c\'è, il divertimento, cosa manca e quanto incassi. Per cambiare il parco clicca "Apri l\'editor del parco"; con la ruspa dell\'editor togli vialetti e strutture.')));
+  } },
+
   { id: 'civic', title: 'Giustizia, uffici e commercio', icon: 'court', build(b) {
     b.appendChild(item('prison', TR('La polizia ci porta i ladri che arresta ({c} posti): restano dentro {m} minuti di gioco. Senza carcere tornano liberi e i furti aumentano. Le case entro {r} tile non lo vogliono vicino ({h}).', { c: JAIL.cap, m: Math.round(JAIL.sentence / 60), r: JAIL.near, h: JAIL.unhappy })));
     b.appendChild(item('court', TR('Con i giudici al lavoro i furti in tutta la città calano del {p}% e le pene sono doppie. Le case entro {r} tile si sentono più sicure (+{h}).', { p: Math.round((1 - JAIL.courtCut) * 100), r: JAIL.court.radius, h: JAIL.court.happy })));

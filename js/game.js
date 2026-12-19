@@ -487,6 +487,7 @@ function newGame(seed, size) {
   game.nextId = 1;
   game.trains = []; game.nextTrainId = 1; game.trainNet = null;   // treni (trains.js)
   game.fieldMode = null;
+  if (game.parkEdit && typeof closeParkEditor === 'function') closeParkEditor(true); game.parkEdit = null;   // editor del parco divertimenti (amuse.js)
   game.dirty = false;
   game.saveId = null;
   game.hover = null;
@@ -622,6 +623,7 @@ function checkTool(tool, x, y) {
   if (!inMap(x, y)) return { silent: true };
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
+  if (typeof apCheck === 'function') { const m = apCheck(tool, x, y, t); if (m !== undefined) return m; }   // parco divertimenti: vialetti e strutture (amuse.js)
   if (tool === 'mwRamp' || tool === 'roadCurve') return null;   // uscita e curva: due clic (ramps.js, input.js)
   if (t.air && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe' && !(PATHS[tool] && !t.ramp && skyClear(x, y) >= BRIDGE.clearPath))   // sotto una strada alzata in curva (elevated.js): solo strade e binari, se ci sono 2 livelli liberi
     return { msg: PATHS[tool] ? TR('Sopra passa una strada alzata troppo bassa: qui sotto non ci sta') : TR('Sopra passa una strada alzata: qui sotto non si costruisce') };
@@ -728,7 +730,7 @@ function checkTool(tool, x, y) {
     if (what === 'tunnel' || what === 'interchange') return null;
     if (t.ramp && t.path && !t.building) return { msg: TR("Qui escono le rampe dello svincolo: demolisci prima lo svincolo") };
     if (!t.building && t.path && t.main) return { msg: TR('La strada principale non si può demolire') };
-    if (t.building || t.path || t.field || t.type === T.FOREST) return null;
+    if (t.building || t.path || t.ap || t.field || t.type === T.FOREST) return null;
     return { silent: true };
   }
   return { silent: true };
@@ -745,6 +747,7 @@ function demolishTarget(x, y) {
   if (t.ramp && !t.path) return 'interchange';   // rampe dello svincolo (interchange.js): si toglie tutto lo svincolo
   if (t.building) return 'building';
   if (t.path) return 'path';
+  if (t.ap) return 'apath';   // vialetto del parco divertimenti (amuse.js)
   if (t.field) return 'field';
   if (t.pipe) return 'pipe';
   if (t.type === T.FOREST) return 'tree';
@@ -766,6 +769,7 @@ function toolCost(tool, x, y) {
   const forest = t.type === T.FOREST ? COSTS.clearForest : 0;
   if (PATHS[tool]) return t.path === tool ? 0 : PATHS[tool].cost + (t.path ? 0 : forest);
   if (tool === 'field') return t.field ? 0 : COSTS.field;
+  if (tool === 'apPath') return COSTS.apPath + forest;   // vialetto del parco divertimenti (amuse.js)
   if (tool === 'pipe') return COSTS.pipe;
   if (tool === 'raise' || tool === 'lower') return COSTS.terrain;
   if (tool === 'plantTree') return COSTS.tree;
@@ -815,6 +819,8 @@ function useTool(tool, x, y) {
     const farm = farmForField(x, y);
     t.farm = farm ? farm.id : null;
     if (farm) farm.fields = farmFieldCount(farm);
+  } else if (tool === 'apPath') {
+    apPaint(x, y);   // vialetto del parco divertimenti (amuse.js)
   } else if (BUILDINGS[tool]) {
     const b = newBuilding(tool, x, y);
     b.num = nextBuildingNum(b.kind);
@@ -827,6 +833,7 @@ function useTool(tool, x, y) {
     if (isHome(b)) game.houses++; else if (!BUILDINGS[tool].infra) game.industries++;
     if (typeof elecChanged === 'function') elecChanged();   // la rete elettrica si ricalcola
     if (tool === 'farm' && typeof onFarmPlaced === 'function') onFarmPlaced(b);
+    if ((BUILDINGS[tool].apark || tool === 'amusePark') && typeof apOnPlaced === 'function') apOnPlaced(b);   // parco divertimenti (amuse.js)
     if (tool === 'sewage' && typeof onSewagePlaced === 'function') onSewagePlaced(b);   // un pezzo di tubo già messo accanto (water.js)
     if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);
     if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
@@ -864,6 +871,8 @@ function useTool(tool, x, y) {
       if (netOf(t.path) !== 'road') game.rails--; else game.roads--;
       setPath(x, y, null);
       updateRoundabouts();
+    } else if (t.ap) {   // vialetto del parco divertimenti (amuse.js)
+      t.ap = 0; apChanged();
     } else if (demolishTarget(x, y) === 'pipe') {
       t.pipe = false; game.pipes.delete(y * game.size + x);
       if (typeof elecChanged === 'function') elecChanged();
@@ -899,6 +908,7 @@ function removeBuilding(b) {
   if (typeof onBuildingRemoved === 'function') onBuildingRemoved(b);
   if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
   if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
+  if (typeof apOnRemoved === 'function') apOnRemoved(b);   // parco divertimenti (amuse.js)
 }
 
 // Cambia la quota di un tile: sotto il livello del mare diventa acqua, l'acqua alzata diventa sabbia

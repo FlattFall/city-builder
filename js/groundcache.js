@@ -19,7 +19,7 @@ const GRD = { on: true, size: 512, zooms: { 1: true, 2: true, 3: true }, max: CA
 function groundReset() { GRD.chunks.clear(); GRD.stale.clear(); }
 // tile di solo terreno (si disegna uguale finché non cambiano il terreno e i vicini)
 function groundPlain(t) {
-  return !t.path && !t.building && !t.field && !t.tree && t.type !== T.FOREST && t.type !== T.WATER && !t.bridge && !t.ramp && !t.air;
+  return !t.path && !t.ap && !t.building && !t.field && !t.tree && t.type !== T.FOREST && t.type !== T.WATER && !t.bridge && !t.ramp && !t.air;
 }
 // il tile non è più alto di quello che ha dietro: disegnato per primo non cambia niente (dipende solo dalle quote)
 const GROUND_BEHIND = [[1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [3, 0], [0, 3], [2, 2], [3, 1], [1, 3]];

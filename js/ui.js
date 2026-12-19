@@ -147,7 +147,7 @@ const TOOL_GROUPS = [
   { id: 'justice',  parent: 'public', label: 'Sicurezza e giustizia', tools: ['policeSmall', 'police', 'prison', 'court'] },   // justice.js (0.41.0)
   { id: 'civic',    parent: 'public', label: 'Uffici e negozi', tools: ['pharmacy', 'postOffice', 'bank', 'mall', 'officeSmall', 'officeMid', 'officeTower'] },   // uffici: offices.js (0.45.0)   // civic.js, mall.js (0.41.0)
   { id: 'tourism',  parent: 'public', label: 'Turismo',   tools: ['hotel', 'museum', 'park', 'bigPark'] },   // tourism.js (0.36.0)
-  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'stadium', 'stadiumPro', 'museum'] },   // leisure.js (0.40.0)
+  { id: 'leisure',  parent: 'public', label: 'Svago e cultura', tools: ['library', 'cinema', 'pool', 'theatre', 'stadium', 'stadiumPro', 'amusePark', 'museum'] },   // leisure.js (0.40.0)
   { id: 'waste',    parent: 'public', label: 'Rifiuti',   tools: ['landfill', 'recycling', 'incinerator'] },   // waste.js (richiesta dell'utente del 04/12)
   // Trasporti (09/12, richiesta dell'utente: tutti i mezzi insieme, in futuro anche l'aeroporto): bus, treni (trains.js) e tram
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
@@ -636,6 +636,7 @@ function buildIcons() {
   ICONS.pool = bigIcon(c => drawPool(c, 0, 0, 0, 0, 6, 1), GROUND.pool, 3, 2);
   ICONS.stadium = bigIcon(c => drawStadium(c, 0, 0, 0, 0, false, 0), GROUND.stadium, 6);
   ICONS.stadiumPro = bigIcon(c => drawStadiumPro(c, 0, 0, 0, 0, false, 0), GROUND.stadiumPro, 10, 8);
+  if (typeof apBuildIcons === 'function') apBuildIcons(bigIcon, tileIcon);   // parco divertimenti (amuse.js)
   ICONS.prison = bigIcon(c => drawPrison(c, 0, 0, 0, 0, 4), GROUND.prison, 5, 4);
   ICONS.court = bigIcon(c => drawCourt(c, 0, 0, 0, 0), GROUND.court, 3, 2);
   ICONS.postOffice = bigIcon(c => drawPostOffice(c, 0, 0, 0, 0), GROUND.postOffice, 2, 1);
@@ -848,6 +849,7 @@ function firstFree(g, id) { return !toolLocked(id) ? id : g.tools.find(t => !too
 function setTool(id, groupId) {
   if (id !== game.tool && (game.roadDrag || game.roadEnd) && typeof roadCancel === 'function') roadCancel();   // strada a metà: si lascia perdere
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
+  if (game.parkEdit && typeof apEditorTool === 'function' && !apEditorTool(id)) closeParkEditor(true);   // editor del parco divertimenti (amuse.js)
   game.tool = id;
   game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
   if (id !== game.tool) game.rampStart = null;    // uscita o curva a metà (ramps.js): si lascia perdere
@@ -883,6 +885,7 @@ function setTool(id, groupId) {
   updateLiftButtons();
   if (lk) lb.textContent = '🏠 ' + lk.name + ' ' + lk.n + '/' + lk.m + ' (' + keyName(keyOf('look')) + ')';   // il nome dell'aspetto sta nel pulsante
   canvas.style.cursor = id === 'hand' ? 'grab' : 'crosshair';
+  if (game.parkEdit && typeof apEdSync === 'function') apEdSync();
   requestDraw();
 }
 

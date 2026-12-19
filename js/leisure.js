@@ -16,6 +16,7 @@ const LEISURE = {
   pool:    { radius: 14, happy: 5, visit: 0.03, price: 2, ref: 2, max: 6, step: 1, cap: 150, attract: 5, season: [1, 1.8, 0.4, 0], happySeason: [4, 6, 3, 1] },
   // stadio (stadium.js, 0.41.0): non vende a ogni giro come gli altri, solo quando c'è la partita (fuori da LEISURE_KINDS)
   stadium: { radius: 30, happy: 5, visit: 0.22, price: 8, ref: 8, max: 24, step: 2, cap: 3000, attract: 20 },
+  amusePark: { radius: 30, happy: 6, visit: 0, price: 15, ref: 15, max: 40, step: 1, cap: 0, attract: 0 },   // parco divertimenti: solo il prezzo del biglietto (amuse.js)
   stadiumPro: { radius: 40, happy: 7, visit: 0.3, price: 14, ref: 14, max: 40, step: 2, cap: 9000, attract: 30 },   // stadio professionale (arena.js, 0.42.0)
 };
 // Prezzo del biglietto (18/12, l'utente: "in tutte queste strutture mettiamo che si possa controllare il prezzo dei
@@ -97,7 +98,7 @@ function leisureHappy(h, why, L) {
   if (st > 0) why.stadium = Math.round(st);
 }
 // felicità che dà adesso alle case vicine (pannello)
-function leisureHappyNow(b) { const L = LEISURE[b.kind]; return Math.round((b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy) * leisureHappyMul(b)); }
+function leisureHappyNow(b) { if (b.kind === 'amusePark') return typeof apHappyNow === 'function' ? apHappyNow(b) : 0; const L = LEISURE[b.kind]; return Math.round((b.kind === 'pool' ? L.happySeason[leisureSeason()] : L.happy) * leisureHappyMul(b)); }
 
 // ---- pannello ----
 function leisureSection(box, b) {

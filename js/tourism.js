@@ -18,7 +18,7 @@ function hotelAttraction(b) {
   const R = TOURISM.hotel.radius, list = [];
   let att = 0;
   for (const o of game.buildings.values()) {
-    const a = TOURISM.attract[o.kind];
+    const a = o.kind === 'amusePark' ? (typeof apAttract === 'function' ? apAttract(o) : 0) : TOURISM.attract[o.kind];   // parco divertimenti: secondo le giostre (amuse.js)
     if (!a || o.build || o === b) continue;
     if ((o.kind === 'museum' || LEISURE_KINDS.includes(o.kind)) && !(o.workers > 0)) continue;   // il museo (o il cinema, il teatro...) chiuso non attira
     if (distHome(o, b) > R) continue;

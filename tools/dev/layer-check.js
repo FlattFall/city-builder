@@ -36,6 +36,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
       else if (kind === 'livestock') { n = 4; mode = 'animal'; }
       for (let i = 0; i < n; i++) for (let r = 0; r < 4; r++) list.push({ kind, i, mode, r });
     }
+    if (typeof apCheck === 'function') apCheck = () => undefined;   // strutture del parco divertimenti: senza l'editor (amuse.js)
     let x = 14, y = 14, rowH = 0; const made = [], miss = [];
     for (const it of list) {
       game.rotation = it.r;
@@ -50,7 +51,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
         if (it.mode === 'look') b.look = it.i; if (it.mode === 'variant') b.variant = it.i; if (it.mode === 'animal') b.animal = ANIMALS[it.i];
         if (it.kind === 'livestock') b.level = 3; if (it.kind === 'landfill') b.fill = 0.5 * WASTE.landfillCap; if (it.kind === 'pitch') b.players = 8;
         b.workers = jobsOf(b) || 0; if (it.kind === 'sewage') b.flow = 100;
-        if (it.kind === 'stadium' || it.kind === 'stadiumPro') { b.match = 1e9; b.fans = it.kind === 'stadium' ? 2000 : 6000; b.score = [2, 1]; } if (it.kind === 'prison') b.inmates = new Array(6).fill(1e9); if (it.kind === 'pool') b.swimmers = 10;   // con la partita, i detenuti, i nuotatori
+        if (it.kind === 'stadium' || it.kind === 'stadiumPro') { b.match = 1e9; b.fans = it.kind === 'stadium' ? 2000 : 6000; b.score = [2, 1]; } if (it.kind === 'prison') b.inmates = new Array(6).fill(1e9); if (it.kind === 'pool') b.swimmers = 10; if (BUILDINGS[it.kind].apark) b.apRun = true;   // con la partita, i detenuti, i nuotatori
         made.push({ id: b.id, name: it.kind + (it.mode ? '/' + it.i : '') + ' r' + it.r });
       }
       x += D.w + 3; rowH = Math.max(rowH, D.h);

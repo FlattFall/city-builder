@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.46.0';
+const GAME_VERSION = '0.47.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -93,6 +93,28 @@ const BUILDINGS = {
   pool:      { name: 'Piscina pubblica', w: 3, h: 2, cost: 6000, height: 24, group: 'leisure' },
   stadium:   { name: 'Stadio', w: 6, h: 6, cost: 40000, height: 60, group: 'leisure', anySide: true },   // mall.js (0.41.0): partite con tanta gente
   stadiumPro: { name: 'Stadio professionale', w: 10, h: 8, cost: 100000, height: 52, group: 'leisure', anySide: true },   // arena.js (0.42.0): catino con il tetto, maxischermi, diritti TV
+  // parco divertimenti (amuse.js, 0.47.0, 20/12): l'ingresso con la biglietteria è il parco; le strutture si mettono dall'editor del parco (apark)
+  amusePark: { name: 'Parco divertimenti', w: 4, h: 2, cost: 12000, height: 44, group: 'leisure', ents: [1.5, 2.5] },
+  apCoaster: { name: 'Montagne russe', w: 6, h: 4, cost: 45000, height: 66, group: 'apark', apark: true, infra: true, anySide: true },
+  apKiddie:  { name: 'Montagne russe per bambini', w: 3, h: 3, cost: 10000, height: 26, group: 'apark', apark: true, infra: true, anySide: true },
+  apWheel:   { name: 'Ruota panoramica', w: 3, h: 2, cost: 20000, height: 74, group: 'apark', apark: true, infra: true, anySide: true },
+  apDrop:    { name: 'Torre a caduta libera', w: 2, h: 2, cost: 18000, height: 104, group: 'apark', apark: true, infra: true, anySide: true },
+  apFlume:   { name: 'Rapide con i tronchi', w: 5, h: 3, cost: 26000, height: 40, group: 'apark', apark: true, infra: true, anySide: true },
+  apPirate:  { name: 'Nave pirata', w: 3, h: 2, cost: 12000, height: 52, group: 'apark', apark: true, infra: true, anySide: true },
+  apCarousel: { name: 'Giostra a cavalli', w: 2, h: 2, cost: 4000, height: 36, group: 'apark', apark: true, infra: true, anySide: true },
+  apCups:    { name: 'Tazze', w: 2, h: 2, cost: 4000, height: 24, group: 'apark', apark: true, infra: true, anySide: true },
+  apBumper:  { name: 'Autoscontri', w: 3, h: 2, cost: 6000, height: 30, group: 'apark', apark: true, infra: true, anySide: true },
+  apSwings:  { name: 'Calcinculo', w: 2, h: 2, cost: 5500, height: 44, group: 'apark', apark: true, infra: true, anySide: true },
+  apHaunted: { name: 'Casa stregata', w: 3, h: 2, cost: 9000, height: 50, group: 'apark', apark: true, infra: true, anySide: true },
+  apSpiral:  { name: 'Scivolo a spirale', w: 2, h: 2, cost: 3000, height: 52, group: 'apark', apark: true, infra: true, anySide: true },
+  apStage:   { name: 'Palco degli spettacoli', w: 3, h: 2, cost: 5000, height: 34, group: 'apark', apark: true, infra: true, anySide: true },
+  apIce:     { name: 'Gelati', w: 1, h: 1, cost: 800, height: 26, group: 'apark', apark: true, infra: true, anySide: true },
+  apCandy:   { name: 'Zucchero filato e popcorn', w: 1, h: 1, cost: 800, height: 24, group: 'apark', apark: true, infra: true, anySide: true },
+  apFood:    { name: 'Ristorante del parco', w: 2, h: 2, cost: 3500, height: 34, group: 'apark', apark: true, infra: true, anySide: true },
+  apGifts:   { name: 'Negozio di souvenir', w: 1, h: 1, cost: 1500, height: 30, group: 'apark', apark: true, infra: true, anySide: true },
+  apWC:      { name: 'Bagni', w: 1, h: 1, cost: 600, height: 18, group: 'apark', apark: true, infra: true, anySide: true },
+  apFountain: { name: 'Fontana danzante', w: 2, h: 2, cost: 1500, height: 24, group: 'apark', apark: true, infra: true, anySide: true },
+  apGarden:  { name: 'Aiuola con panchine', w: 1, h: 1, cost: 300, height: 16, group: 'apark', apark: true, infra: true, anySide: true },
   // giustizia, uffici e commercio (0.41.0, l'utente: "carcere e cose così", "strutture più grandi e di differenti grandezze")
   prison:    { name: 'Carcere', w: 5, h: 4, cost: 15000, height: 40, group: 'justice', ents: [2.5] },   // justice.js
   court:     { name: 'Tribunale', w: 3, h: 2, cost: 8000, height: 46, group: 'justice', ents: [1.5] },
@@ -510,14 +532,14 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
+const JOBS = { amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
   charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, cinema: 3, theatre: 6, library: 2, pool: 4, stadium: 12, stadiumPro: 24, prison: 8, court: 5, postOffice: 3, pharmacy: 2, bank: 4, mall: 20, officeSmall: 10, officeMid: 24, officeTower: 60, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
   school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
-function jobsOf(b) { if (b.closed) return 0; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
+function jobsOf(b) { if (b.closed) return 0; if (b.kind === 'amusePark') return typeof apJobs === 'function' ? apJobs(b) : JOBS.amusePark; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
 const JOB_RADIUS = 20;   // 15/12: era 12, con le case un po' lontane metà delle attività restava senza lavoratori (prova delle catene)
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }
@@ -529,6 +551,7 @@ const MAX_ELEV = 14;
 const START_MONEY = 50000;
 const COSTS = {
   field: 5,
+  apPath: 20,       // vialetto del parco divertimenti (amuse.js)
   pipe: 5,          // tubo dell'acqua (sotto terra) per collegare scarico, pozzi... alle strade
   demolishPath: 5,
   demolishBuilding: 20,

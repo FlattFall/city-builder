@@ -27,7 +27,7 @@ function parkedCar(x, y, slot, maxL = 1) {
   return { color: CAR_COLORS[Math.floor(hash(x + k, y * 3 + e, 92) * CAR_COLORS.length) % CAR_COLORS.length], model: list[Math.floor(hash(x * 5 + k, y + e * 11, 93) * list.length) % list.length] };
 }
 
-function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); if (typeof marchClear === 'function') marchClear(); }
+function clearVehicles() { if (typeof TRAIN_RUN !== 'undefined') TRAIN_RUN.clear(); if (typeof AIR_RUN !== 'undefined') AIR_RUN.clear(); vehicles = []; moveInTimer = 0; if (typeof clearPeds === 'function') clearPeds(); if (typeof marchClear === 'function') marchClear(); if (typeof apWalkClear === 'function') apWalkClear(); }
 
 // ---------- Percorsi in auto ----------
 // Nelle rotonde da ogni quarto si può andare solo verso il quarto successivo (senso antiorario)
@@ -599,6 +599,7 @@ function simUpdate0(dt) {
   if (moveInTimer <= 0) { moveInTimer = MOVE_IN_EVERY; spawnResident(); }
   economyUpdate(dt);
   if (typeof pedsUpdate === 'function') pedsUpdate(dt);   // passanti (people.js)
+  if (typeof apWalkUpdate === 'function') apWalkUpdate(dt);   // visitatori del parco divertimenti (amuse.js)
   if (typeof marchUpdate === 'function') marchUpdate(dt);   // corteo delle manifestazioni (protest.js)
   if (typeof lotsUpdate === 'function') lotsUpdate(dt);   // parcheggio del supermercato (anim.js)
   if (typeof parkingUpdate === 'function') parkingUpdate(dt);   // auto di casa: chi scende, chi parte (parking.js)
@@ -752,10 +753,11 @@ function vehiclesByTile() {
   const parkedOn = typeof parkedDrawList === 'function' && zoomLevel() >= 1 && pk().list.length > 0;
   if (parkedOn) all = all.concat(parkedDrawList());   // auto parcheggiate in strada (parking.js)
   if (typeof MARCH !== 'undefined' && MARCH.g) all = all.concat(marchDrawList());   // corteo e presidio delle manifestazioni (protest.js)
+  if (typeof AP_WALK !== 'undefined' && AP_WALK.list.length) all = all.concat(apDrawList());   // visitatori del parco divertimenti (amuse.js)
   if (typeof LOT_PEDS !== 'undefined') LOT_PEDS.clear();
   for (const v of all) {
     let p = vehiclePos(v);
-    if (parkedOn && v.kind === 'ped' && !v.march) p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
+    if (parkedOn && v.kind === 'ped' && !v.march && !v.apw) p = pedAroundCars(p);   // accanto a un'auto parcheggiata si passa rasente al bordo
     v._f = null; v._slope = 0; v._fade = 1; v._tun = null;
     if (v.kind === 'ped' && (v.lotOut || v.lotIn)) {   // sta uscendo o entrando in una casa: lo disegna la casa, in ordine con i suoi muri (anim.js)
       v._strip = null;
@@ -870,7 +872,7 @@ function vehicleDir(v) {
 function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
-  if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else drawPed(c, v); return; }   // manifestanti (protest.js)
+  if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else if (v.apw) drawApWalker(c, v); else drawPed(c, v); return; }   // manifestanti (protest.js), visitatori del parco (amuse.js)
   if (v._tun || v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
   drawVehicle1(c, v);
 }
