@@ -35,6 +35,16 @@ jobs:
           V="${GITHUB_SHA::8}"
           sed -i -E "s#(src=\"js/[^\"?]+\.js)\"#\1?v=$V\"#g; s#(href=\"style\.css)\"#\1?v=$V\"#g" site/index.html
           grep -c "?v=$V" site/index.html
+      # 20/12 (prima versione ufficiale): codice e stile compressi con esbuild, ogni file da solo (stessi nomi, stesso
+      # ordine, solo spazi, commenti e nomi interni più corti): da 1,2 MB a 0,9 MB da scaricare, il telefono parte prima.
+      # Provato con tutto lo smoke-test (ROOT=copia compressa). NON unire i file in uno solo: le funzioni dichiarate
+      # in un file più avanti esisterebbero già prima e il gioco si rompe ("Cannot access 'settings' before initialization").
+      - name: Codice compresso
+        run: |
+          npm install --no-save --no-audit --no-fund esbuild@0.28.2
+          for f in site/js/*.js; do npx esbuild "$f" --minify --log-level=error --outfile="$f.min" && mv "$f.min" "$f"; done
+          npx esbuild site/style.css --minify --log-level=error --outfile=site/style.min.css && mv site/style.min.css site/style.css
+          du -sh site/js
       - name: Prepara tutte le versioni (site/versioni)
         run: python3 tools/build-versions.py site
       - uses: actions/configure-pages@v5

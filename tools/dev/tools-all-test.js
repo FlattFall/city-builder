@@ -88,7 +88,7 @@ const LANG = process.env.LANG2 || 'it';
     }
     report.push(`${tool}: ${viaUi ? 'ui' : 'setTool'} ${placed ? 'messo(' + placed + ')' : 'NON MESSO'} ${panel ? 'pannello ' + panel.btns + ' pulsanti: ' + panel.text : ''} ${errs.length > e0 ? 'ERRORI ' + errs.slice(e0).join(' ;; ') : ''}`);
   }
-  const miss = await page.evaluate(() => typeof missingText === 'function' ? missingText().slice(0, 30) : 'n/a');
+  const miss = await page.evaluate(() => typeof missingText === 'object' ? [...missingText].slice(0, 30) : typeof missingText === 'function' ? missingText().slice(0, 30) : 'n/a');
   console.log(report.join('\n'));
   console.log('testi mancanti:', JSON.stringify(miss));
   console.log('errori totali', errs.length);

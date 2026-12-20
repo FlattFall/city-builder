@@ -44,7 +44,8 @@ function loop(now) {
   // aerei in movimento (airport.js): a ogni fotogramma, anche da lontano (vanno veloci: a 30 al secondo scattavano)
   const fast = typeof airFast !== 'undefined' && airFast && (game.speed ?? 1) > 0;
   const wx = typeof weatherAnimating === 'function' && weatherAnimating();   // pioggia, neve, nuvole e lampi (weather.js): anche da lontano
-  const every = fast ? 0 : (animSeen || wx) ? 33 : 125;
+  // menu aperto (20/12): la città dietro si anima piano (prima anche 30-60 volte al secondo: sul telefono il menu andava a scatti)
+  const every = menuOpen ? 250 : fast ? 0 : (animSeen || wx) ? 33 : 125;
   if ((fast || wx || ((waterSeen || animSeen) && zoomLevel() >= 1)) && lastTime - lastWaterFrame > every) { lastWaterFrame = lastTime; needsDraw = true; }
   if (needsDraw) { needsDraw = false; drawFrame(); }
   requestAnimationFrame(loop);

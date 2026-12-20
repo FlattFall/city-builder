@@ -373,7 +373,10 @@ function autoDestsTo(B) {   // attività vicine che possono mandare la merce al 
       if (!goodsOut(p).some(g => takesGood(B, g))) continue;
     } else {
       const ws = p.dests.map(id => game.buildings.get(id)).filter(Boolean);
-      if (!goodsOut(p).some(g => takesGood(B, g) && !ws.some(w => takesGood(w, g)))) continue;   // solo merce che finora non andava da nessuna parte
+      // solo merce che finora non andava da nessuna parte; per chi la trasforma anche quella che andava solo ai negozi
+      // (20/12, partite del bot: la farina andava al supermercato e il panificio costruito dopo non la riceveva mai)
+      const proc = isProcessor(B);
+      if (!goodsOut(p).some(g => takesGood(B, g) && !ws.some(w => takesGood(w, g) && !(proc && SHOPS[w.kind])))) continue;
     }
     if (autoDestRoute(p, B) > 0) out.push(p);
   }

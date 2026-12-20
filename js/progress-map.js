@@ -27,7 +27,7 @@ function pmCentered(cv) {
 // le icone del gioco rifatte a 3x: makeIcon con la tela più grande e setTransform moltiplicato
 function pmHiIcons() {
   if (PM_HI.done) return;
-  const keepIcons = Object.assign({}, ICONS), keepGroup = Object.assign({}, GROUP_ICONS), keepMake = makeIcon, keep = [DETAIL, FINE];
+  const keepIcons = Object.getOwnPropertyDescriptors(ICONS), keepGroup = Object.assign({}, GROUP_ICONS), keepMake = makeIcon, keep = [DETAIL, FINE];
   const k = 3;
   makeIcon = draw => {
     const cv = document.createElement('canvas'); cv.width = 64 * k; cv.height = 48 * k;
@@ -38,7 +38,7 @@ function pmHiIcons() {
     return pmCentered(cv);
   };
   try { buildIcons(); Object.assign(PM_HI, ICONS); } catch (e) { console.warn(e); }
-  makeIcon = keepMake; Object.assign(ICONS, keepIcons); Object.assign(GROUP_ICONS, keepGroup);
+  makeIcon = keepMake; for (const k in keepIcons) Object.defineProperty(ICONS, k, keepIcons[k]); Object.assign(GROUP_ICONS, keepGroup);
   DETAIL = keep[0]; FINE = keep[1];
   for (const g of Object.keys(GOODS)) {   // merci a 3x
     const cv = document.createElement('canvas'); cv.width = cv.height = 72;

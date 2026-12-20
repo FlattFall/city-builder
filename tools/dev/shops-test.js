@@ -80,7 +80,8 @@ const DIR = process.argv[2] || '/home/claude/shots';
   });
   check(r.names.join(',') === 'bar,pizzeria,bakery,grocery,restaurant' && r.cornerAct === 'restaurant', 'attività scelte prima (tasto V): ' + r.names.join(','));
   check(r.caps[0] === 8 && r.caps[1] === 24, 'abitanti: ' + r.caps.join(' e '));
-  check(r.cornerWorkers === '8/8' && r.workers[1] === '4/4', 'lavoratori: ' + r.workers.join(' ') + ', ristorante d\'angolo ' + r.cornerWorkers);
+  check(r.cornerWorkers === '16/16' && r.workers[1] === '8/8',   // dalla 0.49.0 i posti di lavoro sono il doppio (JOB_EXTRA)
+    'lavoratori: ' + r.workers.join(' ') + ', ristorante d\'angolo ' + r.cornerWorkers);
   check(r.meals.every(m => m > 0) && r.cornerMeals > 0 && r.taxes > 0, `pasti serviti: ${r.meals.join(',')} + ${r.cornerMeals}, tasse ${r.taxes}`);
   check(r.smLeft < 3600, 'gli ingredienti escono dal supermercato: restano ' + r.smLeft + ' di 3600');
   check(r.happy === 4, 'case vicine più felici (Bar e locali vicini): ' + r.happy);

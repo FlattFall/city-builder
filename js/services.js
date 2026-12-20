@@ -494,7 +494,7 @@ function svcRouteTime(go, speed) {
 }
 
 // ---- incendi ----
-function canBurn(b) { return !BUILDINGS[b.kind].infra && !isFireSt(b) && !BUILDINGS[b.kind].water && b.kind !== 'cemetery'; }
+function canBurn(b) { return !BUILDINGS[b.kind].infra && !isFireSt(b) && !BUILDINGS[b.kind].water && b.kind !== 'cemetery' && b.kind !== 'waterWell'; }   // il pozzo non brucia (20/12: un pozzo in fiamme lasciava mezza città senz'acqua per 5 minuti)
 function igniteBuilding(b, why) {
   if (b.fire || !canBurn(b)) return;
   b.fire = { t: 0 };

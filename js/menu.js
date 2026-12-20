@@ -17,7 +17,7 @@ function showMenuPage(page) {
     $('m-tutorial').hidden = !game.started;
   }
   if (page === 'load') renderSaveList();
-  if (page === 'new') sizeLabels();
+  if (page === 'new') { sizeLabels(); sizePreviewsDraw(); }
   if (page === 'options') { renderLangList(); renderSettings(); }
 }
 
@@ -81,7 +81,12 @@ function startNewMap(size) {
 }
 
 // Nuova mappa: una scheda per grandezza con un'isola in miniatura (più grande per le mappe grandi)
+// isole in miniatura delle grandezze: si disegnano quando si apre la pagina "Nuova mappa" (o nei momenti liberi dopo
+// l'avvio), non all'avvio
+const SIZE_PREVIEWS = [];
+function sizePreviewsDraw() { while (SIZE_PREVIEWS.length) SIZE_PREVIEWS.shift()(); }
 function buildSizeChoices() {
+  setTimeout(() => { const f = () => { if (SIZE_PREVIEWS.length) { SIZE_PREVIEWS.shift()(); setTimeout(f, 120); } }; f(); }, 4000);
   const box = $('size-list');
   MAP_SIZES.forEach((s, i) => {
     const b = document.createElement('button');
@@ -89,7 +94,7 @@ function buildSizeChoices() {
     b.className = 'size-card';
     const cv = document.createElement('canvas');
     cv.width = 150; cv.height = 84;
-    drawMapPreview(cv, s.preview, 4242 + i * 17, 0.55 + i * 0.15);
+    SIZE_PREVIEWS.push(() => drawMapPreview(cv, s.preview, 4242 + i * 17, 0.55 + i * 0.15));   // si disegnano dopo (20/12: all'avvio costavano 160 ms)
     const name = document.createElement('b'), dim = document.createElement('span'), desc = document.createElement('small');
     dim.className = 'size-dim';
     b.append(cv, name, dim, desc);
@@ -138,7 +143,7 @@ function saveFromMenu() {
 function doSave(asNew) {
   const ok = saveGame($('save-name').value, asNew);
   showMenuPage('main');
-  menuMessage(ok ? TR('Partita salvata: "{n}".', { n: currentSaveName() }) : TR('Impossibile salvare: spazio pieno o non disponibile.'));
+  menuMessage(ok ? TR('Partita salvata: "{n}".', { n: currentSaveName() }) : TR('Impossibile salvare: spazio pieno o non disponibile.') + ' ' + TR('Nel menu Carica puoi esportare in un file e poi cancellare le partite vecchie.'));
   updateHud();
 }
 

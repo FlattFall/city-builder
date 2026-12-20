@@ -1950,3 +1950,11 @@ Object.assign(DICT.en, {
  "Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. Se in alto la barra <b>gialla</b> è piena, tanta gente cerca lavoro: apri nuove attività.": "Each business takes workers from houses within <b>{n} tiles</b>. More staff = works faster; without staff it stops. If the <b>yellow</b> bar at the top is full, many people are looking for work: open new businesses."
 });
 Object.assign(DICT.en, { "Le case sono piene e le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Houses are full and businesses would take {n} more workers (they produce more): you need houses near the businesses.", "Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Businesses would take {n} more workers (they produce more): you need houses near the businesses." });
+// 20/12: barre di cosa chiede la gente (case bloccate, senz'acqua, merce ferma)
+Object.assign(DICT.en, {
+ "{n} case sono senz'acqua e tengono meno gente: prima porta l'acqua (pozzo e scarico collegati alle strade).": "{n} houses have no water and hold fewer people: bring water first (well and sewage outlet connected to the roads).",
+ "Pesa di più: {k}.": "Weighs the most: {k}.",
+ "Alcune case restano vuote perché lì la gente non sta bene (pesa di più: {k}): costruisci vicino ai servizi.": "Some houses stay empty because people aren't happy there (weighs the most: {k}): build near the services.",
+ "{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{n} businesses have goods stuck: no destination takes them (e.g. {b}). Open them with the Hand and choose where to send them in the Shipping tab; wheat goes to the warehouse or the factory, not to the supermarket."
+});
+Object.assign(DICT.en, {"Nel menu Carica puoi esportare in un file e poi cancellare le partite vecchie.": "In the Load menu you can export old games to a file and then delete them."});

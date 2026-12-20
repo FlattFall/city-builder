@@ -378,7 +378,39 @@ function showToolDesc(id) {
 }
 
 // ---------- Icone: disegnate con le stesse funzioni del gioco ----------
+// Icone pigre (20/12, ottimizzazione dell'avvio): disegnare tutte le icone all'avvio costava 1,9 s (sul telefono 6-8 s
+// prima di vedere il menu). All'avvio buildIcons gira con ICON_LAZY: makeIcon tiene solo la funzione di disegno, poi
+// iconsLazyFinish trasforma ogni voce di ICONS in un "getter" che la disegna la prima volta che serve (sottomenu,
+// pannello, manuale...). Intanto iconsWarm le disegna una alla volta nei momenti liberi, così sono già pronte.
+let ICON_LAZY = false;
+const ICON_TODO = [];   // chiavi ancora da disegnare, nell'ordine in cui conviene farle
+function iconLazyDefine(k, draw) {
+  Object.defineProperty(ICONS, k, { configurable: true, enumerable: true,
+    get() { const v = makeIcon(draw); Object.defineProperty(ICONS, k, { value: v, writable: true, configurable: true, enumerable: true }); return v; },
+    set(v) { Object.defineProperty(ICONS, k, { value: v, writable: true, configurable: true, enumerable: true }); } });
+}
+function iconIsLazy(k) { const d = Object.getOwnPropertyDescriptor(ICONS, k); return !!(d && d.get); }
+function iconsLazyFinish() {
+  for (const k of Object.keys(ICONS)) { const v = ICONS[k]; if (v && v.lazyIcon) { iconLazyDefine(k, v.lazyIcon); ICON_TODO.push(k); } }
+  // prima le icone della barra (primo strumento di ogni gruppo e quelli che si vedono nei sottomenu)
+  const first = new Set(); for (const g of TOOL_GROUPS) for (const t of g.tools) first.add(t);
+  ICON_TODO.sort((a, b) => first.has(b) - first.has(a));
+}
+// una alla volta nei momenti liberi (requestIdleCallback; su Safari un timer)
+function iconsWarm() {
+  const step = deadline => {
+    const t0 = performance.now();
+    while (ICON_TODO.length && (deadline ? deadline.timeRemaining() > 6 : performance.now() - t0 < 8)) {
+      const k = ICON_TODO.shift(); if (iconIsLazy(k)) void ICONS[k];
+      if (!deadline) break;
+    }
+    if (ICON_TODO.length) later();
+  };
+  const later = () => window.requestIdleCallback ? requestIdleCallback(step, { timeout: 1500 }) : setTimeout(() => step(null), 60);
+  setTimeout(later, 1200);
+}
 function makeIcon(draw) {
+  if (ICON_LAZY) return { lazyIcon: draw };
   const cv = document.createElement('canvas');
   cv.width = 64; cv.height = 48;
   const c = cv.getContext('2d');
@@ -739,7 +771,9 @@ function onSpritesLoaded(name) {
 // icona del pulsante di un gruppo: quella liscia di groupicons.js (fissa), altrimenti quella dello strumento
 function groupIconOf(g) { return (typeof GROUP_ICONS !== 'undefined' && GROUP_ICONS[g.parent || g.id]) || ICONS[groupChoice[g.id] || g.tools[0]]; }
 function buildToolbar() {
-  buildIcons();
+  ICON_LAZY = true;
+  try { buildIcons(); } finally { ICON_LAZY = false; }
+  iconsLazyFinish(); iconsWarm();
   const bar = document.getElementById('toolbar');
   const made = new Set();
   for (const g of TOOL_GROUPS) {

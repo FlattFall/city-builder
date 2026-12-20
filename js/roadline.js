@@ -132,7 +132,11 @@ function planRoadLine(tool, a, b) {
     plan.rows.push(row);
   }
   const inside = plan.rows.every(r => r.every(p => inMap(p.x, p.y)));
-  if (!inside) return Object.assign(plan, { ok: false, msg: TR('Fuori dalla mappa') });
+  if (!inside) {   // viale/autostrada lungo il bordo: la fila accanto esce dalla mappa (20/12, errore trovato dalla scimmia:
+    // l'anteprima metteva la strada su tile che non esistono e il gioco si fermava). Tutto rosso, fuori niente.
+    for (const r of plan.rows) for (const p of r) { p.bad = true; if (!inMap(p.x, p.y)) p.out = true; }
+    return Object.assign(plan, { ok: false, msg: TR('Fuori dalla mappa') });
+  }
   const bridgePath = tool === 'dirt' ? 'road' : tool;
   // strada alzata (▲, 11/12 richiesta dell'utente): tutta la linea è un ponte che sale dalla prima testa, resta
   // all'altezza scelta e scende all'ultima (anche sopra l'acqua)
@@ -355,6 +359,7 @@ let LINE_GHOST = null;   // tile -> { path, dir, had } com'era prima dell'antepr
 function withLinePreview(plan, draw) {
   const saved = [], ghost = new Map();
   const put = (x, y, dir) => {
+    if (!inMap(x, y)) return;
     const t = game.map[y][x];
     if (t.path === plan.tool && (dir == null || t.dir === dir)) return;   // già così: niente fantasma
     saved.push([t, t.path, t.dir, 'dir' in t]);
@@ -390,7 +395,8 @@ function drawLiftHint(c, plan) {
   const lift = roadLiftFor(plan.tool), p = plan.rows[0] && plan.rows[0][0];
   if (!lift || !p || plan.rows[0].length > 1 || !inMap(p.x, p.y)) return;
   for (const row of plan.rows) {
-    const q = row[0], h = Math.max(...cornerHeights(q.x, q.y)), top = h + lift;
+    const q = row[0]; if (!inMap(q.x, q.y)) continue;
+    const h = Math.max(...cornerHeights(q.x, q.y)), top = h + lift;
     const P = (u, v, z) => iso(q.x, q.y, u, v, z);
     c.save();
     c.globalAlpha = 0.5; c.fillStyle = PATHS[plan.tool] && PATHS[plan.tool].motor ? HW_COLORS[0] : ROAD_COLOR;
@@ -408,7 +414,7 @@ function drawLiftHint(c, plan) {
 // contorno verde (si fa) o rosso (non si può) sopra ogni tile della linea
 function drawLineMarks(c, plan) {
   for (const row of plan.rows.concat([plan.fix || []])) for (const p of row) {
-    if (p.bridge) continue;
+    if (p.bridge || !inMap(p.x, p.y)) continue;
     const P = surface(p.x, p.y), a = 0.08, b = 0.92;
     c.strokeStyle = p.bad ? '#ff5d5d' : p.skip ? 'rgba(255,255,255,0.35)' : '#5dff7a'; c.lineWidth = 1.2;
     c.beginPath(); c.moveTo(...P(a, a)); c.lineTo(...P(b, a)); c.lineTo(...P(b, b)); c.lineTo(...P(a, b)); c.closePath(); c.stroke();

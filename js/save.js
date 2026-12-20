@@ -82,7 +82,12 @@ function saveGame(name, asNew) {
   entry.population = game.population;
   entry.size = game.size;
   entry.data = serializeGame();
-  if (!writeSaves(list)) return false;
+  if (!writeSaves(list)) {
+    // 20/12: spazio pieno (le città grandi occupano quasi 1 MB): il salvataggio a mano conta più di quelli automatici
+    // delle altre partite, che si tolgono; quello di questa partita resta
+    const trimmed = list.filter(s => !s.auto || s.id === game.autoId);
+    if (trimmed.length === list.length || !writeSaves(trimmed)) return false;
+  }
   game.saveId = entry.id;
   game.dirty = false;
   // il salvataggio automatico di questa partita ora appartiene a questo salvataggio

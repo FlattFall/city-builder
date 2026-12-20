@@ -1859,7 +1859,13 @@ const shadeMem = new Map();
 function shadeC(hex, f) {
   const k = hex + f;
   let v = shadeMem.get(k);
-  if (!v) { v = shade(hex, f); shadeMem.set(k, v); }
+  if (!v) {
+    v = shade(hex, f);
+    // 20/12 (partita lunga): con valori di f sempre diversi (animazioni) la memoria cresceva senza fine (780.000 colori,
+    // decine di MB in pochi minuti): oltre 20.000 si ricomincia da capo
+    if (shadeMem.size > 20000) shadeMem.clear();
+    shadeMem.set(k, v);
+  }
   return v;
 }
 

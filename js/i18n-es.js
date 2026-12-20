@@ -1948,3 +1948,11 @@ Object.assign(DICT.es, {
  "Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. Se in alto la barra <b>gialla</b> è piena, tanta gente cerca lavoro: apri nuove attività.": "Cada negocio toma sus trabajadores de las casas a menos de <b>{n} casillas</b>. Más personal = trabaja más rápido; sin personal se para. Si arriba la barra <b>amarilla</b> está llena, mucha gente busca trabajo: abre nuevos negocios."
 });
 Object.assign(DICT.es, { "Le case sono piene e le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Las casas están llenas y los negocios tomarían {n} trabajadores más (producen más): hacen falta casas cerca de los negocios.", "Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Los negocios tomarían {n} trabajadores más (producen más): hacen falta casas cerca de los negocios." });
+// 20/12: barre di cosa chiede la gente (case bloccate, senz'acqua, merce ferma)
+Object.assign(DICT.es, {
+ "{n} case sono senz'acqua e tengono meno gente: prima porta l'acqua (pozzo e scarico collegati alle strade).": "{n} casas no tienen agua y alojan a menos gente: primero lleva el agua (pozo y desagüe conectados a las calles).",
+ "Pesa di più: {k}.": "Lo que más pesa: {k}.",
+ "Alcune case restano vuote perché lì la gente non sta bene (pesa di più: {k}): costruisci vicino ai servizi.": "Algunas casas siguen vacías porque allí la gente no está a gusto (lo que más pesa: {k}): construye cerca de los servicios.",
+ "{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{n} negocios tienen la mercancía parada: ningún destino la acepta (p. ej. {b}). Ábrelos con la Mano y elige adónde mandarla en la pestaña Envíos; el trigo va al almacén o a la fábrica, no al supermercado."
+});
+Object.assign(DICT.es, {"Nel menu Carica puoi esportare in un file e poi cancellare le partite vecchie.": "En el menú Cargar puedes exportar las partidas viejas a un archivo y luego borrarlas."});

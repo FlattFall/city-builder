@@ -22,14 +22,23 @@ function dmClamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 function demandCompute() {
   const pop = game.population || 0, emp = game.employed || 0, u = Math.max(0, pop - emp);
   const out = { res: 0, job: 0, com: 0 }, why = {};
-  let homes = 0, free = 0, blocked = 0, vb = 0, ve = 0, vbOff = 0, eduU = 0;
-  let fBad = 0, fOk = 0, sBad = 0, pBad = 0, lNone = 0, people = 0, foodShops = 0;
+  let homes = 0, free = 0, blocked = 0, vb = 0, ve = 0, vbOff = 0, eduU = 0, dry = 0, lost = 0;
+  const bwhy = {};   // perché la gente non arriva nelle case bloccate (la voce peggiore della felicità)
+  let fBad = 0, fOk = 0, sBad = 0, pBad = 0, lNone = 0, people = 0, foodShops = 0, stuck = 0, stuckB = null;
   for (const b of game.buildings.values()) {
     if (b.build) continue;
     if (isHome(b)) {
       homes++;
       const cap = houseCap(b), r = b.residents || 0, room = Math.max(0, cap - r);
-      if (!b.unreachable) { if (happyBlocksArrival(b)) blocked += room; else free += room; }
+      if (!b.unreachable) {
+        if (happyBlocksArrival(b)) {
+          blocked += room;
+          const w = b.happyWhy || {}; let wk = null; for (const k in w) if (w[k] < 0 && (!wk || w[k] < w[wk])) wk = k;
+          if (wk) bwhy[wk] = (bwhy[wk] || 0) + room + 1;
+        } else free += room;
+      }
+      // 20/12: senza acqua una casa tiene meno gente (houseCap): i posti persi non si recuperano con altre case
+      if (WATER.required && !game.freePeople && (b.watered || 0) < 0.5) { dry++; const full = typeof houseLevelCap === 'function' ? houseLevelCap(b) : HOUSE_CAPACITY; lost += Math.max(0, full - cap); }
       if (r > 0) {
         people += r;
         if (typeof homeEduLevel === 'function' && homeEduLevel(b) >= 1) eduU += Math.max(0, r - (b.employed || 0));
@@ -41,6 +50,12 @@ function demandCompute() {
       }
     }
     if (FOOD_SHOPS[b.kind]) foodShops++;
+    // merce ferma: chi produce ha il deposito pieno e nessuna destinazione che la prende (20/12: il bot metteva
+    // fattorie di grano accanto al supermercato e non vendeva niente)
+    if (!isHome(b) && !b.build && b.store && hasShipping(b) && sumOf(b.store) >= 20) {
+      const gs = goodsOut(b).filter(g => (b.store[g] || 0) > 0);
+      if (gs.length && !gs.some(g => (b.dests || []).some(id => { const w = game.buildings.get(id); return w && takesGood(w, g); }))) { stuck++; if (!stuckB) stuckB = b; }
+    }
     const base = jobsBase(b);
     if (!base) continue;
     const w = b.workers || 0, all = jobsOf(b);
@@ -51,17 +66,25 @@ function demandCompute() {
   // ---- case ----
   if (!homes) { out.res = 0.9; why.res = TR('Costruisci le prime case vicino alla strada principale: arrivano le famiglie.'); }
   else {
-    const deficit = vb + 0.15 * ve - free - 0.25 * u;
+    // 20/12 (partite del bot): le case bloccate (gente scontenta) e i posti persi senz'acqua contano come case che ci
+    // sono già: altre case non servono, serve sistemare il motivo (prima la barra chiedeva case all'infinito)
+    const deficit = vb + 0.15 * ve - free - blocked - lost - 0.25 * u;
     out.res = dmClamp(deficit / (0.2 * Math.max(pop, 30) + 8));
     const fullHouses = free <= 0.03 * pop + 2 && u <= 0.12 * pop;
-    if (out.res >= 0.15 && vb >= 3) why.res = TR('Ci sono {n} posti di lavoro liberi: servono case vicino alle attività (entro {r} tile).', { n: Math.round(vb + ve), r: JOB_RADIUS });
-    else if (fullHouses && pop > 0) {
+    const worst = Object.keys(bwhy).sort((p, q) => bwhy[q] - bwhy[p])[0];
+    const worstTxt = worst && HAPPY_LABELS[worst] ? TR(HAPPY_LABELS[worst]).toLowerCase() : '';
+    const liked = game.happy == null || game.happy >= HAPPY.noArrive + 15;   // la città piace: altra gente vuole venire
+    if (dry >= Math.max(2, 0.15 * homes) && lost >= 4) why.res = TR('{n} case sono senz\'acqua e tengono meno gente: prima porta l\'acqua (pozzo e scarico collegati alle strade).', { n: dry });
+    else if (blocked >= Math.max(6, free) && blocked >= 0.3 * (vb + 1) && !(fullHouses && liked)) why.res = TR('Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).') + (worstTxt ? ' ' + TR('Pesa di più: {k}.', { k: worstTxt }) : '');
+    else if (out.res >= 0.15 && vb >= 3) why.res = TR('Ci sono {n} posti di lavoro liberi: servono case vicino alle attività (entro {r} tile).', { n: Math.round(vb + ve), r: JOB_RADIUS });
+    else if (fullHouses && pop > 0 && liked) {
       out.res = Math.max(out.res, 0.35);
       why.res = ve >= 3 ? TR('Le case sono piene e le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.', { n: Math.round(ve) })
         : TR('Le case sono piene e quasi tutti lavorano: altra gente vuole venire a vivere qui.');
+      if (blocked >= 6 && worstTxt) why.res += ' ' + TR('Alcune case restano vuote perché lì la gente non sta bene (pesa di più: {k}): costruisci vicino ai servizi.', { k: worstTxt });
     }
     else if (out.res >= 0.15) why.res = TR('Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.', { n: Math.round(ve) });
-    else if (blocked > Math.max(4, free)) why.res = TR('Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).');
+    else if (blocked > Math.max(4, free)) why.res = TR('Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).') + (worst && HAPPY_LABELS[worst] ? ' ' + TR('Pesa di più: {k}.', { k: TR(HAPPY_LABELS[worst]).toLowerCase() }) : '');
     else if (free > 0) why.res = TR('Nelle case ci sono ancora {n} posti liberi: per ora bastano.', { n: Math.round(free) });
     else why.res = TR('Per ora le case bastano.');
   }
@@ -81,7 +104,8 @@ function demandCompute() {
   else {
     const P = people, ramp = dmClamp((pop - 200) / 800);
     const parts = [
-      { v: (fBad + 0.35 * fOk) / P, t: foodShops ? TR('Nei negozi di alimentari non c\'è abbastanza roba per tutti: più supermercati vicino alle case, o più merce (fattorie e magazzini).')
+      { v: (fBad + 0.35 * fOk) / P, t: stuck ? TR('{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.', { n: stuck, b: buildingName(stuckB) })
+        : foodShops ? TR('Nei negozi di alimentari non c\'è abbastanza roba per tutti: più supermercati vicino alle case, o più merce (fattorie e magazzini).')
         : TR('La gente non sa dove fare la spesa: costruisci un supermercato e mandaci la merce.') },
       { v: pop >= EXPECT.shops ? 0.7 * sBad / P : 0, t: TR('La gente vuole altri negozi: vestiti, mobili, benzina.') },
       { v: pop >= EXPECT.park ? 0.75 * pBad / P : 0, t: TR('Mancano i parchi vicino alle case: giardini e parchi.') },

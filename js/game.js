@@ -382,7 +382,10 @@ function newBuilding(kind, x, y) {
     game.lookNext[kind] = (b.look + 1 + Math.floor(Math.random() * (n - 1))) % n;
   }
   if (BIGGER.has(kind)) b.big = true;   // 3x4 / 3x3; senza `big` (salvataggi di prima) restano 2x2   // 3x4 (02/12); i depositi senza `big` dei salvataggi di prima restano 2x2
-  if (kind === 'farm') { b.crop = 'wheat'; b.growth = 0; b.fields = 0; }
+  // 20/12 (partite del bot): il grano non si vende al supermercato e all'inizio la fabbrica è bloccata: chi segue il
+  // tutorial metteva la fattoria accanto al supermercato e non vendeva niente. Finché la fabbrica è da sbloccare si
+  // parte con le carote (si vendono subito); poi col grano come prima.
+  if (kind === 'farm') { b.crop = typeof toolLocked === 'function' && toolLocked('factory') && !cropLocked('carrot') ? 'carrot' : 'wheat'; b.growth = 0; b.fields = 0; }
   if (kind === 'livestock') { b.animal = defaultAnimal(x, y); b.growth = 0; }
   return initEconomy(b);
 }

@@ -23,7 +23,7 @@ function check(cond, msg) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('dialog', d => d.accept());
 
-  const url = 'file://' + path.resolve(__dirname, '..', 'index.html');
+  const url = 'file://' + path.resolve(process.env.ROOT || path.join(__dirname, '..'), 'index.html');   // ROOT = un'altra copia del gioco (es. quella compressa del sito)
   await page.goto(url);
   await page.waitForTimeout(300);
   // i test più vecchi provano tutti gli strumenti: le mappe nuove hanno tutto sbloccato
