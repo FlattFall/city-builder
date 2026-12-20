@@ -471,7 +471,6 @@ function newGame(seed, size) {
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
   game.grid = null; game.elec = null; game.stats = null; game.orders = null; game.bank = null; game.justice = null; game.post = null; game.goals = { level: 0, claimed: [] }; game.dayT = DAY.start / 24 * DAY.len; game.dayN = 0; game.wx = null; if (typeof WXS !== 'undefined') WXS.seen = -1;   // si comincia alle 8 (daynight.js)   // ordini dalle altre città (orders.js)
-  game.scenario = null;   // partita normale (scenarios.js mette lo scenario dopo newGame)
   game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false; game.protest = null;   // manifestazioni (protest.js)   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
   game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
@@ -625,7 +624,6 @@ function placePartner(p) {
 // Controlla se lo strumento si può usare: null se sì, altrimenti { msg?, silent? }
 function checkTool(tool, x, y) {
   if (!inMap(x, y)) return { silent: true };
-  if (typeof scenBanned === 'function' && scenBanned(tool)) return { msg: TR('Vietato in questo scenario') };
   if (typeof toolLocked === 'function' && toolLocked(tool)) return { msg: TR('Bloccato: sbloccalo nei Progressi (P)') };
   const t = game.map[y][x];
   if (typeof apCheck === 'function') { const m = apCheck(tool, x, y, t); if (m !== undefined) return m; }   // parco divertimenti: vialetti e strutture (amuse.js)

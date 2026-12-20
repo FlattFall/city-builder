@@ -17,7 +17,6 @@ function showMenuPage(page) {
     $('m-tutorial').hidden = !game.started;
   }
   if (page === 'load') renderSaveList();
-  if (page === 'scen' && typeof renderScenList === 'function') renderScenList();
   if (page === 'new') sizeLabels();
   if (page === 'options') { renderLangList(); renderSettings(); }
 }
@@ -221,7 +220,6 @@ function initMenu() {
   $('save-new').addEventListener('click', () => doSave(true));
   $('save-name').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') doSave(false); if (e.key === 'Escape') showMenuPage('main'); });
   $('m-new').addEventListener('click', () => showMenuPage('new'));
-  $('m-scen').addEventListener('click', () => showMenuPage('scen'));
   buildSizeChoices();
   $('m-load').addEventListener('click', () => showMenuPage('load'));
   $('m-import').addEventListener('click', () => $('import-file').click());

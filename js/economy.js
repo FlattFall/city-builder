@@ -889,8 +889,7 @@ function economyUpdate(dt) {
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
   if (typeof pollTick === 'function') pollTick(dt);   // inquinamento dell'aria (pollution.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
-  if (typeof goalsTick === 'function') goalsTick(dt);
-  if (typeof scenarioTick === 'function') scenarioTick(dt);   // scenari: tempo e obiettivo (scenarios.js)   // livelli e obiettivi (goals.js)
+  if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
   if (typeof tourismTick === 'function') tourismTick(dt);   // turisti negli hotel (tourism.js)
   if (typeof leisureTick === 'function') leisureTick(dt);
   if (typeof civicTick === 'function') civicTick(dt);   // carcere, posta, banca, stadio (civic.js, justice.js, mall.js)   // biglietti di cinema, teatro e piscina (leisure.js)

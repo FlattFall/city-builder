@@ -133,7 +133,6 @@ function resetUnlocks() { game.unlocked = new Set(); }
 
 // Uno strumento è bloccato se non è tra quelli iniziali e nessuno sblocco che lo contiene è stato preso
 function toolLocked(tool) {
-  if (typeof scenBanned === 'function' && scenBanned(tool)) return true;   // vietato nello scenario (scenarios.js)
   if (!game.unlocked || START_TOOLS.includes(tool)) return false;
   const us = UNLOCKS.filter(u => u.tools && u.tools.includes(tool));
   return us.length > 0 && !us.some(u => game.unlocked.has(u.id));
@@ -152,7 +151,6 @@ function missingNeeds(u) { return (u.needs || []).filter(n => !isUnlocked(n)); }
 function buyUnlock(id) {
   const u = UNLOCK_BY_ID[id];
   if (!u || isUnlocked(id)) return { ok: false, msg: TR('Già sbloccato') };
-  if (typeof scenUnlockBanned === 'function' && scenUnlockBanned(u)) return { ok: false, msg: TR('Vietato in questo scenario') };
   const miss = missingNeeds(u);
   if (miss.length) return { ok: false, msg: TR('Prima sblocca: {list}', { list: miss.map(n => unlockName(UNLOCK_BY_ID[n])).join(', ') }) };
   if (game.money < u.cost) return { ok: false, msg: TR('Fondi insufficienti (servono {m})', { m: money(u.cost) }) };

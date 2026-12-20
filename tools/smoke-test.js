@@ -3300,50 +3300,6 @@ function check(cond, msg) {
   });
   check(Object.values(dm).every(v => v === true), 'cosa chiede la gente (case, industrie, negozi e svago): ' + JSON.stringify(dm));
 
-  // ---- scenari (scenarios.js, 0.51.0) ----
-  const scn = await page.evaluate(async () => {
-    const r = {}, wait = ms => new Promise(res => setTimeout(res, ms));
-    const keepBest = localStorage.getItem(SCEN_KEY); localStorage.removeItem(SCEN_KEY);
-    const start = async (id) => { game.dirty = false; startScenario(id); for (let i = 0; i < 80 && !(game.scenario && game.scenario.id === id); i++) await wait(100); game.speed = 0; await wait(700); };
-    openMenu('scen'); r.list = document.querySelectorAll('#scen-list .scen-card').length === SCENARIOS.length && SCENARIOS.length === 4;
-    // partenza povera: mappa fissa, 10.000 €, scheda in alto a sinistra
-    await start('poor');
-    r.poor = game.scenario.id === 'poor' && game.money === 10000 && game.seed === 13 && game.size === 256 && !menuIsOpen() && currentSaveName() === TR('Scenario: {n}', { n: TR('Partenza povera') });
-    r.card = !document.getElementById('scen').hidden && document.body.classList.contains('scen-open') && /500/.test(document.getElementById('scen').textContent);
-    // vinto in tempo, mai sotto zero e senza prestiti = 3 stelle e record
-    game.population = 520; for (let i = 0; i < 12; i++) scenarioTick(0.1);
-    r.win3 = game.scenario.done === 3 && scenBest('poor') === 3 && !document.getElementById('scen-win').hidden;
-    document.querySelector('#scen-win button').click(); r.close = document.getElementById('scen-win').hidden;
-    // isola: dopo il tempo = 1 stella (e si gioca ancora)
-    await start('island');
-    r.island = game.size === 128 && game.seed === 10 && game.money === 30000;
-    game.scenario.t = 151 * 60; game.population = 2100; game.happy = 80; for (let i = 0; i < 12; i++) scenarioTick(0.1);
-    r.late = game.scenario.late && game.scenario.done === 1 && scenBest('island') === 1 && game.started;
-    document.querySelector('#scen-win button').click();
-    // città verde: carbone e petrolio vietati, anche negli sblocchi; salva e ricarica lo scenario
-    await start('green');
-    const x = 128, y = 128;
-    r.ban = toolLocked('coalPlant') && toolLocked('refinery') && !scenBanned('solarPlant') && checkTool('coalPlant', x, y).msg === TR('Vietato in questo scenario')
-      && scenUnlockBanned(UNLOCK_BY_ID.refinery) && !scenUnlockBanned(UNLOCK_BY_ID.oilWell);
-    r.air = scenGoal({ k: 'air', need: 5 }).text.length > 0;
-    const data = JSON.parse(JSON.stringify(serializeGame()));
-    r.saved = data.scn && data.scn.id === 'green';
-    game.scenario.t = 77; loadGameEntry({ id: null, data }); r.load = game.scenario && game.scenario.id === 'green' && Math.round(game.scenario.t) === Math.round(data.scn.t);
-    // città in crisi: partita già fatta, pochi soldi, prestito, tasse al 60%, sussidio acceso, obiettivi già fatti riscossi
-    await start('crisis');
-    const S = game.scenario;
-    r.crisis = S.id === 'crisis' && game.population > 900 && game.money === 8000 && Math.abs(game.taxRate - 0.6) < 1e-9 && !!(game.bank.loan && game.bank.loan.left > 20000)
-      && lawsState().on.includes('benefit') && game.goals.claimed.length > 0 && S.pop0 === game.population && !scenGoal(scenDef().goals[0]).ok;
-    r.gain = scenGoal({ k: 'gain', need: 0 }).ok === false;
-    // fuori dagli scenari niente divieti
-    game.dirty = false; game.scenario = null;
-    r.noBan = !scenBanned('coalPlant');
-    if (keepBest != null) localStorage.setItem(SCEN_KEY, keepBest); else localStorage.removeItem(SCEN_KEY);
-    game.speed = 1;
-    return r;
-  });
-  check(Object.values(scn).every(v => v === true), 'scenari (partenza povera, isola, città verde, città in crisi, stelle, divieti, salvataggio): ' + JSON.stringify(scn));
-
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();
