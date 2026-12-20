@@ -63,6 +63,7 @@ function statsTick(dt) {
     // quanto sono cambiati i fondi nel minuto: quello che non è segnato con noteMoney sono costruzioni, acquisti e rimborsi
     S.cur.delta = game.money - (S.m0 == null ? game.money : S.m0);
     S.hist = S.hist || []; S.hist.push(Object.values(S.cur.money).reduce((a, v) => a + v, 0)); if (S.hist.length > 12) S.hist.shift();
+    if (typeof histSample === 'function') histSample(S.hist[S.hist.length - 1]);   // grafici della città (charts.js)
     S.t -= STATS_WINDOW; S.last = S.cur; S.cur = newStatsBucket(); S.m0 = game.money;
   }
 }
@@ -429,7 +430,7 @@ function pullGoods(b) {
 function farmCap(f) { return Math.max(CAPS.farm.store, 2 * (f.fields || 0) * FARM.yieldPerField); }
 function updateFarm(f, dt) {
   // cresce solo se ha campi, personale e posto in inventario; più personale = più veloce
-  const staff = (f.workers || 0) / JOBS.farm * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul() * pollCrop(f) * strikeMul();   // sciopero (protest.js)   // stagione e pioggia (weather.js), aria inquinata (pollution.js)
+  const staff = staffOf(f) * gridBoost(f) * upBoost(f) * waterFactor(f) * busBoost(f) * cropMul() * pollCrop(f) * strikeMul();   // sciopero (protest.js)   // stagione e pioggia (weather.js), aria inquinata (pollution.js)
   const cap = farmCap(f), crop = (f.fields || 0) * FARM.yieldPerField;
   f.full = sumOf(f.store) + crop > cap;   // non c'è posto per il prossimo raccolto intero: si aspetta
   if (f.fields > 0 && staff > 0 && !f.full) {
@@ -473,8 +474,14 @@ function oilUnder(kind, ax, ay) {
 
 // Personale: chi non prende lavoratori dalle case (la piattaforma) lavora sempre a pieno.
 // Con la corrente della rete elettrica si lavora più in fretta.
-function staffOf(b) { return b.fire ? 0 : jobsOf(b) ? (b.workers || 0) / jobsOf(b) : 1; }   // in fiamme non lavora
-function canUpgrade(b) { return b.kind === 'farm' || !!natureOf(b) || isProcessor(b); }
+// quanto lavora: 1 con i lavoratori di base, fino a 1 + JOB_BONUS con tutti i posti pieni (0.49.0, config.js)
+function staffOf(b) {
+  if (b.fire) return 0;   // in fiamme non lavora
+  const base = jobsBase(b); if (!base) return 1;
+  const w = b.workers || 0, all = jobsOf(b);
+  return Math.min(1, w / base) + (all > base ? JOB_BONUS * Math.max(0, Math.min(1, (w - base) / (all - base))) : 0);
+}
+function canUpgrade(b) { return b.kind === 'farm' || !!natureOf(b) || isProcessor(b) || !!SCHOOLS[b.kind]; }   // scuole: ampliamento = più posti (0.49.0)
 function upBoost(b) { return UPGRADE.speed[Math.min(UPGRADE.max, (b && b.level) || 0)]; }
 function upgradeCost(b) { const l = b.level || 0; return l >= UPGRADE.max ? 0 : Math.round(BUILDINGS[b.kind].cost * UPGRADE.cost[l] / 10) * 10; }
 function buyUpgrade(b) {
@@ -558,7 +565,7 @@ function updateProducer(b, dt) {
 // Supermercato: gli abitanti delle case vicine comprano; le tasse vanno al giocatore
 function updateShop(b, dt) {
   const S = SHOPS[b.kind];
-  const staff = (b.workers || 0) / jobsOf(b) * waterFactor(b) * busBoost(b) * strikeMul();
+  const staff = staffOf(b) * waterFactor(b) * busBoost(b) * strikeMul();
   pullGoods(b);
   if (!staff) return;
   b.work += dt * staff / S.tick;
@@ -862,7 +869,7 @@ function economyUpdate(dt) {
       updateProducer(b, dt);
       const C = COUNTER[b.kind];   // panificio: vende anche al banco
       if (C && b.workers) {
-        b.counterWork = (b.counterWork || 0) + dt * Math.min(1, b.workers / jobsOf(b)) / C.tick;
+        b.counterWork = (b.counterWork || 0) + dt * Math.min(1, staffOf(b)) / C.tick;
         if (b.counterWork >= 1) { b.counterWork -= 1; sellToCustomers(b, C, g => GOODS[g].cat === C.cat); b.empty = false; }
       }
     }
@@ -915,7 +922,7 @@ function buildingStatus(b) {
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
   if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
   if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)
-  const need = jobsOf(b);
+  const need = jobsBase(b);   // i posti in più (0.49.0) non mancano: con quelli di base lavora a pieno ritmo
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';
   if (!accessTiles(b).length) return 'noRoad';
   if (isWasteSite(b)) return wasteSiteStatus(b) || powerStatus(b);

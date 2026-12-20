@@ -46,6 +46,7 @@ const TOOL_INFO = {
   bakery:    { label: 'Panificio', cost: BUILDINGS.bakery.cost, desc: 'Fa pane, biscotti e torte con la farina della fabbrica alimentare e li vende al banco agli abitanti vicini.' },
   exportHub: { label: 'Centro spedizioni (3x2)', cost: BUILDINGS.exportHub.cost, desc: 'Per gli ordini delle altre città (finestra Ordini, tasto O): mandagli la merce dalle fabbriche o dai magazzini come a una destinazione qualsiasi. Prende solo quello che gli ordini accettati chiedono e i suoi camion lo portano fuori città lungo la strada principale. 4 lavoratori.' },
   supermarket: { label: 'Supermercato (2x2)', cost: BUILDINGS.supermarket.cost, desc: 'Vende cibo agli abitanti vicini: per ogni vendita incassi le tasse.' },
+  hypermarket: { label: 'Ipermercato (4x3)', cost: BUILDINGS.hypermarket.cost, desc: 'Il supermercato grande, con il parcheggio: vende la stessa merce agli abitanti fino a 35 tile e serve molti più clienti. Per le città grandi.' },
   livestock: { label: 'Allevamento (2x2)', cost: BUILDINGS.livestock.cost, desc: "Scegli cosa allevare nel pannello: mucche (latte per il caseificio, bovini per il macello), polli (uova, polli per il macello), maiali (per il macello) o pecore (lana per la fabbrica tessile). Mucche, polli e maiali vogliono l'erba; le pecore stanno anche in montagna." },
   dairy:     { label: 'Caseificio (2x2)', cost: BUILDINGS.dairy.cost, desc: "Trasforma il latte degli allevamenti di mucche in latticini." },
   slaughterhouse: { label: 'Macello e carne (2x2)', cost: BUILDINGS.slaughterhouse.cost, desc: 'Trasforma gli animali degli allevamenti in carne.' },
@@ -136,8 +137,8 @@ const TOOL_GROUPS = [
   { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
-    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'exportHub'] },
-  { id: 'fish',     parent: 'factories', label: 'Pesca',     tools: ['fishery', 'cannery', 'warehouse', 'supermarket', 'exportHub'] },
+    'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'hypermarket', 'exportHub'] },
+  { id: 'fish',     parent: 'factories', label: 'Pesca',     tools: ['fishery', 'cannery', 'warehouse', 'supermarket', 'hypermarket', 'exportHub'] },
   { id: 'wood',     parent: 'factories', label: 'Legno',     tools: ['forestry', 'sawmill', 'furnitureFactory', 'furnitureStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'textile',  parent: 'factories', label: 'Tessile',   tools: ['textileMill', 'clothingFactory', 'clothingStore', 'goodsWarehouse', 'exportHub'] },
   { id: 'heavy',    parent: 'factories', label: 'Industria', tools: ['mine', 'steelMill', 'carFactory', 'carDealer', 'goodsWarehouse', 'exportHub'] },   // heavy.js (0.35.0)
@@ -360,7 +361,7 @@ function chainLines(id) {
   if (COUNTER[id]) out.push(TR('Vende al banco: {list} (abitanti entro {r} tile)', { list: Object.keys(GOODS).filter(g => GOODS[g].cat === COUNTER[id].cat).map(g => GOODS[g].name.toLowerCase()).join(', '), r: COUNTER[id].radius }));
   if (SHOPS[id]) out.push(TR('Vende:') + ' ' + Object.keys(GOODS).filter(g => shopSells(id, g)).map(g => GOODS[g].name.toLowerCase()).join(', '));
   if (DEST_KINDS[id]) out.push(TR('Manda la merce a:') + ' ' + DEST_KINDS[id].map(k => BUILDINGS[k].name.toLowerCase()).join(', '));
-  if (JOBS[id]) out.push(TR('Lavoratori: {n}', { n: JOBS[id] }));
+  if (JOBS[id]) out.push(TR('Lavoratori: {n} (posti fino a {m})', { n: JOBS[id], m: Math.round(JOBS[id] * JOB_EXTRA) }));
   if (typeof OFFICE !== 'undefined' && OFFICE[id]) out.push(TR(OFFICE_EDU_TEXT[OFFICE[id].edu]), TR('Le aziende pagano {m} al minuto per ogni lavoratore.', { m: money(OFFICE[id].rate) }));   // uffici (offices.js)
   return out;
 }
@@ -567,6 +568,7 @@ function buildIcons() {
   ICONS.warehouse = bigIcon(c => drawWarehouse(c, 0, 0, 0, 0), GROUND.warehouse);
   ICONS.factory = bigIcon(c => drawFactory(c, 0, 0, 0, 0), GROUND.factory);
   ICONS.supermarket = bigIcon(c => drawSupermarket(c, 0, 0, 0, 0), GROUND.supermarket);
+  ICONS.hypermarket = bigIcon(c => drawHypermarket(c, 0, 0, 0, 0), GROUND.hypermarket, 4, 3);
   ICONS.dairy = bigIcon(c => drawDairy(c, 0, 0, 0, 0), GROUND.dairy);
   ICONS.slaughterhouse = bigIcon(c => drawSlaughterhouse(c, 0, 0, 0, 0), GROUND.slaughterhouse);
   ICONS.livestock = bigIcon(c => drawLivestock(c, 0, 0, 0, 0, 'cowFarm'), GROUND.cowFarm);

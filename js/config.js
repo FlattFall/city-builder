@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.48.0';
+const GAME_VERSION = '0.49.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -74,6 +74,7 @@ const BUILDINGS = {
   dairy:     { name: 'Caseificio', w: 2, h: 2, cost: 1200, height: 32, group: 'industry' },
   slaughterhouse: { name: 'Macello e industria della carne', w: 2, h: 2, cost: 1400, height: 30, group: 'industry' },
   supermarket: { name: 'Supermercato', w: 2, h: 2, cost: 1200, height: 32, group: 'industry', wide: true },
+  hypermarket: { name: 'Ipermercato', w: 4, h: 3, cost: 7000, height: 34, group: 'industry', ents: [1.5, 2.5] },   // 0.49.0 (agri.js)
   // pesca (fishing.js, 0.33.0): il porto di pesca ha il retro sul mare come il porto
   fishery:   { name: 'Porto di pesca', w: 2, h: 2, cost: 2500, height: 30, group: 'industry', coast: true },
   cannery:   { name: 'Conservificio del pesce', w: 2, h: 2, cost: 3000, height: 40, group: 'industry' },
@@ -304,7 +305,7 @@ const GOODS = {
 function shopOf(g) { return GOODS[g].price ? (GOODS[g].shop || 'supermarket') : null; }
 // il centro commerciale (mall.js) vende tutto quello che vendono supermercato, negozio di abbigliamento e mercato dell'arredamento
 const MALL_SELLS = ['supermarket', 'clothingStore', 'furnitureStore'];
-function shopSells(kind, g) { const s = shopOf(g); return !!s && (s === kind || (kind === 'mall' && MALL_SELLS.includes(s))); }
+function shopSells(kind, g) { const s = shopOf(g); return !!s && (s === kind || (kind === 'mall' && MALL_SELLS.includes(s)) || (kind === 'hypermarket' && s === 'supermarket')); }
 
 // Ricette: in = materie prime consumate, out = prodotto (1 unità per ciclo)
 const RECIPES = {
@@ -415,6 +416,7 @@ const CAPS = {
   fishery: { store: 100 }, cannery: { input: 80, store: 50 }, winery: { input: 90, store: 50 },
   livestock: { store: 80 },
   supermarket: { store: 200 },
+  hypermarket: { store: 700 },
   forestry: { store: 80 }, sawmill: { input: 80, store: 50 }, furnitureFactory: { input: 80, store: 40 },
   furnitureStore: { store: 150 }, goodsWarehouse: { store: WAREHOUSE_CAPACITY },
   textileMill: { input: 80, store: 50 }, clothingFactory: { input: 80, store: 40 }, clothingStore: { store: 150 },
@@ -499,6 +501,8 @@ DEST_KINDS.airport = DEST_KINDS.port.filter(k => k !== 'airport');
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('exportHub')) list.push('exportHub');
 // centro commerciale (mall.js): chi manda la merce a un supermercato, a un negozio di vestiti o di mobili la può mandare anche lì
 for (const list of Object.values(DEST_KINDS)) if (!list.includes('mall') && list.some(k => MALL_SELLS.includes(k))) list.push('mall');
+// ipermercato (0.49.0): dove va il supermercato va anche lui
+for (const list of Object.values(DEST_KINDS)) if (!list.includes('hypermarket') && list.includes('supermarket')) list.push('hypermarket');
 
 // ---------- Supermercato e tasse ----------
 // Negozi: ogni "tick" secondi una parte (buyRate) degli abitanti entro "radius" compra qualcosa
@@ -506,6 +510,7 @@ function destKindsOf(b) { return DEST_KINDS[b.kind === 'livestock' ? b.animal : 
 
 const SHOPS = {
   supermarket: { tick: 10, radius: 25, buyRate: 0.25 },
+  hypermarket: { tick: 10, radius: 35, buyRate: 0.5 },   // 0.49.0: il supermercato grande (stessa merce, più clienti)
   furnitureStore: { tick: 20, radius: 30, buyRate: 0.06 },   // i mobili si comprano di rado
   clothingStore: { tick: 15, radius: 28, buyRate: 0.1 },
   gasStation: { tick: 15, radius: 30, buyRate: 0.08 },   // le auto degli abitanti fanno benzina
@@ -532,14 +537,19 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3,
+const JOBS = { amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
   charcoalKiln: 2, coalPlant: 5, solarPlant: 1, windPlant: 1, oilWell: 2, fishery: 3, cannery: 5, winery: 4, hotel: 6, museum: 3, cinema: 3, theatre: 6, library: 2, pool: 4, stadium: 12, stadiumPro: 24, prison: 8, court: 5, postOffice: 3, pharmacy: 2, bank: 4, mall: 20, officeSmall: 10, officeMid: 24, officeTower: 60, mine: 6, steelMill: 8, carFactory: 8, carDealer: 2, port: 4, refinery: 6, gasStation: 2, waterWell: 1, waterPlant: 3, busDepot: 3, townHall: 4, police: 4, policeSmall: 2, fireStation: 6, fireSmall: 2, clinic: 3, hospital: 10, cemetery: 2, landfill: 3, incinerator: 5, recycling: 6, trainStation: 4, trainDepot: 4, airport: 12, exportHub: 4,
-  school: 3, highSchool: 5, university: 8, shopHouse: 3, shopCorner: 6 };
+  school: 6, highSchool: 10, university: 20, shopHouse: 3, shopCorner: 6 };   // 0.49.0: insegnanti raddoppiati (scuole con molti più posti, city.js)
 // posti di lavoro di un edificio (nei palazzi con bottega dipendono dall'attività: shops.js)
-function jobsOf(b) { if (b.closed) return 0; if (b.kind === 'amusePark') return typeof apJobs === 'function' ? apJobs(b) : JOBS.amusePark; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
+function jobsBase(b) { if (b.closed) return 0; if (b.kind === 'amusePark') return typeof apJobs === 'function' ? apJobs(b) : JOBS.amusePark; return b.kind === 'shopHouse' || b.kind === 'shopCorner' ? shopJobs(b) : JOBS[b.kind]; }
+// 0.49.0 (richiesta dell'utente: si fanno tante case, arriva tanta gente e non c'è lavoro per tutti): ogni attività
+// ha JOB_EXTRA volte i posti di base. Con i lavoratori di base (jobsBase) lavora già a pieno ritmo; quelli in più
+// danno fino a JOB_BONUS di produzione in più (staffOf, economy.js). updateJobs riempie prima i posti di base di tutti.
+const JOB_EXTRA = 2, JOB_BONUS = 0.2;
+function jobsOf(b) { const n = jobsBase(b); return n ? Math.round(n * JOB_EXTRA) : n; }
 // la piattaforma petrolifera non prende lavoratori dalle case (il personale vive a bordo)
 const JOB_RADIUS = 20;   // 15/12: era 12, con le case un po' lontane metà delle attività restava senza lavoratori (prova delle catene)
 function jobRadiusOf(kind) { return (BUILDINGS[kind] && BUILDINGS[kind].jobRadius) || JOB_RADIUS; }

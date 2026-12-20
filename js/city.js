@@ -21,7 +21,7 @@ const HAPPY = { base: 45, grace: 40, noArrive: 30, leave: 22, unhappy: 30, every
 //   pompieri... che mancano tolgono punti invece di non dare niente.
 const FOOD = { need: 0.08, good: 0.75, ok: 0.4, low: 0.15, happyGood: 8, happyOk: 2, happyLow: -6, happyNone: -12, minPop: 15 };
 const EXPECT = { school: 80, park: 150, hall: 250, shops: 400, highSchool: 350, university: 1200 };
-const FOOD_SHOPS = { supermarket: () => SHOPS.supermarket.radius, bakery: () => COUNTER.bakery.radius, mall: () => SHOPS.mall.radius };
+const FOOD_SHOPS = { supermarket: () => SHOPS.supermarket.radius, hypermarket: () => SHOPS.hypermarket.radius, bakery: () => COUNTER.bakery.radius, mall: () => SHOPS.mall.radius };
 const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
 // posto di polizia 1x1 (da subito, raggio più piccolo) e stazione 2x2 (da sbloccare): richiesta dell'utente del 09/12
 const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
@@ -41,9 +41,11 @@ const PARKS = {
 // fermata dello stesso bus (busLinked). Ogni scuola ha `seats` posti, contati in abitanti delle case servite
 // (meno maestri = meno posti); le case più vicine prendono il posto per prime. Chi ci va: +`happy` felicità.
 const SCHOOLS = {
-  school:     { seats: 80,  radius: 10, happy: 4, miss: -8 },   // miss = senza posto quando la città è grande (EXPECT)
-  highSchool: { seats: 150, radius: 14, happy: 4, miss: -6 },
-  university: { seats: 400, radius: 24, happy: 5, miss: -6 },
+  // 0.49.0 (richiesta dell'utente): prima 80/150/400 posti e in una città di 10.000 abitanti servivano più di 100 scuole.
+  // Ora molti più posti e la scuola si amplia con "Migliora" (fino a 2,2 volte, upBoost)
+  school:     { seats: 300,  radius: 12, happy: 4, miss: -8 },   // miss = senza posto quando la città è grande (EXPECT)
+  highSchool: { seats: 600,  radius: 16, happy: 4, miss: -6 },
+  university: { seats: 2000, radius: 26, happy: 5, miss: -6 },
 };
 
 // CASE CHE CRESCONO (richiesta dell'utente del 30/11): una casa piena dove la gente sta bene sale di livello
@@ -166,7 +168,7 @@ function houseHappiness(h, ctx) {
 }
 function happyBlocksArrival(h) { return !game.freePeople && game.population >= HAPPY.grace && h.happy != null && h.happy < HAPPY.noArrive; }
 // ---- scuole ----
-function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * lawFx('seats') * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }   // borse di studio (laws.js)
+function schoolSeats(s) { return Math.floor(SCHOOLS[s.kind].seats * upBoost(s) * lawFx('seats') * Math.min(1, (s.workers || 0) / JOBS[s.kind])); }   // borse di studio (laws.js)
 function schoolReach(s, h) { return distHome(s, h) <= SCHOOLS[s.kind].radius || (typeof busLinked === 'function' && busLinked(h, s)); }
 function updateSchools(all) {
   const houses = all.filter(b => isHome(b));
@@ -392,10 +394,10 @@ function policeSection(box, b) {
 // scuola: posti usati, case servite, raggio
 function schoolSection(box, b) {
   const S = SCHOOLS[b.kind];
-  box.appendChild(barWithLabels(() => b.pupils || 0, S.seats, () => TR('Posti: {a} / {b}', { a: b.pupils || 0, b: schoolSeats(b) }), () => ''));
+  box.appendChild(barWithLabels(() => b.pupils || 0, () => Math.max(1, schoolSeats(b)), () => TR('Posti: {a} / {b}', { a: b.pupils || 0, b: schoolSeats(b) }), () => ''));
   box.appendChild(liveText('div', 'pnote', () => TR('Ci vanno {n} case: quelle entro {r} tile e quelle vicine a una fermata dello stesso bus.', { n: b.homes || 0, r: S.radius })));
   box.appendChild(el('div', 'pnote', TR('Le famiglie che ci vanno sono più felici (+{n}). Senza tutto il personale ci sono meno posti.', { n: S.happy })));
-  box.appendChild(liveText('div', 'pnote', () => (b.pupils || 0) >= schoolSeats(b) && schoolSeats(b) > 0 ? TR('Piena: costruiscine un\'altra per le case che restano fuori.') : ''));
+  box.appendChild(liveText('div', 'pnote', () => (b.pupils || 0) >= schoolSeats(b) && schoolSeats(b) > 0 ? TR('Piena: ampliala con Migliora o costruiscine un\'altra per le case che restano fuori.') : ''));
 }
 // parco: quante case rende più felici
 function parkSection(box, b) {

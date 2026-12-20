@@ -35,6 +35,7 @@ const UNLOCKS = [
     desc: 'Mais, pomodori e cavoli per le fattorie.' },
   { id: 'factory', sector: 'Agroalimentare', tools: ['factory'], cost: 4000 },
   { id: 'bakery', sector: 'Agroalimentare', tools: ['bakery'], cost: 3000, needs: ['factory'] },
+  { id: 'hypermarket', sector: 'Agroalimentare', tools: ['hypermarket'], cost: 6000 },   // 0.49.0
   { id: 'livestock', sector: 'Agroalimentare', tools: ['livestock'], cost: 4000 },
   { id: 'dairy', sector: 'Agroalimentare', tools: ['dairy'], cost: 5000, needs: ['livestock'] },
   { id: 'slaughterhouse', sector: 'Agroalimentare', tools: ['slaughterhouse'], cost: 5500, needs: ['livestock'] },

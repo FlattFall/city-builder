@@ -8,10 +8,10 @@ const res=await p.evaluate((only)=>{
   const mk=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(S,0,0,S,OX,OY);return c;};
   const jobs=[];
   // edifici nuovi (0.40-0.41): svago, giustizia, uffici, commercio, stadio
-  const big={prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3,officeMid:3,officeTower:3,amusePark:4,apCoaster:6,apFlume:5,apKiddie:3,apWheel:3,apPirate:3,apBumper:3,apHaunted:3,apStage:3};
+  const big={hypermarket:4,prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3,officeMid:3,officeTower:3,amusePark:4,apCoaster:6,apFlume:5,apKiddie:3,apWheel:3,apPirate:3,apBumper:3,apHaunted:3,apStage:3};
   for (const [name,fn] of [['cinema',(c,r)=>drawCinema(c,0,0,0,r)],['theatre',(c,r)=>drawTheatre(c,0,0,0,r)],['library',(c,r)=>drawLibrary(c,0,0,0,r)],['pool',(c,r)=>drawPool(c,0,0,0,r,6,1)],
     ['prison',(c,r)=>drawPrison(c,0,0,0,r,6)],['court',(c,r)=>drawCourt(c,0,0,0,r)],['postOffice',(c,r)=>drawPostOffice(c,0,0,0,r)],['pharmacy',(c,r)=>drawPharmacy(c,0,0,0,r)],
-    ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])],['stadiumPro',(c,r)=>drawStadiumPro(c,0,0,0,r,true,9000,[2,1],{match:60})],
+    ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['hypermarket',(c,r)=>drawHypermarket(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])],['stadiumPro',(c,r)=>drawStadiumPro(c,0,0,0,r,true,9000,[2,1],{match:60})],
     // uffici e grattacieli (0.45.0)
     ['officeSmall',(c,r)=>drawOfficeSmall(c,0,0,0,r)],['officeMid',(c,r)=>drawOfficeMid(c,0,0,0,r)],['officeTower',(c,r)=>drawOfficeTower(c,0,0,0,r)],
     // parco divertimenti (0.47.0): ingresso e strutture in funzione

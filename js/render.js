@@ -14,7 +14,7 @@ const HW_LINE = '#f2f2f2', RAIL_GUARD = '#8f959d', GUARD_POST = '#7e848c';
 const DECK = { top: ROAD_COLOR, l: '#a7a7ae', r: '#86868e', pillarL: '#b3b3ba', pillarR: '#8e8e96', rail: '#dfe2e6' };
 const BALLAST = '#8d8273', SLEEPER = '#5e4128', STEEL = '#d5dade';
 const SOIL = '#8b5e34';
-const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supermarket: '#9a9a92',
+const GROUND = { farm: '#b89a5e', warehouse: '#9a9a92', factory: '#8f8f88', supermarket: '#9a9a92', hypermarket: '#73777d',
   cowFarm: '#7cbf5a', chickenFarm: '#c9b07a', pigFarm: '#9a7a52', sheepFarm: '#8fc96a', dairy: '#9a9a92', slaughterhouse: '#8f8f88',
   forestry: '#8a6a40', sawmill: '#a08a64', furnitureFactory: '#8f8f88', furnitureStore: '#9a9a92',
   goodsWarehouse: '#9a9a92', textileMill: '#8f8f88', clothingFactory: '#8f8f88', clothingStore: '#9a9a92',
@@ -1713,6 +1713,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'clothingFactory') drawClothingFactory(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'clothingStore') drawClothingStore(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'factory') drawFactory(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hypermarket') drawHypermarket(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'supermarket') drawSupermarket(c, b.ax, b.ay, base, b.rot || 0, game.buildings.get(b.id) === b ? b : null);
   else if (b.kind === 'dairy') drawDairy(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'slaughterhouse') drawSlaughterhouse(c, b.ax, b.ay, base, b.rot || 0);
@@ -2561,7 +2562,7 @@ function drawFrameInner(linePlan) {
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
     // attività: la zona da cui arrivano i lavoratori (15/12), in arancione; selezionata solo se le mancano lavoratori
     const jb = jobToolPreview() ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
-      : sel && jobsOf(sel) && !isHome(sel) && !sel.build && (sel.workers || 0) < jobsOf(sel) ? sel : null;
+      : sel && jobsOf(sel) && !isHome(sel) && !sel.build && (sel.workers || 0) < jobsBase(sel) ? sel : null;
     if (jb) { const R = jobRadiusOf(jb.kind), D = dimsOf(jb); return { x0: jb.ax - R, y0: jb.ay - R, x1: jb.ax + D.w - 1 + R, y1: jb.ay + D.h - 1 + R, jobs: true }; }
     return null;
   })();

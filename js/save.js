@@ -56,6 +56,8 @@ function serializeGame() {
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined, from: b.from || undefined })),
     interchanges: (game.interchanges || []).length ? game.interchanges.map(ixSave) : undefined,   // svincoli (interchange.js)
     trains: (game.trains || []).map(t => ({ id: t.id, num: t.num, depot: t.depot, loco: t.loco, wagons: t.wagons, stops: t.stops, target: t.target || 0, name: t.name, carried: t.carried })),   // trains.js
+    cam: view.w ? camSnap() : undefined,   // dove guardava la camera (0.49.0)
+    hist: typeof histSave === 'function' ? histSave() : undefined,   // grafici della città (charts.js)
   };
 }
 
@@ -83,8 +85,67 @@ function saveGame(name, asNew) {
   if (!writeSaves(list)) return false;
   game.saveId = entry.id;
   game.dirty = false;
+  // il salvataggio automatico di questa partita ora appartiene a questo salvataggio
+  if (game.autoId) { const l2 = readSaves(), a = l2.find(s => s.id === game.autoId); if (a && a.of !== entry.id) { a.of = entry.id; a.name = entry.name; writeSaves(l2); } }
   return true;
 }
+
+// ---------- Camera nel salvataggio (0.49.0) ----------
+// Si salva il tile al centro dello schermo e lo zoom (cam.x/cam.y dipendono dalla grandezza della finestra)
+function camSnap() {
+  const z = zoomLevel(), a = (view.w / 2 - cam.x) / z / (TW / 2), b = (view.h / 2 - cam.y) / z / (TH / 2);
+  return { x: Math.round((a + b) / 2 * 100) / 100, y: Math.round((b - a) / 2 * 100) / 100, z: cam.zi };
+}
+function camLook(x, y, zi) {
+  if (zi != null) cam.zi = Math.max(0, Math.min(ZOOMS.length - 1, zi | 0));
+  const z = zoomLevel();
+  cam.x = view.w / 2 - (x - y) * TW / 2 * z;
+  cam.y = view.h / 2 - (x + y) * TH / 2 * z;
+  clampCamera();
+}
+
+// ---------- Salvataggio automatico (0.49.0, richiesta dell'utente) ----------
+// Ogni settings.autosave minuti (3 di base, 0 = spento) e quando la pagina va in secondo piano o si chiude
+// (sul telefono quando si cambia app). Un salvataggio automatico per partita (auto: true, of = id del
+// salvataggio a cui appartiene), al massimo AUTOSAVE.keep in tutto; non tocca i salvataggi fatti a mano.
+const AUTOSAVE = { keep: 3, min: 15 };
+const AS = { last: Date.now(), warned: false };
+function autosaveMinutes() { return settings.autosave == null ? 3 : settings.autosave; }
+function autoSave(force) {
+  if (!game.started || !game.map || window.__noAutosave) return false;
+  if (!force && !autosaveMinutes()) return false;
+  const now = Date.now();
+  if (!force && now - AS.last < AUTOSAVE.min * 1000) return false;
+  AS.last = now;
+  let list = readSaves();
+  let e = (game.autoId && list.find(s => s.id === game.autoId)) || (game.saveId && list.find(s => s.auto && s.of === game.saveId));
+  if (e) list = list.filter(s => s !== e); else e = { id: 'a' + now, auto: true };
+  list.unshift(e);
+  e.of = game.saveId || null;
+  e.name = currentSaveName();
+  e.date = new Date(now).toISOString();
+  e.roads = game.roads; e.houses = game.houses; e.population = game.population; e.size = game.size;
+  e.data = serializeGame();
+  let n = 0; list = list.filter(s => !s.auto || ++n <= AUTOSAVE.keep);
+  let ok = writeSaves(list);
+  if (!ok) { list = list.filter(s => !s.auto || s === e); ok = writeSaves(list); }   // spazio pieno: via gli altri automatici
+  if (ok) { game.autoId = e.id; autosaveNote(); }
+  else if (!AS.warned) { AS.warned = true; toast(TR('Salvataggio automatico non riuscito: spazio pieno.')); }
+  return ok;
+}
+function autosaveNote() {
+  let el = document.getElementById('autosave-note');
+  if (!el) { el = document.createElement('div'); el.id = 'autosave-note'; document.body.appendChild(el); }
+  el.textContent = TR('Salvataggio automatico ✓');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+function autoSaveTick() {
+  const m = autosaveMinutes();
+  if (m && game.started && Date.now() - AS.last >= m * 60000) autoSave();
+}
+setInterval(autoSaveTick, 5000);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autoSave(); });
+addEventListener('pagehide', () => autoSave());
 
 function loadGame(id) {
   const entry = readSaves().find(s => s.id === id);
@@ -184,7 +245,11 @@ function loadGame(id) {
   game.trainNet = null;
   recount();
   game.hover = null;
-  game.saveId = id;
+  if (entry.auto) { game.autoId = id; game.saveId = entry.of && readSaves().some(s => s.id === entry.of) ? entry.of : null; }
+  else { game.saveId = id; game.autoId = (readSaves().find(s => s.auto && s.of === id) || {}).id || null; }
+  game.camSaved = d.cam || null;   // la camera torna dove guardava (enterGame)
+  if (typeof histLoad === 'function') histLoad(d.hist);
+  AS.last = Date.now();
   game.dirty = false;
   game.started = true;
   if (typeof seedParkedCars === 'function') seedParkedCars();   // le auto delle case ai loro posti (non si salvano, parking.js)

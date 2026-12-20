@@ -16,7 +16,7 @@ const path = require('path'); const { chromium } = require('playwright');
     // edifici nuovi (0.40-0.41)
     for (const [k, fn] of [['cinema', cc => drawCinema(cc, 0, 0, 0, 0)], ['theatre', cc => drawTheatre(cc, 0, 0, 0, 0)], ['library', cc => drawLibrary(cc, 0, 0, 0, 0)], ['pool', cc => drawPool(cc, 0, 0, 0, 0, 6, 1)],
       ['prison', cc => drawPrison(cc, 0, 0, 0, 0, 6)], ['court', cc => drawCourt(cc, 0, 0, 0, 0)], ['postOffice', cc => drawPostOffice(cc, 0, 0, 0, 0)], ['pharmacy', cc => drawPharmacy(cc, 0, 0, 0, 0)],
-      ['bank', cc => drawBank(cc, 0, 0, 0, 0)], ['mall', cc => drawMall(cc, 0, 0, 0, 0)], ['stadium', cc => drawStadium(cc, 0, 0, 0, 0, true, 1500, [2, 1])], ['stadiumPro', cc => drawStadiumPro(cc, 0, 0, 0, 0, true, 9000, [2, 1], { match: 60 })],
+      ['bank', cc => drawBank(cc, 0, 0, 0, 0)], ['mall', cc => drawMall(cc, 0, 0, 0, 0)], ['hypermarket', cc => drawHypermarket(cc, 0, 0, 0, 0)], ['stadium', cc => drawStadium(cc, 0, 0, 0, 0, true, 1500, [2, 1])], ['stadiumPro', cc => drawStadiumPro(cc, 0, 0, 0, 0, true, 9000, [2, 1], { match: 60 })],
       ['officeSmall', cc => drawOfficeSmall(cc, 0, 0, 0, 0)], ['officeMid', cc => drawOfficeMid(cc, 0, 0, 0, 0)], ['officeTower', cc => drawOfficeTower(cc, 0, 0, 0, 0)],
       ['amusePark', cc => drawAmusePark(cc, 0, 0, 0, 0)], ...AP_KINDS.map(k => [k, cc => drawApBuilding(cc, { kind: k, ax: 0, ay: 0, rot: 0, apRun: true }, 0)])])
       if (!window.__ONLY || window.__ONLY.includes(k)) jobs.push([k, fn]);

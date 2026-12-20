@@ -26,7 +26,7 @@ function liveText(tag, cls, fn) {
 function bar(valueFn, max) {
   const b = el('div', 'pbar');
   const f = el('div', 'pbar-fill');
-  const upd = () => { f.style.width = Math.round(100 * Math.min(1, valueFn() / max)) + '%'; };
+  const upd = () => { f.style.width = Math.round(100 * Math.min(1, valueFn() / (typeof max === 'function' ? max() : max))) + '%'; };
   upd(); panelLive.push(upd);
   b.appendChild(f);
   return b;
@@ -192,14 +192,15 @@ function statusSection(box, b) {
 function chipsSection(box, b) {
   const items = [];
   const chip = (label, valFn, btn) => { const c = el('div', 'pchip'); c.append(el('span', null, label), liveText('b', null, valFn)); if (btn) c.appendChild(btn); items.push(c); return c; };
-  if (jobsOf(b)) chip(TR('Lavoratori'), () => (b.workers || 0) + '/' + jobsOf(b));
+  if (jobsOf(b)) chip(TR('Lavoratori'), () => (b.workers || 0) + '/' + jobsOf(b)).title = TR('Con {n} lavoratori lavora già a pieno ritmo; i posti in più danno fino al {p}% in più.', { n: jobsBase(b), p: Math.round(JOB_BONUS * 100) });
   if (canUpgrade(b)) {
     const lv = b.level || 0;
     let up = null;
     if (lv < UPGRADE.max) {
       up = el('button', 'pbuy pupgrade', TR('Migliora'));
       up.appendChild(el('small', 'pcost', money(upgradeCost(b))));
-      up.title = TR('Poi lavora a velocità x{n}', { n: UPGRADE.speed[lv + 1].toLocaleString(LOCALE()) }) + (b.kind === 'livestock' ? ' - ' + TR('più animali') : '');
+      up.title = SCHOOLS[b.kind] ? TR('Ampliamento: poi ha {n} posti', { n: Math.floor(SCHOOLS[b.kind].seats * UPGRADE.speed[lv + 1] * lawFx('seats')) })
+        : TR('Poi lavora a velocità x{n}', { n: UPGRADE.speed[lv + 1].toLocaleString(LOCALE()) }) + (b.kind === 'livestock' ? ' - ' + TR('più animali') : '');
       up.addEventListener('click', () => { const r = buyUpgrade(b); if (r.msg) toast(r.msg); renderPanel(); });
     }
     chip(TR('Livello'), () => '★'.repeat(lv) + '☆'.repeat(UPGRADE.max - lv), up).classList.add('pstars');
@@ -636,7 +637,7 @@ function renderPanel() {
     box.appendChild(barWithLabels(() => sumOf(b.store), cap, () => TR('Scaffali: {a} / {b}', { a: sumOf(b.store), b: cap })));
     box.appendChild(liveText('div', 'pnote', () => TR('Clienti (abitanti entro {r} tile): {n}', { r: S.radius, n: b.customers || 0 })));
     box.appendChild(liveText('div', 'pnote', () => TR('Venduti: {n} - tasse incassate: {m}', { n: b.sold, m: money(b.taxes) })));
-    if (b.kind === 'supermarket') box.appendChild(liveText('div', 'pnote', () => {   // spesa: quanto copre di quello che serve ai clienti (felicità, city.js)
+    if (b.kind === 'supermarket' || b.kind === 'hypermarket') box.appendChild(liveText('div', 'pnote', () => {   // spesa: quanto copre di quello che serve ai clienti (felicità, city.js)
       const need = (b.customers || 0) * FOOD.need, have = b.sRate || 0;
       return need ? TR('Spesa: vende {a} pezzi al minuto, i clienti ne vogliono {b} ({p}%).', { a: Math.round(have * 10) / 10, b: Math.round(need * 10) / 10, p: Math.min(999, Math.round(have / need * 100)) }) : '';
     }));

@@ -32,7 +32,7 @@ function eduName(l) { return TR(EDU_NAMES[l] || EDU_NAMES[1]); }
 function officeRate(b) {
   const O = OFFICE[b.kind];
   if (!O || b.build) return 0;
-  const w = staffOf(b) * (jobsOf(b) || 0);
+  const w = staffOf(b) * (jobsBase(b) || 0);   // posti in più (0.49.0): fino a +20%, non il doppio
   if (!(w > 0)) return 0;
   return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1);   // sciopero (protest.js)
 }

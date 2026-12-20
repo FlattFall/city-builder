@@ -33,6 +33,7 @@ function loadSettings() {
     if (s.dayNight === false) settings.dayNight = false;   // giorno e notte spento (daynight.js)
     if (s.weather === false) settings.weather = false;     // meteo e stagioni spenti (weather.js)
     if (s.seasonFilter === false) settings.seasonFilter = false;   // filtro dei colori delle stagioni spento (weather.js)
+    if (typeof s.autosave === 'number') settings.autosave = s.autosave;   // minuti tra un salvataggio automatico e l'altro (0 = spento, save.js)
   } catch (e) { /* niente memoria: valori di base */ }
 }
 function saveSettings() {
@@ -102,6 +103,15 @@ function renderSettings() {
     const cb3 = document.createElement('input'); cb3.type = 'checkbox'; cb3.id = 'set-seasonfilter'; cb3.checked = settings.seasonFilter !== false;
     cb3.addEventListener('change', () => { settings.seasonFilter = cb3.checked; saveSettings(); requestDraw(); });
     row3.append(name3, cb3); vol.appendChild(row3);
+    // salvataggio automatico (save.js): ogni quanti minuti
+    const row4 = document.createElement('label'); row4.className = 'set-row';
+    const name4 = document.createElement('span'); name4.textContent = TR('Salvataggio automatico');
+    const sel = document.createElement('select'); sel.id = 'set-autosave';
+    for (const m of [0, 1, 3, 5, 10]) { const o = document.createElement('option'); o.value = m; o.textContent = m ? TR('ogni {n} min', { n: m }) : TR('spento'); sel.appendChild(o); }
+    sel.value = String(autosaveMinutes());
+    sel.addEventListener('change', () => { settings.autosave = +sel.value; saveSettings(); });
+    sel.addEventListener('keydown', e => e.stopPropagation());
+    row4.append(name4, sel); vol.appendChild(row4);
   }
   const list = document.getElementById('key-list');
   if (!list) return;

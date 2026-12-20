@@ -37,7 +37,7 @@ function pollEmission(b) {
   else if (b.kind === 'incinerator') a = b.wasteBurn ? 1 : 0.15;
   else if (b.kind === 'landfill') a = b.closed ? 0.05 : 1;
   else if (b.kind === 'airport') a = (b.planes || []).some(p => p.active) ? 1 : 0.3;
-  else { const j = jobsOf(b) || 0; a = j ? 0.2 + 0.8 * Math.min(1, (b.workers || 0) / j) : 1; }
+  else { const j = jobsBase(b) || 0; a = j ? 0.2 + 0.8 * Math.min(1, (b.workers || 0) / j) : 1; }
   if (b.fire) a = 0;   // brucia: non lavora (il fumo nero è un'altra cosa)
   return e * a * lawFx('smog');   // filtri antismog (laws.js)
 }

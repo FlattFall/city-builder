@@ -21,6 +21,7 @@ function statsUpdate(dt) {
   statsTimer -= dt;
   if (statsTimer > 0) return;
   statsTimer = 1;
+  if (CH.tab === 'charts' && CH.sig === histSig()) return;   // i grafici si rifanno solo quando c'è un punto nuovo
   const sc = document.querySelector('#stats .ov-body');
   const top = sc ? sc.scrollTop : 0;
   renderStats();
@@ -81,6 +82,8 @@ function renderStats() {
   const perMin = 60 / GRID.billEvery;
   box.textContent = '';
   document.getElementById('stats-sub').textContent = TR('Abitanti: {n} - Fondi: {m}', { n: game.population || 0, m: money(game.money) });
+  statsTabs(box);   // Riepilogo / Grafici (charts.js)
+  if (CH.tab === 'charts') { CH.sig = histSig(); renderCharts(box); return; }
 
   // ---------- soldi al minuto ----------
   const S = stats(), last = S.last, scale = last ? 1 : (S.t > 5 ? STATS_WINDOW / S.t : 0);

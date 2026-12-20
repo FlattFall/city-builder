@@ -489,7 +489,8 @@ function newGame(seed, size) {
   game.fieldMode = null;
   if (game.parkEdit && typeof closeParkEditor === 'function') closeParkEditor(true); game.parkEdit = null;   // editor del parco divertimenti (amuse.js)
   game.dirty = false;
-  game.saveId = null;
+  game.saveId = null; game.autoId = null; game.camSaved = null; if (typeof AS !== 'undefined') AS.last = Date.now();   // salvataggio automatico (save.js)
+  if (typeof histReset === 'function') histReset();   // grafici (charts.js)
   game.hover = null;
   resetBridges();
   if (typeof clearVehicles === 'function') clearVehicles();
@@ -562,11 +563,13 @@ function updateJobs() {
     const sch = order.filter(b => SCHOOLS[b.kind]), off = order.filter(b => officeEdu(b.kind)).sort((a, c) => officeEdu(c.kind) - officeEdu(a.kind) || a.id - c.id);
     order = [...sch, ...off, ...order.filter(b => !SCHOOLS[b.kind] && !officeEdu(b.kind))];
   }
-  for (const b of order) {
-    const need = jobsOf(b);
-    if (!need) continue;
-    b.workers = 0;
-    if (b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
+  // 0.49.0: due giri, prima i posti di base di tutti (così all'inizio ogni attività lavora a pieno ritmo),
+  // poi i posti in più (JOB_EXTRA, config.js) a chi resta senza lavoro
+  for (const b of order) if (jobsOf(b)) b.workers = 0;
+  for (let pass = 0; pass < 2; pass++) for (const b of order) {
+    const need = pass ? jobsOf(b) : jobsBase(b);
+    if (!need || b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
+    if (pass && first >= n) break;
     const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind), req = edu ? officeEdu(b.kind) : 0;
     while (first < n && free[first] <= 0) first++;
     for (let i = first; i < n; i++) {

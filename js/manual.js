@@ -52,7 +52,7 @@ function item(id, extra) {
   const t = mEl('div');
   const cost = TOOL_INFO[id].cost ? ' - ' + euro(TOOL_INFO[id].cost) : '';
   const lock = typeof toolLocked === 'function' && toolLocked(id) ? ' <span style="color:#ff9b6b">🔒 ' + TR('da sbloccare (P)') + '</span>' : '';
-  const jobs = JOBS[id] ? ' <span style="color:#94b0c2">- ' + TR('{n} lavoratori', { n: JOBS[id] }) + '</span>' : '';
+  const jobs = JOBS[id] ? ' <span style="color:#94b0c2">- ' + TR('{n} lavoratori (posti fino a {m})', { n: JOBS[id], m: Math.round(JOBS[id] * JOB_EXTRA) }) + '</span>' : '';
   t.innerHTML = '<b>' + shortName(id) + '</b>' + cost + jobs + lock + '<br>' + (TOOL_INFO[id].desc || '') + (extra ? ' ' + extra : '');
   it.appendChild(t);
   return it;
@@ -109,6 +109,7 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR("Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.", { r: STREET.lotRadius })));
     for (const id of ['parking', 'parkingMid', 'parkingTower']) b.appendChild(item(id));
     b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. In alto vedi quanti <b>Disoccupati</b> ci sono: se sono tanti puoi aprire nuove attività.', { n: JOB_RADIUS })));
+    b.appendChild(mEl('p', null, TR('Ogni attività ha il <b>doppio dei posti</b> che le servono: con i lavoratori di base lavora già a pieno ritmo, e se la città ha tanta gente prende anche gli altri e produce fino al {p}% in più. Prima si riempiono i posti di base di tutte le attività, poi quelli in più.', { p: Math.round(JOB_BONUS * 100) })));
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',
       full: 'Deposito pieno: scegli una destinazione', noDest: 'Nessuna destinazione: la merce non ha dove andare', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)',
@@ -289,6 +290,7 @@ const MANUAL = [
     b.appendChild(item('university'));
     b.appendChild(mEl('p', null, TR('Le <b>scuole</b> rendono più felici le famiglie che ci vanno: scuola elementare +{a}, scuola superiore +{b}, università +{c}. Una casa ci va se sta entro {ra}, {rb} o {rc} tile dalla scuola, oppure se è vicina a una fermata dello stesso bus. Ogni scuola ha dei posti (contati in abitanti, meno se mancano maestri o professori): le case più vicine entrano per prime.',
       { a: SCHOOLS.school.happy, b: SCHOOLS.highSchool.happy, c: SCHOOLS.university.happy, ra: SCHOOLS.school.radius, rb: SCHOOLS.highSchool.radius, rc: SCHOOLS.university.radius })));
+    b.appendChild(mEl('p', null, TR('Posti: scuola elementare {a}, scuola superiore {b}, università {c}. Quando una scuola è piena puoi <b>ampliarla</b> con Migliora nel suo pannello: fino a {n} ampliamenti, ogni volta più posti (alla fine x{m}).', { a: SCHOOLS.school.seats, b: SCHOOLS.highSchool.seats, c: SCHOOLS.university.seats, n: UPGRADE.max, m: UPGRADE.speed[UPGRADE.max].toLocaleString(LOCALE()) })));
     b.appendChild(mEl('div', 'man-tip', TR('Con una scuola in mano, o cliccandola con la Mano, vedi la zona da cui arrivano gli studenti. I ragazzi con lo zaino che camminano per strada stanno andando a scuola.')));
     b.appendChild(item('garden'));
     b.appendChild(item('park'));
@@ -431,6 +433,7 @@ const MANUAL = [
   { id: 'shops', title: 'Negozi, vendite e soldi', icon: 'supermarket', build(b) {
     b.appendChild(mEl('p', null, TR('I clienti di un negozio sono gli abitanti delle case vicine. Per ogni cosa venduta incassi il <b>{n}%</b> del prezzo come tasse.', { n: Math.round(taxRate() * 100) })));
     for (const [k, S] of Object.entries(SHOPS)) {
+      if (k === 'hypermarket') { b.appendChild(item(k, TR('Il supermercato grande: vende la stessa merce del supermercato a chi abita entro {r} tile e serve il doppio dei clienti. Ha {s} posti negli scaffali.', { r: S.radius, s: CAPS.hypermarket.store }))); continue; }
       if (k === 'mall') { b.appendChild(item(k, TR('Vende tutto quello che vendono supermercato, negozio di abbigliamento e mercato dell\'arredamento, a chi abita entro {r} tile. Le merci arrivano con i furgoni come negli altri negozi.', { r: S.radius }))); continue; }
       b.appendChild(item(k, TR('Clienti entro {n} tile.', { n: S.radius })));
       const row = mEl('div', 'chain-row');

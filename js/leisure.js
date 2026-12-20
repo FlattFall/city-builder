@@ -153,6 +153,7 @@ const LS_WORDS = {
   mall: { it: 'SHOPPING', en: 'SHOPPING', es: 'SHOPPING' },
   stadiumPro: { it: 'ARENA', en: 'ARENA', es: 'ARENA' }, arenaGoal: { it: 'GOL', en: 'GOAL', es: 'GOL' },
   officeSmall: { it: 'UFFICI', en: 'OFFICES', es: 'OFICINAS' },
+  hypermarket: { it: 'IPER', en: 'HYPER', es: 'HIPER' },
 };
 const lsWord = k => (LS_WORDS[k][typeof LANG === 'string' ? LANG : 'it'] || LS_WORDS[k].it);
 function lsQuad(face, B, t0, t1, z0, z1, col) {

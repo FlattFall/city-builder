@@ -280,7 +280,7 @@ function shopRestock(b) {
   if (room <= 0) return;
   let best = null, bd = Infinity;
   for (const s of game.buildings.values()) {
-    if (s.kind !== 'supermarket' || !s.store) continue;
+    if ((s.kind !== 'supermarket' && s.kind !== 'hypermarket') || !s.store) continue;
     const d = distHome(s, b);
     if (d <= SHOP_CFG.supply && d < bd && A.uses.some(g => s.store[g] > 0)) { bd = d; best = s; }
   }

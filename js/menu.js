@@ -11,6 +11,8 @@ function showMenuPage(page) {
   $('menu-sub').textContent = game.started ? TR('Pausa') : TR('Menu principale');
   if (page === 'main') {
     $('m-resume').hidden = !game.started;
+    { const last = !game.started && readSaves().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];   // Continua: l'ultima partita salvata (anche quella automatica)
+      $('m-continue').hidden = !last; $('m-continue').title = last ? last.name : ''; }
     $('m-save').hidden = !game.started;
     $('m-tutorial').hidden = !game.started;
   }
@@ -55,6 +57,8 @@ function confirmLoseChanges() {
 
 function enterGame() {
   centerCamera();
+  if (game.camSaved && isFinite(game.camSaved.x)) camLook(game.camSaved.x, game.camSaved.y, game.camSaved.z);   // camera del salvataggio (0.49.0)
+  game.camSaved = null;
   refreshLocks();
   setTool('hand');
   updateHud(); updateInfo();
@@ -161,6 +165,7 @@ function renderSaveList() {
     info.className = 'save-info';
     const name = document.createElement('b');
     name.textContent = s.name;
+    if (s.auto) { const tag = document.createElement('i'); tag.className = 'save-auto'; tag.textContent = TR('automatico'); name.append(' ', tag); }
     const meta = document.createElement('span');
     meta.textContent = formatDate(s.date) + ' - ' + (s.size || 128) + 'x' + (s.size || 128) + ', ' +
       TR('{r} strade, {h} case', { r: s.roads, h: s.houses });
@@ -205,6 +210,10 @@ function exitGame() {
 
 function initMenu() {
   $('m-resume').addEventListener('click', closeMenu);
+  $('m-continue').addEventListener('click', () => {
+    const last = readSaves().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    if (last && loadGame(last.id)) enterGame(); else menuMessage(TR('Salvataggio non leggibile.'));
+  });
   $('m-save').addEventListener('click', saveFromMenu);
   $('m-tutorial').addEventListener('click', () => { closeMenu(); openTutorial(1); });   // tutorial dal menu (riparte dal primo passo)
   $('save-ok').addEventListener('click', () => doSave(false));

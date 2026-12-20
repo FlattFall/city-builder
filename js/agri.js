@@ -959,3 +959,104 @@ function drawSupermarket(c, ax, ay, base, r, b) {
     { box: [0.62, 0.06, 0.74, 0.18], h: 3, col: AGC.wood },
   ]);
 }
+
+// ============ Ipermercato 4x3 (0.49.0, richiesta dell'utente: "un altro supermercato più grande") ============
+// Pianta (davanti +v, v = 3): dietro il cortile di carico con i furgoni alle banchine, in mezzo il corpo bianco con la
+// fascia blu e la riga gialla, l'atrio di vetro al centro con la pensilina a parte; davanti marciapiede, carrelli e
+// parcheggio a due file con il passaggio pedonale dritto fino alla strada; totem nell'angolo davanti a destra.
+const HYPER_BLUE = '#2563b8', HYPER_YEL = '#f5c518';
+function drawHypermarket(c, ax, ay, base, r) { withRotRect(4, 3, () => drawHyper43(c, ax, ay, base, r)); }
+function drawHyper43(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  const WALL = hflat('#eeece6', '#cbc8c0', '#b7b4ac'), GLASS = { l: '#8fc2dc', r: '#6fa3c0', t: '#5f8fae' };
+  const B = [0.15, 0.42, 3.85, 1.7], H = 26, FV = B[3], word = lsWord('hypermarket');
+  const L = (pts, col, w) => groundLine(c, ax, ay, base, r, pts, col, w);
+  groundRect(c, ax, ay, base, [0.03, 0.03, 3.97, 2.97], r, '#73777d');                       // asfalto
+  groundRect(c, ax, ay, base, [0.08, FV, 3.92, 2.0], r, '#d8d3c6');                          // marciapiede
+  groundRect(c, ax, ay, base, [1.82, 2.0, 2.18, 2.97], r, '#cfcabe');                        // passaggio pedonale fino alla strada
+  for (const [u0, u1] of [[0.12, 1.6], [2.4, 3.88]]) groundRect(c, ax, ay, base, [u0, 2.48, u1, 2.53], r, '#7fae5a');   // aiuola tra le due file
+  if (DETAIL) {
+    for (const [u0, u1, n] of [[0.15, 1.55, 6], [2.45, 3.85, 6]]) for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; L([[u, 2.04], [u, 2.44]], 'rgba(255,255,255,0.75)', 0.45); }
+    for (const [u0, u1, n] of [[0.15, 1.28, 5], [2.72, 3.7, 4]]) for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; L([[u, 2.58], [u, 2.94]], 'rgba(255,255,255,0.75)', 0.45); }
+    for (let v = 2.06; v < 2.95; v += 0.08) L([[1.85, v], [2.15, v]], 'rgba(255,255,255,0.8)', 0.6);   // strisce pedonali
+    for (const u of [1.5, 2.5]) { L([[u, 2.92], [u, 2.66]], 'rgba(255,255,255,0.85)', 0.6); L([[u - 0.05, 2.72], [u, 2.66], [u + 0.05, 2.72]], 'rgba(255,255,255,0.85)', 0.6); }   // frecce degli ingressi
+    L([[0.1, 0.12], [3.9, 0.12]], 'rgba(245,200,60,0.8)', 0.6);
+    for (const u of [0.7, 1.9, 3.1]) { L([[u - 0.25, 0.4], [u - 0.25, 0.2]], 'rgba(245,200,60,0.8)', 0.5); L([[u + 0.25, 0.4], [u + 0.25, 0.2]], 'rgba(245,200,60,0.8)', 0.5); }
+  }
+  const cars = [];
+  for (const [u0, u1, n] of [[0.15, 1.55, 6], [2.45, 3.85, 6]]) for (let k = 0; k < n; k++) cars.push(agVehicle('car', u0 + (u1 - u0) * (k + 0.5) / n, 2.24, true, null, 0.13));
+  for (const [u0, u1, n] of [[0.15, 1.28, 5], [2.72, 3.7, 4]]) for (let k = 0; k < n; k++) cars.push(agVehicle('car', u0 + (u1 - u0) * (k + 0.5) / n, 2.76, true, null, 0.13));
+  const shopWin = a => ({ face: '+v', a: a - 0.17, b: a + 0.17, z0: 0.6, z1: 9, color: '#bfe0f0', paint(c2, P, q) {   // vetrina con gli scaffali e la merce
+    sbFill(c2, q, '#3a4048'); const g = [P(0.05, 0), P(0.95, 0), P(0.95, 0.92), P(0.05, 0.92)]; sbFill(c2, g, '#d6ecf6'); winGlow(c2, g);
+    if (!DETAIL) return;
+    for (const y of [0.28, 0.58]) { sbFill(c2, [P(0.1, y), P(0.9, y), P(0.9, y + 0.05), P(0.1, y + 0.05)], '#8a9098'); for (let i = 0; i < 6; i++) { const p = P(0.14 + i * 0.14, y + 0.06); c2.fillStyle = ['#e0453a', HYPER_YEL, '#5fae4c', '#f2a12a', HYPER_BLUE, '#f4f1e8'][(i + Math.round(a * 9)) % 6]; c2.fillRect(p[0] - 0.6, p[1] - 1.6, 1.2, 1.6); } }
+    aline(c2, P(0.08, 0.85), P(0.2, 0.2), 'rgba(255,255,255,0.45)', 1, 0.5);
+  } });
+  const cartBox = (u0, v0) => ({ box: [u0, v0, u0 + 0.18, v0 + 0.3], h: 7, draw(bx, z0) {   // pensilina dei carrelli: carrelli in fila sotto il tetto
+    const Q = (u, v, z) => agP(u, v, z);
+    if (DETAIL) { c.strokeStyle = '#c9ced4'; c.lineWidth = 0.4; c.beginPath(); for (let k = 0; k < 6; k++) { const v = v0 + 0.05 + k * 0.035; for (const [a, b] of [[[u0 + 0.04, v, 1.2], [u0 + 0.14, v, 1.2]], [[u0 + 0.04, v, 3], [u0 + 0.14, v, 3]], [[u0 + 0.04, v, 1.2], [u0 + 0.04, v, 3]], [[u0 + 0.14, v, 1.2], [u0 + 0.14, v, 3]]]) { const p = Q(...a), q = Q(...b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } } c.stroke(); }
+    for (const [u, v] of [[u0 + 0.01, v0 + 0.01], [u0 + 0.17, v0 + 0.01], [u0 + 0.01, v0 + 0.29], [u0 + 0.17, v0 + 0.29]]) enLn(Q(u, v, 0), Q(u, v, 6.4), '#5b6068', 0.7);
+    sbFill(c, [Q(u0 - 0.01, v0 - 0.01, 6.6), Q(u0 + 0.19, v0 - 0.01, 6.6), Q(u0 + 0.19, v0 + 0.31, 6.6), Q(u0 - 0.01, v0 + 0.31, 6.6)], HYPER_BLUE);
+    sbFill(c, [Q(u0 - 0.01, v0 + 0.31, 6.6), Q(u0 + 0.19, v0 + 0.31, 6.6), Q(u0 + 0.19, v0 + 0.31, 5.6), Q(u0 - 0.01, v0 + 0.31, 5.6)], shadeC(HYPER_BLUE, -0.2));
+  } });
+  const band = (face, a, b) => [{ face, a, b, z0: 19, z1: 24.4, color: HYPER_BLUE }, { face, a, b, z0: 17.4, z1: 18.3, color: HYPER_YEL }];
+  drawParts2(c, ax, ay, base, r, [
+    { group: [
+      { box: B, h: H, col: WALL, doors: [
+        ...[0.5, 0.9, 1.3, 2.7, 3.1, 3.5].map(shopWin),
+        ...band('+v', B[0], B[2]), ...band('-v', B[0], B[2]), ...band('+u', B[1], B[3]), ...band('-u', B[1], B[3]),
+        ...[0.7, 1.9, 3.1].map(a => ({ face: '-v', a: a - 0.2, b: a + 0.2, z1: 10, color: '#8a9098', paint(c2, P, q) { sbFill(c2, [P(-0.12, 0), P(1.12, 0), P(1.12, 1.15), P(-0.12, 1.15)], '#2b2e33'); sbFill(c2, q, '#8a9098'); if (DETAIL) for (let k = 1; k < 8; k++) aline(c2, P(0, k / 8), P(1, k / 8), '#6f757c', 1, 0.5); } })),
+        { face: '-v', a: 2.55, b: 2.7, z1: 8, color: '#5b6068' },
+        // fianchi: a destra il bar con le vetrate, a sinistra il reparto giardino con la porta verde
+        ...agWins('+u', [0.6, 0.85, 1.1], 2, 9, 0.2, '#bfe0f0'), { face: '+u', a: 1.42, b: 1.6, z1: 8.5, color: '#2f3a40' },
+        ...agWins('+u', [0.55, 0.95, 1.35], 12, 15.5, 0.24, '#9fc4e0'),
+        ...agWins('-u', [0.55, 0.95, 1.35], 12, 15.5, 0.24, '#9fc4e0'),
+        { face: '-u', a: 0.62, b: 1.2, z0: 1, z1: 9, color: '#5fae4c', paint(c2, P, q) { sbFill(c2, q, '#3c8a4a'); const g = [P(0.04, 0), P(0.96, 0), P(0.96, 0.9), P(0.04, 0.9)]; sbFill(c2, g, '#cfe8c8'); winGlow(c2, g); if (DETAIL) for (let i = 0; i < 5; i++) { const p = P(0.12 + i * 0.19, 0.08); c2.fillStyle = ['#e85a8a', '#f4d34a', '#ffffff', '#b04ab0', '#f2a12a'][i]; c2.beginPath(); c2.arc(p[0], p[1] - 1.2, 1.1, 0, Math.PI * 2); c2.fill(); c2.fillStyle = '#4f8f3a'; c2.fillRect(p[0] - 0.3, p[1] - 0.6, 0.6, 1); } } },
+        { face: '-u', a: 1.32, b: 1.5, z1: 8.5, color: '#2f6a3a' },
+      ], after(bx, top) {
+        agFlatRoof(B, top, '#9aa1a9', '#efeae0');
+        for (const u of [0.6, 1.4, 2.6, 3.4]) agSkylight(u - 0.22, 0.75, u + 0.22, 1.35, top);
+        if (!DETAIL) return;
+        // scritta grande sulla fascia blu davanti e dietro, carrello giallo a sinistra
+        for (const f of ['+v', '-v']) if (sbSeen(f)) {
+          const w = word.length * 0.11;
+          lsLetters(f, B, 2 - w / 2, 2 + w / 2, 21.7, 3.6, word, '#ffffff');
+          const ca = f === '+v' ? 2 - w / 2 - 0.24 : 2 + w / 2 + 0.24;
+          sbOnFace(c, f === '+v' ? 'v' : 'v', ca, f === '+v' ? FV : B[1], 21.7, 1.1, g => {
+            g.strokeStyle = HYPER_YEL; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-3.4, -2.2); g.lineTo(-2.4, -2.2); g.lineTo(-1.4, 1.2); g.lineTo(2.6, 1.2); g.lineTo(3.2, -1.4); g.lineTo(-2.0, -1.4); g.stroke();
+            g.fillStyle = HYPER_YEL; for (const x of [-0.8, 2.0]) { g.beginPath(); g.arc(x, 2.3, 0.6, 0, Math.PI * 2); g.fill(); }
+          });
+        }
+      } },
+      { box: [0.5, 0.6, 1.0, 0.95], z: H, h: 4, col: hflat('#dcdfe2', '#b8bcc2', '#eef0f2'), after(bx, top) {
+        if (!DETAIL) return;
+        for (const u of [0.63, 0.87]) { const p = agP(u, 0.775, H + 4.1); c.fillStyle = '#5b6068'; c.beginPath(); c.ellipse(p[0], p[1], 2.1, 1.05, 0, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#9aa1a9'; c.lineWidth = 0.4; c.beginPath(); const a0 = animT * 6 + u * 10; for (let k = 0; k < 3; k++) { const t = a0 + k * 2.1; c.moveTo(p[0], p[1]); c.lineTo(p[0] + Math.cos(t) * 1.9, p[1] + Math.sin(t) * 0.95); } c.stroke(); animSeen = true; }
+      } },
+      { box: [3.0, 0.6, 3.5, 0.95], z: H, h: 4, col: hflat('#dcdfe2', '#b8bcc2', '#eef0f2') },
+      { box: [1.75, 0.55, 2.25, 0.8], z: H, h: 6, col: hflat('#c9ccd0', '#a7abb1', '#dfe2e5') },
+    ] },
+    // atrio di vetro con le porte scorrevoli; la pensilina è un pezzo a parte (davanti, più bassa)
+    { box: [1.55, FV, 2.45, 1.95], h: 17, col: GLASS, doors: [
+      { face: '+v', a: 1.72, b: 2.28, z1: 9, color: '#2f3a40', paint(c2, P, q) { sbFill(c2, q, '#2f3a40'); const g = [P(0.04, 0), P(0.96, 0), P(0.96, 0.94), P(0.04, 0.94)]; sbFill(c2, g, '#bfe0f0'); winGlow(c2, g, true); if (DETAIL) for (const t of [0.26, 0.5, 0.74]) aline(c2, P(t, 0), P(t, 0.94), '#2f3a40', 1, 0.6); } },
+      ...['+v', '+u', '-u'].map(face => ({ face, a: face === '+v' ? 1.55 : FV, b: face === '+v' ? 2.45 : 1.95, z0: 13.5, z1: 17, color: HYPER_BLUE })),
+    ], after(bx, top) {
+      agFlatRoof([1.55, FV, 2.45, 1.95], top, '#5f8fae', '#e8f2f8');
+      if (!DETAIL) return;
+      for (const f of ['+v', '+u', '-u']) if (sbSeen(f)) { const BB = [1.55, FV, 2.45, 1.95], [a, b] = agFaceSpan(f, BB); for (let t = a + 0.11; t < b - 0.04; t += 0.11) enLn(agFacePt(f, BB, t, 9.5), agFacePt(f, BB, t, 13.5), 'rgba(40,60,70,0.55)', 0.4); }
+    } },
+    { box: [1.6, 1.95, 2.4, 2.06], z: 9.5, h: 0.9, col: hflat(HYPER_YEL, '#c99f10', '#ffd84a') },   // pensilina
+    sbAwning(0.3, 1.5, FV, 10, [HYPER_BLUE, '#f4f1e6'], 0.1), sbAwning(2.5, 3.7, FV, 10, [HYPER_BLUE, '#f4f1e6'], 0.1),
+    cartBox(1.58, 2.08), cartBox(2.24, 2.08),
+    // totem con la scritta in verticale nell'angolo davanti a destra, vicino alla strada
+    { box: [3.82, 2.84, 3.94, 2.95], h: 23, col: hflat('#2f3a40', '#20282c', '#3f4a50'), after() {
+      if (!DETAIL) return;
+      for (const f of ['+v', '-v', '+u', '-u']) if (sbSeen(f)) { const BB = [3.82, 2.84, 3.94, 2.95], [a, b] = agFaceSpan(f, BB); lsQuad(f, BB, a + 0.01, b - 0.01, 6, 22.2, HYPER_BLUE); lsQuad(f, BB, a + 0.01, b - 0.01, 4.8, 5.6, HYPER_YEL); lsLettersV(f, BB, a + 0.022, b - 0.022, 21.4, 3.4, word, '#ffffff'); winGlow(R_C, [agFacePt(f, BB, a + 0.01, 6), agFacePt(f, BB, b - 0.01, 6), agFacePt(f, BB, b - 0.01, 22.2), agFacePt(f, BB, a + 0.01, 22.2)], true); }
+    } },
+    ...cars,
+    agLamp(0.08, 2.5, 15), agLamp(3.92, 2.5, 15),
+    civVan(0.7, 0.21, false, HYPER_BLUE, 'van', 0.16), civVan(3.1, 0.21, false, HYPER_YEL, 'van', 0.16),
+    { box: [1.6, 0.1, 1.76, 0.26], h: 3, col: AGC.wood }, { box: [1.82, 0.1, 1.98, 0.26], h: 5, col: hflat('#c9b07a', '#a8905e', '#dcc58e') },
+    svBush(0.16, 1.85, 0.08), svBush(3.84, 1.85, 0.08), bench(1.3, 1.86, true), bench(2.7, 1.86, true),
+  ]);
+}

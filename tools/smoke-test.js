@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; });   // niente cantieri, notte né manifestazioni nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noAutosave = true; });   // niente cantieri, notte né manifestazioni nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -2083,11 +2083,11 @@ function check(cond, msg) {
     updateHappiness();
     r.near = near.happyWhy.school === SCHOOLS.school.happy && near.edu.school === s.id;
     r.far = !far.happyWhy.school;                               // oltre 10 tile: niente scuola elementare
-    r.seats = s.pupils === 48;                                  // entro 10 tile: 12 case da 4 abitanti
+    r.seats = s.pupils === 4 * [...game.buildings.values()].filter(h => h.kind === 'house' && distHome(s, h) <= SCHOOLS.school.radius).length;   // le case entro il raggio, 4 abitanti ciascuna
     s.workers = 1; updateHappiness();                           // 1 maestro su 3: un terzo dei posti
     r.full = s.pupils <= schoolSeats(s) && s.homes === Math.floor(schoolSeats(s) / 4) && near.happyWhy.school === SCHOOLS.school.happy;
     r.uni = near.happyWhy.university === SCHOOLS.university.happy && far.happyWhy.highSchool === SCHOOLS.highSchool.happy;
-    r.panel = (() => { openBuildingPanel(s); const t = document.getElementById('panel').textContent; closePanel(); return /Posti: 24 \/ 26/.test(t); })();
+    r.panel = (() => { openBuildingPanel(s); const t = document.getElementById('panel').textContent; closePanel(); return t.includes('Posti: ' + s.pupils + ' / ' + schoolSeats(s)) && s.pupils > 0 && s.pupils < 4 * 14; })();
     // mappa nuova vera: elementare da subito, superiore e università da sbloccare
     __newGame(9, 128);
     r.locks = !toolLocked('school') && toolLocked('highSchool') && toolLocked('university');
@@ -2940,8 +2940,9 @@ function check(cond, msg) {
     game.population = homes.reduce((n, h) => n + h.residents, 0);
     game.goals = { level: 0, claimed: [] };
     r.locked = !setLaw('watch', true, true);
-    const d0 = consumerDemand(homes[0]);
-    r.energy = setLaw('saveEnergy', true, true) && Math.abs(consumerDemand(homes[0]) / d0 - 0.85) < 1e-9;
+    const fakeHome = { kind: 'house', residents: 3 };   // una casa finta: updateHappiness (dentro setLaw) a volte fa andare via la gente da una casa vera
+    const d0 = consumerDemand(fakeHome);
+    r.energy = setLaw('saveEnergy', true, true) && Math.abs(consumerDemand(fakeHome) / d0 - 0.85) < 1e-9;
     game.goals.level = 3;
     r.watch = setLaw('watch', true, true) && lawFx('crime') === 0.75;
     setLaw('speed30', true, true);
@@ -3029,7 +3030,7 @@ function check(cond, msg) {
     r.school = school.workers === jobsOf(school) && small.workers === jobsOf(small) && mid.workers === 0 && tower.workers === 0;
     at('highSchool', c + 4, c + 2); at('university', c + 8, c + 2);
     step();
-    r.all = mid.workers === jobsOf(mid) && tower.workers === jobsOf(tower) && homes.some(h => homeEduLevel(h) === 3);
+    r.all = mid.workers >= jobsBase(mid) && tower.workers >= jobsBase(tower) && homes.some(h => homeEduLevel(h) === 3);   // 0.49.0: i posti di base pieni (quelli in più dopo)
     r.near = jobsNear({ kind: 'officeTower', ax: c - 13, ay: c - 3, rot: 0 }).eduHomes > 0;
     for (const o of [small, mid, tower]) o.powered = 1;
     let paid = 0; const nm = noteMoney; noteMoney = (k, v) => { if (k === 'offices') paid += v; return nm(k, v); };
@@ -3230,6 +3231,47 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(fx).every(v => v === true), 'ordini collegati da soli, merce del centro contata, camion dei rifiuti, una finestra alla volta: ' + JSON.stringify(fx));
+
+  // 0.49.0: salvataggio automatico con la camera, posti di lavoro doppi, scuole più grandi e ampliabili, grafici, ipermercato
+  const v49 = await page.evaluate(() => {
+    const r = {};
+    newGame(77, 128); unlockAll(); game.started = true; closeMenu(); ACCIDENT.maxChance = 0; WATER.required = false;
+    const c = 64;
+    for (let y = c - 12; y < c + 12; y++) for (let x = c - 26; x < c + 26; x++) Object.assign(game.map[y][x], { type: T.GRASS, elev: 2, path: null, building: null, field: null, main: false, bridge: null });
+    for (let x = c - 26; x < c + 26; x++) useTool('road', x, c);
+    game.rotation = 2; for (let x = c - 24; x < c + 24; x++) useTool('houseTown', x, c + 1);
+    for (const b of game.buildings.values()) if (isHome(b)) b.residents = 6;
+    game.rotation = 0; useTool('factory', c - 20, c - 2); useTool('warehouse', c - 16, c - 2); useTool('school', c - 12, c - 2);
+    r.hyper = useTool('hypermarket', c + 4, c - 3).ok;
+    const UJ = window.__updateJobs0 || updateJobs;   // quello vero (le prove di prima lo avvolgono)
+    recount(); UJ();
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    const f = B('factory'), w = B('warehouse'), s = B('school'), hy = B('hypermarket');
+    r.jobs = jobsOf(f) === JOBS.factory * 2 && f.workers === jobsOf(f) && Math.abs(staffOf(f) - 1.2) < 1e-6 && buildingStatus(f) !== 'fewWorkers';
+    f.workers = JOBS.factory; r.baseFull = staffOf(f) === 1 && buildingStatus(f) !== 'fewWorkers';
+    // pochi abitanti: prima i posti di base di tutti, poi quelli in più
+    for (const b of game.buildings.values()) if (isHome(b)) b.residents = 0;
+    game.map[c + 1][c - 18].building.residents = 6; game.map[c + 1][c - 16].building.residents = 6; UJ();
+    r.baseFirst = f.workers <= JOBS.factory && w.workers === JOBS.warehouse;
+    for (const b of game.buildings.values()) if (isHome(b)) b.residents = 6; UJ();
+    s.workers = JOBS.school; r.seats = schoolSeats(s) === SCHOOLS.school.seats && canUpgrade(s);
+    game.money = 1e6; buyUpgrade(s); r.upgrade = schoolSeats(s) === Math.floor(SCHOOLS.school.seats * UPGRADE.speed[1]);
+    r.hyperSells = !!hy && shopSells('hypermarket', 'bread') && !shopSells('hypermarket', 'shirts') && DEST_KINDS.warehouse.includes('hypermarket') && !!ICONS.hypermarket;
+    // grafici: un punto a ogni minuto di gioco
+    histReset(); for (let i = 0; i < 3 * 600 + 5; i++) statsTick(0.1);
+    r.hist = game.hist.pts.length === 3 && game.hist.pts[2][0] === game.population;
+    for (let i = 0; i < 500; i++) histSample(0); r.histCap = game.hist.pts.length <= HIST.max && game.hist.step === 2;
+    openStats(); CH.tab = 'charts'; renderStats(); r.chartsUi = document.querySelectorAll('#stats .ch-card').length >= 4; CH.tab = 'summary'; closeStats();
+    // salvataggio automatico: voce a parte, la camera torna dov'era, "Continua" nel menu
+    window.__noAutosave = false; camLook(c + 3, c - 2, 3); const cam0 = JSON.stringify(camSnap());
+    r.auto = autoSave(true) && readSaves().some(e => e.auto && e.id === game.autoId);
+    const aid = game.autoId; camLook(5, 5, 1); loadGame(aid); enterGame();
+    r.cam = JSON.stringify(camSnap()) === cam0 && game.hist.pts.length > 0;
+    window.__noAutosave = true;
+    deleteSave(aid);
+    return r;
+  });
+  check(Object.values(v49).every(v => v === true), 'salvataggio automatico, camera, posti di lavoro, scuole, grafici, ipermercato: ' + JSON.stringify(v49));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
