@@ -807,7 +807,8 @@ function openSubmenu(g) {
     markLockedSub(b, id);
     b.addEventListener('click', () => {
       closeSubmenu();
-      if (toolLocked(id)) openProgress(unlockFor(id).id);   // bloccato: si apre la finestra per sbloccarlo
+      if (typeof scenBanned === 'function' && scenBanned(id)) toast(TR('Vietato in questo scenario'));
+      else if (toolLocked(id)) openProgress(unlockFor(id).id);   // bloccato: si apre la finestra per sbloccarlo
       else setTool(id, g.id);
     });
     b.addEventListener('mouseenter', () => showToolDesc(id));

@@ -236,7 +236,8 @@ function pmShowCard(id, keep) {
       <div class="desc">${u.desc ? u.desc : (TOOL_INFO[u.tools[0]].desc || '').split('. ')[0].replace(/\.$/, '') + '.'}</div>
       <div class="gives">${TR('Sblocca:')} ${gives.join(', ')}</div>` +
       (miss.length ? `<div class="need">🔒 ${TR('Serve prima: {list}', { list: miss.map(n => unlockName(UNLOCK_BY_ID[n])).join(', ') })}</div>` : '') +
-      (owned ? `<div class="owned">✓ ${TR('Sbloccato')}</div>` : `<button class="buy" id="unlock-${id}" ${miss.length || game.money < u.cost ? 'disabled' : ''}>${TR('Sblocca - {m}', { m: money(u.cost) })}</button>`);
+      (typeof scenUnlockBanned === 'function' && scenUnlockBanned(u) && !owned ? `<div class="need">⛔ ${TR('Vietato in questo scenario')}</div>` :
+      owned ? `<div class="owned">✓ ${TR('Sbloccato')}</div>` : `<button class="buy" id="unlock-${id}" ${miss.length || game.money < u.cost ? 'disabled' : ''}>${TR('Sblocca - {m}', { m: money(u.cost) })}</button>`);
     const b = card.querySelector('button.buy');
     if (b) b.addEventListener('click', () => { const r = buyUnlock(id); toast(r.msg); renderProgress(); });
     const n = document.querySelector(`.pm-node[data-unlock="${id}"]`); if (n) n.classList.add('sel');

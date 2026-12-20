@@ -50,7 +50,8 @@ function serializeGame() {
     jfree: game.justice ? game.justice.free : undefined,   // ladri liberi (justice.js)
     goals: game.goals ? { level: game.goals.level, claimed: game.goals.claimed.slice() } : undefined,   // livelli e obiettivi (goals.js)
     laws: typeof lawsSave === 'function' ? lawsSave() : undefined,   // ordinanze del municipio (laws.js)
-    protest: typeof protestSave === 'function' ? protestSave() : undefined,   // malcontento e manifestazioni (protest.js)
+    protest: typeof protestSave === 'function' ? protestSave() : undefined,
+    scn: typeof scenSave === 'function' ? scenSave() : undefined,   // scenario (scenarios.js)   // malcontento e manifestazioni (protest.js)
     day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
     wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined, from: b.from || undefined })),
@@ -65,7 +66,9 @@ function serializeGame() {
 // name = nome scelto dal giocatore (richiesta dell'utente); asNew = salva come nuova partita
 function currentSaveName() {
   const e = game.saveId && readSaves().find(s => s.id === game.saveId);
-  return e ? e.name : TR('Città {n}', { n: game.seed });
+  if (e) return e.name;
+  const sd = typeof scenDef === 'function' && scenDef();
+  return sd ? TR('Scenario: {n}', { n: TR(sd.name) }) : TR('Città {n}', { n: game.seed });
 }
 function saveGame(name, asNew) {
   const list = readSaves();
@@ -150,7 +153,12 @@ addEventListener('pagehide', () => autoSave());
 function loadGame(id) {
   const entry = readSaves().find(s => s.id === id);
   if (!entry) return false;
-  const d = entry.data;
+  return loadGameEntry(entry);
+}
+// carica una partita da una voce { id, auto, of, data } (anche lo scenario della città in crisi, che non è nella lista)
+function loadGameEntry(entry) {
+  const id = entry.id, d = entry.data;
+  game.scenario = null;   // partita normale, se nel salvataggio non c'è uno scenario (scenLoad più sotto)
   clearVehicles();
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
   { const tb = document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
@@ -211,7 +219,8 @@ function loadGame(id) {
     game.dayN = d.dayN | 0; game.wx = d.wx ? { kind: d.wx.k, t: d.wx.t, dur: d.wx.d, strike: d.wx.s } : null; WXS.seen = -1;   // stagione e meteo (weather.js)
     game.freePeople = !!d.fp;
     if (typeof lawsLoad === 'function') lawsLoad(d.laws);   // ordinanze del municipio (laws.js)
-    game.protest = null; if (typeof protestLoad === 'function') protestLoad(d.protest);   // malcontento e manifestazioni (protest.js)
+    game.protest = null; if (typeof protestLoad === 'function') protestLoad(d.protest);
+    game.scenario = null; if (typeof scenLoad === 'function') scenLoad(d.scn);   // scenario (scenarios.js)   // malcontento e manifestazioni (protest.js)
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato
     game.nextId = d.nextId || 1;
@@ -245,7 +254,8 @@ function loadGame(id) {
   game.trainNet = null;
   recount();
   game.hover = null;
-  if (entry.auto) { game.autoId = id; game.saveId = entry.of && readSaves().some(s => s.id === entry.of) ? entry.of : null; }
+  if (!id) { game.saveId = null; game.autoId = null; }
+  else if (entry.auto) { game.autoId = id; game.saveId = entry.of && readSaves().some(s => s.id === entry.of) ? entry.of : null; }
   else { game.saveId = id; game.autoId = (readSaves().find(s => s.auto && s.of === id) || {}).id || null; }
   game.camSaved = d.cam || null;   // la camera torna dove guardava (enterGame)
   if (typeof histLoad === 'function') histLoad(d.hist);

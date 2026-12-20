@@ -126,7 +126,7 @@ canvas.addEventListener('mousedown', e => {
     // uscita / entrata e curva (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
-    if (toolLocked(game.tool)) { toast(TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
+    if (toolLocked(game.tool)) { toast(typeof scenBanned === 'function' && scenBanned(game.tool) ? TR('Vietato in questo scenario') : TR('Bloccato: sbloccalo nei Progressi (P)')); return; }
     const s = game.rampStart, mode = game.tool === 'roadCurve' ? 'curve' : 'ramp';
     if (!s) {
       // con la Curva sulla punta di una strada alzata (ponte che finisce per aria o curva alzata): si resta per aria (elevated.js)
