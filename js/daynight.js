@@ -242,6 +242,40 @@ function nightGlowSprite() {
   x.fillStyle = r; x.fillRect(0, 0, 64, 64);
   return (NIGHT.glow = g);
 }
+// LUCE VERA (0.48.0, 20/12, l'utente: "l'illuminazione di notte è un po' strana"): le pozze di luce non sono più un
+// alone chiaro che si somma sopra il buio (sembrava nebbia) ma riportano i colori veri delle cose illuminate.
+// 'color-dodge' divide il colore scuro per (1 - s), cioè lo MOLTIPLICA (il nero resta nero): s è scelto perché al centro
+// della pozza il buio del 'multiply' (nightTintRGB) torni al colore della luce L (0..1 per canale, 1 = come di giorno).
+// Usare con c.globalCompositeOperation = 'color-dodge' (nightPool).
+const NLIGHT = { key: '', spr: new Map(), bulb: new Map() };
+function nightLightSprite(L) {
+  const key = Math.round(NIGHT.k * 24) + ',' + Math.round((NIGHT.warm || 0) * 12);
+  if (key !== NLIGHT.key) { NLIGHT.key = key; NLIGHT.spr.clear(); }
+  const id = L.join(','); let g = NLIGHT.spr.get(id); if (g) return g;
+  const t = nightTintRGB(NIGHT.k, NIGHT.warm || 0), sv = [0, 1, 2].map(i => Math.max(0, Math.min(0.9, 1 - t[i] / (255 * L[i]))));
+  g = document.createElement('canvas'); g.width = g.height = 64;
+  const x = g.getContext('2d'), rg = x.createRadialGradient(32, 32, 0, 32, 32, 32), c = 'rgba(' + sv.map(v => Math.round(v * 255)).join(',') + ',';
+  rg.addColorStop(0, c + '1)'); rg.addColorStop(0.3, c + '0.82)'); rg.addColorStop(0.62, c + '0.34)'); rg.addColorStop(1, c + '0)');
+  x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+  NLIGHT.spr.set(id, g); return g;
+}
+// la stessa luce, uniforme (per riempire una zona ritagliata)
+function nightLightFill(L) { const t = nightTintRGB(NIGHT.k, NIGHT.warm || 0); return 'rgb(' + [0, 1, 2].map(i => Math.round(255 * Math.max(0, Math.min(0.9, 1 - t[i] / (255 * L[i]))))).join(',') + ')'; }
+// pozza di luce (coordinate dello schermo): ellisse rx x ry, luce L, forza a (0..1). Il chiamante mette 'color-dodge'
+function nightPool(c, x, y, rx, ry, L, a) {
+  if (a <= 0.01 || x + rx < 0 || y + ry < 0 || x - rx > c.canvas.width || y - ry > c.canvas.height) return;
+  c.globalAlpha = Math.min(1, a); c.drawImage(nightLightSprite(L), x - rx, y - ry, 2 * rx, 2 * ry);
+}
+// lampadina colorata: punto chiaro quasi bianco e alone del suo colore (da sommare: 'lighter')
+function nightBulbSprite(hex) {
+  let g = NLIGHT.bulb.get(hex); if (g) return g;
+  g = document.createElement('canvas'); g.width = g.height = 32;
+  const x = g.getContext('2d'), rg = x.createRadialGradient(16, 16, 0, 16, 16, 16), rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (f, a) => 'rgba(' + rgb.map(v => Math.round(v + (255 - v) * f)).join(',') + ',' + a + ')';
+  rg.addColorStop(0, mix(0.75, 1)); rg.addColorStop(0.14, mix(0.35, 0.95)); rg.addColorStop(0.36, mix(0, 0.42)); rg.addColorStop(0.7, mix(0, 0.1)); rg.addColorStop(1, mix(0, 0));
+  x.fillStyle = rg; x.fillRect(0, 0, 32, 32);
+  NLIGHT.bulb.set(hex, g); return g;
+}
 function nightRedSprite() {
   if (NIGHT.red) return NIGHT.red;
   const g = document.createElement('canvas'); g.width = g.height = 32;
@@ -250,6 +284,7 @@ function nightRedSprite() {
   x.fillStyle = r; x.fillRect(0, 0, 32, 32);
   return (NIGHT.red = g);
 }
+const NL_WARM = [1.12, 0.96, 0.7];   // luce dei lampioni (calda, un po' più chiara del giorno sotto la lampada)
 // buio, finestre accese, lampioni e fari: dopo tutto il mondo, prima delle icone
 function nightComposite(c) {
   if (!NIGHT.on) return;
@@ -270,19 +305,25 @@ function nightComposite(c) {
   const gl = nightGlowSprite();
   c.imageSmoothingEnabled = true;
   // lampioni: la lampada e la pozza di luce sulla strada
-  const L = NIGHT.lamps;
+  const L = NIGHT.lamps, LP = [];
   for (let i = 0; i < L.length; i += 5) {
     if (nightHidden(L[i], L[i + 1], L[i + 4])) continue;
     const hx = L[i] * z + T.e, hy = L[i + 1] * z + T.f, fx = L[i + 2] * z + T.e, fy = L[i + 3] * z + T.f;
     if (hx < -60 || hx > W + 60 || fy < -60 || hy > H + 60) continue;
-    c.globalAlpha = 0.75 * k; const s = 7 * z; c.drawImage(gl, hx - s, hy - s, 2 * s, 2 * s);
-    c.globalAlpha = 0.42 * k; const pw = 26 * z, ph = 13 * z; c.drawImage(gl, (hx + fx) / 2 - pw / 2, fy - ph / 2 - 2 * z, pw, ph);
+    LP.push(hx, hy, fx, fy);
   }
+  // pozze di luce vera sotto i lampioni (riportano i colori di strada, marciapiede, auto), poi la lampada che brilla
+  c.globalCompositeOperation = 'color-dodge';
+  for (let i = 0; i < LP.length; i += 4) nightPool(c, LP[i + 2], LP[i + 3], 26 * z, 13 * z, NL_WARM, 0.9 * k);
+  // la lampada: un punto chiaro con un alone piccolo (l'alone grande sul prato sembrava nebbia)
+  c.globalCompositeOperation = 'lighter';
+  const lb = nightBulbSprite('#ffd58a');
+  for (let i = 0; i < LP.length; i += 4) { c.globalAlpha = k; const s = 4.5 * z; c.drawImage(lb, LP[i] - s, LP[i + 1] - s, 2 * s, 2 * s); }
   if (typeof leisureNightGlow === 'function') leisureNightGlow(c, T, z, k, W, H, gl);   // insegne del cinema (leisure.js)
   if (typeof stadiumNightGlow === 'function') stadiumNightGlow(c, T, z, k, W, H);   // fari dello stadio durante la partita (mall.js)
   if (typeof arenaNightGlow === 'function') arenaNightGlow(c, T, z, k, W, H);   // stadio professionale: strisce LED, fari, campo illuminato (arena.js)
   if (typeof officeNightGlow === 'function') officeNightGlow(c, T, z, k, W, H, gl);   // lanterna e luce rossa del grattacielo (offices.js)
-  if (typeof apNightGlow === 'function') apNightGlow(c, T, z, k, W, H, gl);   // lampioni e lampadine del parco divertimenti (amuse.js)
+  if (typeof apNightGlow === 'function') apNightGlow(c, T, z, k, W, H, gl);   // lampioni, archi e lampadine del parco divertimenti (amuse-night.js)
   // da lontano (niente finestre): un puntino di luce calda sugli edifici abitati o al lavoro
   if (z < 1) for (const b of game.buildings.values()) {
     if (b.build || !((isHome(b) && b.residents > 0) || (jobsOf(b) && b.workers))) continue;

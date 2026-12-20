@@ -619,7 +619,7 @@ function drawStreetLamps(c, x, y, P) {
     c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
     c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
     c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
-    nightLamp(c, [hd[0], hd[1] + 0.7], b, x + y);   // di notte si accende (daynight.js)
+    nightLamp(c, [hd[0], hd[1] + 0.7], tip, x + y);   // di notte si accende (daynight.js); tip = la strada sotto la lampada
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
 }

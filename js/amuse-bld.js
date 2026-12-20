@@ -124,8 +124,11 @@ function drawApTilePaint(c, P, x, y, open, detail, seed) {
     if (detail) aline(c, P(A[0] + inw[0], A[1] + inw[1]), P(B[0] + inw[0], B[1] + inw[1]), '#f0e6d2', 0.8, 0.5);
   }
   if (!detail) return;
-  // lampione su un bordo (uno ogni tanto), o un vaso di fiori
+  // lucine a terra lungo il bordo (di giorno due puntini nel cordolo, di notte si accendono: amuse-night.js)
+  for (const q of apTileCurbs(open)) { const a = P(q[0], q[1]); c.fillStyle = '#6a6458'; c.fillRect(a[0] - 0.7, a[1] - 0.45, 1.4, 0.9); c.fillStyle = '#fff4d0'; c.fillRect(a[0] - 0.35, a[1] - 0.25, 0.7, 0.45); }
+  // lampione su un bordo (uno ogni tanto), o un vaso di fiori, o un arco di lampadine sopra il vialetto
   const pr = apTileProps(x, y, open, seed);
+  if (pr.arch) { drawApArch(c, P, pr.arch); return; }
   if (pr.lamp) {
     const a = P(pr.lamp[0], pr.lamp[1]), tp = [a[0], a[1] - 13];
     c.strokeStyle = '#2f4a3a'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(tp[0], tp[1]); c.stroke();
@@ -139,16 +142,58 @@ function drawApTilePaint(c, P, x, y, open, detail, seed) {
     for (let k = 0; k < 4; k++) { c.fillStyle = col; c.beginPath(); c.arc(a[0] - 1.1 + k * 0.75, a[1] - 3.4 - (k & 1) * 0.8, 0.5, 0, Math.PI * 2); c.fill(); }
   }
 }
-// lampione o vaso di un tile del vialetto (sul primo bordo libero che lo vuole): lo usano il disegno e le luci di notte
+// lampione, vaso o arco di lampadine di un tile del vialetto: lo usano il disegno e le luci di notte (amuse-night.js).
+// 20/12 (l'utente: "molte più luci sparse"): lampioni più fitti (prima 0.12) e gli archi sopra i vialetti dritti
 function apTileProps(x, y, open, seed) {
   const h = k => hash(x + (seed || 0), y, k);
+  const arch = apTileArch(x, y, open, seed);
+  if (arch) return { arch };
   for (let d = 0; d < 4; d++) {
     if (open[d]) continue;
     const D = DIRS[d], [A, B] = edgeOf(D), m = [(A[0] + B[0]) / 2 - D.dx * 0.12, (A[1] + B[1]) / 2 - D.dy * 0.12];
-    if (h(70 + d) < 0.12) return { lamp: m };
+    if (h(70 + d) < 0.26) return { lamp: m };
     if (h(80 + d) < 0.2) return { vase: [m[0], m[1], AP_FUN[Math.floor(h(90 + d) * AP_FUN.length)]] };
   }
   return {};
+}
+// arco di lampadine: sui tile dove il vialetto va dritto (aperto davanti e dietro, chiuso ai lati), uno ogni tre tile.
+// [asse] = 'u' se il vialetto va lungo x (i pali stanno sui bordi v = 0 e v = 1), 'v' se va lungo y
+function apTileArch(x, y, open, seed) {
+  if (seed) return null;
+  const alongU = open[1] && open[3] && !open[0] && !open[2], alongV = open[0] && open[2] && !open[1] && !open[3];   // DIRS: 0 -y, 1 +x, 2 +y, 3 -x
+  if (alongU && x % 3 === 0 && hash(x, y, 96) < 0.85) return 'u';
+  if (alongV && y % 3 === 0 && hash(x, y, 96) < 0.85) return 'v';
+  return null;
+}
+// punti dell'arco (u, v del tile, z in px): due pali e la curva sopra il vialetto
+const AP_ARCH = { H: 13, TOP: 19, N: 9 };
+function apArchPts(axis) {
+  const out = [], { H, TOP, N } = AP_ARCH;
+  for (let i = 0; i <= N; i++) { const t = i / N, w = 0.1 + 0.8 * t, z = H + (TOP - H) * Math.sin(Math.PI * t); out.push(axis === 'u' ? [0.5, w, z] : [w, 0.5, z]); }
+  return out;
+}
+function drawApArch(c, P, axis) {
+  const pts = apArchPts(axis), S = q => { const a = P(q[0], q[1]); return [a[0], a[1] - q[2]]; };
+  const f0 = pts[0], f1 = pts[pts.length - 1];
+  for (const f of [f0, f1]) { const a = P(f[0], f[1]); c.strokeStyle = '#d9d2c2'; c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0], a[1] - AP_ARCH.H); c.stroke(); c.fillStyle = '#c9a43a'; c.fillRect(a[0] - 0.9, a[1] - 0.9, 1.8, 0.9); }
+  const sp = pts.map(S);
+  c.strokeStyle = '#f6f2e8'; c.lineWidth = 0.9; c.beginPath(); sp.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.stroke();
+  c.strokeStyle = 'rgba(160,130,60,0.7)'; c.lineWidth = 0.35; c.beginPath(); sp.forEach((q, i) => i ? c.lineTo(q[0], q[1] + 0.5) : c.moveTo(q[0], q[1] + 0.5)); c.stroke();
+  for (let i = 1; i < sp.length - 1; i++) { c.fillStyle = AP_FUN[i % AP_FUN.length]; c.beginPath(); c.arc(sp[i][0], sp[i][1] + 0.4, 0.6, 0, Math.PI * 2); c.fill(); }
+  // stella in cima
+  const m = sp[Math.floor(sp.length / 2)]; c.fillStyle = AP_COL.yellow; c.beginPath();
+  for (let k = 0; k < 10; k++) { const q = k / 10 * Math.PI * 2 - Math.PI / 2, rr = k & 1 ? 0.8 : 1.9; c.lineTo(m[0] + Math.cos(q) * rr, m[1] - 2.2 + Math.sin(q) * rr); }
+  c.closePath(); c.fill();
+}
+// lucine a terra nel cordolo (due per ogni bordo chiuso): [u, v]
+function apTileCurbs(open) {
+  const out = [];
+  for (let d = 0; d < 4; d++) {
+    if (open[d]) continue;
+    const D = DIRS[d], [A, B] = edgeOf(D);
+    for (const t of [0.25, 0.75]) out.push([A[0] + (B[0] - A[0]) * t - D.dx * 0.05, A[1] + (B[1] - A[1]) * t - D.dy * 0.05]);
+  }
+  return out;
 }
 function apTileOpen(x, y) {
   const t = game.map[y][x], open = [];
