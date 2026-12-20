@@ -892,11 +892,10 @@ function setTool(id, groupId) {
 }
 
 // ---------- Contatori e informazioni ----------
-// Barra in alto: fondi, abitanti, disoccupati (abitano qui ma non lavorano), case, industrie
+// Barra in alto: fondi, abitanti, case, industrie (al posto dei disoccupati le tre barre di cosa chiede la gente, demand.js)
 function updateHud() {
   document.getElementById('money').textContent = money(game.money);
   document.getElementById('population').textContent = game.population;
-  document.getElementById('unemployed').textContent = Math.max(0, game.population - (game.employed || 0));
   document.getElementById('houses').textContent = game.houses;
   document.getElementById('industries').textContent = game.industries;
   const hp = document.getElementById('happiness');

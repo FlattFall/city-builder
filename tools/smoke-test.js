@@ -565,7 +565,7 @@ function check(cond, msg) {
     for (let i = 0; i < 40 * 20; i++) simUpdate(0.05);
     r.workers = farm.workers;
     r.unemployed = game.population - game.employed;
-    r.hud = document.getElementById('unemployed').textContent === String(r.unemployed);
+    r.hud = !document.getElementById('unemployed') && typeof demandCompute === 'function';   // 0.50.0: al posto dei disoccupati le tre barre (demand.js)
     return r;
   });
   check(mt.noFarm && mt.house, 'in montagna: casa sì, fattoria no');
@@ -3036,7 +3036,7 @@ function check(cond, msg) {
     let paid = 0; const nm = noteMoney; noteMoney = (k, v) => { if (k === 'offices') paid += v; return nm(k, v); };
     game.offices = null; officesTick(20);   // stato nuovo: dopo 20 s paga quello che hanno reso
     noteMoney = nm;
-    const expect = (small.workers * 5 + mid.workers * 6 + tower.workers * 8) * 20 / 60;
+    const expect = (staffOf(small) * jobsBase(small) * 5 + staffOf(mid) * jobsBase(mid) * 6 + staffOf(tower) * jobsBase(tower) * 8) * 20 / 60;   // 0.49.0: rende come staffOf (posti in più = +20%)
     r.money = paid > 0 && Math.abs(paid - Math.floor(expect)) <= 1;
     const r1 = officeRate(small); small.powered = 0; r.noPower = Math.abs(officeRate(small) / r1 - 0.5) < 1e-9; small.powered = 1;
     r.use = consumerDemand(tower) === GRID.perBusiness * 8 * lawFx('power') && waterDemand(small) === WATER.perBusiness * 2 * lawFx('water');
@@ -3272,6 +3272,33 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(v49).every(v => v === true), 'salvataggio automatico, camera, posti di lavoro, scuole, grafici, ipermercato: ' + JSON.stringify(v49));
+
+  // ---- cosa chiede la gente: tre barre al posto dei disoccupati (demand.js, 0.50.0) ----
+  const dm = await page.evaluate(() => {
+    const r = {};
+    demandTick();
+    r.hud = !document.getElementById('unemployed') && document.querySelectorAll('#demand-btn .dm').length === 3;
+    const keep = game.buildings, kp = game.population, ke = game.employed, cap = HOUSE_CAPACITY;
+    const H = (n, res, emp, why) => ({ id: n + 1, kind: 'house', ax: n, ay: 0, residents: res, employed: emp, happyWhy: why || {} });
+    const run = (list, pop, emp) => { game.buildings = new Map(list.map((b, i) => [i + 1, b])); game.population = pop; game.employed = emp; return demandCompute(); };
+    let d = run([], 0, 0); r.none = d.v.res >= 0.8 && d.v.job === 0 && d.v.com === 0;
+    // case piene e nessuno lavora: servono industrie
+    d = run(Array.from({ length: 20 }, (_, i) => H(i, cap, 0)), 20 * cap, 0); r.jobs = d.v.job >= 0.8 && d.v.res < 0.2;
+    // tutti al lavoro e fabbriche con tanti posti liberi: servono case
+    const facs = [0, 1, 2].map(i => ({ id: 50 + i, kind: 'factory', ax: 40 + i * 3, ay: 40, workers: 0 }));
+    d = run([...Array.from({ length: 4 }, (_, i) => H(i, cap, cap)), ...facs], 4 * cap, 4 * cap); r.homes = d.v.res >= 0.6 && d.v.job < 0.2 && /\d/.test(d.why.res);
+    // la spesa manca: negozi e svago
+    d = run(Array.from({ length: 10 }, (_, i) => H(i, cap, cap, { food: FOOD.happyNone })), 10 * cap, 10 * cap); r.food = d.v.com >= 0.8 && d.v.job < 0.2;
+    game.buildings = keep; game.population = kp; game.employed = ke;
+    // finestrella: si apre con il clic, Esc la chiude senza aprire il menu
+    document.getElementById('demand-btn').click();
+    const pop = document.getElementById('demand-pop');
+    r.pop = !pop.hidden && pop.querySelectorAll('.dmp-row').length === 3;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    r.esc = pop.hidden && document.getElementById('menu').hidden;
+    return r;
+  });
+  check(Object.values(dm).every(v => v === true), 'cosa chiede la gente (case, industrie, negozi e svago): ' + JSON.stringify(dm));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

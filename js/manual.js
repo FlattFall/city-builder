@@ -81,6 +81,7 @@ const MANUAL = [
     ].map(x => '<li>' + TR(x) + '</li>').join('');
     b.appendChild(ol);
     b.appendChild(mEl('div', 'man-tip', TR("Ogni attività ha bisogno di lavoratori che abitano vicino (entro {n} tile) e di una strada davanti all'entrata. Quando piazzi un edificio vedi l'entrata: verde = c'è la strada, giallo = manca.", { n: JOB_RADIUS })));
+    b.appendChild(mEl('div', 'man-tip', TR('In alto le tre barre dicono cosa chiede la gente: <b>verde</b> = case, <b>giallo</b> = industrie (posti di lavoro), <b>viola</b> = negozi e svago. Più una barra è piena, più serve: clicca sulle barre per sapere perché e cosa costruire.')));   // demand.js
     b.appendChild(mEl('h4', null, TR('Si parte con')));
     const ok = mEl('div', 'chain-row');
     for (const t of START_TOOLS.filter(t => ICONS[t] && !['field', 'raise', 'lower', 'level', 'hand'].includes(t))) ok.appendChild(buildingChip(t));
@@ -108,7 +109,7 @@ const MANUAL = [
     b.appendChild(mEl('p', null, TR("Gli abitanti arrivano dai bordi della mappa lungo la strada principale. Una casa si riempie solo se è accanto a una strada collegata alla principale. Se demolisci una casa, chi ci abita cerca un'altra casa libera o se ne va dalla mappa.")));
     b.appendChild(mEl('p', null, TR("Chi torna a casa in macchina la lascia <b>lungo il marciapiede</b>, metà sopra, così le altre auto passano; le ville con il vialetto e il condominio con il piazzale la mettono nel loro posto auto. Con un <b>Parcheggio</b> (8 posti) entro {r} tile le case lasciano lì la macchina e la strada resta libera.", { r: STREET.lotRadius })));
     for (const id of ['parking', 'parkingMid', 'parkingTower']) b.appendChild(item(id));
-    b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. In alto vedi quanti <b>Disoccupati</b> ci sono: se sono tanti puoi aprire nuove attività.', { n: JOB_RADIUS })));
+    b.appendChild(mEl('p', null, TR('Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. Se in alto la barra <b>gialla</b> è piena, tanta gente cerca lavoro: apri nuove attività.', { n: JOB_RADIUS })));
     b.appendChild(mEl('p', null, TR('Ogni attività ha il <b>doppio dei posti</b> che le servono: con i lavoratori di base lavora già a pieno ritmo, e se la città ha tanta gente prende anche gli altri e produce fino al {p}% in più. Prima si riempiono i posti di base di tutte le attività, poi quelli in più.', { p: Math.round(JOB_BONUS * 100) })));
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',

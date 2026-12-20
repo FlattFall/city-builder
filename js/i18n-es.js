@@ -1914,3 +1914,37 @@ Object.assign(DICT.es, {
   "senza lavoro": "sin trabajo",
 });
 Object.assign(TOOL_TEXT.es, { hypermarket: {"label": "Hipermercado (4x3)", "desc": "El supermercado grande, con aparcamiento: vende la misma mercancía a quien vive hasta a 35 casillas y atiende a muchos más clientes. Para ciudades grandes."} });
+
+// cosa chiede la gente (demand.js, 0.50.0)
+Object.assign(DICT.es, {
+ "Non serve ora": "No hace falta ahora",
+ "Serve un po'": "Hace falta un poco",
+ "Serve": "Hace falta",
+ "Serve subito!": "¡Hace falta ya!",
+ "Negozi e svago": "Tiendas y ocio",
+ "Cosa chiede la gente": "Qué pide la gente",
+ "clic per i dettagli": "clic para los detalles",
+ "Più la barra è piena, più la gente ne ha bisogno.": "Cuanto más llena está la barra, más lo necesita la gente.",
+ "Costruisci le prime case vicino alla strada principale: arrivano le famiglie.": "Construye las primeras casas cerca de la carretera principal: llegarán las familias.",
+ "Ci sono {n} posti di lavoro liberi: servono case vicino alle attività (entro {r} tile).": "Hay {n} puestos de trabajo libres: hacen falta casas cerca de los negocios (a menos de {r} casillas).",
+ "Le case sono piene e quasi tutti lavorano: altra gente vuole venire a vivere qui.": "Las casas están llenas y casi todos trabajan: más gente quiere venir a vivir aquí.",
+ "Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).": "Hay casas libres, pero la gente no llega: la ciudad está poco feliz (mira el panel de las casas).",
+ "Nelle case ci sono ancora {n} posti liberi: per ora bastano.": "En las casas todavía hay {n} plazas libres: por ahora bastan.",
+ "Per ora le case bastano.": "Por ahora las casas bastan.",
+ "Per ora non serve: prima arrivano gli abitanti.": "Todavía no hace falta: primero llegan los habitantes.",
+ "{n} persone cercano lavoro: fattorie, fabbriche, negozi o uffici vicino alle case.": "{n} personas buscan trabajo: granjas, fábricas, tiendas u oficinas cerca de las casas.",
+ "Molti hanno studiato: gli uffici pagano di più.": "Muchos han estudiado: las oficinas pagan más.",
+ "Gli uffici cercano chi ha studiato: servono le scuole vicino alle case.": "Las oficinas buscan gente con estudios: hacen falta escuelas cerca de las casas.",
+ "Ci sono anche posti liberi, ma lontani da chi cerca lavoro: avvicina le case o metti il bus.": "También hay puestos libres, pero lejos de quien busca trabajo: acerca las casas o pon el autobús.",
+ "Quasi tutti lavorano.": "Casi todos trabajan.",
+ "Per ora non serve: la città è ancora piccola.": "Todavía no hace falta: la ciudad aún es pequeña.",
+ "Nei negozi di alimentari non c'è abbastanza roba per tutti: più supermercati vicino alle case, o più merce (fattorie e magazzini).": "En las tiendas de alimentación no hay suficiente para todos: más supermercados cerca de las casas, o más mercancía (granjas y almacenes).",
+ "La gente non sa dove fare la spesa: costruisci un supermercato e mandaci la merce.": "La gente no tiene dónde hacer la compra: construye un supermercado y envíale mercancía.",
+ "La gente vuole altri negozi: vestiti, mobili, benzina.": "La gente quiere otras tiendas: ropa, muebles, gasolina.",
+ "Mancano i parchi vicino alle case: giardini e parchi.": "Faltan parques cerca de las casas: jardines y parques.",
+ "La gente si annoia: biblioteca, cinema, piscina, teatro o un campetto.": "La gente se aburre: biblioteca, cine, piscina, teatro o un campo de fútbol.",
+ "La gente trova da fare la spesa e da divertirsi.": "La gente encuentra dónde comprar y divertirse.",
+ "In alto le tre barre dicono cosa chiede la gente: <b>verde</b> = case, <b>giallo</b> = industrie (posti di lavoro), <b>viola</b> = negozi e svago. Più una barra è piena, più serve: clicca sulle barre per sapere perché e cosa costruire.": "Arriba, las tres barras dicen qué pide la gente: <b>verde</b> = casas, <b>amarillo</b> = industrias (puestos de trabajo), <b>morado</b> = tiendas y ocio. Cuanto más llena está una barra, más hace falta: haz clic en las barras para saber por qué y qué construir.",
+ "Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. Se in alto la barra <b>gialla</b> è piena, tanta gente cerca lavoro: apri nuove attività.": "Cada negocio toma sus trabajadores de las casas a menos de <b>{n} casillas</b>. Más personal = trabaja más rápido; sin personal se para. Si arriba la barra <b>amarilla</b> está llena, mucha gente busca trabajo: abre nuevos negocios."
+});
+Object.assign(DICT.es, { "Le case sono piene e le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Las casas están llenas y los negocios tomarían {n} trabajadores más (producen más): hacen falta casas cerca de los negocios.", "Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Los negocios tomarían {n} trabajadores más (producen más): hacen falta casas cerca de los negocios." });

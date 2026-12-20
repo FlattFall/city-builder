@@ -1916,3 +1916,37 @@ Object.assign(DICT.en, {
   "senza lavoro": "jobless",
 });
 Object.assign(TOOL_TEXT.en, { hypermarket: {"label": "Hypermarket (4x3)", "desc": "The big supermarket, with a car park: it sells the same goods to people living up to 35 tiles away and serves many more customers. For big cities."} });
+
+// cosa chiede la gente (demand.js, 0.50.0)
+Object.assign(DICT.en, {
+ "Non serve ora": "Not needed now",
+ "Serve un po'": "A little needed",
+ "Serve": "Needed",
+ "Serve subito!": "Needed now!",
+ "Negozi e svago": "Shops and leisure",
+ "Cosa chiede la gente": "What people need",
+ "clic per i dettagli": "click for details",
+ "Più la barra è piena, più la gente ne ha bisogno.": "The fuller the bar, the more people need it.",
+ "Costruisci le prime case vicino alla strada principale: arrivano le famiglie.": "Build the first houses near the main road: families will arrive.",
+ "Ci sono {n} posti di lavoro liberi: servono case vicino alle attività (entro {r} tile).": "There are {n} free jobs: you need houses near the businesses (within {r} tiles).",
+ "Le case sono piene e quasi tutti lavorano: altra gente vuole venire a vivere qui.": "Houses are full and almost everyone works: more people want to come and live here.",
+ "Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).": "There are free houses, but people don't come: the city is not happy enough (check the house panel).",
+ "Nelle case ci sono ancora {n} posti liberi: per ora bastano.": "There are still {n} free places in the houses: enough for now.",
+ "Per ora le case bastano.": "Houses are enough for now.",
+ "Per ora non serve: prima arrivano gli abitanti.": "Not needed yet: residents come first.",
+ "{n} persone cercano lavoro: fattorie, fabbriche, negozi o uffici vicino alle case.": "{n} people are looking for work: farms, factories, shops or offices near the houses.",
+ "Molti hanno studiato: gli uffici pagano di più.": "Many have studied: offices pay more.",
+ "Gli uffici cercano chi ha studiato: servono le scuole vicino alle case.": "Offices want people who studied: you need schools near the houses.",
+ "Ci sono anche posti liberi, ma lontani da chi cerca lavoro: avvicina le case o metti il bus.": "There are also free jobs, but far from the people looking for work: build houses closer or add a bus.",
+ "Quasi tutti lavorano.": "Almost everyone works.",
+ "Per ora non serve: la città è ancora piccola.": "Not needed yet: the city is still small.",
+ "Nei negozi di alimentari non c'è abbastanza roba per tutti: più supermercati vicino alle case, o più merce (fattorie e magazzini).": "Food shops don't have enough for everyone: more supermarkets near the houses, or more goods (farms and warehouses).",
+ "La gente non sa dove fare la spesa: costruisci un supermercato e mandaci la merce.": "People have nowhere to shop: build a supermarket and send goods there.",
+ "La gente vuole altri negozi: vestiti, mobili, benzina.": "People want other shops: clothes, furniture, fuel.",
+ "Mancano i parchi vicino alle case: giardini e parchi.": "There are no parks near the houses: gardens and parks.",
+ "La gente si annoia: biblioteca, cinema, piscina, teatro o un campetto.": "People are bored: library, cinema, pool, theatre or a football pitch.",
+ "La gente trova da fare la spesa e da divertirsi.": "People find shopping and fun.",
+ "In alto le tre barre dicono cosa chiede la gente: <b>verde</b> = case, <b>giallo</b> = industrie (posti di lavoro), <b>viola</b> = negozi e svago. Più una barra è piena, più serve: clicca sulle barre per sapere perché e cosa costruire.": "At the top, the three bars show what people need: <b>green</b> = houses, <b>yellow</b> = industries (jobs), <b>purple</b> = shops and leisure. The fuller a bar, the more it is needed: click the bars to see why and what to build.",
+ "Ogni attività prende i lavoratori dalle case entro <b>{n} tile</b>. Più personale = lavora più in fretta; senza personale si ferma. Se in alto la barra <b>gialla</b> è piena, tanta gente cerca lavoro: apri nuove attività.": "Each business takes workers from houses within <b>{n} tiles</b>. More staff = works faster; without staff it stops. If the <b>yellow</b> bar at the top is full, many people are looking for work: open new businesses."
+});
+Object.assign(DICT.en, { "Le case sono piene e le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Houses are full and businesses would take {n} more workers (they produce more): you need houses near the businesses.", "Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.": "Businesses would take {n} more workers (they produce more): you need houses near the businesses." });

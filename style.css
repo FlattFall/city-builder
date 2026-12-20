@@ -694,10 +694,9 @@ body.touch #topbar img.ticon { width: 20px; height: 20px; }
   body.touch #topbar .top-btns button { padding: 2px 3px; }
 }
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
-  #topbar > span:nth-child(4), #topbar > span:nth-child(5) { display: none; }   /* Case e Industrie: sul telefono non c'è posto */
+  #topbar > span.hud-houses, #topbar > span.hud-ind { display: none; }   /* Case e Industrie: sul telefono non c'è posto */
 }
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 640px) {
-  #topbar > span:nth-child(3) { display: none; }
   #topbar { gap: 3px; font-size: 9px; }
   #topbar .speed-btns button { min-width: 19px; }
   #topbar img.ticon { width: 15px; height: 15px; }
@@ -1063,3 +1062,39 @@ body.ap-edit #toast { bottom: 262px; }
 .ch-leg { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #94b0c2; margin-top: 2px; }
 .ch-leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .ch-info { min-height: 15px; font-size: 12px; color: #ffd966; margin-top: 2px; }
+
+/* ---------- Cosa chiede la gente (demand.js): tre barre al posto dei disoccupati ---------- */
+#demand-btn { display: inline-flex; align-items: flex-end; gap: 6px; background: rgba(255, 255, 255, .06); border: 2px solid #5a5f8a; border-radius: 4px;
+  padding: 2px 6px !important; cursor: pointer; color: inherit; }
+#demand-btn:hover { border-color: #ffd966; }
+#demand-btn .dm { display: inline-flex; align-items: flex-end; gap: 2px; }
+#demand-btn .dmi { width: 16px; height: 16px; display: block; }
+#demand-btn .dmb { position: relative; display: block; width: 7px; height: 20px; background: #15172a; border: 1px solid #4a4f72; border-radius: 2px; overflow: hidden; }
+#demand-btn .dmf { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 1px; transition: height .8s ease;
+  box-shadow: inset 1px 0 rgba(255, 255, 255, .45); }
+#demand-btn .dm.hot .dmf { animation: dm-pulse 1.4s ease-in-out infinite; }
+@keyframes dm-pulse { 50% { filter: brightness(1.45); } }
+#demand-pop { position: fixed; z-index: 30; width: 320px; max-width: calc(100vw - 12px); box-sizing: border-box; background: #262b44; border: 3px solid #5a5f8a;
+  border-radius: 6px; box-shadow: 0 0 0 2px #0e0f1a, 5px 5px 0 rgba(0, 0, 0, .45); padding: 8px 10px; font-size: 12px; color: #f4f4f4; }
+#demand-pop .dmp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 13px; }
+#demand-pop .dmp-x { background: none; border: none; color: #c8cbe0; cursor: pointer; font: inherit; padding: 0 4px; }
+#demand-pop .dmp-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #3a3e5e; }
+#demand-pop .dmp-row img { width: 30px; height: 30px; flex: none; }
+#demand-pop .dmp-main { flex: 1; min-width: 0; }
+#demand-pop .dmp-top { display: flex; justify-content: space-between; gap: 8px; }
+#demand-pop .dmp-top span { font-weight: bold; }
+#demand-pop .dmp-bar { height: 7px; background: #15172a; border: 1px solid #4a4f72; border-radius: 3px; margin: 4px 0; overflow: hidden; }
+#demand-pop .dmp-bar i { display: block; height: 100%; border-radius: 2px; transition: width .8s ease; }
+#demand-pop .dmp-why { color: #d6d9ea; line-height: 1.35; }
+#demand-pop .dmp-foot { color: #9a9fbf; font-size: 11px; border-top: 1px solid #3a3e5e; padding-top: 5px; }
+@media (max-width: 820px), (max-height: 520px) {
+  #demand-btn { gap: 4px; padding: 1px 4px !important; }
+  #demand-btn .dmi { width: 14px; height: 14px; }
+  #demand-btn .dmb { width: 6px; height: 16px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) {
+  #demand-btn { gap: 3px; padding: 1px 3px !important; }
+  #demand-btn .dm { gap: 1px; }
+  #demand-btn .dmi { width: 12px; height: 12px; }
+  #demand-btn .dmb { width: 5px; height: 14px; }
+}
