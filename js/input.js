@@ -52,7 +52,7 @@ function paintTo(tile) {
         askDemolish(b, () => {
           game.pickDeck = pick.deck;
           const r2 = useTool('demolish', pick.x, pick.y);
-          if (r2.ok) { game.dirty = true; updateHud(); requestDraw(); if (r2.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r2.refund) })); } else if (r2.msg) toast(r2.msg);
+          if (r2.ok) { game.dirty = true; updateHud(); requestDraw(); if (r2.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r2.refund) }), null, 'ok'); } else if (r2.msg) toast(r2.msg);
         });
         if (changed) { updateHud(); requestDraw(); }
         return;
@@ -68,7 +68,7 @@ function paintTo(tile) {
     if (r.ok && game.tool === 'airport' && typeof onAirportPlaced === 'function') onAirportPlaced(game.map[p.y][p.x].building);
     if (r.ok && game.tool === 'amusePark' && typeof onAmuseParkPlaced === 'function') onAmuseParkPlaced(game.map[p.y][p.x].building);   // vialetti dietro il cancello e editor del parco (amuse.js)   // finestra degli aerei, come il deposito dei treni
     if (r.ok && BUILDINGS[game.tool] && typeof autoDests === 'function') autoDests(game.map[p.y][p.x].building);   // destinazioni scelte da sole (economy.js)
-    if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) })); }
+    if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) }), null, 'ok'); }
     else if (r.msg) toast(r.msg);
     prev = p;
   }
@@ -80,7 +80,11 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 let downX = 0, downY = 0, handDown = false, roadDownTile = null, roadDownRaw = null;
 
+// 21/12: durante il caricamento della pagina (script dopo questo ancora da leggere: menu.js, la mappa) mouse e tasti non fanno niente
+// (un mousemove mentre la pagina carica dava "menuIsOpen is not defined")
+function inputNotReady() { return typeof menuIsOpen !== 'function' || !game.map; }
 canvas.addEventListener('mousedown', e => {
+  if (inputNotReady()) return;
   closeSubmenu();
   if (e.button === 2 && bridgeStart) { bridgeStart = null; game.bridgePlan = null; requestDraw(); return; }   // annulla il ponte
   if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
@@ -160,7 +164,7 @@ canvas.addEventListener('mousedown', e => {
     const plan = tile && planTunnel(tile, rotationDir(), tunnelPath(game.tool));
     if (!plan) return;
     const r = buildBridge(plan);
-    if (r.ok) { game.dirty = true; updateHud(); toast(TR('Tunnel costruito')); }
+    if (r.ok) { game.dirty = true; updateHud(); toast(TR('Tunnel costruito'), null, 'ok'); }
     else if (r.msg) toast(r.msg);
     game.bridgePlan = planTunnel(tile, rotationDir(), tunnelPath(game.tool));
     requestDraw();
@@ -180,6 +184,7 @@ canvas.addEventListener('mousedown', e => {
 });
 
 addEventListener('mouseup', e => {
+  if (inputNotReady()) return;
   // con la Mano, un clic (senza trascinare) su un edificio apre il suo pannello
   if (handDown && Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) < 5 && !menuIsOpen()) {
     const t = pickTile(e.clientX, e.clientY);
@@ -200,7 +205,7 @@ addEventListener('mouseup', e => {
     const plan = planPipe(pipeDown, end && (end.x !== pipeDown.x || end.y !== pipeDown.y) ? end : null);
     pipeDown = null;
     const r = layPipes(plan);
-    if (r.ok) { updateHud(); toast(TR('Tubo posato: {n} tratti ({m})', { n: r.n, m: money(r.cost) })); }
+    if (r.ok) { updateHud(); toast(r.n === 1 ? TR('Tubo posato: 1 tratto ({m})', { m: money(r.cost) }) : TR('Tubo posato: {n} tratti ({m})', { n: r.n, m: money(r.cost) }), null, 'ok'); }
     else if (r.msg) toast(r.msg);
     game.pipePlan = game.hover ? planPipe(game.hover, null) : null;
     requestDraw();
@@ -224,7 +229,7 @@ addEventListener('mouseup', e => {
 let mouseX = 0, mouseY = 0, pipeDown = null;
 addEventListener('mousemove', e => {
   mouseX = e.clientX; mouseY = e.clientY;
-  if (menuIsOpen()) return;
+  if (inputNotReady() || menuIsOpen()) return;
   if (panning) {
     cam.x += e.clientX - lastX; cam.y += e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
@@ -243,6 +248,7 @@ addEventListener('mousemove', e => {
 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
+  if (inputNotReady()) return;
   zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1 : -1);
   game.hover = pickTile(e.clientX, e.clientY);
   requestDraw();
@@ -312,7 +318,7 @@ function togglePause() {
 
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;   // si sta scrivendo un nome
-  if (menuIsOpen()) return; // con il menu aperto la tastiera non comanda il gioco
+  if (inputNotReady() || menuIsOpen()) return; // con il menu aperto la tastiera non comanda il gioco
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z' && game.started) {   // annulla l'ultima modifica del terreno
     e.preventDefault();

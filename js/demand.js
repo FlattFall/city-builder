@@ -22,7 +22,7 @@ function dmClamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 function demandCompute() {
   const pop = game.population || 0, emp = game.employed || 0, u = Math.max(0, pop - emp);
   const out = { res: 0, job: 0, com: 0 }, why = {};
-  let homes = 0, free = 0, blocked = 0, vb = 0, ve = 0, vbOff = 0, eduU = 0, dry = 0, lost = 0;
+  let homes = 0, free = 0, blocked = 0, vb = 0, ve = 0, vbOff = 0, eduU = 0, dry = 0, lost = 0, unr = 0;
   const bwhy = {};   // perché la gente non arriva nelle case bloccate (la voce peggiore della felicità)
   let fBad = 0, fOk = 0, sBad = 0, pBad = 0, lNone = 0, people = 0, foodShops = 0, stuck = 0, stuckB = null;
   for (const b of game.buildings.values()) {
@@ -30,7 +30,8 @@ function demandCompute() {
     if (isHome(b)) {
       homes++;
       const cap = houseCap(b), r = b.residents || 0, room = Math.max(0, cap - r);
-      if (!b.unreachable) {
+      if (b.unreachable) unr++;
+      else {
         if (happyBlocksArrival(b)) {
           blocked += room;
           const w = b.happyWhy || {}; let wk = null; for (const k in w) if (w[k] < 0 && (!wk || w[k] < w[wk])) wk = k;
@@ -74,7 +75,9 @@ function demandCompute() {
     const worst = Object.keys(bwhy).sort((p, q) => bwhy[q] - bwhy[p])[0];
     const worstTxt = worst && HAPPY_LABELS[worst] ? TR(HAPPY_LABELS[worst]).toLowerCase() : '';
     const liked = game.happy == null || game.happy >= HAPPY.noArrive + 15;   // la città piace: altra gente vuole venire
-    if (dry >= Math.max(2, 0.15 * homes) && lost >= 4) why.res = TR('{n} case sono senz\'acqua e tengono meno gente: prima porta l\'acqua (pozzo e scarico collegati alle strade).', { n: dry });
+    // 21/12 (prova del tutorial): case non collegate alla strada principale = nessuno ci arriva, ma la barra diceva "per ora bastano"
+    if (unr && unr >= Math.max(1, 0.25 * homes)) { out.res = Math.max(out.res, 0.3); why.res = unr === 1 ? TR('Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c\'è il simbolo della strada che manca).') : TR('{n} case non sono collegate: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la loro strada (sopra le case c\'è il simbolo della strada che manca).', { n: unr }); }
+    else if (dry >= Math.max(2, 0.15 * homes) && lost >= 4) why.res = TR('{n} case sono senz\'acqua e tengono meno gente: prima porta l\'acqua (pozzo e scarico collegati alle strade).', { n: dry });
     else if (blocked >= Math.max(6, free) && blocked >= 0.3 * (vb + 1) && !(fullHouses && liked)) why.res = TR('Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).') + (worstTxt ? ' ' + TR('Pesa di più: {k}.', { k: worstTxt }) : '');
     else if (out.res >= 0.15 && vb >= 3) why.res = TR('Ci sono {n} posti di lavoro liberi: servono case vicino alle attività (entro {r} tile).', { n: Math.round(vb + ve), r: JOB_RADIUS });
     else if (fullHouses && pop > 0 && liked) {
@@ -104,7 +107,7 @@ function demandCompute() {
   else {
     const P = people, ramp = dmClamp((pop - 200) / 800);
     const parts = [
-      { v: (fBad + 0.35 * fOk) / P, t: stuck ? TR('{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.', { n: stuck, b: buildingName(stuckB) })
+      { v: (fBad + 0.35 * fOk) / P, t: stuck === 1 ? TR('{b} ha la merce ferma: nessuna destinazione la prende. Aprila con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.', { b: buildingName(stuckB) }) : stuck ? TR('{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.', { n: stuck, b: buildingName(stuckB) })
         : foodShops ? TR('Nei negozi di alimentari non c\'è abbastanza roba per tutti: più supermercati vicino alle case, o più merce (fattorie e magazzini).')
         : TR('La gente non sa dove fare la spesa: costruisci un supermercato e mandaci la merce.') },
       { v: pop >= EXPECT.shops ? 0.7 * sBad / P : 0, t: TR('La gente vuole altri negozi: vestiti, mobili, benzina.') },
@@ -196,6 +199,7 @@ function demandPlace() {
   if (!pop || !btn) return;
   const r = btn.getBoundingClientRect();
   pop.style.top = Math.round(r.bottom + 6) + 'px';
+  pop.style.maxHeight = Math.max(120, Math.round(window.innerHeight - r.bottom - 14)) + 'px';   // 21/12: sul telefono in orizzontale usciva sotto lo schermo
   const w = pop.offsetWidth || 320;
   pop.style.left = Math.round(Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2))) + 'px';
 }

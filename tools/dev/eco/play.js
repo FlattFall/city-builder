@@ -31,7 +31,7 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
     for (let x = 0; x < N; x++) { setPath(x, 64, 'road'); game.map[64][x].main = true; }
     game.entries = [{ x: 0, y: 64 }, { x: N - 1, y: 64 }];
     game.terrVer = (game.terrVer || 0) + 1;
-    rememberBaseTerrain(); recount();
+    recount();   // NON rememberBaseTerrain: così nei salvataggi il terreno del bot c'è (differenze dal terreno generato)
     for (let x = 0; x < N; x += 6) useTool('pylon', x, 68);
     useTool('pylon', N - 1, 68);
     game.money = START_MONEY; game.rotation = 0;
@@ -88,6 +88,8 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
   if (STRAT === 'orders' || STRAT === 'new' || STRAT === 'civic') await page.evaluate(fs.readFileSync(path.join(__dirname, 'strat-chains.js'), 'utf8'));   // gli ordini partono dalla città delle catene
   const strategy = fs.readFileSync(path.join(__dirname, 'strat-' + STRAT + '.js'), 'utf8');
   await page.evaluate(strategy);
+  // INV=1: controlli dello stato ogni minuto (tools/dev/invariants.js), problemi nuovi in out.inv
+  if (process.env.INV) await page.evaluate(`(${require('../invariants.js').toString()})(); window.__INV = []; window.__INVSEEN = new Set();`);
   const t0 = Date.now();
   const steps = MIN * 60 * 10;
   const chunk = 600; // un minuto alla volta
@@ -103,6 +105,7 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
       const res = homes.reduce((a, h) => a + (h.residents || 0), 0);
       const emp = homes.reduce((a, h) => a + (h.employed || 0), 0);
       let jobs = 0, workers = 0; for (const b of game.buildings.values()) if (!isHome(b)) { jobs += jobsOf(b) || 0; workers += b.workers || 0; }
+      if (window.checkInvariants) for (const p of checkInvariants()) { const k = p.replace(/[0-9.]+/g, '#'); if (!__INVSEEN.has(k)) { __INVSEEN.add(k); __INV.push('min ' + (E.log.length + 1) + ': ' + p); } }
       const inc = Object.assign({}, E.income); E.income = {};
       const sp = Object.assign({}, E.spendBy); E.spendBy = {};
       E.log.push({ m: E.log.length + 1, money: Math.round(game.money), pop: res, cap: homes.reduce((a, h) => a + houseCap(h), 0), emp, jobs, workers, happy: game.happy == null ? null : Math.round(game.happy), homes: homes.length, bld: game.buildings.size, inc, sp, cars: vehicles.length, red: game.traffic ? game.traffic.red : 0, water: game.waterSum ? JSON.stringify(game.waterSum) : '', grid: game.grid ? { gen: game.grid.gen, dem: game.grid.demand, imp: game.grid.imported } : null,
@@ -115,7 +118,16 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
     const why = typeof cityHappyWhy === 'function' ? cityHappyWhy() : null;
     const status = {}; for (const b of game.buildings.values()) { const st = buildingStatus(b); if (st) { const k = b.kind + ':' + st; status[k] = (status[k] || 0) + 1; } }
     const H = [...game.buildings.values()].find(isHome); const sb = [...game.buildings.values()].find(b => b.kind === 'sewage'); const py = [...game.buildings.values()].filter(b => b.kind === 'pylon'); const dbg = E.debug ? E.debug() : null;
-    return { dbg, log: E.log, acts: E.acts, fail: E.fail, kinds, made: S.total.made, sold: S.total.sold, why, status, err: E.err, crime: game.crime ? { thefts: game.crime.thefts, caught: game.crime.caught, stolen: game.crime.stolen } : null, unlocked: game.unlocked ? [...game.unlocked] : null, tax: taxRate() };
+    let inv = window.__INV || null;
+    if (inv) {   // salva e carica: i contatori devono tornare uguali
+      const snap = () => ({ pop: game.population, b: game.buildings.size, roads: game.roads, money: Math.round(game.money), br: game.bridges.size, tr: (game.trains || []).length, fields: game.fields });
+      const kinds = () => { const o = {}; for (const b of game.buildings.values()) { const k = b.kind + '@' + b.ax + ',' + b.ay; o[k] = 1; } return o; };
+      const s0 = snap(), k0 = kinds(); saveGame('inv', true); const id = readSaves()[0].id; loadGame(id);
+      const s1 = snap(), k1 = kinds(); for (const k in s0) if (s0[k] !== s1[k]) inv.push('salva e carica: ' + k + ' ' + s0[k] + ' -> ' + s1[k]);
+      for (const k in k0) if (!k1[k]) inv.push('salva e carica: sparito ' + k); for (const k in k1) if (!k0[k]) inv.push('salva e carica: nuovo ' + k);
+      for (const p of checkInvariants()) inv.push('dopo il caricamento: ' + p);
+    }
+    return { inv, dbg, log: E.log, acts: E.acts, fail: E.fail, kinds, made: S.total.made, sold: S.total.sold, why, status, err: E.err, crime: game.crime ? { thefts: game.crime.thefts, caught: game.crime.caught, stolen: game.crime.stolen } : null, unlocked: game.unlocked ? [...game.unlocked] : null, tax: taxRate() };
   });
   // SAVEOUT=file.json: salva la città del bot (per tools/dev/zoom-bench.js)
   if (process.env.SAVEOUT) {
@@ -137,6 +149,8 @@ const STRAT = process.argv[2] || 'agro', MIN = +(process.argv[3] || 60), SEED = 
   console.log('azioni', out.acts.map(a => Math.round(a[0] / 60) + "':" + a[1]).join(', '));
   console.log('fallite', JSON.stringify(out.fail)); console.log('edifici', JSON.stringify(out.kinds));
   console.log('stati', JSON.stringify(out.status)); console.log('felicità', JSON.stringify(out.why));
+  if (out.inv) { console.log('CONTROLLI', out.inv.length ? '' : 'nessun problema'); for (const l of out.inv.slice(0, 40)) console.log('  INV ' + l); }
+  if (out.errs.length) console.log('ERRORI', out.errs.join(' | '));
   console.log('venduto', JSON.stringify(out.sold)); console.log('prodotto', JSON.stringify(out.made));
   console.log('dbg', JSON.stringify(out.dbg), 'tasse', out.tax);
   if (out.err) console.log('ERR bot', out.err); if (out.errs.length) console.log('ERRORI', out.errs);

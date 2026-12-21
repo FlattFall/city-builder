@@ -511,7 +511,7 @@ function fireTrip(st, b) {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
     b.fire = null; svcState().put++;
-    toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }));
+    toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }), null, 'ok');
     game.dirty = true; requestDraw();
   });
   if (go && b.fire) { b.fire.eta = (game.simT || 0) + svcRouteTime(go, FIRE.truckSpeed); b.fire.from = st.id; }

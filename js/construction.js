@@ -36,7 +36,7 @@ function constructionTick(dt) {
     delete b.build; delete b._site;
     b._puff = animT;   // nuvola di polvere (solo disegno)
     game.dirty = true;
-    if (!isHome(b) && typeof toast === 'function') toast(TR('{name}: lavori finiti, è pronto.', { name: buildingLabel(b) }));
+    if (!isHome(b) && typeof toast === 'function') toast(TR('{name}: lavori finiti, è pronto.', { name: buildingLabel(b) }), null, 'ok');
     if (typeof requestDraw === 'function') requestDraw();
   }
 }

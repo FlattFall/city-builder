@@ -17,12 +17,12 @@
 <canvas id="c"></canvas>
 
 <div id="topbar">
-  <span><span data-i18n>Fondi:</span> <b id="money">-</b></span>
-  <span><span data-i18n>Abitanti:</span> <b id="population">0</b></span>
+  <span class="hud-money"><span data-i18n class="hud-lbl">Fondi:</span> <b id="money">-</b></span>
+  <span class="hud-pop"><span data-i18n class="hud-lbl">Abitanti:</span> <b id="population">0</b></span>
   <span id="demand-hud"></span>
   <span class="hud-houses"><span data-i18n>Case:</span> <b id="houses">0</b></span>
   <span class="hud-ind"><span data-i18n>Industrie:</span> <b id="industries">0</b></span>
-  <span id="happy-hud" title="Felicità"><span data-i18n>Felicità:</span> <b id="happiness">-</b></span>
+  <span id="happy-hud" title="Felicità"><span data-i18n class="hud-lbl">Felicità:</span> <b id="happiness">-</b></span>
   <span id="clock" hidden></span>
   <span class="speed-btns" id="speed-btns">
     <button data-speed="0" title="Pausa (Spazio)">⏸</button>
@@ -50,7 +50,7 @@
 <div id="fieldbar" hidden><span id="fieldbar-text"></span> <button id="fieldbar-done" data-i18n>Fatto</button></div>
 <div id="toolname"></div>
 <div id="roadask" hidden><div class="ra-text"></div><div class="ra-btns"><button class="ra-yes" data-i18n>✓ Costruisci (Invio)</button><button class="ra-no" data-i18n>✕ Annulla (Esc)</button></div></div>
-<button id="rotate-btn" hidden data-i18n>↻ Ruota (R)</button>
+<button id="rotate-btn" hidden>↻ Ruota (R)</button>
 <button id="look-btn" hidden data-i18n>🏠 Aspetto (V)</button>
 <div id="lift-btns" hidden><button class="lift-down">▼</button><span class="lift-val"></span><button class="lift-up">▲</button></div>
 <div id="toolbar"></div>

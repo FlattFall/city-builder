@@ -55,7 +55,20 @@ function confirmLoseChanges() {
   return !game.started || !game.dirty || confirm(TR('Le modifiche non salvate andranno perse. Continuare?'));
 }
 
+// 21/12 (prova di gioco): dopo Carica o Nuova mappa restavano aperte le finestre della partita di prima (deposito dei
+// treni, aeroporto, linee dei bus, ordinanze...) con gli edifici che non c'erano più (i pulsanti davano errori) e la barra
+// "Fatto" dei campi senza fattoria. Ora si chiude tutto.
+function closeGameWindows() {
+  if (typeof closeBigWindows === 'function') closeBigWindows();
+  if (typeof panelIsOpen === 'function' && panelIsOpen()) closePanel();
+  const fb = document.getElementById('fieldbar'); if (fb) fb.hidden = true;
+  if (typeof demandToggle === 'function') demandToggle(false);
+  if (typeof roadCancel === 'function' && (game.roadDrag || game.roadEnd)) roadCancel();
+  if (typeof confirmIsOpen === 'function' && confirmIsOpen()) closeConfirm();
+  if (typeof tutorialIsOpen === 'function' && tutorialIsOpen()) closeTutorial();   // Nuova mappa lo riapre (maybeStartTutorial)
+}
 function enterGame() {
+  closeGameWindows();
   centerCamera();
   if (game.camSaved && isFinite(game.camSaved.x)) camLook(game.camSaved.x, game.camSaved.y, game.camSaved.z);   // camera del salvataggio (0.49.0)
   game.camSaved = null;

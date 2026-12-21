@@ -102,6 +102,7 @@ if (isTouch) {
     for (const id of ['rotate-btn', 'look-btn']) {
       const b = document.getElementById(id);
       const t = b.textContent, s = t.replace(/\s*\([^()]*\)\s*$/, '');
+      if (b.hasAttribute('data-i18n') && b.dataset.it === undefined) b.dataset.it = t;   // 21/12: la traduzione cerca la frase intera ("↻ Ruota (R)"): prima restava "Ruota" in italiano
       if (s !== t) b.textContent = s;
     }
   };

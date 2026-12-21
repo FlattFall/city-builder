@@ -143,7 +143,7 @@ function statusHelp(b, st) {
     return TR('Qui la gente è scontenta ({list}). Se resta così, nessuno viene ad abitarci e chi c\'è se ne va.', { list: worst.join(', ') || '-' });
   }
   if (st === 'noSewage') {
-    return TR("🚽 L'acqua c'è, ma manca lo scarico delle acque sporche (o non basta per tutti): costruisci uno scarico in riva al mare e collegalo con i tubi alle stesse strade.") + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
+    return TR("🚽 L'acqua c'è, ma manca lo scarico delle acque sporche (o non basta per tutti): costruisci uno scarico in riva al mare e collegalo con i tubi alle stesse strade.") + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: houseCap(b) }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noWater') {
     if (b.kind === 'sewage') return TR("Non collegato: trascina un tubo dell'acqua fino a una strada.");
@@ -153,7 +153,7 @@ function statusHelp(b, st) {
       : !n || !n.supply ? TR("serve un pozzo dell'acqua o un depuratore collegato alle stesse strade")
       : !n.sewer ? TR('serve uno scarico delle acque sporche collegato alle stesse strade')
       : TR("l'acqua non basta per tutti: costruisci altre fonti o scarichi");
-    return TR('💧 Senza acqua: {why}.', { why }) + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: WATER.dryHouse }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
+    return TR('💧 Senza acqua: {why}.', { why }) + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: houseCap(b) }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noPower') {
     if (b.kind === 'substation') return b.hv == null ? TR('Manca il traliccio: mettine uno entro {n} tile.', { n: ELEC.linkRange }) : TR('Non collegata alla bassa tensione: mettila accanto a una strada o a un palo della luce entro {n} tile.', { n: ELEC.poleReach });

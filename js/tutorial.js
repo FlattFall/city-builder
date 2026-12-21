@@ -6,6 +6,10 @@
 // "Non mostrarlo più" si ricorda in localStorage (citybuilder.tutorial = 'off').
 const TUT_KEY = 'citybuilder.tutorial';
 const countKind = (k, f) => [...game.buildings.values()].filter(b => b.kind === k && (!f || f(b))).length;
+// 21/12: pozzo e scarico "collegati" = sulla stessa rete dei tubi di almeno una casa (prima bastava una rete qualsiasi:
+// lo scarico nasce con un pezzo di tubo suo e il passo si spuntava prima di collegarlo alle strade delle case)
+const onHomeNet = b => { if (b.wnet == null) return false; const homes = [...game.buildings.values()].filter(isHome); return !homes.length || homes.some(h => h.wnet === b.wnet); };
+const onHomeGrid = b => { if (!b.works) return false; const homes = [...game.buildings.values()].filter(isHome); return !homes.length || homes.some(h => h.lv === b.lv); };   // sottostazione: anche la corrente arriva alle case
 const TUT_STEPS = [
   { title: 'Benvenuto a Supplyville!', icon: 'house', anim: 'intro',
     text: 'In pochi passi costruisci una città che funziona: le prime <b>case</b>, l\'<b>acqua</b>, la <b>corrente</b> e la prima <b>fattoria</b>.<br><br>Puoi leggere il tutorial passo per passo mentre giochi, oppure chiuderlo e giocare subito.' },
@@ -14,13 +18,13 @@ const TUT_STEPS = [
     goal: 'Costruisci 4 case', done: () => countKind('house') >= 4 },
   { title: "L'acqua: il pozzo", icon: 'waterWell', tool: 'waterWell',
     text: 'Senza acqua ogni casa ospita solo metà famiglia e le aziende vanno piano. Prendi il <b>pozzo</b>: le zone azzurre sono le falde. Mettilo lì, accanto a una strada: sotto ogni strada passa un tubo dell\'acqua.',
-    goal: 'Costruisci un pozzo collegato', done: () => countKind('waterWell', b => b.wnet != null) >= 1 },
+    goal: 'Costruisci un pozzo collegato', done: () => countKind('waterWell', onHomeNet) >= 1 },
   { title: "L'acqua: lo scarico", icon: 'sewage', tool: 'sewage',
     text: 'L\'acqua usata deve andare via: costruisci uno <b>scarico</b> in riva al mare, con il retro sull\'acqua. Se non ha una strada accanto, collegalo con il <b>tubo</b> fino a una strada. Con il tasto <b>Sottosuolo</b> vedi tutti i tubi.',
-    goal: 'Costruisci uno scarico collegato', done: () => countKind('sewage', b => b.wnet != null) >= 1 },
+    goal: 'Costruisci uno scarico collegato', done: () => countKind('sewage', onHomeNet) >= 1 },
   { title: 'La corrente', icon: 'substation', tool: 'substation', anim: 'pylon',
     text: 'Case e aziende vogliono la corrente. Lungo la strada principale c\'è già una <b>linea elettrica</b>: i tralicci arrivano da fuori della mappa. Costruisci una <b>sottostazione</b> vicino a un traliccio (entro {r} tile) e accanto a una strada asfaltata: sotto le strade asfaltate passano i cavi fino alle case. Più avanti potrai costruire le tue centrali e altri tralicci.',
-    goal: 'Una sottostazione collegata al traliccio', done: () => countKind('substation', b => b.works) >= 1 },
+    goal: 'Una sottostazione collegata al traliccio', done: () => countKind('substation', onHomeGrid) >= 1 },
   { title: 'La prima fattoria', icon: 'farm', tool: 'farm',
     text: 'Ora il cibo. Costruisci una <b>fattoria</b> (gruppo 5, Industrie) sull\'erba, non troppo lontano dalle case: i lavoratori vengono da lì. Dopo averla piazzata tocca i <b>campi</b> intorno e premi <b>Fatto</b>. Nel pannello della fattoria (clic con la Mano) scegli cosa coltivare.',
     goal: 'Una fattoria con almeno un campo', done: () => countKind('farm', b => (b.fields || 0) > 0) >= 1 },

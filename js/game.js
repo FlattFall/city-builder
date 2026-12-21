@@ -116,6 +116,45 @@ function liftCurves(x, y) {
   return lifted;
 }
 
+// ---------- Strada che arriva su un'altra di un livello più in basso o più in alto ----------
+// 21/12 (prova di gioco del tutorial): una strada nuova accanto alla strada principale ma su un terreno più alto di un
+// livello non si collegava (la principale non fa mai rampe per le strade laterali, e una strada dritta neanche: ai lati
+// ha la strada allo stesso livello), e le case restavano "non collegate". Allora il tile della strada nuova scende (o
+// sale) di un livello alla quota della strada a cui arriva: diventa lui la rampa. Si fa solo se poi è collegato davvero
+// e nessun collegamento di prima si rompe, altrimenti si rimette com'era.
+function matchJunction(x, y) {
+  const t = game.map[y][x];
+  if (!t.path || t.main || t.bridge || t.building || t.rb || t.ramp || t.air || (PATHS[t.path] && PATHS[t.path].pair)) return false;
+  if (typeof bridgesAtHead === 'function' && bridgesAtHead(x, y).length) return false;   // teste di ponti e tunnel: non si toccano
+  if (typeof bridgeOver === 'function' && bridgeOver(t)) return false;   // sotto un ponte: la quota resta com'è
+  const links = () => {   // collegamenti tra percorsi nei dintorni (5x5)
+    const L = new Set();
+    for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) {
+      if (!inMap(xx, yy) || !game.map[yy][xx].path) continue;
+      for (const d of [1, 2]) { const nx = xx + DIRS[d].dx, ny = yy + DIRS[d].dy; if (inMap(nx, ny) && game.map[ny][nx].path && roadLinked(xx, yy, d)) L.add(xx + ',' + yy + ',' + d); }
+    }
+    return L;
+  };
+  for (let d = 0; d < 4; d++) {
+    const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+    if (!inMap(nx, ny)) continue;
+    const n = game.map[ny][nx];
+    if (!n.path || !sameNet(x, y, nx, ny) || roadLinked(x, y, d)) continue;
+    if (rampDir(nx, ny) !== -1 || Math.abs(n.elev - t.elev) !== 1) continue;   // solo verso una strada piana a un livello di distanza
+    if (n.elev < 1 || n.elev >= MAX_ELEV) continue;
+    const before = links(), e0 = t.elev;
+    t.elev = n.elev;
+    const after = links();
+    if (roadLinked(x, y, d) && [...before].every(k => after.has(k))) {
+      if (t.elev > game.maxElev) game.maxElev = t.elev;
+      game.terrVer = (game.terrVer || 0) + 1;
+      return true;
+    }
+    t.elev = e0;
+  }
+  return false;
+}
+
 // ---------- Direzioni, angoli e rampe ----------
 // Direzioni dei vicini: 0 = NE (y-1), 1 = SE (x+1), 2 = SW (y+1), 3 = NW (x-1)
 const DIRS = [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }];
@@ -473,7 +512,7 @@ function newGame(seed, size) {
   game.terrainGen = TERRAIN_GEN;
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
-  game.grid = null; game.elec = null; game.stats = null; game.orders = null; game.bank = null; game.justice = null; game.post = null; game.goals = { level: 0, claimed: [] }; game.dayT = DAY.start / 24 * DAY.len; game.dayN = 0; game.wx = null; if (typeof WXS !== 'undefined') WXS.seen = -1;   // si comincia alle 8 (daynight.js)   // ordini dalle altre città (orders.js)
+  game.grid = null; game.elec = null; game.water = null; game.waterSum = null; game.bus = null; game.stats = null; game.orders = null; game.bank = null; game.justice = null; game.post = null; game.goals = { level: 0, claimed: [] }; game.dayT = DAY.start / 24 * DAY.len; game.dayN = 0; game.wx = null; if (typeof WXS !== 'undefined') WXS.seen = -1;   // si comincia alle 8 (daynight.js)   // ordini dalle altre città (orders.js)
   game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false; game.protest = null;   // manifestazioni (protest.js)   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
   game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
@@ -813,6 +852,7 @@ function useTool(tool, x, y) {
       if (PATHS[tool].net !== 'road') game.rails++; else game.roads++;
       fillDips(x, y);
       liftCurves(x, y);
+      matchJunction(x, y);   // arriva su una strada un livello più in alto o più in basso: si adatta
     }
     updateRoundabouts();
   } else if (tool === 'pipe') {
@@ -906,7 +946,7 @@ function removeBuilding(b) {
     const R = FARM.fieldRadius;
     for (let y = b.ay - R; y < b.ay + 2 + R; y++) for (let x = b.ax - R; x < b.ax + 2 + R; x++)
       if (inMap(x, y) && game.map[y][x].farm === b.id) game.map[y][x].farm = null;
-    if (game.fieldMode === b.id) game.fieldMode = null;
+    if (game.fieldMode === b.id) { game.fieldMode = null; const fb = typeof document !== 'undefined' && document.getElementById('fieldbar'); if (fb) fb.hidden = true; }
   }
   // chi mandava merce qui non ha più destinazione
   for (const f of game.buildings.values()) if (f.dests) f.dests = f.dests.filter(id => id !== b.id);
@@ -915,6 +955,9 @@ function removeBuilding(b) {
   if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
   if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
   if (typeof apOnRemoved === 'function') apOnRemoved(b);   // parco divertimenti (amuse.js)
+  // 21/12: finestra aperta sull'edificio demolito (deposito dei treni, aeroporto): si chiude (prima restava e i pulsanti davano errori)
+  if (typeof depotIsOpen === 'function' && depotIsOpen() && TC && TC.depot === b.id) closeDepot();
+  if (typeof airWinOpen === 'function' && airWinOpen() && AW && AW.ap === b.id) closeAirWin();
 }
 
 // Cambia la quota di un tile: sotto il livello del mare diventa acqua, l'acqua alzata diventa sabbia

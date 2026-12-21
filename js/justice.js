@@ -46,7 +46,7 @@ function jailTake(cop, route, t) {
         back();
       },
       cancel() { const pb = game.buildings.get(p.id); if (pb) pb._coming = Math.max(0, (pb._coming || 1) - 1); J.free++; } });
-    toast(TR('Ladro arrestato vicino a {name}: la volante lo porta in carcere.', { name: buildingLabel(t) }));
+    toast(TR('Ladro arrestato vicino a {name}: la volante lo porta in carcere.', { name: buildingLabel(t) }), null, 'ok');
     return true;
   }
   J.free++;

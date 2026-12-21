@@ -452,8 +452,28 @@ function roadConfirm() {
   const plan = currentLinePlan();
   game.roadDrag = null; game.roadEnd = null; roadAskHide();
   const r = plan ? buildRoadLine(plan) : { ok: false };
-  if (r.ok) { game.dirty = true; updateHud(); } else if (r.msg) toast(r.msg);
+  if (r.ok) { game.dirty = true; updateHud(); const w = lineUnlinkedNote(plan); if (w) toast(w, 4500); } else if (r.msg) toast(r.msg);
   setPlanMsg(null); requestDraw();
+}
+// 21/12: la strada nuova tocca altre strade ma non si collega a nessuna (dislivello, o di lato a una rampa): si dice
+// perché (prima non si capiva, e le case lungo quella strada restavano "non collegate")
+function lineUnlinkedNote(plan) {
+  const on = new Set(plan.rows.flat().map(p => p.y * game.size + p.x));
+  let touch = 0, linked = 0, ramp = 0;
+  for (const k of on) {
+    const x = k % game.size, y = (k - x) / game.size;
+    if (!inMap(x, y) || !game.map[y][x].path) continue;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
+      if (!inMap(nx, ny) || on.has(ny * game.size + nx) || !game.map[ny][nx].path || !sameNet(x, y, nx, ny)) continue;
+      if (typeof pairedSide === 'function' && PATHS[game.map[y][x].path].pair && pairedSide(x, y, d)) continue;
+      touch++;
+      if (roadLinked(x, y, d)) linked++; else if (rampDir(nx, ny) !== -1) ramp++;
+    }
+  }
+  if (!touch || linked) return null;
+  return ramp ? TR('Questa strada non si collega: tocca di lato una rampa (una salita). Attaccala dove la strada è in piano.')
+    : TR('Questa strada non si collega alla strada accanto: sono a quote diverse. Prova un tile più in là o livella il terreno.');
 }
 // la finestrella segue la fine della strada sullo schermo (chiamata a ogni fotogramma)
 function placeRoadAsk() {

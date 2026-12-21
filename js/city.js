@@ -217,6 +217,18 @@ function updateHappiness() {
     houseHappiness(h, ctx);
     houseLevelTick(h, HAPPY.every);
     sum += h.happy * (h.residents || 0); n += h.residents || 0;
+    // 21/12: casa rimasta senz'acqua con più gente di quella che ora ci sta (houseCap, water.js: metà): dopo
+    // WATER.dryLeave secondi chi è in più se ne va (prima restava e il pannello diceva "Abitanti 6 / 3")
+    const capNow = houseCap(h);
+    if (!game.freePeople && (h.residents || 0) > capNow) {
+      h._overT = (h._overT || 0) + HAPPY.every;
+      if (h._overT >= WATER.dryLeave) {
+        const extra = h.residents - capNow; h.residents -= extra; game.population -= extra; h._overT = 0;
+        const starts = accessTiles(h);
+        if (starts.length) leaveMap({ kind: 'car', color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] }, starts);
+        updateHud();
+      }
+    } else h._overT = 0;
     // gente infelice: ogni tanto una famiglia se ne va (in auto, fuori dalla mappa)
     if (!game.freePeople && game.population >= HAPPY.grace && h.happy < HAPPY.leave && h.residents > 0 && Math.random() < HAPPY.leaveChance) {
       h.residents--; game.population--;
@@ -277,7 +289,7 @@ function commitTheft(t, cop) {
         if (tb) tb.theftT = Math.min(tb.theftT, 2);
         // con un carcere la volante ce lo porta, poi torna alla stazione (justice.js); senza, il ladro tornerà libero
         if (typeof jailTake === 'function' && jailTake(cop, route, t)) return;
-        toast(TR('Ladro arrestato vicino a {name}', { name: buildingLabel(t) }));
+        toast(TR('Ladro arrestato vicino a {name}', { name: buildingLabel(t) }), null, 'ok');
         const back = findRoute(route.slice(-1), accessTiles(cop));
         const st = game.buildings.get(cop.id);
         if (back && st) spawnVehicle({ kind: 'police', from: cop.id, tiles: back, pts: routePoints(back, false), speed: POLICE.carSpeed * 0.7, color: '#f4f4f4', calm: true, arrive() {}, cancel() {} });

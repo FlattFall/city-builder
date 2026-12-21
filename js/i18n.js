@@ -95,6 +95,16 @@ function setLanguage(l) {
   if (manualIsOpen()) renderManual();
   if (progressIsOpen()) renderProgress();
   if (statsIsOpen()) renderStats();
+  // 21/12: anche le altre finestre aperte si riscrivono nella lingua nuova (prima restavano nella lingua di prima)
+  if (typeof depotIsOpen === 'function' && depotIsOpen()) renderDepot();
+  if (typeof airWinOpen === 'function' && airWinOpen()) renderAirWin();
+  if (typeof busLinesOpen === 'function' && busLinesOpen()) renderBusLines();
+  if (typeof parkEditOpen === 'function' && parkEditOpen()) { apEdBuild(); apEdSync(); }
+  if (typeof lawsIsOpen === 'function' && lawsIsOpen()) renderLaws();
+  if (typeof goalsIsOpen === 'function' && goalsIsOpen()) renderGoals();
+  if (typeof ordersIsOpen === 'function' && ordersIsOpen()) renderOrders();
+  if (typeof DM !== 'undefined' && DM.open) demandRenderPop();
+  if (typeof tutorialIsOpen === 'function' && tutorialIsOpen()) renderTutorial();
   if (menuIsOpen()) showMenuPage(document.querySelector('.menu-page:not([hidden])').dataset.page);
   if (typeof farReset === 'function') farReset();   // insegne degli edifici nella lingua nuova anche da lontano
   requestDraw();

@@ -64,6 +64,7 @@ function refreshKeyLabels() {
   set('under-btn', TR('Sottosuolo') + ' (' + keyName(keyOf('underground')) + ')');
   set('traffic-btn', TR('Mappe') + ' (' + keyName(keyOf('traffic')) + ')');
   set('look-btn', '🏠 ' + TR('Aspetto') + ' (' + keyName(keyOf('look')) + ')');
+  set('rotate-btn', '↻ ' + TR('Ruota') + ' (' + keyName(keyOf('rotate')) + ')');   // 21/12: con il tasto scelto nelle Opzioni (e tradotto anche sul telefono)
   const help = document.getElementById('help');
   if (help) help.innerHTML = TR('Sinistro: usa lo strumento<br>Mano: trascina la mappa, clic su edificio = info<br>Destro/centrale + trascina: muovi | Rotella: zoom<br>{up}{left}{down}{right}/frecce: muovi | 0-9: strumenti | {r}: ruota | {v}: aspetto casa<br>{m}: manuale | {p}: progressi | Esc: menu<br>{sp}: pausa | ▶ ▶▶ ▶▶▶ in alto: velocità', {
     up: keyName(keyOf('up')), left: keyName(keyOf('left')), down: keyName(keyOf('down')), right: keyName(keyOf('right')),

@@ -193,6 +193,7 @@ function loadGame(id) {
       if (LIVESTOCK[bd.kind]) { bd.animal = bd.kind; bd.kind = 'livestock'; }   // allevamenti separati di prima
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
+      if (bd.residents % 1) bd.residents = Math.floor(bd.residents);   // 21/12: prima una casa senz'acqua poteva avere mezze famiglie (water.js)
       if (BIGGER.has(bd.kind) && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
       // 09/12: le case del centro (casa piccola con un aspetto 1-4) sono la Casa media; la casetta tiene solo 3 abitanti
       if (bd.kind === 'house' && (bd.hlevel || 1) === 1) {
@@ -204,6 +205,7 @@ function loadGame(id) {
     }
     game.entries = d.entries || [];
     game.grid = null; game.stats = null;
+    game.elec = null; game.water = null; game.waterSum = null; game.bus = null;   // 21/12: reti della partita di prima (la scimmia: i fili dei tralicci della mappa di prima, più grande, facevano fermare il disegno)
     game.unlocked = Array.isArray(d.unlocked) ? new Set(d.unlocked) : null;
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'fireStation')) game.unlocked.add('fireBig');
     if (game.unlocked && (d.buildings || []).some(b => b.kind === 'police')) game.unlocked.add('policeBig');   // prima la stazione 2x2 era da subito   // prima la caserma era sbloccata da subito
@@ -247,7 +249,7 @@ function loadGame(id) {
     game.entries = [];
     game.trains = [];
   }
-  game.trainNet = null;
+  game.trainNet = null; game.elec = null; game.water = null; game.waterSum = null; game.bus = null;
   recount();
   game.hover = null;
   if (entry.auto) { game.autoId = id; game.saveId = entry.of && readSaves().some(s => s.id === entry.of) ? entry.of : null; }

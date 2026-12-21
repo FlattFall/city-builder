@@ -155,6 +155,26 @@ function topIcon(draw) {
   TOP_ICONS.speed1 = topIcon(c => { shadow(c, true); tri(c, 18, 32); });
   TOP_ICONS.speed2 = topIcon(c => { shadow(c, true); tri(c, 6, 26); tri(c, 32, 26); });
   TOP_ICONS.speed5 = topIcon(c => { shadow(c, true); tri(c, 2, 20); tri(c, 22, 20); tri(c, 42, 20); });
+  // 21/12: sul telefono al posto delle scritte "Fondi:", "Abitanti:" e "Felicità:" (la barra non ci stava e Menu e
+  // Progressi finivano fuori dallo schermo): moneta, due persone, faccina
+  TOP_ICONS.coin = topIcon(c => {
+    shadow(c, true); c.fillStyle = lin(c, 0, 6, 0, 58, ['#ffe680', '#f2b51e', '#b97a0a']); c.beginPath(); c.arc(32, 32, 26, 0, 7); c.fill(); shadow(c, false);
+    c.strokeStyle = 'rgba(122,74,6,0.65)'; c.lineWidth = 4; c.beginPath(); c.arc(32, 32, 19, 0, 7); c.stroke();
+    c.fillStyle = '#8a5a08'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('€', 32, 34);
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(24, 20, 10, 5, -0.5, 0, 7); c.fill();
+  });
+  TOP_ICONS.people = topIcon(c => {
+    shadow(c, true);
+    const man = (x, y, k, col) => { c.fillStyle = lin(c, 0, y - 18 * k, 0, y + 22 * k, col); c.beginPath(); c.arc(x, y - 12 * k, 9 * k, 0, 7); c.fill();
+      c.beginPath(); c.moveTo(x - 15 * k, y + 22 * k); c.quadraticCurveTo(x - 15 * k, y, x, y); c.quadraticCurveTo(x + 15 * k, y, x + 15 * k, y + 22 * k); c.closePath(); c.fill(); };
+    man(42, 30, 0.95, ['#c8d0dc', '#7f8a9c']); man(24, 36, 1.1, ['#ffffff', '#cdd6e2']);
+  });
+  TOP_ICONS.smile = topIcon(c => {
+    shadow(c, true); c.fillStyle = lin(c, 0, 6, 0, 58, ['#c6f59a', '#7ccf3c', '#3f8f1c']); c.beginPath(); c.arc(32, 32, 26, 0, 7); c.fill(); shadow(c, false);
+    c.fillStyle = '#1f3d10'; c.beginPath(); c.arc(23, 26, 4, 0, 7); c.arc(41, 26, 4, 0, 7); c.fill();
+    c.strokeStyle = '#1f3d10'; c.lineWidth = 4.5; c.beginPath(); c.arc(32, 32, 14, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(24, 16, 10, 5, -0.4, 0, 7); c.fill();
+  });
 })();
 
 // Mette le icone nei pulsanti: <img class="ticon"> + <span class="tlabel"> con la scritta
@@ -177,6 +197,12 @@ function initTopIcons() {
   put('manual-btn', 'manual'); put('under-btn', 'under'); put('traffic-btn', 'maps'); put('stats-btn', 'stats'); put('orders-btn', 'orders'); put('goals-btn', 'goals'); put('progress-btn', 'progress'); put('menu-btn', 'menu');
   put('music-btn', typeof musicIsOn === 'function' && !musicIsOn() ? 'musicOff' : 'music');
   put('fs-btn', 'fullscreen');
+  for (const [sel, icon] of [['.hud-money', 'coin'], ['.hud-pop', 'people'], ['#happy-hud', 'smile']]) {   // telefono: icona al posto della scritta
+    const sp = document.querySelector('#topbar ' + sel);
+    if (!sp || sp.querySelector('img.hudicon')) continue;
+    const img = document.createElement('img'); img.className = 'hudicon'; img.alt = ''; img.src = TOP_ICONS[icon];
+    sp.insertBefore(img, sp.firstChild);
+  }
   for (const b of document.querySelectorAll('#speed-btns button')) {
     b.textContent = '';
     const img = document.createElement('img'); img.className = 'ticon'; img.alt = ''; img.src = TOP_ICONS['speed' + b.dataset.speed];

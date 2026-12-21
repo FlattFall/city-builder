@@ -1958,3 +1958,15 @@ Object.assign(DICT.en, {
  "{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{n} businesses have goods stuck: no destination takes them (e.g. {b}). Open them with the Hand and choose where to send them in the Shipping tab; wheat goes to the warehouse or the factory, not to the supermarket."
 });
 Object.assign(DICT.en, {"Nel menu Carica puoi esportare in un file e poi cancellare le partite vecchie.": "In the Load menu you can export old games to a file and then delete them."});
+
+// 21/12: prove di gioco (bug corretti)
+Object.assign(DICT.en, {
+ "Sotto tutte le strade ci sono i <b>tubi dell'acqua</b>. Case e attività hanno bisogno di acqua ({a} per abitante, {b} per attività) e di uno <b>scarico</b> per le acque sporche. Senza acqua le case si riempiono solo a metà (chi non ci sta più se ne va) e le attività lavorano al {d}%.": "Under every road there are <b>water pipes</b>. Houses and businesses need water ({a} per resident, {b} per business) and an <b>outlet</b> for waste water. Without water houses only fill up halfway (whoever no longer fits moves out) and businesses work at {d}%.",
+ "Questa strada non si collega: tocca di lato una rampa (una salita). Attaccala dove la strada è in piano.": "This road doesn't connect: it touches a ramp (a slope) from the side. Attach it where the road is flat.",
+ "Questa strada non si collega alla strada accanto: sono a quote diverse. Prova un tile più in là o livella il terreno.": "This road doesn't connect to the road next to it: they are at different heights. Try one tile further or level the ground.",
+ "Ruota": "Rotate",
+ "{b} ha la merce ferma: nessuna destinazione la prende. Aprila con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{b} has goods sitting idle: no destination takes them. Open it with the Hand and choose where to send them in the Shipping tab; wheat goes to the warehouse or the factory, not to the supermarket.",
+ "Tubo posato: 1 tratto ({m})": "Pipe laid: 1 section ({m})",
+ "{n} case non sono collegate: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la loro strada (sopra le case c'è il simbolo della strada che manca).": "{n} houses aren't connected: families arrive by car from the main road and can't get there. Connect their road (the houses show the missing-road icon)."
+});
+Object.assign(DICT.en, {"Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c'è il simbolo della strada che manca).": "One house isn't connected: families arrive by car from the main road and can't get there. Connect its road (the house shows the missing-road icon)."});

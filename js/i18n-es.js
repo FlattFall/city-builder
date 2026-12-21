@@ -1956,3 +1956,15 @@ Object.assign(DICT.es, {
  "{n} attività hanno la merce ferma: nessuna destinazione la prende (es. {b}). Aprile con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{n} negocios tienen la mercancía parada: ningún destino la acepta (p. ej. {b}). Ábrelos con la Mano y elige adónde mandarla en la pestaña Envíos; el trigo va al almacén o a la fábrica, no al supermercado."
 });
 Object.assign(DICT.es, {"Nel menu Carica puoi esportare in un file e poi cancellare le partite vecchie.": "En el menú Cargar puedes exportar las partidas viejas a un archivo y luego borrarlas."});
+
+// 21/12: prove di gioco (bug corretti)
+Object.assign(DICT.es, {
+ "Sotto tutte le strade ci sono i <b>tubi dell'acqua</b>. Case e attività hanno bisogno di acqua ({a} per abitante, {b} per attività) e di uno <b>scarico</b> per le acque sporche. Senza acqua le case si riempiono solo a metà (chi non ci sta più se ne va) e le attività lavorano al {d}%.": "Debajo de todas las calles hay <b>tuberías de agua</b>. Casas y negocios necesitan agua ({a} por habitante, {b} por negocio) y un <b>desagüe</b> para las aguas residuales. Sin agua las casas solo se llenan hasta la mitad (quien ya no cabe se va) y los negocios trabajan al {d}%.",
+ "Questa strada non si collega: tocca di lato una rampa (una salita). Attaccala dove la strada è in piano.": "Esta calle no se conecta: toca de lado una rampa (una subida). Únela donde la calle es llana.",
+ "Questa strada non si collega alla strada accanto: sono a quote diverse. Prova un tile più in là o livella il terreno.": "Esta calle no se conecta con la calle de al lado: están a alturas distintas. Prueba una casilla más allá o nivela el terreno.",
+ "Ruota": "Girar",
+ "{b} ha la merce ferma: nessuna destinazione la prende. Aprila con la Mano e scegli dove mandarla nella scheda Spedizioni; il grano va al magazzino o alla fabbrica, non al supermercato.": "{b} tiene la mercancía parada: ningún destino la acepta. Ábrelo con la Mano y elige adónde mandarla en la pestaña Envíos; el trigo va al almacén o a la fábrica, no al supermercado.",
+ "Tubo posato: 1 tratto ({m})": "Tubería colocada: 1 tramo ({m})",
+ "{n} case non sono collegate: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la loro strada (sopra le case c'è il simbolo della strada che manca).": "{n} casas no están conectadas: las familias llegan en coche por la carretera principal y no pueden llegar allí. Conecta su calle (sobre las casas aparece el icono de la calle que falta)."
+});
+Object.assign(DICT.es, {"Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c'è il simbolo della strada che manca).": "Una casa no está conectada: las familias llegan en coche por la carretera principal y no pueden llegar allí. Conecta su calle (sobre la casa aparece el icono de la calle que falta)."});

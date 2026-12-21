@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.52.0';
+const GAME_VERSION = '0.52.1';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -193,7 +193,7 @@ const BUILDINGS = {
 };
 // Acqua: consumo per abitante e per attività; quanto dà una fonte con tutto il personale; quanto
 // porta via uno scarico. Senza acqua le case si riempiono solo a metà e le attività lavorano più piano.
-const WATER = { required: true, perResident: 1, perBusiness: 3, well: 100, plant: 1500, sewage: 600, dryHouse: 2, drySpeed: 0.6 };
+const WATER = { required: true, perResident: 1, perBusiness: 3, well: 100, plant: 1500, sewage: 600, dryHouse: 2, drySpeed: 0.6, dryLeave: 90 };   // dryLeave: secondi senz'acqua prima che chi non ci sta più se ne vada (city.js)
 // Bus: dalle case vicine a una fermata (entro `walk` tile) si va a lavorare nelle attività vicine a
 // un'altra fermata dello stesso deposito, a qualsiasi distanza; con il bus i lavoratori arrivano
 // riposati e puntuali: le attività servite lavorano `boost` più in fretta.
