@@ -521,7 +521,7 @@ function newGame(seed, size) {
   if (typeof resetUnlocks === 'function') resetUnlocks();   // mappa nuova: si parte con poco (progress.js)
   game.pathKeys = new Set();
   game.pipes = new Set();
-  game.underground = false;
+  game.underground = false; { const ub = typeof document !== 'undefined' && document.getElementById('under-btn'); if (ub) ub.classList.remove('active'); }
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
   { const tb = typeof document !== 'undefined' && document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
   game.mapView = null; if (typeof mapViewUi === 'function') mapViewUi();   // mappe a colori (mapviews.js)
@@ -562,12 +562,13 @@ function recount() {
   game.pathKeys = new Set();
   game.pipes = new Set();
   game.buildings = new Map();
+  const owned = [];   // campi di una fattoria: si controlla dopo che la fattoria c'è ancora
   for (let y = 0; y < game.size; y++)
     for (let x = 0; x < game.size; x++) {
       const t = game.map[y][x];
       if (t.elev > game.maxElev) game.maxElev = t.elev;
       if (t.path) { game.pathKeys.add(y * game.size + x); if (netOf(t.path) !== 'road') game.rails++; else game.roads++; }
-      if (t.field) game.fields++;
+      if (t.field) { game.fields++; if (t.farm != null) owned.push(t); }
       if (t.pipe) game.pipes.add(y * game.size + x);
       if (t.building && t.building.ax === x && t.building.ay === y) {
         const b = t.building;
@@ -577,6 +578,8 @@ function recount() {
       }
     }
   updateRoundabouts();
+  // 21/12: campo di una fattoria che non c'è più (Ctrl+Z dopo averla demolita): resta un campo senza fattoria
+  for (const t of owned) { const f = game.buildings.get(t.farm); if (!f || f.kind !== 'farm') t.farm = null; }
   for (const b of game.buildings.values()) if (b.kind === 'farm') b.fields = farmFieldCount(b);
   // salvataggi di prima senza numeri: si numerano nell'ordine in cui sono stati costruiti
   for (const b of [...game.buildings.values()].sort((a, c) => a.id - c.id)) if (!b.num) b.num = nextBuildingNum(b.kind);
@@ -994,7 +997,7 @@ function setElevation(x, y, e) {
   game.terrVer = (game.terrVer || 0) + 1;   // per la profondità dell'acqua (waterDepth in render.js)
   e = Math.max(0, Math.min(MAX_ELEV, e));
   if (e === 0) {
-    if (t.field) { t.field = false; t.farm = null; game.fields--; }
+    if (t.field) { const f = t.farm != null && game.buildings.get(t.farm); t.field = false; t.farm = null; game.fields--; if (f) f.fields = farmFieldCount(f); }   // 21/12: la fattoria contava ancora il campo finito sott'acqua
     t.type = T.WATER;
   } else if (t.type === T.WATER) t.type = T.SAND;
   t.elev = e;

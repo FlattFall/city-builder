@@ -471,7 +471,9 @@ function cemeteryFree() {
 }
 // un veicolo di servizio va da `from` a `to`; all'arrivo resta fermo `stay` secondi (spegne, carica il malato...),
 // poi chiama done() e torna indietro (se si può). Restituisce false se non c'è strada.
-function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
+// fail = il veicolo non arriva (strada tolta per sempre): senza, vale done (21/12: prima il camion dei pompieri che
+// spariva per una strada tolta "spegneva" l'incendio e il malato risultava curato senza ambulanza)
+function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}, fail) {
   const go = findRoute(accessTiles(from), accessTiles(to));
   if (!go) return false;
   spawnVehicle(Object.assign({ kind, from: from.id, tiles: go, pts: routePoints(go, false), speed,
@@ -482,7 +484,7 @@ function svcTrip(kind, from, to, speed, stay, onArrive, done, extra = {}) {
       spawnVehicle(Object.assign({ kind, from: from.id, tiles: back, pts: routePoints(back, false), speed: speed * 0.75, calm: true,
         hold: stay, onHold: () => { if (done) done(); }, arrive() {}, cancel() {} }, extra));
     },
-    cancel() { if (done) done(); } }, extra));
+    cancel() { if (fail) fail(); else if (done) done(); } }, extra));
   return go;   // il percorso (vero = partito): serve per sapere quanto ci mette
 }
 // secondi di strada di un veicolo di servizio sul percorso (velocità del veicolo x velocità della strada)
@@ -513,7 +515,7 @@ function fireTrip(st, b) {
     b.fire = null; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }), null, 'ok');
     game.dirty = true; requestDraw();
-  });
+  }, {}, () => { b._truck = false; b._fighting = 0; if (b.fire) b.fire.eta = null; });   // non arriva: l'incendio resta e si richiama un camion
   if (go && b.fire) { b.fire.eta = (game.simT || 0) + svcRouteTime(go, FIRE.truckSpeed); b.fire.from = st.id; }
   return go;
 }
@@ -664,7 +666,7 @@ function sendAmbulance(h) {
     if (!hb) return;
     if (Math.random() < HEALTH.dieInHospital) personDies(h, hb);
     else { svcState().healed++; hb.healed = (hb.healed || 0) + 1; }
-  }));
+  }, {}, () => { if (h.sick && !h.sick.ride) h.sick.amb = false; }));   // non arriva: si manda un'altra ambulanza
   if (r === 'ok') h.sick.amb = true;
 }
 // una persona muore: esce dalla casa e il carro funebre la porta dove c'è il cimitero

@@ -152,9 +152,17 @@ setInterval(autoSaveTick, 5000);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autoSave(); });
 addEventListener('pagehide', () => autoSave());
 
+// 21/12: un file importato sbagliato (un altro .json) faceva fermare il caricamento a metà e la partita aperta restava
+// rotta: prima di toccare qualcosa si guarda che il salvataggio abbia quello che serve
+function saveDataOk(d) {
+  if (!d || typeof d !== 'object' || !Number.isInteger(d.size) || d.size < 16 || d.size > 4096 || typeof d.seed !== 'number') return false;
+  if (d.v >= 3) return ['diffs', 'paths', 'fields', 'buildings'].every(k => Array.isArray(d[k])) && d.buildings.every(b => b && typeof b === 'object' && Number.isInteger(b.ax) && Number.isInteger(b.ay));
+  if (d.v >= 2) return Array.isArray(d.types);   // formato 2: a pezzi (unrle)
+  return (typeof d.types === 'string' || Array.isArray(d.types)) && d.types.length >= d.size * d.size;
+}
 function loadGame(id) {
   const entry = readSaves().find(s => s.id === id);
-  if (!entry) return false;
+  if (!entry || !saveDataOk(entry.data)) return false;
   const d = entry.data;
   clearVehicles();
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
@@ -166,6 +174,10 @@ function loadGame(id) {
   game.fieldMode = null;
   if (game.parkEdit && typeof closeParkEditor === 'function') closeParkEditor(true); game.parkEdit = null;
   game.selected = null;
+  // 21/12: cose della partita di prima che restavano: Ctrl+Z rimetteva il terreno della mappa di prima (e ridava i
+  // soldi), il sottosuolo restava acceso, furti e felicità erano quelli dell'altra città
+  game.undoStack = []; game.undoStroke = null; game.crime = null; game.happy = null; game.hover = null;
+  game.underground = false; { const ub = document.getElementById('under-btn'); if (ub) ub.classList.remove('active'); }
   resetBridges();
 
   if (d.v >= 3) {
@@ -194,6 +206,8 @@ function loadGame(id) {
       if (!BUILDINGS[bd.kind]) continue;
       if (bd.kind === 'sewage' && game.map[bd.ay] && game.map[bd.ay][bd.ax] && game.map[bd.ay][bd.ax].type === T.WATER) continue;   // vecchio scarico 1x1 sull'acqua: non c'è più
       if (bd.residents % 1) bd.residents = Math.floor(bd.residents);   // 21/12: prima una casa senz'acqua poteva avere mezze famiglie (water.js)
+      // 21/12: i veicoli non si salvano: un malato con l'ambulanza in arrivo (o già a bordo) restava così per sempre
+      if (bd.sick) bd.sick = { t: Math.max(20, +bd.sick.t || HEALTH.wait) };
       if (BIGGER.has(bd.kind) && !bd.big) bd.small = true;   // deposito dei bus e caserma 2x2 di prima
       // 09/12: le case del centro (casa piccola con un aspetto 1-4) sono la Casa media; la casetta tiene solo 3 abitanti
       if (bd.kind === 'house' && (bd.hlevel || 1) === 1) {
@@ -252,6 +266,7 @@ function loadGame(id) {
   game.trainNet = null; game.elec = null; game.water = null; game.waterSum = null; game.bus = null;
   recount();
   game.hover = null;
+  { let sum = 0, n = 0; for (const h of game.buildings.values()) if (isHome(h) && h.residents > 0 && typeof h.happy === 'number') { sum += h.happy * h.residents; n += h.residents; } game.happy = n ? sum / n : null; }   // felicità di questa città subito (non quella della partita di prima)
   if (entry.auto) { game.autoId = id; game.saveId = entry.of && readSaves().some(s => s.id === entry.of) ? entry.of : null; }
   else { game.saveId = id; game.autoId = (readSaves().find(s => s.auto && s.of === id) || {}).id || null; }
   game.camSaved = d.cam || null;   // la camera torna dove guardava (enterGame)
@@ -291,7 +306,7 @@ function exportSave(id) {
 function importSave(txt) {
   let o; try { o = JSON.parse(txt); } catch (err) { return false; }
   const e = o && o.save;
-  if (!e || !e.data) return false;
+  if (!e || !saveDataOk(e.data)) return false;
   const list = readSaves();
   e.id = 's' + Date.now();
   list.unshift(e);

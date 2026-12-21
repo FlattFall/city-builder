@@ -650,9 +650,7 @@ function onBridgeRemoved(b) {
   const keys = [];
   for (let i = 1; i < b.n; i++) keys.push(nodeKey(...bridgeTile(b, i), 1));
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved(keys);
-  const gone = vehicles.filter(v => keys.some(k => v.keys.has(k)));
-  vehicles = vehicles.filter(v => !gone.includes(v));
-  for (const v of gone) v.cancel && v.cancel();
+  dropOrReroute(new Set(keys));
 }
 
 // Una strada demolita: i veicoli che dovevano passarci spariscono (ci riproveranno)
@@ -661,10 +659,38 @@ function onRoadRemoved(x, y) {
   if (typeof pedsOnRoadRemoved === 'function') pedsOnRoadRemoved(x, y);
   if (typeof marchOnRoadRemoved === 'function') marchOnRoadRemoved(x, y);   // corteo (protest.js)
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved([nodeKey(x, y, 0)]);
-  const k = nodeKey(x, y, 0);
-  const gone = vehicles.filter(v => v.keys.has(k));
+  dropOrReroute(new Set([nodeKey(x, y, 0)]));
+}
+// 21/12: una strada o un ponte tolto: chi doveva passarci più avanti cerca un'altra strada da dove si trova, invece
+// di sparire di colpo (richiesta dell'utente: mai veicoli che spariscono; prima spariva anche un furgone lontano,
+// e un camion dei pompieri sparito "spegneva" l'incendio). Sparisce solo chi ci sta sopra o non trova un'altra
+// strada; bus, camion della spazzatura e chi deve parcheggiare (manovre alla fine del percorso) come prima.
+// Cercare un'altra strada costa (se la strada tolta era l'unica, la ricerca guarda tutta la città): al massimo
+// REROUTE.ms millisecondi ogni 200 ms, gli altri spariscono come prima (niente scatti tagliando una strada piena)
+const REROUTE = { t0: -1e9, used: 0, ms: 30 };
+function dropOrReroute(dead) {
+  const hit = vehicles.filter(v => v.keys && [...dead].some(k => v.keys.has(k)));
+  const gone = hit.filter(v => {
+    const now = performance.now();
+    if (now - REROUTE.t0 > 200) { REROUTE.t0 = now; REROUTE.used = 0; }
+    if (REROUTE.used >= REROUTE.ms) return true;
+    const ok = rerouteAround(v, dead);
+    REROUTE.used += performance.now() - now;
+    return !ok;
+  });
   vehicles = vehicles.filter(v => !gone.includes(v));
   for (const v of gone) v.cancel && v.cancel();
+}
+function rerouteAround(v, dead) {
+  if (v.kind === 'bus' || v.kind === 'garbage' || v.kind === 'ship' || v.parkHome != null || v.lotTile || v.lotTile2 || v.bm || v.bay || v.hold > 0 || !v.tiles || !v.tiles.length) return false;
+  const nx = vehicleNextNode(v);
+  if (!nx || dead.has(nodeKey(nx[0], nx[1], nx[2] || 0))) return false;
+  const p = vehiclePos(v);
+  if (dead.has(nodeKey(Math.floor(p.mx), Math.floor(p.my), p.layer ? 1 : 0))) return false;
+  const last = v.tiles[v.tiles.length - 1], lp = v.pts[v.pts.length - 1], N = game.size;
+  if (dead.has(nodeKey(last[0], last[1], last[2] || 0))) return false;
+  const out = !!lp && (lp[0] < 0 || lp[1] < 0 || lp[0] >= N || lp[1] >= N);
+  return redirectVehicle(v, [last], out);
 }
 
 // ---------- Disegno ----------
