@@ -1333,7 +1333,27 @@ function sellTrain(id) {
 function onTrainBuildingRemoved(b) {
   if (!game.trains) return;
   if (b.kind === 'trainDepot') for (const t of game.trains.filter(o => o.depot === b.id)) sellTrain(t.id);
-  if (isTrainStop(b)) for (const t of game.trains) t.stops = t.stops.filter(id => id !== b.id);
+  if (isTrainStop(b)) for (const t of game.trains) {
+    // il numero della prossima fermata (target) conta le fermate valide: togliendone una prima di quella si sposta
+    // di uno, se no il treno saltava una stazione; chi andava proprio lì si ferma al prossimo centro di tile e
+    // riparte verso la fermata dopo (prima arrivava dove c'era la stazione e ci faceva la sosta)
+    const net = trainNetOf(t);
+    const list = t.stops.filter(id => { if (id === b.id) return true; const s = game.buildings.get(id); return isTrainStop(s) && stopNet(s) === net; });
+    const i = list.indexOf(b.id);
+    t.stops = t.stops.filter(id => id !== b.id);
+    if (i < 0) continue;
+    const n = Math.max(1, list.length - 1), fix = k => ((k || 0) > i ? k - 1 : (k || 0)) % n;
+    t.target = fix(t.target);
+    const r = TRAIN_RUN.get(t.id);
+    if (!r) continue;
+    r.target = fix(r.target);
+    if (r.stopId === b.id && r.state === 'run') {
+      r.goalKeys = new Set();
+      const stopAt = r.S + r.speed * r.speed / (2 * TRAIN.accel);
+      const m = r.pts.findIndex((p, k) => p.c && p.node && r.cum[k] >= stopAt);
+      if (m >= 0 && m < r.pts.length - 1) setPts(r, r.pts.slice(0, m + 1));
+    }
+  }
 }
 // pannello del deposito, della stazione e della fermata del tram
 function trainSection(box, b) {

@@ -195,7 +195,13 @@ function planRoadLine(tool, a, b) {
       }
     }
     if (found) spans.push(found);
-    else { plan.ok = false; plan.msg = s === 0 || e === n ? TR('Il ponte deve finire sulla terraferma: trascina fino all\'altra sponda') : TR('Qui il ponte non ci sta: allunga la strada di qualche tile prima e dopo'); for (let i = s; i <= e; i++) for (const row of plan.rows) row[i].bad = true; }
+    else {
+      plan.ok = false;
+      // finisce sull'acqua proprio sul bordo della mappa: il ponte per aria ha bisogno del tile dopo la punta (prove del 22/12:
+      // trascinando fino al bordo diceva di arrivare all'altra sponda)
+      const N = game.size, edge = e === n && plan.rows.some(r => { const q = r[n]; if (!q || !inMap(q.x, q.y)) return false; const t = game.map[q.y][q.x]; return t.type === T.WATER && (q.x === 0 || q.y === 0 || q.x === N - 1 || q.y === N - 1); });
+      plan.msg = edge ? TR('Il ponte non può arrivare fino al bordo della mappa: fermati un tile prima') : s === 0 || e === n ? TR('Il ponte deve finire sulla terraferma: trascina fino all\'altra sponda') : TR('Qui il ponte non ci sta: allunga la strada di qualche tile prima e dopo');
+      for (let i = s; i <= e; i++) for (const row of plan.rows) row[i].bad = true; }
   }
   for (const sp of spans) {
     for (let i = sp.from + 1; i < sp.to + (sp.open ? 1 : 0); i++) for (const row of plan.rows) row[i].bridge = true;

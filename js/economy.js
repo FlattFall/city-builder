@@ -64,6 +64,7 @@ function statsTick(dt) {
     S.cur.delta = game.money - (S.m0 == null ? game.money : S.m0);
     S.hist = S.hist || []; S.hist.push(Object.values(S.cur.money).reduce((a, v) => a + v, 0)); if (S.hist.length > 12) S.hist.shift();
     if (typeof histSample === 'function') histSample(S.hist[S.hist.length - 1]);   // grafici della città (charts.js)
+    S.mk = S.mk || []; S.mk.push(Object.assign({}, S.cur.made)); if (S.mk.length > 8) S.mk.shift();   // merce fatta negli ultimi 8 minuti (madeRate)
     S.t -= STATS_WINDOW; S.last = S.cur; S.cur = newStatsBucket(); S.m0 = game.money;
   }
 }
@@ -72,6 +73,15 @@ function perMinute(kind, g) {
   const S = stats();
   if (S.last) return S.last[kind][g] || 0;
   return S.t > 5 ? (S.cur[kind][g] || 0) * STATS_WINDOW / S.t : 0;
+}
+
+// quanto se ne fa al minuto in media negli ultimi minuti (fino a 8): i raccolti arrivano ogni 4 minuti e l'ultimo minuto da
+// solo dava 0 o un raccolto intero (prove del 22/12: gli ordini chiedevano quantità e tempi sbagliati e scadevano)
+function madeRate(g) {
+  const S = stats();
+  if (!S.mk || !S.mk.length) return perMinute('made', g);
+  let n = 0; for (const m of S.mk) n += m[g] || 0;
+  return n / S.mk.length;
 }
 
 function addTo(map, g, q) { map[g] = (map[g] || 0) + q; if (map[g] <= 0) delete map[g]; }

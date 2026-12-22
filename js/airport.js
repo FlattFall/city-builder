@@ -442,9 +442,12 @@ function airportSell(b, p) {
 function onAirportRemoved(b) {   // aeroporto demolito: i suoi aerei si vendono a metà prezzo, quelli degli altri tornano a casa
   if (b.kind !== 'airport') return;
   for (const p of b.planes || []) { game.money += Math.round(PLANES[p.type].cost / 2); AIR_RUN.delete(p.id); }
+  for (const a of game.buildings.values()) if (a.planes && a !== b) for (const p of a.planes) {   // via dalle destinazioni degli altri aerei
+    if (p.dest === b.id) p.dest = null;
+    if (p.route && p.route.includes(b.id)) p.route = p.route.filter(id => id !== b.id);
+  }
   for (const r of AIR_RUN.values()) {
     const home = game.buildings.get(r.home);
-    if (r.p && r.p.dest === b.id) r.p.dest = null;
     if (!home || home === b) continue;
     if (r.at === b.id || r.to === b.id || r.res === b.id) {
       if (!r.world && r.at === b.id) {   // era lì: riparte dal suo posto, già in volo

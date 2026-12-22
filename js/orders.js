@@ -46,7 +46,7 @@ function ordersLoad(d) {
 // ---- nuove richieste ----
 function orderCandidates() {
   const made = (stats().total || {}).made || {}, busy = new Set(orders().list.map(o => o.good));
-  return Object.keys(made).filter(g => GOODS[g] && made[g] > 0 && !busy.has(g) && GOODS[g].cat !== 'energy');
+  return Object.keys(made).filter(g => GOODS[g] && made[g] > 0 && !busy.has(g) && GOODS[g].cat !== 'energy' && (madeRate(g) > 0 || !(stats().mk && stats().mk.length >= 3)));   // solo merce che si fa ancora (se si sa già)
 }
 function orderPick(list) {   // le merci lavorate (che valgono di più) escono più spesso
   let tot = 0; const w = list.map(g => { const v = Math.sqrt(orderValue(g)); tot += v; return v; });
@@ -57,9 +57,12 @@ function orderPick(list) {   // le merci lavorate (che valgono di più) escono p
 function newOrderOffer() {
   const list = orderCandidates();
   if (!list.length) return null;
-  const g = orderPick(list), O = orders(), rate = perMinute('made', g);
-  const qty = Math.max(15, Math.min(250, Math.round((rate > 0 ? rate * 6 : 15) / 5) * 5));
-  const time = Math.round(Math.max(ORDERS.minTime, Math.min(ORDERS.maxTime, qty / Math.max(rate, 1.5) * 60 * 2 + 300)) / 60) * 60;
+  const g = orderPick(list), O = orders(), rate = madeRate(g);
+  // circa 6 minuti di produzione, e mai più di quello che si fa nel tempo massimo (metà va altrove): prima almeno 15 pezzi
+  // in un tempo calcolato come se se ne facessero 1,5 al minuto, e la merce lenta (armadi, giacche) scadeva sempre
+  const slow = Math.floor(rate * (ORDERS.maxTime - 300) / 60 / 2 / 5) * 5;
+  const qty = rate > 0 ? Math.max(5, Math.min(250, slow, Math.max(15, Math.round(rate * 6 / 5) * 5))) : 15;
+  const time = Math.round(Math.max(ORDERS.minTime, Math.min(ORDERS.maxTime, qty / (rate > 0 ? Math.max(rate, 0.2) : 1.5) * 60 * 2 + 300)) / 60) * 60;
   const reward = Math.round((qty * orderValue(g) * ORDERS.mul + ORDERS.bonus) / 10) * 10;
   const o = { id: ++O.seq, city: ORDER_CITIES[Math.floor(Math.random() * ORDER_CITIES.length)], good: g, qty, got: 0, ship: 0,
     reward, time, state: 'offer', expire: game.simT + ORDERS.offerLife };

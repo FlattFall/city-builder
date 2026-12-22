@@ -1970,3 +1970,4 @@ Object.assign(DICT.en, {
  "{n} case non sono collegate: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la loro strada (sopra le case c'è il simbolo della strada che manca).": "{n} houses aren't connected: families arrive by car from the main road and can't get there. Connect their road (the houses show the missing-road icon)."
 });
 Object.assign(DICT.en, {"Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c'è il simbolo della strada che manca).": "One house isn't connected: families arrive by car from the main road and can't get there. Connect its road (the house shows the missing-road icon)."});
+Object.assign(DICT.en, {"Il ponte non può arrivare fino al bordo della mappa: fermati un tile prima": "The bridge can't reach the edge of the map: stop one tile before it"});
