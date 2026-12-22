@@ -97,6 +97,24 @@ module.exports = function installInvariants() {
     for (const v of [...BORN.keys()]) if (!vs.includes(v)) BORN.delete(v);
     if (typeof peds !== 'undefined' && typeof PEDS !== 'undefined' && peds.length > PEDS.max * 1.5 + 50) bad('peds', `passanti: ${peds.length}`);
     if (vs.length > (typeof MAX_CARS !== 'undefined' ? MAX_CARS * 3 : 500)) bad('vmany', `veicoli: ${vs.length}`);
+    // ---- numeri rotti (NaN, Infinity) in tutto lo stato: edifici, ponti, treni e i campi di game (22/12) ----
+    const SKIP = new Set(['map', 'buildings', 'bridges', 'base', 'pathKeys', 'pipes', 'undoStack', 'undoStroke', 'hover', 'elec', 'water']);
+    const seenObj = new WeakSet(); let nanHits = 0;
+    const walk = (o, path, d) => {
+      if (nanHits > 12 || d > 5 || !o || typeof o !== 'object' || seenObj.has(o)) return;
+      if (o instanceof HTMLElement || (typeof HTMLCanvasElement !== 'undefined' && o instanceof HTMLCanvasElement) || (typeof CanvasRenderingContext2D !== 'undefined' && o instanceof CanvasRenderingContext2D) || ArrayBuffer.isView(o) && o.length > 5000) return;
+      seenObj.add(o);
+      if (o.kind && o.id != null && game.buildings.get(o.id) === o && d > 0) return;   // un altro edificio: lo guarda il suo giro
+      const keys = Array.isArray(o) || ArrayBuffer.isView(o) ? [...Array(Math.min(o.length, 400)).keys()] : Object.keys(o);
+      for (const k of keys) {
+        let v; try { v = o[k]; } catch (e) { continue; }
+        if (typeof v === 'number' && !isFinite(v)) { nanHits++; bad('nan' + path + '.' + k, `numero rotto ${path}.${k} = ${v}`); }
+        else if (v && typeof v === 'object') walk(v, path + '.' + k, d + 1);
+      }
+    };
+    for (const b of game.buildings.values()) walk(b, b.kind + '#' + b.id, 0);
+    for (const k of Object.keys(game)) if (!SKIP.has(k)) { const v = game[k]; if (typeof v === 'number' && !isFinite(v)) bad('nang' + k, `numero rotto game.${k} = ${v}`); else walk(v, 'game.' + k, 1); }
+    if (typeof money === 'undefined' && !num(game.money)) bad('money', `soldi: ${game.money}`);
     return out;
   };
 };

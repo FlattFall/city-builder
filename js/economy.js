@@ -407,11 +407,25 @@ function autoDests(B) {
   return made;
 }
 
+// Merci che chi le trasforma (con i lavoratori) può ancora ricevere: una volta per passo di simulazione (22/12: prima ogni
+// negozio, per ogni merce, guardava tutti gli edifici della città; con 4900 edifici un passo costava 130 ms)
+const PROC_ROOM = { t: NaN, n: -1, set: null };
+function procRoomGoods() {
+  const now = game.simT || 0;
+  if (PROC_ROOM.set && PROC_ROOM.t === now && PROC_ROOM.n === game.buildings.size) return PROC_ROOM.set;
+  const set = new Set();
+  for (const p of game.buildings.values()) {
+    if (!isProcessor(p) || !p.workers) continue;
+    for (const g of activeInputs(p)) if (!set.has(g) && roomFor(p, g) >= VAN_MIN_LOAD) set.add(g);
+  }
+  PROC_ROOM.t = now; PROC_ROOM.n = game.buildings.size; PROC_ROOM.set = set;
+  return set;
+}
+
 // Merci che servono a un edificio: materie prime delle ricette attive o merce da vendere
 function wantedGoods(b) {
   // il supermercato lascia la precedenza a chi la merce la trasforma (es. la farina al panificio)
-  if (SHOPS[b.kind]) return Object.keys(GOODS).filter(g => shopSells(b.kind, g) &&
-    ![...game.buildings.values()].some(p => isProcessor(p) && p.workers && roomFor(p, g) >= VAN_MIN_LOAD));
+  if (SHOPS[b.kind]) { const proc = procRoomGoods(); return Object.keys(GOODS).filter(g => shopSells(b.kind, g) && !proc.has(g)); }
   if (POWER[b.kind]) return POWER[b.kind].fuel ? [POWER[b.kind].fuel] : [];
   return Object.keys(GOODS).filter(g => usesInput(b, g));
 }
@@ -420,6 +434,10 @@ function wantedGoods(b) {
 function pullGoods(b) {
   if (b.pullTimer > 0 || !b.workers) return;
   b.pullTimer = 3;
+  // i magazzini che lo riforniscono, prima di tutto il resto: senza, non serve sapere cosa vuole
+  const srcs = [];
+  for (const w of game.buildings.values()) if (isWarehouse(w) && w.workers && (w.dests || []).includes(b.id)) srcs.push(w);
+  if (!srcs.length) return;
   // prima quello che manca di più; a parità si va a turno (altrimenti un negozio vuoto
   // chiederebbe sempre le prime merci della lista, es. le verdure, e mai pasta o formaggi)
   const list = wantedGoods(b), n = list.length, turn = b.pullTurn = ((b.pullTurn || 0) + 1) % Math.max(1, n);
@@ -427,10 +445,10 @@ function pullGoods(b) {
   const order = g => (list.indexOf(g) - turn + n) % n;
   const wanted = list.filter(g => roomFor(b, g) >= VAN_MIN_LOAD).sort((x, y) => have(x) - have(y) || order(x) - order(y));
   if (!wanted.length) return;
-  for (const w of game.buildings.values()) {
+  for (const w of srcs) {
     // solo dai magazzini che hanno scelto questo edificio come destinazione (richiesta dell'utente:
     // prima il supermercato prendeva da qualsiasi magazzino anche se non era stato selezionato)
-    if (!isWarehouse(w) || vansBusy(w) || !w.workers || !(w.dests || []).includes(b.id)) continue;
+    if (vansBusy(w)) continue;
     const g = wanted.find(x => (w.store[x] || 0) > 0 && !(splitOf(w, x) && !(w.split[x][b.id] > 0)));
     if (!g) continue;
     if (sendGoods(w, b, g, Math.min(w.store[g], VAN_CAPACITY, roomFor(b, g)))) return;

@@ -163,7 +163,11 @@ canvas.addEventListener('mousedown', e => {
     const tile = pickTile(e.clientX, e.clientY);
     const plan = tile && planTunnel(tile, rotationDir(), tunnelPath(game.tool));
     if (!plan) return;
+    // le bocche del tunnel accanto a una strada in salita: la salita si riprova a collegare dopo (relinkRoads, game.js)
+    const hs = plan.ok ? [plan.tiles[0], plan.tiles[plan.tiles.length - 1]] : [];
+    const boxes = hs.map(h => [h.x - 4, h.y - 4, h.x + 4, h.y + 4]), before = boxes.map(bx => roadLinkSet(...bx));
     const r = buildBridge(plan);
+    if (r.ok) boxes.forEach((bx, i) => relinkRoads(bx, before[i]));
     if (r.ok) { game.dirty = true; updateHud(); toast(TR('Tunnel costruito'), null, 'ok'); }
     else if (r.msg) toast(r.msg);
     game.bridgePlan = planTunnel(tile, rotationDir(), tunnelPath(game.tool));

@@ -155,6 +155,66 @@ function matchJunction(x, y) {
   return false;
 }
 
+// ---------- Salita spezzata da una strada nuova ----------
+// 22/12 (prova delle colline: strade, binari, viali trascinati a caso sulle mappe vere): una strada che passa di traverso
+// ai piedi di una salita, o accanto a una strada in salita, spiana la rampa (una rampa non può avere strade di lato alla
+// stessa quota) e la strada di prima si stacca: succedeva in una linea su dieci. Dopo aver costruito la linea, per ogni
+// collegamento perso (e per i tile della linea nuova che non si collegano tra loro) si prova ad alzare di un livello il
+// tile basso o ad abbassare quello alto: l'incrocio resta in piano e la rampa si sposta sul tile dopo. Si tiene solo se
+// il collegamento torna e non se ne perde nessun altro, altrimenti si rimette com'era.
+function roadLinkSet(x0, y0, x1, y1) {
+  const L = new Set(), N = game.size;
+  for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++) {
+    if (!game.map[y][x].path) continue;
+    for (const d of [1, 2]) { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy; if (inMap(nx, ny) && game.map[ny][nx].path && roadLinked(x, y, d)) L.add((y * N + x) * 4 + d); }
+  }
+  return L;
+}
+function relinkRoads(box, before, want = []) {
+  const N = game.size, [x0, y0, x1, y1] = box, fixed = [];
+  const ends = k => { const d = k % 4, i = (k - d) / 4, x = i % N, y = (i - x) / N; return [x, y, x + DIRS[d].dx, y + DIRS[d].dy]; };
+  const alive = k => { const [x, y, nx, ny] = ends(k); return inMap(nx, ny) && game.map[y][x].path && game.map[ny][nx].path && sameNet(x, y, nx, ny); };
+  const movable = (x, y, de) => {
+    const t = game.map[y][x];
+    if (!t.path || t.main || t.bridge || t.building || t.rb || t.ramp || t.air) return false;
+    if (t.elev + de < 1 || t.elev + de > MAX_ELEV) return false;
+    if (typeof bridgesAtHead === 'function' && bridgesAtHead(x, y).length) return false;   // teste di ponti e tunnel
+    return true;
+  };
+  // viale e autostrada a carreggiate: il tile si sposta insieme a quello della fila accanto (stessa quota)
+  const group = (x, y) => {
+    const t = game.map[y][x], g = [[x, y]];
+    if (PATHS[t.path] && PATHS[t.path].pair && typeof pairedSide === 'function')
+      for (let d = 0; d < 4; d++) if (pairedSide(x, y, d)) { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy; if (game.map[ny][nx].elev === t.elev) g.push([nx, ny]); }
+    return g;
+  };
+  const targets = [...before, ...want];
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const k of targets) {
+      const cur = roadLinkSet(x0, y0, x1, y1);
+      if (cur.has(k) || !alive(k)) continue;
+      const [ax, ay, bx, by] = ends(k), ea = game.map[ay][ax].elev, eb = game.map[by][bx].elev;
+      if (Math.abs(ea - eb) !== 1) continue;
+      const [lx, ly, hx, hy] = ea < eb ? [ax, ay, bx, by] : [bx, by, ax, ay];
+      for (const [qx, qy, de] of [[lx, ly, 1], [hx, hy, -1]]) {
+        const g = group(qx, qy);
+        if (!g.every(([gx, gy]) => movable(gx, gy, de))) continue;
+        for (const [gx, gy] of g) game.map[gy][gx].elev += de;
+        const after = roadLinkSet(x0, y0, x1, y1);
+        if (after.has(k) && [...cur].every(j => after.has(j))) {
+          for (const [gx, gy] of g) { fixed.push([gx, gy]); if (game.map[gy][gx].elev > game.maxElev) game.maxElev = game.map[gy][gx].elev; }
+          changed = true; break;
+        }
+        for (const [gx, gy] of g) game.map[gy][gx].elev -= de;
+      }
+    }
+    if (!changed) break;
+  }
+  if (fixed.length) game.terrVer = (game.terrVer || 0) + 1;
+  return fixed;
+}
+
 // ---------- Direzioni, angoli e rampe ----------
 // Direzioni dei vicini: 0 = NE (y-1), 1 = SE (x+1), 2 = SW (y+1), 3 = NW (x-1)
 const DIRS = [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }];
@@ -188,11 +248,40 @@ function rampDir(x, y) {
     }
   }
   if (dir === -1) return -1;
+  // 22/12: una strada di lato alla stessa quota spiana la rampa (è un incrocio), TRANNE se sale anche lei verso dir: due
+  // strade una accanto all'altra (o una strada accanto alla principale) salgono insieme come una strada larga. Si guarda
+  // tutta la fila di lato: basta uno che non sale (o che non continua dietro: una strada di traverso ai piedi della salita
+  // non è una salita), o una fila più larga di RAMP_STRIP, e nessuno fa la rampa; tra le due file di un viale non si passa.
+  // Così tutti i tile della fila decidono uguale. Prima le due strade restavano piatte tutte e due e si staccavano.
+  let wide = 1;
   for (const side of [(dir + 1) % 4, (dir + 3) % 4]) {
-    const nx = x + DIRS[side].dx, ny = y + DIRS[side].dy;
-    if (same(nx, ny) && game.map[ny][nx].elev === e) return -1;
+    let sx = x, sy = y;
+    for (let k = 0; k < RAMP_STRIP; k++) {
+      const nx = sx + DIRS[side].dx, ny = sy + DIRS[side].dy;
+      if (!(k ? sameNet(sx, sy, nx, ny) && !(typeof pairedSide === 'function' && pairedSide(sx, sy, side)) : same(nx, ny)) || game.map[ny][nx].elev !== e) break;
+      if (!rampClimbs(nx, ny, dir, e)) return -1;
+      wide++; sx = nx; sy = ny;
+    }
   }
+  if (wide > 1 && (wide > RAMP_STRIP || !rampBack(x, y, dir))) return -1;
   return dir;
+}
+const RAMP_STRIP = 6;
+// dietro (dalla parte opposta alla salita) c'è un percorso della stessa rete: il tile fa parte di una strada che sale
+function rampBack(x, y, dir) { const b = (dir + 2) % 4; return sameNet(x, y, x + DIRS[b].dx, y + DIRS[b].dy); }
+// il tile (x, y), alla quota e, sale verso dir (lì il suo solo vicino della stessa rete più alto di un livello, e dietro
+// la strada continua)
+function rampClimbs(x, y, dir, e) {
+  const t = game.map[y][x];
+  if (t.rb || !rampBack(x, y, dir)) return false;
+  let up = -1;
+  for (let i = 0; i < 4; i++) {
+    const nx = x + DIRS[i].dx, ny = y + DIRS[i].dy;
+    if (!sameNet(x, y, nx, ny) || (t.main && !game.map[ny][nx].main) || game.map[ny][nx].elev !== e + 1) continue;
+    if (up !== -1) return false;
+    up = i;
+  }
+  return up === dir;
 }
 
 // Altezza (in livelli) dei 4 angoli del tile: uguali se piatto, due alzati di 1 se è una rampa.

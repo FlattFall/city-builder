@@ -3300,6 +3300,32 @@ function check(cond, msg) {
   });
   check(Object.values(dm).every(v => v === true), 'cosa chiede la gente (case, industrie, negozi e svago): ' + JSON.stringify(dm));
 
+  // ---- salite: strade affiancate che salgono insieme, incrocio e T ai piedi della rampa (22/12, 0.52.4) ----
+  const sl = await page.evaluate(() => {
+    const r = {};
+    newGame(5, 128); unlockAll(); game.money = 1e8;
+    for (let y = 20; y < 90; y++) for (let x = 20; x < 78; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: y >= 50 ? 3 : 2 }); }
+    recount(); game.terrVer = (game.terrVer || 0) + 1;
+    game.roadLift = 0;   // le prove dei ponti prima lasciano la strada alzata (▲)
+    const line = (tool, ax, ay, bx, by) => buildRoadLine(planRoadLine(tool, { x: ax, y: ay }, { x: bx, y: by })).ok;
+    const down = (x, y0, y1) => { for (let y = y0; y < y1; y++) if (!roadLinked(x, y, 2)) { (r.why = r.why || []).push([x, y, game.map[y][x].path, game.map[y][x].elev, game.map[y + 1][x].path, game.map[y + 1][x].elev, rampDir(x, y)]); return false; } return true; };
+    r.mainIn = 0; for (let y = 38; y < 62; y++) for (let x = 28; x < 72; x++) if (game.map[y][x].main) r.mainIn++;
+    r.pair = line('road', 30, 40, 30, 60) && line('road', 31, 40, 31, 60) && down(30, 40, 60) && down(31, 40, 60) && roadLinked(30, 49, 1);
+    r.cross = line('road', 40, 40, 40, 60) && line('road', 36, 49, 44, 49) && down(40, 40, 60) && roadLinked(39, 49, 1) && roadLinked(40, 49, 1);
+    r.tee = line('road', 50, 40, 50, 60) && line('road', 51, 49, 56, 49) && down(50, 40, 60) && roadLinked(50, 49, 1);
+    r.avenue = line('avenue', 60, 40, 60, 60) && line('road', 62, 40, 62, 60) && down(62, 40, 60);
+    // villa con l'auto nel vialetto: cambia aspetto mentre la gente va all'auto (prima il gioco si fermava)
+    game.lookNext = game.lookNext || {}; game.lookNext.houseMid = 0; useTool('houseMid', 70, 45);
+    const h = game.map[45][70].building; r.villa = !!h && !!parkOf(h);
+    if (h) { const L = lotOf(h), lc = { id: L.seq++, spot: 0, color: CAR_COLORS[0], model: 0, people: 1, state: 'parked', path: null, s: 0, t: 0, home: h.id, seeded: true };
+      L.cars.push(lc); homeLotArrived(h, lc); const car = pk().list.find(c => c.lc === lc);
+      car.arr = { n: 2, sent: 0, t: 0 }; pk().busy.push(car);
+      h.look = 2; lotDropped(h); for (let i = 0; i < 50; i++) simUpdate(0.1);
+      r.look = !parkOf(h) && !pk().list.some(c => c.b === h.id); }
+    return r;
+  });
+  check(Object.entries(sl).every(([k, v]) => v === true || k === 'mainIn' && v === 0), 'salite: strade affiancate, incrocio e T ai piedi della rampa, villa che cambia aspetto: ' + JSON.stringify(sl));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

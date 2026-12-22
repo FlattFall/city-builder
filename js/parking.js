@@ -490,6 +490,16 @@ function parkingOnBuildingRemoved(b) {   // casa demolita: le sue auto se ne van
   if (l) for (const c of l.slice()) pkRemove(c);
   S.lots = null;
 }
+// 22/12 (scimmia): una villa o un condominio che cambia aspetto perde (o sposta) i posti auto del vialetto e del piazzale
+// mentre ci sono auto ferme o gente che va all'auto: prima il gioco si fermava (parkOf null). Le auto di quei posti
+// spariscono come quelle di una casa demolita; chi stava arrivando trova i posti nuovi (o lascia l'auto in strada)
+function lotDropped(b) {
+  const S = pk();
+  for (const c of S.list.slice()) if (c.type === 'lot' && c.b === b.id) pkRemove(c);
+  if (b._lot) { b._lot.cars = []; b._lot.peds = []; b._lot.res = {}; }
+  S.lots = null;
+  requestDraw();
+}
 // i posti in strada non sono più buoni (strada diventata incrocio, fermata nuova): via quelle auto (ogni tanto)
 function parkingCheck() {
   const S = pk();

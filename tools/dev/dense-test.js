@@ -76,11 +76,15 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
   console.log('citta:', JSON.stringify(info));
   if (process.env.DUMP && !SAVE) console.log((await page.evaluate(() => window.__dump)).join('\n'));
   const SECS = +(process.argv[2] || 1800);
-  const r = await page.evaluate(([SECS, VANS]) => {
+  // CALM=t: dopo t secondi il traffico torna normale (viaggi di sempre, niente furgoni in più): se l'ingorgo si scioglie
+  // era solo troppo traffico, se resta è un blocco vero
+  const CALM = +(process.env.CALM || 0);
+  const r = await page.evaluate(([SECS, VANS, CALM, S]) => {
     const bigs = [...new Set([...game.buildings.values()])].filter(b => !isHome(b) && accessTiles(b).length);
     let crossHit = 0, maxStuck = 0, stuckSum = 0, maxCars = 0, samples = 0;
     for (let i = 0; i < SECS * 10; i++) {
       simUpdate(0.1);
+      if (CALM && i === CALM * 10) { if (S) { TRIPS.cycle *= S; TRIPS.carsPerRes /= S; TRIPS.maxCars /= S; } VANS = 0; window.__calmStuck = vehicles.filter(v => (v.jWait || 0) > 30 || (v.waited || 0) > 30).length; }
       if (i % 10) continue;
       // VANS=n: n furgoni al minuto tra le attività a caso (i camion delle industrie)
       if (VANS && bigs.length > 1 && Math.random() < VANS / 60) { const f = bigs[Math.floor(Math.random() * bigs.length)], t = bigs[Math.floor(Math.random() * bigs.length)];
@@ -109,8 +113,8 @@ const STRESS = +(process.env.STRESS || 0), AVE = +(process.env.AVE || 0), VANS =
           crossHit++; if (!window.__hit) window.__hit = [[+p.mx.toFixed(2), +p.my.toFixed(2), da, a.jDir, a.jOut, a.jGrant], [+q.mx.toFixed(2), +q.my.toFixed(2), db, b.jDir, b.jOut, b.jGrant]]; } }
       maxStuck = Math.max(maxStuck, stuck.length); stuckSum += stuck.length; samples++; maxCars = Math.max(maxCars, vehicles.length);
     }
-    const hs = [...game.buildings.values()].filter(isHome); return { crossHit, hit: window.__hit, homes: hs.length, unreach: hs.filter(b => b.unreachable).length, full: hs.filter(b => b.residents >= houseCap(b)).length, cap: hs.reduce((a, b) => a + houseCap(b), 0), arriving: vehicles.filter(v => v.arrival).length, pop: game.population, maxCars, maxStuck, avgStuck: +(stuckSum / samples).toFixed(2), stuckEnd: vehicles.filter(v => (v.jWait || 0) > 30 || (v.waited || 0) > 30).length, red: game.traffic.red, first: window.__stuck, chain: window.__chain };
-  }, [SECS, VANS]);
+    const hs = [...game.buildings.values()].filter(isHome); return { crossHit, hit: window.__hit, homes: hs.length, unreach: hs.filter(b => b.unreachable).length, full: hs.filter(b => b.residents >= houseCap(b)).length, cap: hs.reduce((a, b) => a + houseCap(b), 0), arriving: vehicles.filter(v => v.arrival).length, pop: game.population, maxCars, maxStuck, avgStuck: +(stuckSum / samples).toFixed(2), stuckEnd: vehicles.filter(v => (v.jWait || 0) > 30 || (v.waited || 0) > 30).length, red: game.traffic.red, calmStuck: window.__calmStuck, carsEnd: vehicles.length, first: window.__stuck, chain: window.__chain };
+  }, [SECS, VANS, CALM, STRESS]);
   console.log(JSON.stringify(r, null, 0));
   if (process.env.SHOT) { await page.evaluate(() => { document.querySelectorAll('body > *:not(canvas)').forEach(e => e.style.display = 'none'); drawFrame(); }); await page.screenshot({ path: process.env.SHOT }); }
   // SAVEOUT=file.json: salva questa città (per fps-test.js, che vuole un salvataggio)

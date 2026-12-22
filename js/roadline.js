@@ -301,6 +301,10 @@ function buildRoadLine(plan) {
   const keepDir = game.pathDir, keepConv = game.convertRoads;
   game.convertRoads = plan.convert;
   let built = 0, msg = null;
+  // collegamenti intorno alla linea prima di costruire: una salita spezzata si riprova a collegare dopo (relinkRoads, game.js)
+  const ts = plan.rows.flat().concat(plan.fix || []).filter(p => inMap(p.x, p.y));
+  const box = ts.length ? [Math.min(...ts.map(p => p.x)) - 4, Math.min(...ts.map(p => p.y)) - 4, Math.max(...ts.map(p => p.x)) + 4, Math.max(...ts.map(p => p.y)) + 4] : null;
+  const linksBefore = box ? roadLinkSet(...box) : null;
   for (const row of plan.rows) for (const p of row) {
     if (p.bridge || p.bad || p.skip) continue;
     if (p.dir != null) game.pathDir = p.dir;
@@ -331,6 +335,15 @@ function buildRoadLine(plan) {
     if (t.path === plan.tool) { t.dir = f.dir; game.pathVer = (game.pathVer || 0) + 1; built++; }
   }
   game.pathDir = keepDir; game.convertRoads = keepConv;
+  if (box && built) {   // tra un tile della linea e il prossimo (stesso tratto a terra) che non si collegano: si prova anche lì
+    const want = [];
+    for (const row of plan.rows) for (let k = 1; k < row.length; k++) {
+      const p = row[k - 1], q = row[k]; if (p.bridge || q.bridge || p.bad || q.bad || !inMap(p.x, p.y) || !inMap(q.x, q.y)) continue;
+      const d = DIRS.findIndex(D => D.dx === q.x - p.x && D.dy === q.y - p.y);
+      if (d === 1 || d === 2) want.push((p.y * game.size + p.x) * 4 + d); else if (d === 0 || d === 3) want.push((q.y * game.size + q.x) * 4 + (d + 2) % 4);
+    }
+    relinkRoads(box, linksBefore, want);
+  }
   // binari trasformati (normali <-> elettrificati): anche i ponti e i tunnel della linea
   if (plan.convert && PATHS[plan.tool].net === 'rail') {
     const onLine = new Set(plan.rows.flat().map(p => p.y * game.size + p.x));

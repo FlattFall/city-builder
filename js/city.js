@@ -363,7 +363,7 @@ function houseHappySection(box, h) {
   const nl = h.kind === 'house' ? ((h.hlevel || 1) === 1 ? HOME_LOOKS.house : 0) : HOME_LOOKS[h.kind] || 0;
   if (nl > 1 && !isShopHome(h)) {   // come i parchi: si può cambiare aspetto (nei palazzi con bottega l'aspetto è l'attività: si sceglie sotto)
     const btn = el('button', 'pbuy', TR('Cambia aspetto ({n}/{m})', { n: (h.look | 0) % nl + 1, m: nl }));
-    btn.addEventListener('click', () => { h.look = ((h.look | 0) + 1) % nl; game.dirty = true; renderPanel(); requestDraw(); });
+    btn.addEventListener('click', () => { h.look = ((h.look | 0) + 1) % nl; if (typeof lotDropped === 'function') lotDropped(h); game.dirty = true; renderPanel(); requestDraw(); });
     box.appendChild(btn);
   }
   else if (!isShopHome(h)) box.appendChild(el('div', 'plabel', TR('Livello {n}/4: {name}', { n: L, name: TR(HOUSE_LEVEL_NAMES[L - 1]) })));

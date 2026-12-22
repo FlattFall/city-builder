@@ -75,6 +75,9 @@ canvas { display: block; }
   background: #262b44; border: 3px solid #5d6aa8; border-radius: 6px;
   box-shadow: 0 0 0 3px #0e0f1a, 8px 8px 0 rgba(0, 0, 0, .45);
   padding: 22px 22px 18px;
+  /* 22/12: le Opzioni sono più alte di uno schermo da portatile (1280x720, 1366x768): senza lo scorrimento la lingua
+     in cima e i tasti in fondo restavano fuori dalla finestra e non si arrivava a cliccarli */
+  max-height: calc(var(--app-h, 100vh) - 32px); overflow-y: auto; box-sizing: border-box;
 }
 .menu-box h1 { margin: 0; font-size: 28px; letter-spacing: 3px; color: #ffd966; text-shadow: 3px 3px 0 #0e0f1a; }
 .menu-box h2 { margin: 4px 0 12px; font-size: 16px; color: #ffd966; }

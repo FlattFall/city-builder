@@ -580,12 +580,12 @@ function lotReserve(b, route, pts, van) {
   for (let i = 1; i <= cut; i++) pts.push(lotWorldPt(b, M[i], i === 1 && drop === 3 ? 0.85 : 0.5, 1));   // il tratto dritto prima della curva più svelto
   // finché il veicolo vero è dentro il parcheggio si disegna con il tile di strada davanti (dopo l'edificio)
   const tw = lotW(b, P.spots[pick.i], P.edge + 0.5);
-  return { b: b.id, spot: pick.i, rest: M.slice(cut), tile: cut ? [Math.floor(tw[0]), Math.floor(tw[1])] : null };
+  return { b: b.id, look: b.look | 0, spot: pick.i, rest: M.slice(cut), tile: cut ? [Math.floor(tw[0]), Math.floor(tw[1])] : null };
 }
 // L'auto è arrivata dove finisce il veicolo vero: da qui la muove il parcheggio fino al posto
 function lotCarIn(res, v) {
   const b = game.buildings.get(res.b);
-  if (!b || !parkOf(b)) return null;
+  if (!b || !parkOf(b) || (res.look != null && (b.look | 0) !== res.look)) return null;   // casa che intanto ha cambiato aspetto (lotDropped)
   const L = lotOf(b);
   delete L.res[res.spot];
   if (L.cars.some(c => c.spot === res.spot)) return null;
