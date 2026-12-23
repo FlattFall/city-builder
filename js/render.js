@@ -1375,6 +1375,9 @@ function drawParts(c, ax, ay, base, r, parts) {
 // memoria (in pixel: 4 byte l'uno): meno sui telefoni
 const CACHE_SMALL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const BCACHE = new Map(), BCACHE_ANIM = new Map(), BCACHE_MAX = CACHE_SMALL ? 8e6 : 24e6;
+// (0.58.0) i limiti delle memorie erano pensati per 1920x1080: su uno schermo più grande i tile visibili non ci stavano
+// tutti e il resto si ridisegnava dal vivo a ogni fotogramma. Ora crescono con lo schermo (fino a 4 volte)
+function cacheMax(base) { const k = typeof view !== 'undefined' && view.w ? view.w * view.h / 2.1e6 : 1; return base * Math.max(1, Math.min(4, k)); }
 let bcachePx = 0;
 // Ogni fotogramma (CACHE_FRAME) le memorie non buttano quello che serve allo stesso fotogramma: se tutto quello
 // che si vede non ci sta (schermo grande e zoom vicino) il resto si disegna dal vivo invece di buttare e rifare
@@ -1550,12 +1553,12 @@ function bcacheGet(b, x, y, s, base, sig, ref, force) {   // force (layers.js): 
   if (e && e.sig !== sig) { bcachePx -= e.px; BCACHE.delete(key); e = null; }
   if (e) return e;
   if (!force && bcacheAnimated(b, x, y, base)) return null;
-  const room = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, 0);
+  const room = cacheRoom(BCACHE, bcachePx, cacheMax(BCACHE_MAX), 0);
   if (room < 0) return null;
   bcachePx = room;
   e = bcacheRender(b, x, y, s, base, ref);
   if (!e) return null;
-  const r2 = cacheRoom(BCACHE, bcachePx, BCACHE_MAX, e.px);
+  const r2 = cacheRoom(BCACHE, bcachePx, cacheMax(BCACHE_MAX), e.px);
   if (r2 < 0) return null;
   bcachePx = r2 + e.px; e.sig = sig; e.k = key;
   BCACHE.set(key, e);
@@ -1944,7 +1947,7 @@ function tileCacheSig(x, y) {
 // tela del tile (x, y) allo zoom s: disegnata sul foglio di lavoro e tagliata sul disegno; null se non c'è posto
 function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
   if (ref) {
-    const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);
+    const room = cacheRoom(TCACHE, tcachePx, cacheMax(TCACHE_MAX), TW * TH * s * s);
     if (room < 0) return null;
     tcachePx = room;
     const ws = waterSeen, as = animSeen;
@@ -1966,7 +1969,7 @@ function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
   const y0 = Math.floor(iso(x, y, 0, 0, top)[1] - (tall ? 46 : 12)), y1 = Math.ceil(iso(x, y, 1, 1, Math.max(0, low - 1))[1] + 8);
   const W = (x1 - x0) * s, H = (y1 - y0) * s;
   if (W * H > 4e6 || W <= 0 || H <= 0) return null;
-  const room = cacheRoom(TCACHE, tcachePx, TCACHE_MAX, TW * TH * s * s);   // più o meno quanto resta dopo il taglio
+  const room = cacheRoom(TCACHE, tcachePx, cacheMax(TCACHE_MAX), TW * TH * s * s);   // più o meno quanto resta dopo il taglio
   if (room < 0) return null;
   tcachePx = room;
   const g = cacheScratchCtx(W, H);
@@ -1994,6 +1997,14 @@ function tileCacheContent(x, y, t) {
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
   return tileCacheSig(x, y) + extra;
 }
+// l'immagine di questo tile allo zoom s è già in memoria? (true anche per i tile che in memoria non ci vanno: non c'è da aspettare)
+function tileCacheReady(x, y, s) {
+  if (window.TCACHE_OFF) return true;
+  const t = game.map[y][x], sig = tileCacheContent(x, y, t);
+  if (sig === null) return true;
+  const e = TCACHE.get((y * game.size + x) * 16 + cacheZk(s));
+  return !!e && e.sig === sig;
+}
 const TC_SCALE = { f: -1, s: 0 };
 function drawTileCached(c, x, y, detail) {
   const t = game.map[y][x];
@@ -2018,7 +2029,10 @@ function drawTileCached(c, x, y, detail) {
       if (!alt) alt = a;
       if (FINE && (zk & 8)) { ref = a; break; }
     }
-    if (!cacheOver(alt)) {
+    // (0.58.0) natura: fare l'immagine di un albero costa come disegnarlo 8 volte, quindi mai tutte insieme (natLazy)
+    const lazy = c === ctx && NAT.pend ? natLazy(x, y, t) : 0;
+    if (lazy === 2 && !alt) { CACHE_STAT.live++; return false; }
+    if (lazy !== 2 && !cacheOver(alt)) {
       const t0 = performance.now();
       e = tileCacheBuild(x, y, t, s, detail, sig, key, ref);
       cacheNewMs += performance.now() - t0;
@@ -2058,7 +2072,7 @@ function drawTile(c, x, y, detail, onlyTop) {
   else if (detail && t.type !== T.WATER) top = varyTone(top, hash(x, y, 7));   // un po' di variazione: il prato non sembra una scacchiera
   if (t.type === T.WATER) top = waterTone(x, y, top);   // più chiara vicino alla riva, più scura al largo
   if (t.type !== T.WATER || t.path || t.field || t.building) {}
-  else if (detail) {              // l'acqua cambia tono piano piano, a onde
+  else if (detail && !GRD.baking) {              // l'acqua cambia tono piano piano, a onde (nei blocchi è ferma: groundWaterAnim)
     waterSeen = true;
     const w = Math.sin(animT * 0.8 + x * 0.55 + y * 0.85) + Math.sin(animT * 0.5 - x * 0.3 + y * 0.2) * 0.5;
     top = shadeC(top, Math.round(w * 2) * 0.012);
@@ -2082,7 +2096,7 @@ function drawTile(c, x, y, detail, onlyTop) {
       }
     }
   }
-  if (detail && t.type === T.WATER) {
+  if (detail && t.type === T.WATER && !GRD.baking) {
     waterDetail(c, x, y, P);
     drawStain(c, x, y, P);
     const foam = 0.45 + 0.35 * Math.sin(animT * 1.6 + (x + y) * 0.7);   // schiuma lungo la riva
@@ -2597,6 +2611,7 @@ function drawFrameInner(linePlan) {
     }
   };
   const drawNode = (x, y) => {
+    if (NAT.any && natSkip(x, y)) return;   // natura già copiata in una piastrella intera (groundcache.js)
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
     const lg = LINE_GHOST && LINE_GHOST.get(y * N + x);   // strada in anteprima: trasparente sopra il tile com'è (roadline.js)
     if (lg) drawGhostLineTile(ctx, x, y, detail, lg);
@@ -2652,7 +2667,7 @@ function drawFrameInner(linePlan) {
       if (vb) for (const [qx, qy] of [[x - 1, y], [x, y - 1]]) { const q = inMap(qx, qy) && game.map[qy][qx].bridge; if (q && q.id === tb.id) drawRailDeckFront(ctx, qx, qy, br, q.i, true); }
     } }
   };
-  GRD.active = false;
+  GRD.active = false; NAT.any = false; NAT.pend = false; NAT.nr = 0;
   if (z < 1 && FAR_CACHE && !window.FAR_OFF) {
     // vista da lontano: il paesaggio fermo viene dalle immagini in memoria (farcache), sopra si
     // disegnano solo le cose che cambiano (anteprima, contorni, veicoli, icone)
@@ -2684,9 +2699,18 @@ function drawFrameInner(linePlan) {
       BLD_LAYER.setTransform(1, 0, 0, 1, 0, 0); BLD_LAYER.clearRect(0, 0, ghostCanvas.width, ghostCanvas.height);
       BLD_LAYER.setTransform(ctx.getTransform()); BLD_LAYER.imageSmoothingEnabled = false;
     }
-    groundBlit(z);   // prima di tutto il terreno semplice in blocchi (groundcache.js)
-    try { paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); for (const l of DECK_WAIT.values()) for (const f of l) f(); DECK_WAIT.clear(); }
-    finally { BLD_LAYER = null; }
+    // natura in piastrelle (groundcache.js): dove c'è solo natura ferma si copia un pezzo di schermo già pronto; non
+    // quando il gioco disegna qualcosa sopra i tile (anteprime, zone, mappe a colori, alluvione...): lì tutto come prima
+    // Le piastrelle di natura (groundcache.js) solo con la Mano e niente disegnato sopra i tile: con uno strumento in
+    // mano (anteprime, zone, terreno che cambia a ogni passata) tutto come prima
+    const natOff = !!(game.tool !== 'hand' || pv || linePlan || LINE_GHOST || planKeys || fArea || ghost || sel || game.mapView || game.trafficView || game.underground || EVS.fl || EVS.cr || oilView || oreView
+      || game.roadDrag || game.roadEnd || game.pipePlan || game.metroPlan || game.cloverPlan || game.rampStart || game.bridgePlan || game.fieldMode || game.parkEdit);
+    natBegin(z, vmap, ha, natOff);
+    const natClip = NAT.any;
+    if (natClip) natClipLive();
+    try { groundBlit(z);   // il terreno semplice in blocchi (groundcache.js), sotto tutto il resto
+      paintTiles(N, r.y0, r.y1, rowA, rowB, visible, vmap.foot, drawNode); for (const l of DECK_WAIT.values()) for (const f of l) f(); DECK_WAIT.clear(); }
+    finally { BLD_LAYER = null; if (natClip) ctx.restore(); }
     if (ghost) {   // gli edifici sopra, semitrasparenti: si vede la strada dietro
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = GHOST_ALPHA; ctx.drawImage(ghostCanvas, 0, 0); ctx.restore();
     }

@@ -3535,6 +3535,48 @@ function check(cond, msg) {
   });
   check(Object.values(ev56).every(v => v === true), 'eventi brutti: terremoto, alluvione, blackout, siccità, epidemia, riparazioni, scheda, salvataggio; stazione della metro 2x1: ' + JSON.stringify(ev56));
 
+  // 0.58.0: natura in piastrelle (groundcache.js): con la Mano su una mappa vuota lo schermo si copia da piastrelle già
+  // disegnate, uguale al giro del pittore; con uno strumento in mano o NAT_OFF tutto come prima
+  const nat58 = await page.evaluate(() => {
+    const r = {};
+    newGame(4242, 256); game.started = true; game.speed = 0; if (typeof closeMenu === 'function') closeMenu();
+    const N = game.size, at = (zi, x, y) => { cam.zi = zi; const z = zoomLevel(); cam.x = Math.round(view.w / 2 - (x - y) * TW / 2 * z); cam.y = Math.round(view.h / 2 - (x + y) * TH / 2 * z); };
+    const frames = n => { for (let i = 0; i < n; i++) { requestDraw(); drawFrame(); } };
+    const quiet = () => { let q = 0; for (let j = 0; j < NAT.gw * NAT.gh; j++) if (NAT.grid[j] === 1) q++; return q; };
+    const px = () => ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+    // macchie = celle 8x8 con tanti pixel molto diversi (l'acqua che si muove non conta: sono righe sottili)
+    const blobs = (a, b) => { const W = ctx.canvas.width, cw = Math.ceil(W / 8), cells = new Uint8Array(cw * Math.ceil(ctx.canvas.height / 8)); let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 24) { const p = i >> 2, ci = ((p / W) >> 3) * cw + ((p % W) >> 3); if (cells[ci] < 255) cells[ci]++; }
+      for (let i = 0; i < cells.length; i++) if (cells[i] >= 26) n++; return n; };
+    const pn = performance.now; performance.now = () => 5000;   // tempo fermo: stessa acqua nei due disegni
+    try {
+      setTool('hand'); game.hover = null; game.selected = null;
+      const zi2 = ZOOMS.indexOf(2); at(zi2, N * 0.5, N * 0.5); frames(8);
+      r.active = NAT.any && quiet() > 0 && NAT.chunks.size > 0;
+      const A = px();
+      window.NAT_OFF = true; window.GROUND_OFF = true; frames(6); const B = px();
+      r.offWorks = !NAT.any;
+      window.NAT_OFF = false; window.GROUND_OFF = false; frames(6);
+      r.same = blobs(A, B) === 0;
+      // il contorno sotto il mouse: un rettangolo dal vivo, non tutta la piastrella
+      game.hover = pickTile(view.w * 0.55, view.h * 0.5); frames(3); r.hoverRect = NAT.any && NAT.nr >= 1; game.hover = null;
+      // con uno strumento in mano: tutto come prima
+      setTool('road'); frames(3); r.toolOff = !NAT.any; setTool('hand'); frames(3); r.handOn = NAT.any;
+      // una modifica: si rifanno solo le piastrelle toccate, e il disegno resta giusto
+      let p = null; for (let d = 0; d < 20 && !p; d++) for (let e = -d; e <= d && !p; e++) { const x = (N / 2 | 0) + e, y = (N / 2 | 0) + d, t = game.map[y][x]; if (t.type === T.GRASS && !t.path && !t.building && !t.field) p = [x, y]; }
+      const b0 = NAT.built, n0 = NAT.chunks.size; useTool('plantTree', p[0], p[1]); frames(8);
+      r.editFew = NAT.built - b0 >= 1 && NAT.built - b0 <= 16 && NAT.chunks.size >= n0 - 16;
+      const C = px(); window.NAT_OFF = true; window.GROUND_OFF = true; frames(6); const D = px(); window.NAT_OFF = false; window.GROUND_OFF = false;
+      r.editSame = blobs(C, D) === 0;
+      // altri zoom: piastrelle anche lì
+      at(ZOOMS.indexOf(1), N * 0.5, N * 0.5); frames(8); r.zoom1 = NAT.any && quiet() > 0;
+      at(ZOOMS.indexOf(4), N * 0.5, N * 0.5); frames(8); r.zoom4 = NAT.any && quiet() > 0;
+      at(zi2, N * 0.5, N * 0.5); frames(4);
+    } finally { performance.now = pn; window.NAT_OFF = false; window.GROUND_OFF = false; }
+    return r;
+  });
+  check(Object.values(nat58).every(v => v === true), 'natura in piastrelle: attive con la Mano, uguali al giro del pittore, rettangolo sotto il mouse, spente con uno strumento, modifiche, altri zoom: ' + JSON.stringify(nat58));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

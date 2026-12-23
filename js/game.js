@@ -1083,6 +1083,7 @@ function removeBuilding(b) {
 const UNDO_MAX = 30;
 function startTerrainStroke() { game.undoStroke = null; }
 function noteTerrainUndo(x, y, cost) {
+  game.natVer = (game.natVer || 0) + 1;   // sta per cambiare un tile (terreno, albero piantato o tolto): le piastrelle di natura si ricontrollano (groundcache.js)
   game.undoStack = game.undoStack || [];
   if (!game.undoStroke) { game.undoStroke = { tiles: new Map(), cost: 0 }; game.undoStack.push(game.undoStroke); if (game.undoStack.length > UNDO_MAX) game.undoStack.shift(); }
   const k = y * game.size + x, t = game.map[y][x];
