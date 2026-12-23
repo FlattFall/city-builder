@@ -1696,7 +1696,7 @@ function drawBuildingOn00(c, x, y, b) {
   if (b.kind === 'waterWell') { drawWaterWell(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'garden') { drawGarden(c, x, y, game.map[y][x].elev, b.rot || 0, parkVariant(b)); return; }
   if (b.kind === 'busStop') { drawBusStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
-  if (b.kind === 'metroStation') { drawMetroStation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }   // metro.js
+  if (b.kind === 'metroStation' && b.small) { drawMetroStation(c, x, y, game.map[y][x].elev, b.rot || 0); return; }   // stazione 1x1 dei salvataggi di prima (metro.js)
   if (b.kind === 'tramStop') { drawTramStop(c, x, y, game.map[y][x].elev, b.rot || 0); return; }
   if (b.kind === 'pylon') { drawPylon(c, x, y, game.map[y][x].elev, b.armV !== false, game.map[y][x].type === T.WATER); return; }
   if (b.kind === 'pole') { drawPole(c, x, y, game.map[y][x].elev, b.armV !== false, b.feed); return; }
@@ -1755,6 +1755,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'solarPlant') drawSolarPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'windPlant') drawWindPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'hydroPlant') drawHydroPlant(c, b.ax, b.ay, base, b.rot || 0);   // energy.js
+  else if (b.kind === 'metroStation') drawMetroStation2(c, b.ax, b.ay, base, b.rot || 0);   // 2x1 (metro.js)
   else if (b.kind === 'nuclearPlant') drawNuclearPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
@@ -2275,7 +2276,7 @@ function withPreview(p, draw) {
   else if (tool === 'pipe' && !checkTool('pipe', p.x, p.y)) t.pipe = true;
   else if (BUILDINGS[tool]) {
     const hl = houseToolLevel(tool);
-    const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, look: nextLook(tool), variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
+    const b = { kind: hl ? 'house' : tool, hlevel: hl || undefined, look: nextLook(tool), variant: buildVariant(hl ? 'house' : tool, p.x, p.y), ax: p.x, ay: p.y, rot: tool === 'metroStation' && typeof metroStationRot === 'function' ? metroStationRot(p.x, p.y, game.rotation) : game.rotation, animal: tool === 'livestock' ? defaultAnimal(p.x, p.y) : undefined };
     for (const [q] of saved) game.map[q.y][q.x].building = b;
     // la stazione mostra anche il binario che verrà messo da solo
     if (tool === 'trainStation' && typeof stationTrackTiles === 'function') for (const [x, y] of stationTrackTiles(b)) {
@@ -2570,8 +2571,8 @@ function drawFrameInner(linePlan) {
     const sp = SPORT[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && SPORT[sel.kind] ? sel : null;
     if (sp) { const R = SPORT[sp.kind].radius, D = dimsOf(sp); return { x0: sp.ax - R, y0: sp.ay - R, x1: sp.ax + D.w - 1 + R, y1: sp.ay + D.h - 1 + R, forest: true }; }
     // stazione della metro: la zona da cui la gente ci va a piedi (metro.js)
-    const mt = game.tool === 'metroStation' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'metroStation' ? sel : null;
-    if (mt) { const R = Math.round(METRO.walk * lawFx('walk')); return { x0: mt.ax - R, y0: mt.ay - R, x1: mt.ax + R, y1: mt.ay + R, elec: true }; }
+    const mt = game.tool === 'metroStation' && game.hover ? { kind: 'metroStation', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'metroStation' ? sel : null;
+    if (mt) { const R = Math.round(METRO.walk * lawFx('walk')), D = dimsOf(mt); return { x0: mt.ax - R, y0: mt.ay - R, x1: mt.ax + D.w - 1 + R, y1: mt.ay + D.h - 1 + R, elec: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
     // attività: la zona da cui arrivano i lavoratori (15/12), in arancione; selezionata solo se le mancano lavoratori
@@ -2601,6 +2602,7 @@ function drawFrameInner(linePlan) {
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (game.mapView === 'pollution' && !game.map[y][x].building) drawPollTile(ctx, x, y);   // mappa dell'inquinamento (mapviews.js)
+    if (game.events && game.events.cur && !game.map[y][x].building) drawFloodTile(ctx, x, y);   // alluvione (events.js)
     if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -2656,6 +2658,7 @@ function drawFrameInner(linePlan) {
       if (!visible(x, y)) continue;
       if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
       if (game.mapView === 'pollution') drawPollTile(ctx, x, y);   // da lontano anche sotto gli edifici (sono già nelle immagini)
+      if (game.events && game.events.cur) drawFloodTile(ctx, x, y);   // alluvione (events.js)
       if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);

@@ -55,7 +55,7 @@ function goodsList(mapFn, emptyText) {
 function panelShapeOf(b) {
   if (!b) return '';
   const others = [...game.buildings.values()].filter(w => !isHome(w)).map(w => w.id).join(',');
-  return [b.id, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
+  return [b.id, !!b.dmg, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
     isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() + (typeof protestShape === 'function' ? protestShape() : '') : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
@@ -127,6 +127,7 @@ function statusHelp(b, st) {
   if (st === 'full' && b.kind === 'landfill') return TR('Discarica piena: chiudila (diventa una collina verde), demoliscila o costruiscine un\'altra. Un centro di riciclaggio vicino la svuota piano piano.');
   if (st === 'full' && b.kind === 'recycling') return TR('Troppi scarti: serve una discarica o un inceneritore.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
+  if (st === 'damaged') return TR('Danneggiato da un evento: non lavora finché non si ripara (da solo, o subito con il pulsante qui sotto).');
   if (st === 'fault') return TR('Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
@@ -499,6 +500,7 @@ function renderPanel() {
   box.appendChild(head);
 
   statusSection(box, b);
+  if (b.dmg && typeof damageSection === 'function') damageSection(box, b);   // danneggiato da un evento: riparazione (events.js)
   if (b.fire) fireCallSection(box, b);   // incendio: chi arriva o il pulsante per chiamare i pompieri da lontano (services.js)
   chipsSection(box, b);
 

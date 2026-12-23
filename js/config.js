@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.55.0';
+const GAME_VERSION = '0.56.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -162,7 +162,7 @@ const BUILDINGS = {
   busStop:    { name: 'Fermata del bus', w: 1, h: 1, cost: 150, height: 14, group: 'bus', infra: true },
   busDepot:   { name: 'Deposito dei bus', w: 3, h: 4, cost: 2500, height: 40, group: 'bus' },
   // metropolitana (metro.js, 0.53.0): stazione con le scale che scendono, deposito con le linee come i bus
-  metroStation: { name: 'Stazione della metro', w: 1, h: 1, cost: 1800, height: 22, group: 'bus', infra: true },
+  metroStation: { name: 'Stazione della metro', w: 2, h: 1, cost: 2400, height: 22, group: 'bus', infra: true, anySide: true },   // 2x1 dal 23/12 (0.56.0); le 1x1 di prima restano `small`
   metroDepot: { name: 'Deposito della metro', w: 2, h: 2, cost: 9000, height: 22, group: 'bus' },
   // traghetti (ferry.js, 0.55.0): terminal in riva all'acqua, il retro sull'acqua
   ferryTerminal: { name: 'Terminal dei traghetti', w: 3, h: 2, cost: 6000, height: 20, group: 'bus', coast: true },

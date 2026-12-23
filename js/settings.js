@@ -32,7 +32,8 @@ function loadSettings() {
     if (s.musicOn === false) settings.musicOn = false;
     if (s.dayNight === false) settings.dayNight = false;   // giorno e notte spento (daynight.js)
     if (s.weather === false) settings.weather = false;     // meteo e stagioni spenti (weather.js)
-    if (s.seasonFilter === false) settings.seasonFilter = false;   // filtro dei colori delle stagioni spento (weather.js)
+    if (s.seasonFilter === false) settings.seasonFilter = false;
+    if (s.events === false) settings.events = false;   // eventi brutti spenti (events.js)   // filtro dei colori delle stagioni spento (weather.js)
     if (typeof s.autosave === 'number') settings.autosave = s.autosave;   // minuti tra un salvataggio automatico e l'altro (0 = spento, save.js)
   } catch (e) { /* niente memoria: valori di base */ }
 }
@@ -104,6 +105,12 @@ function renderSettings() {
     const cb3 = document.createElement('input'); cb3.type = 'checkbox'; cb3.id = 'set-seasonfilter'; cb3.checked = settings.seasonFilter !== false;
     cb3.addEventListener('change', () => { settings.seasonFilter = cb3.checked; saveSettings(); requestDraw(); });
     row3.append(name3, cb3); vol.appendChild(row3);
+    // eventi brutti (events.js): terremoti, alluvioni, blackout, siccità, epidemie
+    const row5 = document.createElement('label'); row5.className = 'set-row';
+    const name5 = document.createElement('span'); name5.textContent = TR('Eventi brutti (terremoti, alluvioni...)');
+    const cb5 = document.createElement('input'); cb5.type = 'checkbox'; cb5.id = 'set-events'; cb5.checked = settings.events !== false;
+    cb5.addEventListener('change', () => { settings.events = cb5.checked; saveSettings(); });
+    row5.append(name5, cb5); vol.appendChild(row5);
     // salvataggio automatico (save.js): ogni quanti minuti
     const row4 = document.createElement('label'); row4.className = 'set-row';
     const name4 = document.createElement('span'); name4.textContent = TR('Salvataggio automatico');

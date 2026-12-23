@@ -547,6 +547,119 @@ function mtStairs(c, x, y, base, r) {
   if (DETAIL) aline(c, P(O[0], O[3], 0), P(O[2], O[3], 0), '#f2c230', 1, 0.9);   // linea gialla all'inizio della scala
 }
 
+// ---------- Disegno: stazione 2x1 (0.56.0, 23/12, l'utente: "l'entrata della metro è 1x1, falla 1x2") ----------
+// una scala lunga che scende lungo u verso l'atrio illuminato in fondo (lato -u); si entra dal capo +u (piazzetta libera
+// verso la strada), davanti (+v) c'è la strada. Pensilina di vetro sopra la parte profonda, ascensore in fondo,
+// biglietterie e mappa vicino all'entrata, totem con la M nell'angolo verso la strada.
+// Le stazioni 1x1 dei salvataggi di prima (`small`) restano col disegno di prima.
+function drawMetroStation2(c, ax, ay, base, r) { withRotRect(2, 1, () => drawMetroStation21(c, ax, ay, base, r)); }
+function drawMetroStation21(c, x, y, base, r) {
+  agSet(c, x, y, base, r);
+  groundRect(c, x, y, base, [0.03, 0.03, 1.97, 0.97], r, '#d9d3c5');
+  if (DETAIL) {
+    for (let k = 1; k < 12; k++) groundLine(c, x, y, base, r, [[k * 0.163, 0.03], [k * 0.163, 0.97]], '#c3bdb0', 0.4);
+    for (let k = 1; k < 6; k++) groundLine(c, x, y, base, r, [[0.03, k * 0.16], [1.97, k * 0.16]], '#c3bdb0', 0.4);
+    groundLine(c, x, y, base, r, [[0.03, 0.03], [1.97, 0.03], [1.97, 0.97], [0.03, 0.97]], '#aaa494', 0.6, true);
+    // percorso tattile giallo dalla strada alla scala
+    groundRect(c, x, y, base, [1.74, 0.5, 1.8, 0.97], r, '#e8c548');
+    groundRect(c, x, y, base, [1.6, 0.47, 1.8, 0.53], r, '#e8c548');
+  }
+  mtStairsU(c, x, y, base, r);
+  const rail = B => function () {   // corrimano d'acciaio sopra il parapetto
+    if (!DETAIL) return;
+    const vU = B[2] - B[0] < B[3] - B[1], m = vU ? (B[0] + B[2]) / 2 : (B[1] + B[3]) / 2;
+    const a = vU ? agP(m, B[1], 3.8) : agP(B[0], m, 3.8), b2 = vU ? agP(m, B[3], 3.8) : agP(B[2], m, 3.8);
+    enLn(a, b2, '#6a7078', 0.8);
+    const n = Math.max(3, Math.round(Math.max(B[2] - B[0], B[3] - B[1]) / 0.12));
+    for (let k = 0; k <= n; k++) { const f = k / n, uu = vU ? m : B[0] + (B[2] - B[0]) * f, vv = vU ? B[1] + (B[3] - B[1]) * f : m; enLn(agP(uu, vv, 1.2), agP(uu, vv, 3.8), '#6a7078', 0.45); }
+  };
+  // si toccano solo sui bordi e i lati lunghi sono divisi dove finisce la pensilina (u 1): un parapetto intero sotto e
+  // fuori dalla pensilina chiudeva un giro con i pezzi lì vicino (pensilina dopo il parapetto, prima della panchina...)
+  const PARA = [[0.42, 0.16, 1.0, 0.22], [1.0, 0.16, 1.58, 0.22], [0.42, 0.78, 1.0, 0.84], [1.0, 0.78, 1.58, 0.84], [0.36, 0.16, 0.42, 0.84]];
+  const scr = (c2, P, q) => { sbFill(c2, q, '#1d2b3a'); sbFill(c2, [P(0.12, 0.2), P(0.88, 0.2), P(0.88, 0.85), P(0.12, 0.85)], winKeyColor({}) || '#7fd0ff'); };
+  const machine = u => ({ box: [u, 0.07, u + 0.08, 0.15], h: 6.5, col: { l: '#3a4a5c', r: '#2c3a4a', t: '#5a6a7c', plain: true }, doors: [
+    ...['+v', '-v'].map(f => ({ face: f, a: u + 0.01, b: u + 0.07, z0: 3.4, z1: 5.6, color: '#7fd0ff', paint: scr })),
+    ...['+u', '-u'].map(f => ({ face: f, a: 0.08, b: 0.14, z0: 1, z1: 2.4, color: MT_RED })) ] });
+  drawParts2(c, x, y, base, r, [
+    // parapetti di pietra e vetro intorno alla scala (si entra dal capo +u), con il corrimano
+    ...PARA.map(B => ({ group: [{ box: B, h: 1.2, col: MT_STONE }, { box: B, h: 2.6, z: 1.2, col: MT_PGLASS, after: rail(B) }] })),
+    // pali e pensilina di vetro col bordo rosso sopra la parte profonda
+    ...[[0.3, 0.1], [0.94, 0.1], [0.3, 0.87], [0.94, 0.87], [0.62, 0.1], [0.62, 0.87]].map(([u, v]) => ({ box: [u, v, u + 0.03, v + 0.03], h: 12, col: TR_STEEL })),
+    { box: [0.27, 0.07, 1.0, 0.93], h: 1.3, z: 12, col: MT_GLASS, after() {
+      if (!DETAIL) return;
+      for (let k = 1; k < 6; k++) enLn(agP(0.27, 0.07 + k * 0.143, 13.3), agP(1.0, 0.07 + k * 0.143, 13.3), '#ffffff', 0.4, 0.7);
+      for (const u of [0.513, 0.757]) enLn(agP(u, 0.07, 13.3), agP(u, 0.93, 13.3), '#ffffff', 0.4, 0.7);
+    } },
+    // totem con la M nell'angolo verso la strada
+    { box: [1.865, 0.84, 1.895, 0.87], h: 15, col: TR_STEEL },
+    mtSign([1.8, 0.835, 1.96, 0.875], 15, 8),
+    // biglietterie automatiche e mappa delle linee vicino all'entrata
+    machine(1.62), machine(1.74),
+    { box: [1.86, 0.06, 1.96, 0.09], h: 8.5, col: { l: '#4a4f57', r: '#3a3f47', t: '#5a5f67', plain: true }, doors: ['+v', '-v'].map(f => ({ face: f, a: 1.865, b: 1.955, z0: 3, z1: 8, color: '#fff', paint(c2, P, q) {
+      sbFill(c2, q, '#f4f2ec');
+      enLn(P(0.1, 0.3), P(0.5, 0.5), '#e0453a', 0.6); enLn(P(0.5, 0.5), P(0.9, 0.55), '#e0453a', 0.6);
+      enLn(P(0.2, 0.85), P(0.5, 0.5), '#2f78d8', 0.6); enLn(P(0.5, 0.5), P(0.75, 0.15), '#2f78d8', 0.6);
+      c2.fillStyle = '#ffffff'; const m = P(0.5, 0.5); c2.beginPath(); c2.arc(m[0], m[1], 0.7, 0, Math.PI * 2); c2.fill();
+    } })) },
+    // ascensore di vetro in fondo (scende all'atrio)
+    { group: [
+      { box: [0.07, 0.38, 0.25, 0.62], h: 11, col: TR_GLASS, after() { if (!DETAIL) return; for (const [u, v] of [[0.07, 0.62], [0.25, 0.62], [0.25, 0.38]]) enLn(agP(u, v, 0), agP(u, v, 11), '#5a6068', 0.6); } },
+      { box: [0.06, 0.37, 0.26, 0.63], h: 1.4, z: 11, col: TR_STEEL },
+    ] },
+    bench(0.48, 0.09, true),   // sotto la pensilina: fuori, dietro al parapetto, chiudeva un giro con la pensilina
+    parkBin(1.6, 0.9),
+    pbBikes(1.04, 1.46, 0.92),
+    sbPlanter(0.05, 0.86, 0.14, '#e05aa8'),
+    sbPlanter(0.05, 0.08, 0.14, '#f2c230'),
+  ]);
+}
+// la scala lunga della stazione 2x1: buca lungo u (in alto al capo +u, l'atrio in fondo al capo -u)
+function mtStairsU(c, x, y, base, r) {
+  const O = [0.42, 0.22, 1.58, 0.78], D = 6, n = 8, UL = 0.7, su = (O[2] - UL) / n;
+  const P = (u, v, z) => agP(u, v, z);
+  c.save();
+  c.beginPath(); [[O[0], O[1]], [O[2], O[1]], [O[2], O[3]], [O[0], O[3]]].forEach(([u, v], i) => { const p = P(u, v, 0); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.clip();
+  sbFill(c, [P(O[0], O[1], 0), P(O[2], O[1], 0), P(O[2], O[3], 0), P(O[0], O[3], 0)], '#2b2a2e');
+  // pareti: si vede l'interno solo di quelle lontane (normale verso chi guarda)
+  const walls = [[[O[0], O[1]], [O[0], O[3]], 1, 0], [[O[2], O[3]], [O[2], O[1]], -1, 0], [[O[2], O[1]], [O[0], O[1]], 0, 1], [[O[0], O[3]], [O[2], O[3]], 0, -1]];
+  for (const [a, b, nu, nv] of walls) {
+    const nn = rotVec(nu, nv, r), seen = (nn[0] === 0 && nn[1] === 1) || (nn[0] === 1 && nn[1] === 0);
+    if (!seen) continue;
+    const col = nn[1] === 1 ? '#e8e5de' : '#cfcbc2';
+    sbFill(c, [P(a[0], a[1], 0), P(b[0], b[1], 0), P(b[0], b[1], -D), P(a[0], a[1], -D)], col);
+    if (DETAIL) {   // fascia rossa e righe delle piastrelle
+      sbFill(c, [P(a[0], a[1], -1.5), P(b[0], b[1], -1.5), P(b[0], b[1], -0.7), P(a[0], a[1], -0.7)], MT_RED);
+      for (let z = -D + 1.5; z < -1.5; z += 1.5) aline(c, P(a[0], a[1], z), P(b[0], b[1], z), '#000000', 0.1);
+    }
+    if (nu === 1) {   // in fondo: le porte dell'atrio, illuminate
+      const q = [P(O[0], 0.36, -D), P(O[0], 0.64, -D), P(O[0], 0.64, -1.9), P(O[0], 0.36, -1.9)];
+      sbFill(c, q, '#f3dc9a');
+      winGlow(c, q, true);
+      if (DETAIL) { aline(c, P(O[0], 0.5, -D), P(O[0], 0.5, -1.9), '#8a7a50', 0.6); aline(c, P(O[0], 0.36, -1.9), P(O[0], 0.64, -1.9), '#8a7a50', 0.6); }
+    }
+  }
+  // pianerottolo in fondo e gradini (dal più lontano al più vicino)
+  sbFill(c, [P(O[0], O[1], -D), P(UL, O[1], -D), P(UL, O[3], -D), P(O[0], O[3], -D)], '#8f8b84');
+  const steps = [];
+  for (let k = 0; k < n; k++) { const uf = O[2] - k * su, ub = uf - su; steps.push({ bx: [ub, O[1], uf, O[3]], top: -(k + 1) * D / (n + 1) }); }
+  for (const s of steps) { const rb = rotBox(s.bx, r); s.rb = rb; s.depth = rb[0] + rb[1] + rb[2] + rb[3]; }
+  steps.sort((a, b) => a.depth - b.depth);
+  const SC = [{ l: '#8f8a80', r: '#7e796f', t: '#bfb9ad', plain: true }, { l: '#857f75', r: '#746f66', t: '#aca69a', plain: true }];
+  for (const s of steps) box(c, x, y, base - D / STEP, s.rb[0], s.rb[1], s.rb[2], s.rb[3], D + s.top, SC[Math.round(-s.top * (n + 1) / D) & 1]);
+  if (DETAIL) for (const s of steps) aline(c, P(s.bx[0], O[1], s.top), P(s.bx[0], O[3], s.top), '#f2c230', 0.6, 0.6);   // bordo giallo dei gradini
+  c.restore();
+  if (DETAIL) aline(c, P(O[2], O[1], 0), P(O[2], O[3], 0), '#f2c230', 1, 0.9);   // linea gialla all'inizio della scala
+}
+// gira la stazione 2x1 verso la strada: solo r o r + 2 (la stessa impronta), la parte davanti dove c'è la strada
+function metroStationRot(x, y, r) {
+  const front = rr => withRotRect(2, 1, () => [[0.5, 1.5], [1.5, 1.5]].some(([u, v]) => {
+    const f = rotUV(u, v, rr), nx = x + Math.floor(f[0]), ny = y + Math.floor(f[1]);
+    return inMap(nx, ny) && game.map[ny][nx].path && netOf(game.map[ny][nx].path) === 'road';
+  }));
+  r = (r || 0) & 3;
+  return front(r) || !front((r + 2) & 3) ? r : (r + 2) & 3;
+}
+
 // ---------- Disegno: deposito (2x2) ----------
 // dietro: la bocca della galleria (a sinistra), il piazzale con i binari e un treno fermo, l'officina (a destra);
 // davanti verso la strada: la palazzina degli uffici con la M, il parcheggio e il totem

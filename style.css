@@ -610,6 +610,32 @@ body.tut-open #help { display: none; }
 #protest .pr-fill { height: 100%; width: 0; }
 #protest .pr-tip { color: #a9b8c8; font-size: 11px; }
 #protest .pr-note { color: #94b0c2; font-size: 11px; margin-top: 4px; }
+/* ---------- Eventi brutti (events.js): scheda in alto a sinistra, sotto quella delle manifestazioni ---------- */
+#event-card { position: fixed; top: calc(var(--top-h, 38px) + 8px); left: 12px; width: 300px; z-index: 7; background: #262b44; border: 3px solid #c0662b;
+  border-radius: 6px; box-shadow: 0 0 0 3px #0e0f1a, 6px 6px 0 rgba(0, 0, 0, .45); padding: 8px 10px; font-size: 12px; line-height: 1.45; color: #e8ecf2; box-sizing: border-box;
+  max-height: calc(var(--app-h, 100vh) - var(--top-h, 38px) - 140px); overflow-y: auto; }
+#event-card[hidden] { display: none; }
+#event-card.ev-flood { border-color: #2f6fb0; }
+#event-card.ev-blackout { border-color: #e0920e; }
+#event-card.ev-drought { border-color: #d9902a; }
+#event-card.ev-epidemic { border-color: #c8c8c8; }
+#event-card.mini { width: auto; display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; cursor: pointer; }
+#event-card .ev-mini { font-size: 12px; color: #ffd966; white-space: nowrap; }
+#event-card .ev-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+#event-card .ev-head canvas { flex: none; }
+#event-card .ev-head b { color: #ffd966; font-size: 15px; }
+#event-card .ev-btn-s { font: inherit; background: #1a1c2c; color: #f4f4f4; border: 2px solid #44486b; border-radius: 3px; cursor: pointer; padding: 0 7px; align-self: flex-start; }
+#event-card .ev-head .ev-btn-s:first-of-type { margin-left: auto; }
+#event-card .ev-detail { color: #ffcf9a; }
+#event-card .ev-time { margin-top: 3px; color: #c9d2dc; }
+#event-card .ev-tip { color: #a9b8c8; font-size: 11px; margin-top: 3px; }
+#event-card .ev-bar { height: 7px; background: #1a1c2c; border: 1px solid #44486b; border-radius: 2px; margin: 4px 0 2px; }
+#event-card .ev-fill { height: 100%; width: 0; background: #f0a030; }
+#event-card .ev-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#event-card .ev-btn { font: inherit; background: #3a3f66; color: #fff; border: 2px solid #5b6190; border-radius: 3px; cursor: pointer; padding: 2px 8px; }
+#event-card .ev-btn.ev-fix { background: #2f7d4a; border-color: #49a868; }
+#event-card .ev-btn:disabled { opacity: .5; cursor: default; }
+body.event-open #help { display: none; }
 #protest .pr-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 #protest .pr-btns button { font: inherit; cursor: pointer; color: #f4f4f4; background: #3a3f63; border: 2px solid #5a5f8a; border-radius: 3px; padding: 3px 9px; }
 #protest .pr-btns button:hover:not(:disabled) { border-color: #ffd966; }
@@ -619,6 +645,7 @@ body.tut-open #help { display: none; }
 #panel .pmeet:disabled { opacity: .45; }
 body.protest-open #help { display: none; }
 body.tut-open #protest, body.mapview #protest { top: auto; bottom: 120px; }
+@media (max-width: 820px), (max-height: 520px) { #event-card { width: 236px; font-size: 11px; left: 6px; padding: 6px 8px; } #event-card .ev-tip { display: none; } #event-card .ev-head b { font-size: 13px; } }
 @media (max-width: 820px), (max-height: 520px) { #protest { width: 236px; font-size: 11px; left: 6px; padding: 6px 8px; } #protest .pr-tip, #protest .pr-note { display: none; } #protest .pr-head b { font-size: 13px; } }
 #tutorial .tut-foot { position: sticky; bottom: -10px; background: #262b44; padding-bottom: 2px; }
 @media (max-height: 520px) and (orientation: landscape) {

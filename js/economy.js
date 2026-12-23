@@ -507,7 +507,7 @@ function oilUnder(kind, ax, ay) {
 // Con la corrente della rete elettrica si lavora più in fretta.
 // quanto lavora: 1 con i lavoratori di base, fino a 1 + JOB_BONUS con tutti i posti pieni (0.49.0, config.js)
 function staffOf(b) {
-  if (b.fire) return 0;   // in fiamme non lavora
+  if (b.fire || b.dmg) return 0;   // in fiamme o danneggiato (events.js) non lavora
   const base = jobsBase(b); if (!base) return 1;
   const w = b.workers || 0, all = jobsOf(b);
   return Math.min(1, w / base) + (all > base ? JOB_BONUS * Math.max(0, Math.min(1, (w - base) / (all - base))) : 0);
@@ -805,7 +805,7 @@ function buildElecNets() {
 }
 // sottostazione che lavora: attaccata ai due lati, alta (traliccio) e bassa tensione (strada accanto o palo
 // della luce vicino). Niente lavoratori e niente strada obbligatoria: va da sola (richiesta dell'utente)
-function substationWorks(s) { return s.lv != null && s.hv != null; }
+function substationWorks(s) { return s.lv != null && s.hv != null && !s.dmg; }   // danneggiata (blackout, events.js): non passa corrente
 function systemOf(b) {
   if (!game.elec) return null;
   const k = b.kind === 'pylon' ? 'H' + b.hv : b.lv != null ? 'L' + b.lv : b.hv != null ? 'H' + b.hv : null;
@@ -921,6 +921,7 @@ function economyUpdate(dt) {
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
+  if (typeof eventsTick === 'function') eventsTick(dt);   // eventi brutti: terremoti, alluvioni, blackout, siccità, epidemie (events.js)
   if (typeof pollTick === 'function') pollTick(dt);   // inquinamento dell'aria (pollution.js)
   if (typeof ordersTick === 'function') ordersTick(dt);   // ordini dalle altre città (orders.js)
   if (typeof goalsTick === 'function') goalsTick(dt);   // livelli e obiettivi (goals.js)
@@ -944,6 +945,7 @@ function powerStatus(b) {
 function buildingStatus(b) {
   if (b.build) return null;   // cantiere: niente icone (construction.js)
   if (b.fire) return 'fire';   // brucia (services.js)
+  if (b.dmg) return 'damaged';   // danneggiato da un evento (events.js)
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
   if (b.nfault > 0) return 'fault';   // centrale nucleare guasta (energy.js)

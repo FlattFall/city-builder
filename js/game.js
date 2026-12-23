@@ -499,7 +499,7 @@ function newBuilding(kind, x, y) {
   const b = { id: game.nextId++, kind, variant: buildVariant(kind, x, y), ax: x, ay: y, rot: game.rotation || 0 };
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);
-  if (kind === 'metroStation' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // l'entrata della scala verso la strada (metro.js)
+  if (kind === 'metroStation' && typeof metroStationRot === 'function') b.rot = metroStationRot(x, y, b.rot);   // 2x1: si gira di mezzo giro se la strada è dietro (stessa impronta, metro.js)
   if (kind === 'tramStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot, 'tram');   // la pensilina guarda i binari del tram   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) { const N = variantsOf(kind); game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (N - 1))) % N; }   // il prossimo parco avrà un aspetto diverso
   if (isHome(b)) { b.residents = 0; b.incoming = 0; }
@@ -538,8 +538,8 @@ function withRotSize(S, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = S; RO
 function withRotRect(W, H, fn) { const old = ROT_SIZE, oh = ROT_H; ROT_SIZE = W; ROT_H = H; try { return fn(); } finally { ROT_SIZE = old; ROT_H = oh; } }
 // Dimensioni dell'impronta di un edificio (o di uno strumento con la rotazione r): i rettangolari girati di 90° scambiano w e h
 // edifici ingranditi: quelli dei salvataggi di prima (`small`) restano com'erano (2x2, l'ospedale 3x3)
-const BIGGER = new Set(['busDepot', 'fireStation', 'coalPlant', 'hospital']);
-const smallDim = b => b.kind === 'hospital' ? 3 : 2;
+const BIGGER = new Set(['busDepot', 'fireStation', 'coalPlant', 'hospital', 'metroStation']);
+const smallDim = b => b.kind === 'hospital' ? 3 : b.kind === 'metroStation' ? 1 : 2;   // stazione della metro 1x1 di prima (0.56.0: ora 2x1)
 // (13/12: si chiede migliaia di volte a fotogramma e a passo; il risultato è un oggetto già pronto per ogni grandezza,
 // non uno nuovo ogni volta. NON si modifica: è congelato.)
 const DIMS_MEMO = [];
@@ -604,7 +604,7 @@ function newGame(seed, size) {
   game.map = generateTerrain(seed, game.size);
   game.money = START_MONEY;
   game.grid = null; game.elec = null; game.water = null; game.waterSum = null; game.bus = null; game.stats = null; game.orders = null; game.bank = null; game.justice = null; game.post = null; game.goals = { level: 0, claimed: [] }; game.dayT = DAY.start / 24 * DAY.len; game.dayN = 0; game.wx = null; if (typeof WXS !== 'undefined') WXS.seen = -1;   // si comincia alle 8 (daynight.js)   // ordini dalle altre città (orders.js)
-  game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false; game.protest = null;   // manifestazioni (protest.js)   // tasse di partenza, felicità e furti (city.js)
+  game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false; game.protest = null; game.events = null;   // eventi brutti (events.js)   // manifestazioni (protest.js)   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
   game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
   game.speed = 1;   // velocità normale

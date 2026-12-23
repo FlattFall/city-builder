@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noAutosave = true; });   // niente cantieri, notte né manifestazioni nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -3338,10 +3338,10 @@ function check(cond, msg) {
     const homes = []; for (let y = 36; y <= 54; y++) if (y !== 45) { const h = put('houseTown', 33, y, 1); if (h) homes.push(h); }
     const shop = put('factory', 67, 47, 3);
     r.unlock = UNLOCKS.some(u => u.id === 'metro' && u.tools.includes('metroTunnel'));
-    const s1 = put('metroStation', 36, 44), s2 = put('metroStation', 51, 44), s3 = put('metroStation', 65, 44), d = put('metroDepot', 40, 43);
-    r.built = !!(s1 && s2 && s3 && d) && game.map[44][36].metro && game.map[44][41].metro;
+    const s1 = put('metroStation', 36, 44), s2 = put('metroStation', 51, 44), s3 = put('metroStation', 64, 44), d = put('metroDepot', 40, 43);   // 2x1 dal 0.56.0
+    r.built = !!(s1 && s2 && s3 && d) && game.map[44][36].metro && game.map[44][41].metro && game.map[44][37].building === s1 && game.map[44][37].metro && s1.big && s1.rot === 0;
     const m0 = game.money, p1 = planMetro({ x: 39, y: 44 }, { x: 36, y: 44 });
-    r.tunnel = layMetro(p1).ok && layMetro(planMetro({ x: 36, y: 44 }, { x: 51, y: 44 })).ok && layMetro(planMetro({ x: 51, y: 44 }, { x: 65, y: 44 })).ok && game.money < m0;
+    r.tunnel = layMetro(p1).ok && layMetro(planMetro({ x: 36, y: 44 }, { x: 51, y: 44 })).ok && layMetro(planMetro({ x: 51, y: 44 }, { x: 64, y: 44 })).ok && game.money < m0;
     r.water = !planMetro({ x: 60, y: 30 }, { x: 62, y: 30 }).bad && !!planMetro({ x: 0, y: 30 }, null).bad;   // sotto tutto, ma non sul bordo
     d.lines = []; const l = newMetroLine(d); l.stops = [s1.id, s2.id, s3.id]; l.trains = 2;
     for (let i = 0; i < 300; i++) simUpdate(0.1);
@@ -3451,6 +3451,80 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(fe55).every(v => v === true), 'traghetti: terminal sulle due rive, traghetto che va e torna, viaggi, salvataggio, demolizione: ' + JSON.stringify(fe55));
+
+  // ---- eventi brutti: terremoto, alluvione, blackout, siccità, epidemia; riparazioni, scheda, salvataggio (events.js, 0.56.0) ----
+  // e la stazione della metro 2x1 (le 1x1 di prima restano)
+  const ev56 = await page.evaluate(() => {
+    const r = {};
+    newGame(13, 128); unlockAll(); game.money = 1e7; WATER.required = false; game.started = true;
+    for (let y = 26; y < 80; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: 2 }); delete t.bridge; }
+    for (let y = 62; y < 80; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (y >= 64) Object.assign(t, { type: T.WATER, elev: 0 }); else t.elev = 1; }
+    game.terrVer = (game.terrVer || 0) + 1; recount();
+    for (let x = 30; x <= 74; x++) { useTool('road', x, 45); useTool('road', x, 60); }
+    for (const X of [34, 50, 66]) for (let y = 34; y <= 60; y++) useTool('road', X, y);
+    const put = (k, x, y, rot = 0) => { game.rotation = rot; return useTool(k, x, y).ok ? game.map[y][x].building : null; };
+    for (let y = 36; y <= 58; y++) if (y !== 45) { put('houseTown', 33, y, 1); put('houseTown', 35, y, 3); }
+    for (let x = 36; x <= 64; x++) if (x !== 50) { put('houseTown', x, 61, 2); put('houseTown', x, 59, 0); }
+    const fac = put('factory', 51, 46, 0), w1 = put('waterWell', 40, 46), sub = put('substation', 46, 44);
+    if (w1) w1.gw = 1;
+    game.freePeople = true;
+    for (let i = 0; i < 100; i++) simUpdate(0.1);
+    window.__noEvents = false;
+    // da sola: niente evento sotto minPop, poi ne parte uno quando il tempo è finito
+    const S = evState(); S.next = 0.05; const pop = game.population;
+    game.population = 10; simUpdate(0.1); r.minPop = !S.cur;
+    game.population = pop; simUpdate(0.1); r.auto = !!S.cur;
+    if (S.cur) { for (const b of evDamagedAll()) fixBuilding(b); S.cur = null; }
+    window.__noEvents = true;
+    // terremoto
+    const E = startEvent('quake', { x: 51, y: 47 });
+    r.quake = !!E && E.n > 0 && evDamaged(E).length === E.n && EVS.shake > 0;
+    const d = evDamaged(E), h = d.find(b => isHome(b)), f = d.find(b => !isHome(b));
+    r.status = buildingStatus(d[0]) === 'damaged' && (!f || staffOf(f) === 0);
+    updateHappiness(); r.happy = !h || (h.happyWhy || {}).damaged === EVENTS.happy;
+    r.card = !document.getElementById('event-card').hidden && /Terremoto/.test(document.getElementById('event-card').innerText);
+    openBuildingPanel(d[0]); r.panel = /Ripara subito/.test(document.getElementById('panel').innerText); closePanel();
+    const m0 = game.money, c0 = repairCost(d[0]); repairNow(d[0]); r.repair = !d[0].dmg && game.money === m0 - c0 && (stats().cur.money.repairs || 0) < 0;
+    drawFrame(); EVS.shake = 0;
+    game.saveId = null; saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
+    r.saved = !!game.events && game.events.cur && game.events.cur.kind === 'quake' && evDamaged(game.events.cur).length === E.n - 1;
+    for (let i = 0; i < 2600 && game.events.cur; i++) simUpdate(0.1);
+    r.selfRepair = !game.events.cur && !evDamagedAll().length;
+    const subB = game.buildings.get(sub.id), wB = w1 && game.buildings.get(w1.id);   // dopo il caricamento gli edifici sono oggetti nuovi
+    // alluvione: allerta, poi l'acqua e i danni
+    const F = startEvent('flood', { x: 44, y: 61 });
+    r.flood = !!F && F.tiles.length > 10 && floodLevel() === 0;
+    for (let i = 0; i < 500; i++) simUpdate(0.1);
+    r.floodHit = F.hit && floodLevel() > 0.9 && evDamaged(F).length > 0;
+    drawFrame();
+    repairAll(evDamaged(F)); for (let i = 0; i < 1300 && game.events.cur; i++) simUpdate(0.1);
+    r.floodEnd = !game.events.cur;
+    // blackout
+    const B = startEvent('blackout', { id: subB.id });
+    r.blackout = !!B && !!subB.dmg && !substationWorks(subB);
+    repairAll(evDamaged(B)); simUpdate(0.1); r.blackoutEnd = !game.events.cur;
+    // siccità ed epidemia
+    for (let i = 0; i < 5; i++) simUpdate(0.1);
+    const p0 = wB ? wB.pumped : 0, cm0 = cropMul();
+    startEvent('drought'); for (let i = 0; i < 5; i++) simUpdate(0.1);
+    r.drought = (!wB || wB.pumped < p0) && cropMul() < cm0 && evWellMul() < 1;
+    game.events.cur.t = 1e9; simUpdate(0.1); r.droughtEnd = !game.events.cur && evWellMul() === 1;
+    startEvent('epidemic'); r.epidemic = evSickMul() === EVENTS.epidemic.sick;
+    game.events.cur.t = 1e9; simUpdate(0.1); r.epidemicEnd = !game.events.cur;
+    r.option = !!document.getElementById('set-events') || typeof settings.events === 'undefined' || settings.events !== false;
+    r.text = ['Terremoto!', 'Alluvione!', 'Blackout!', 'Siccità', 'Epidemia di influenza', 'Danneggiato', 'Casa danneggiata', 'Ripara tutto ({m})', 'Ripara subito ({m})', 'Eventi brutti', 'Terremoto! {n} edifici danneggiati.'].every(k => DICT.en[k] && DICT.es[k]);
+    // stazione della metro 2x1: si gira di mezzo giro se la strada è dietro; le 1x1 di prima restano 1x1
+    game.rotation = 0; useTool('road', 70, 40); useTool('road', 71, 40);
+    const ms = put('metroStation', 70, 41, 0);
+    r.metro2 = !!ms && ms.big && ms.rot === 2 && game.map[41][71].building === ms && dimsOf(ms).w === 2;
+    const sv = serializeGame(), st = sv.buildings.find(b => b.kind === 'metroStation'); delete st.big;
+    const list = readSaves(); list.push({ id: 'ev56', name: 'ev', time: Date.now(), data: sv }); writeSaves(list); loadGame('ev56'); deleteSave('ev56');
+    const old = game.map[41][70].building;
+    r.metroOld = !!old && old.small && dimsOf(old).w === 1 && !game.map[41][71].building;
+    game.freePeople = false;
+    return r;
+  });
+  check(Object.values(ev56).every(v => v === true), 'eventi brutti: terremoto, alluvione, blackout, siccità, epidemia, riparazioni, scheda, salvataggio; stazione della metro 2x1: ' + JSON.stringify(ev56));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

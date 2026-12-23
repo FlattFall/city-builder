@@ -67,7 +67,7 @@ function updateWater(dt) {
     const n = net(b.wnet);
     if (b.kind === 'waterWell') {
       if (b.gw === undefined) b.gw = groundwaterAt(b.ax, b.ay);
-      b.pumped = Math.round(WATER.well * staffOf(b) * b.gw * upBoost(b));
+      b.pumped = Math.round(WATER.well * staffOf(b) * b.gw * upBoost(b) * (typeof evWellMul === 'function' ? evWellMul() : 1));   // siccità (events.js)
       n.supply += b.pumped;
     } else if (b.kind === 'waterPlant') {
       b.pumped = Math.round(WATER.plant * staffOf(b) * upBoost(b));
