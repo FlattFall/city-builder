@@ -2027,3 +2027,24 @@ Object.assign(TOOL_TEXT.en, {
 });
 Object.assign(DICT.en, { 'Guasta': 'Broken down' });
 Object.assign(DICT.en, { 'Centrale nucleare guasta: ferma finché non è riparata': 'Nuclear plant broken down: off until it is repaired' });
+
+// traghetti (ferry.js, 0.55.0)
+Object.assign(DICT.en, {
+  'Terminal dei traghetti': 'Ferry terminal', 'Traghetti': 'Ferries', 'Traghetto': 'Ferry', 'Traghetto vicino': 'Ferry nearby',
+  'Traghetti (biglietti e manutenzione)': 'Ferries (tickets and upkeep)', 'Biglietti dei traghetti, meno la manutenzione': 'Ferry tickets, minus the upkeep',
+  "Terminal dei traghetti in riva all'acqua: il traghetto porta la gente dall'altra parte del fiume, del lago o del mare.": 'Ferry terminal on the shore: the ferry takes people to the other side of the river, lake or sea.',
+  "Il terminal dei traghetti va in riva all'acqua: il retro sull'acqua, dove attracca il traghetto (R per ruotarlo)": 'The ferry terminal goes on the shore: its back on the water, where the ferry docks (R to rotate it)',
+  "⛴ Il traghetto non ha dove andare: serve un altro terminal sulla stessa acqua (sceglilo come destinazione nel pannello).": '⛴ The ferry has nowhere to go: it needs another terminal on the same water (pick it as destination in the panel).',
+  'Destinazione: {b} ({n} tile)': 'Destination: {b} ({n} tiles)', 'Nessuna destinazione: scegline una.': 'No destination: pick one.',
+  "Nessun altro terminal raggiungibile via acqua: costruiscine un altro sulla stessa acqua.": 'No other terminal reachable by water: build another one on the same water.',
+  '⛴ Cambia destinazione': '⛴ Change destination', '⛴ Scegli la destinazione': '⛴ Choose the destination',
+  'Il traghetto è attraccato: sale e scende la gente.': 'The ferry is docked: people get on and off.', 'Il traghetto è in viaggio.': 'The ferry is sailing.',
+  'Senza lavoratori il traghetto non parte.': "Without workers the ferry doesn't leave.",
+  'Biglietto {t} € a viaggio · manutenzione {m} al minuto.': 'Ticket {t} € per trip · upkeep {m} per minute.',
+  "⛴ Terminal dei traghetti vicino: ci si va a lavorare anche dall'altra parte dell'acqua.": '⛴ Ferry terminal nearby: people come to work here even from the other side of the water.',
+  '{n} in bus': '{n} by bus', '{n} in metro': '{n} by subway', '{n} in traghetto': '{n} by ferry', '{n} a piedi': '{n} on foot',
+  "I <b>traghetti</b> collegano le due sponde di un fiume, di un lago o di un braccio di mare. Metti due <b>terminal</b> in riva alla stessa acqua (il retro sull'acqua): il traghetto va avanti e indietro da solo, e nel pannello puoi cambiare la destinazione. Chi abita entro {n} tile da un terminal va a lavorare, a scuola e a fare la spesa dall'altra parte. Biglietto di {t} € alla città, manutenzione di {u} € al minuto.": 'The <b>ferries</b> connect the two banks of a river, a lake or an arm of the sea. Place two <b>terminals</b> on the shore of the same water (their back on the water): the ferry goes back and forth by itself, and you can change the destination in the panel. Whoever lives within {n} tiles of a terminal goes to work, school and shopping on the other side. A {t} € ticket for the city, upkeep {u} € per minute.',
+});
+Object.assign(TOOL_TEXT.en, {
+  ferryTerminal: { label: 'Ferry terminal (3x2)', desc: `On the shore, with its back on the water. The ferry goes back and forth to another terminal on the same water (it picks it by itself, you can change it in the panel): whoever lives within ${FERRY.walk} tiles goes to work, school and shopping on the other side. Ticket ${FERRY.ticket} €, upkeep ${FERRY.upkeep} € per minute. 4 sailors.` },
+});

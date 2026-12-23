@@ -38,6 +38,7 @@ function pedTarget(b) {
   const d = BUILDINGS[b.kind];
   if (b.kind === 'busStop') return 2;
   if (b.kind === 'metroStation') return b._ms ? 4 : 1;   // si scende in metro (metro.js)
+  if (b.kind === 'ferryTerminal') return b._fs ? 3 : 1;   // al traghetto (ferry.js)
   if (d.green) return 3;                // a fare una passeggiata nel parco
   if (d.infra || d.water || POWER[b.kind] || b.kind === 'waterWell' || b.kind === 'sewage') return 0;
   if (SHOPS[b.kind]) return 4;          // ai negozi si va più volentieri

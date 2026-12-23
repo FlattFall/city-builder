@@ -130,6 +130,7 @@ function statusHelp(b, st) {
   if (st === 'fault') return TR('Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
+    if (b.kind === 'ferryTerminal') return TR('⛴ Il traghetto non ha dove andare: serve un altro terminal sulla stessa acqua (sceglilo come destinazione nel pannello).');
     if (b.kind === 'metroStation') return TR('🚇 Nessuna linea della metro ci passa: collega la stazione con le gallerie e aggiungila a una linea del deposito (servono almeno 2 stazioni).');
     if (POWER[b.kind] && POWER[b.kind].fuel) return TR('Senza carbone è spenta: mandalo qui dalla carbonaia o mettilo in un magazzino merci.');
     const L = natureOf(b);
@@ -679,6 +680,7 @@ function waterBusSection(box, b) {
     box.appendChild(btn);
   }
   if (typeof metroSection === 'function') metroSection(box, b);   // metropolitana (metro.js)
+  if (typeof ferrySection === 'function') ferrySection(box, b);   // traghetti (ferry.js)
   if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));
 }

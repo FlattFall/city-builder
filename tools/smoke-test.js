@@ -3410,6 +3410,48 @@ function check(cond, msg) {
   });
   check(Object.values(en54).every(v => v === true), 'energie nuove (idroelettrica, nucleare): ' + JSON.stringify(en54));
 
+  // ---- traghetti: due terminal sulle due rive di un canale, il traghetto va e torna (ferry.js, 0.55.0) ----
+  const fe55 = await page.evaluate(() => {
+    const r = {};
+    newGame(11, 128); unlockAll(); game.money = 1e7; WATER.required = false;
+    for (let y = 30; y < 98; y++) for (let x = 30; x < 98; x++) { const t = game.map[y][x]; t.building = null; t.field = null; t.tree = 0; setPath(x, y, null); const w = y >= 62 && y < 68; t.type = w ? T.WATER : T.GRASS; t.elev = w ? 0 : 1; }
+    game.terrVer = (game.terrVer || 0) + 1; recount();
+    const put = (cands) => { for (const [x, y] of cands) for (let k = 0; k < 4; k++) { game.rotation = k; if (!checkTool('ferryTerminal', x, y) && useTool('ferryTerminal', x, y).ok) return game.map[y][x].building; } return null; };
+    const ta = put([[60, 60], [60, 59]]), tb = put([[60, 68], [60, 69]]);
+    game.rotation = 0;
+    r.built = !!ta && !!tb;
+    if (!r.built) return r;
+    r.land = /riva all'acqua/.test((checkTool('ferryTerminal', 40, 40) || {}).msg || '');
+    r.dest = ta.ferryTo === tb.id && tb.ferryTo === ta.id;
+    const road = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!game.map[y][x].building && game.map[y][x].type !== T.WATER) useTool('road', x, y); };
+    for (const b of [ta, tb]) { const D = dimsOf(b), y = b.ay < 62 ? b.ay - 1 : b.ay + D.h; road(b.ax - 4, y, b.ax + D.w + 3, y); }
+    const ha = [], hb = [];
+    for (const [b, arr] of [[ta, ha], [tb, hb]]) { const D = dimsOf(b), y = b.ay < 62 ? b.ay - 2 : b.ay + D.h + 1; for (const dx of [-3, -1, 4, 6]) if (!checkTool('houseTown', b.ax + dx, y) && useTool('houseTown', b.ax + dx, y).ok) { const h = game.map[y][b.ax + dx].building; h.residents = 4; arr.push(h); } }
+    r.homes = ha.length > 0 && hb.length > 0;
+    ta.workers = tb.workers = 4; buildFerryNet();
+    r.linked = r.homes && ferryLinked(ha[0], hb[0]) && busLinked(ha[0], hb[0]) && !(ha[1] && ferryLinked(ha[0], ha[1]));
+    r.near = ferryNear(ha[0]);
+    const log = []; const sf = spawnFerry; spawnFerry = function (o, a, b) { log.push(a.id + '>' + b.id); return sf.apply(this, arguments); };
+    let maxV = 0;
+    for (let i = 0; i < 900 && log.length < 3; i++) { ta.workers = tb.workers = 4; simUpdate(0.1); maxV = Math.max(maxV, vehicles.filter(v => v.shipType === 'ferry').length); }
+    spawnFerry = sf;
+    r.roundTrip = log.length >= 3 && log[1] === log[0].split('>').reverse().join('>');
+    r.oneFerry = maxV === 1;
+    openBuildingPanel(ta); r.panel = /Destinazione/.test(document.getElementById('panel').innerText); closePanel();
+    r.unlock = UNLOCKS.some(u => (u.tools || []).includes('ferryTerminal'));
+    r.text = ['Terminal dei traghetti', 'Traghetto vicino', 'Destinazione: {b} ({n} tile)', '{n} in traghetto'].every(k => DICT.en[k] && DICT.es[k]) && !!TOOL_TEXT.en.ferryTerminal && !!TOOL_TEXT.es.ferryTerminal;
+    game.saveId = null; saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
+    const ta2 = [...game.buildings.values()].find(b => b.kind === 'ferryTerminal' && b.ferryTo);
+    r.saved = !!ta2 && game.buildings.get(ta2.ferryTo) && game.buildings.get(ta2.ferryTo).kind === 'ferryTerminal';
+    const other = game.buildings.get(ta2.ferryTo);
+    for (let i = 0; i < 30; i++) simUpdate(0.1);
+    r.respawn = vehicles.some(v => v.shipType === 'ferry');
+    removeBuilding(other);
+    r.removed = !vehicles.some(v => v.shipType === 'ferry') && !ta2.ferryTo && buildingStatus(ta2) === 'noInput';
+    return r;
+  });
+  check(Object.values(fe55).every(v => v === true), 'traghetti: terminal sulle due rive, traghetto che va e torna, viaggi, salvataggio, demolizione: ' + JSON.stringify(fe55));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

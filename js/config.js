@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.54.0';
+const GAME_VERSION = '0.55.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -164,6 +164,8 @@ const BUILDINGS = {
   // metropolitana (metro.js, 0.53.0): stazione con le scale che scendono, deposito con le linee come i bus
   metroStation: { name: 'Stazione della metro', w: 1, h: 1, cost: 1800, height: 22, group: 'bus', infra: true },
   metroDepot: { name: 'Deposito della metro', w: 2, h: 2, cost: 9000, height: 22, group: 'bus' },
+  // traghetti (ferry.js, 0.55.0): terminal in riva all'acqua, il retro sull'acqua
+  ferryTerminal: { name: 'Terminal dei traghetti', w: 3, h: 2, cost: 6000, height: 20, group: 'bus', coast: true },
   // treni (trains.js): stazione lungo un binario, fermata lungo la via del tram, deposito da dove escono i treni
   trainStation: { name: 'Stazione', w: 4, h: 2, cost: 5000, height: 32, group: 'trains', anySide: true },   // binario davanti (fuori), strada su un lato qualsiasi
   tramStop:   { name: 'Fermata del tram', w: 1, h: 1, cost: 300, height: 14, group: 'trains', infra: true },
@@ -545,7 +547,7 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
+const JOBS = { ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,

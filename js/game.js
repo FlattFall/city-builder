@@ -845,6 +845,7 @@ function checkTool(tool, x, y) {
       return { msg: tool === 'fishery' ? TR('Il retro del porto di pesca deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare') : tool === 'port' ? TR('Il retro del porto deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare')
         : tool === 'sewage' ? TR('Lo scarico va costruito in riva al mare: il retro sull\'acqua (R per ruotarlo)')
         : tool === 'hydroPlant' ? TR('La centrale idroelettrica va in riva a un fiume o a un lago: il retro sull\'acqua (R per ruotarla)')
+        : tool === 'ferryTerminal' ? TR('Il terminal dei traghetti va in riva all\'acqua: il retro sull\'acqua, dove attracca il traghetto (R per ruotarlo)')
         : TR('Il retro del depuratore deve dare sul mare (R per ruotarlo): davanti la strada, dietro il mare') };
     if (b.unique && [...game.buildings.values()].some(o => o.kind === tool)) return { msg: TR('Ne puoi costruire uno solo per città') };
     if (b.oil && !oilUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è petrolio (scegli una zona scura)') };
@@ -990,7 +991,8 @@ function useTool(tool, x, y) {
     if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
     if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)
     if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);
-    if ((tool === 'metroStation' || tool === 'metroDepot') && typeof onMetroBuilt === 'function') onMetroBuilt(b);   // galleria sotto e linea scelta (metro.js)     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
+    if ((tool === 'metroStation' || tool === 'metroDepot') && typeof onMetroBuilt === 'function') onMetroBuilt(b);
+    if (tool === 'ferryTerminal' && typeof onFerryBuilt === 'function') onFerryBuilt(b);   // destinazione scelta da sola (ferry.js)   // galleria sotto e linea scelta (metro.js)     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
   } else if (tool === 'plantTree') {   // il prato diventa bosco (Ctrl+Z lo rimette com'era)
     noteTerrainUndo(x, y, toolCost(tool, x, y));
     t.type = T.FOREST;
@@ -1067,6 +1069,7 @@ function removeBuilding(b) {
   if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
   if (typeof apOnRemoved === 'function') apOnRemoved(b);   // parco divertimenti (amuse.js)
   if ((b.kind === 'metroStation' || b.kind === 'metroDepot') && typeof onMetroRemoved === 'function') onMetroRemoved(b);   // metro.js
+  if (b.kind === 'ferryTerminal' && typeof onFerryRemoved === 'function') onFerryRemoved(b);   // ferry.js
   // 21/12: finestra aperta sull'edificio demolito (deposito dei treni, aeroporto): si chiude (prima restava e i pulsanti davano errori)
   if (typeof depotIsOpen === 'function' && depotIsOpen() && TC && TC.depot === b.id) closeDepot();
   if (typeof airWinOpen === 'function' && airWinOpen() && AW && AW.ap === b.id) closeAirWin();

@@ -8,7 +8,7 @@ const res=await p.evaluate((only)=>{
   const mk=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(S,0,0,S,OX,OY);return c;};
   const jobs=[];
   // edifici nuovi (0.40-0.41): svago, giustizia, uffici, commercio, stadio
-  const big={hydroPlant:3,nuclearPlant:4,hypermarket:4,prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3,officeMid:3,officeTower:3,amusePark:4,apCoaster:6,apFlume:5,apKiddie:3,apWheel:3,apPirate:3,apBumper:3,apHaunted:3,apStage:3};
+  const big={ferryTerminal:3,hydroPlant:3,nuclearPlant:4,hypermarket:4,prison:5,mall:6,stadium:6,stadiumPro:10,theatre:3,pool:3,court:3,bank:3,officeMid:3,officeTower:3,amusePark:4,apCoaster:6,apFlume:5,apKiddie:3,apWheel:3,apPirate:3,apBumper:3,apHaunted:3,apStage:3};
   for (const [name,fn] of [['cinema',(c,r)=>drawCinema(c,0,0,0,r)],['theatre',(c,r)=>drawTheatre(c,0,0,0,r)],['library',(c,r)=>drawLibrary(c,0,0,0,r)],['pool',(c,r)=>drawPool(c,0,0,0,r,6,1)],
     ['prison',(c,r)=>drawPrison(c,0,0,0,r,6)],['court',(c,r)=>drawCourt(c,0,0,0,r)],['postOffice',(c,r)=>drawPostOffice(c,0,0,0,r)],['pharmacy',(c,r)=>drawPharmacy(c,0,0,0,r)],
     ['bank',(c,r)=>drawBank(c,0,0,0,r)],['mall',(c,r)=>drawMall(c,0,0,0,r)],['hypermarket',(c,r)=>drawHypermarket(c,0,0,0,r)],['stadium',(c,r)=>drawStadium(c,0,0,0,r,true,1500,[2,1])],['stadiumPro',(c,r)=>drawStadiumPro(c,0,0,0,r,true,9000,[2,1],{match:60})],
@@ -16,7 +16,7 @@ const res=await p.evaluate((only)=>{
     ['officeSmall',(c,r)=>drawOfficeSmall(c,0,0,0,r)],['officeMid',(c,r)=>drawOfficeMid(c,0,0,0,r)],['officeTower',(c,r)=>drawOfficeTower(c,0,0,0,r)],
     // parco divertimenti (0.47.0): ingresso e strutture in funzione
     // metropolitana ed energie nuove (0.53-0.54)
-    ['metroStation',(c,r)=>drawMetroStation(c,0,0,0,r)],['metroDepot',(c,r)=>drawMetroDepot(c,0,0,0,r)],['hydroPlant',(c,r)=>drawHydroPlant(c,0,0,0,r)],['nuclearPlant',(c,r)=>drawNuclearPlant(c,0,0,0,r)],
+    ['metroStation',(c,r)=>drawMetroStation(c,0,0,0,r)],['metroDepot',(c,r)=>drawMetroDepot(c,0,0,0,r)],['hydroPlant',(c,r)=>drawHydroPlant(c,0,0,0,r)],['ferryTerminal',(c,r)=>drawFerryTerminal(c,0,0,0,r)],['nuclearPlant',(c,r)=>drawNuclearPlant(c,0,0,0,r)],
     ['amusePark',(c,r)=>drawAmusePark(c,0,0,0,r)], ...AP_KINDS.map(k=>[k,(c,r)=>{ animT=7.3; drawApBuilding(c,{kind:k,ax:0,ay:0,rot:r,apRun:true},0); }])])
     for (let r=0;r<4;r++) jobs.push([name,0,r,fn]);
   for (const [name,fn] of [['school',(c,r,v)=>drawSchool(c,0,0,0,r)],['highSchool',(c,r,v)=>drawHighSchool(c,0,0,0,r)],['university',(c,r,v)=>drawUniversity(c,0,0,0,r)],

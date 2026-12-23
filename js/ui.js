@@ -118,6 +118,7 @@ const TOOL_INFO = {
   parking: { label: 'Parcheggio (2x1)', cost: BUILDINGS.parking.cost, desc: 'Otto posti auto: chi abita entro ' + STREET.lotRadius + ' tile lascia qui la macchina invece che in strada lungo il marciapiede. Serve la strada davanti.' },
   pitch: { label: 'Campetto da calcio (3x2)', cost: BUILDINGS.pitch.cost, desc: 'Un campetto di quartiere con le porte piccole e la rete intorno: i ragazzi delle case vicine ci giocano. Le case entro ' + SPORT.pitch.radius + ' tile sono più felici (+' + SPORT.pitch.happy + ', si somma al parco). Niente lavoratori né strada.' },
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
+  ferryTerminal: { label: 'Terminal dei traghetti (3x2)', cost: BUILDINGS.ferryTerminal.cost, desc: 'In riva all\'acqua, con il retro sull\'acqua. Il traghetto va avanti e indietro fino a un altro terminal sulla stessa acqua (lo sceglie da solo, nel pannello si cambia): chi abita entro ' + FERRY.walk + ' tile va a lavorare, a scuola e a fare la spesa dall\'altra parte. Biglietto ' + FERRY.ticket + ' €, manutenzione ' + FERRY.upkeep + ' € al minuto. 4 marinai.' },
   metroTunnel: { label: 'Galleria della metro', cost: METRO.tunnelCost, desc: 'Si scava sotto terra e passa sotto tutto: strade, case e anche l\'acqua. Un clic = un tratto; trascinando, il gioco sceglie la galleria fino al punto d\'arrivo. Collega le stazioni tra loro e al deposito. Si vede nel sottosuolo (tasto U), dove la ruspa la toglie.' },
   metroStation: { label: 'Stazione della metro', cost: BUILDINGS.metroStation.cost, desc: 'Accanto a una strada: sotto ha già un pezzo di galleria, collegalo alle altre stazioni. Chi abita entro ' + METRO.walk + ' tile va in metro a lavorare, a scuola e a fare la spesa vicino alle altre stazioni della stessa rete, senza auto in strada.' },
   metroDepot: { label: 'Deposito della metro (2x2)', cost: BUILDINGS.metroDepot.cost, desc: 'Da qui partono i treni della metro: le linee si fanno come quelle dei bus, scegliendo le stazioni in ordine, e il treno va avanti e indietro. Ogni treno costa ' + METRO.upkeep + ' € al minuto; i biglietti li paga chi viaggia. 6 macchinisti.' },
@@ -160,6 +161,7 @@ const TOOL_GROUPS = [
   { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
   { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
   { id: 'metro',    parent: 'transport', label: 'Metro',  tools: ['metroTunnel', 'metroStation', 'metroDepot'] },
+  { id: 'ferry',    parent: 'transport', label: 'Traghetti', tools: ['ferryTerminal'] },
   { id: 'air',      parent: 'transport', label: 'Aerei',  tools: ['airport'] },   // airport.js (09/12)
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level', 'plantTree'] },
 ];
@@ -630,6 +632,7 @@ function buildIcons() {
   ICONS.pipe = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); const m = P(0.5, 0.5); c.strokeStyle = '#4faaff'; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 0.5)); c.lineTo(...P(1, 0.5)); c.stroke(); c.fillStyle = '#4faaff'; c.beginPath(); c.arc(m[0], m[1], 2.5, 0, Math.PI * 2); c.fill(); });
   ICONS.busStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBusStop(c, 0, 0, 0, 0); }, 1.1);
   ICONS.waterPlant = bigIcon(c => drawWaterPlant(c, 0, 0, 0, 0), '#9a9a92');
+  ICONS.ferryTerminal = bigIcon(c => drawFerryTerminal(c, 0, 0, 0, 0), '#d8d2c4', 3, 2);
   ICONS.metroStation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawMetroStation(c, 0, 0, 0, 0); }, 1.1);
   ICONS.metroDepot = bigIcon(c => drawMetroDepot(c, 0, 0, 0, 0), '#bdb9b0', 2);
   ICONS.metroTunnel = tileIcon((c, P) => {   // galleria: la terra tagliata con la galleria e i binari, la M rossa

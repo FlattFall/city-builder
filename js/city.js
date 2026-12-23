@@ -27,7 +27,7 @@ const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
 const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
 const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? POLICE.smallRadius : POLICE.radius;
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 60, stealPer: 0.5, stealMax: 400, memory: 90, radius: 7, icon: 14 };
-const HAPPY_LABELS = { nuclear: 'Centrale nucleare vicina', metro: 'Metropolitana vicina', water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
+const HAPPY_LABELS = { ferry: 'Traghetto vicino', nuclear: 'Centrale nucleare vicina', metro: 'Metropolitana vicina', water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
   food: 'Spesa nei negozi', taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
   school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', cinema: 'Cinema vicino', theatre: 'Teatro vicino', library: 'Biblioteca vicina', pool: 'Piscina vicina', stadium: 'Stadio vicino', prison: 'Carcere vicino', court: 'Tribunale (giustizia)', post: 'Posta consegnata', pharmacy: 'Farmacia vicina', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
@@ -140,7 +140,8 @@ function houseHappiness(h, ctx) {
   if (ctx.nuclear && ctx.nuclear.length) { const v = nuclearHappy(h, ctx.nuclear); if (v) why.nuclear = v; }   // centrale nucleare vicina (energy.js)
   if (ctx.hall) why.hall = HAPPY.hall; else if (pop >= EXPECT.hall) why.hall = HAPPY.noHall;
   if (game.bus && game.bus.near && game.bus.near.has(h.id)) why.bus = HAPPY.bus;
-  if (typeof metroNear === 'function' && metroNear(h)) why.metro = METRO.happy;   // stazione della metro vicina (metro.js)
+  if (typeof metroNear === 'function' && metroNear(h)) why.metro = METRO.happy;
+  if (typeof ferryNear === 'function' && ferryNear(h)) why.ferry = FERRY.happy;   // terminal dei traghetti vicino (ferry.js)   // stazione della metro vicina (metro.js)
   // viaggi in auto (traffic.js): commute = tempo vero / tempo senza traffico
   if (h.commute != null) why.commute = h.commute < 1.35 ? 3 : h.commute < 1.8 ? 0 : -Math.min(12, Math.round((h.commute - 1.8) * 8));
   for (const k in SCHOOLS) if (h.edu && h.edu[k]) why[k] = SCHOOLS[k].happy; else if (pop >= EXPECT[k]) why[k] = SCHOOLS[k].miss;

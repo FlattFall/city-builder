@@ -1726,6 +1726,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'waterPlant') drawWaterPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'busDepot') { if (b.small) drawBusDepot(c, b.ax, b.ay, base, b.rot || 0); else drawBusDepotBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = deposito 2x2 dei salvataggi di prima
   else if (b.kind === 'metroDepot') drawMetroDepot(c, b.ax, b.ay, base, b.rot || 0);   // metro.js
+  else if (b.kind === 'ferryTerminal') drawFerryTerminal(c, b.ax, b.ay, base, b.rot || 0);   // ferry.js
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima

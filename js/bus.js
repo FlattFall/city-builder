@@ -47,6 +47,7 @@ function busActiveLines(d) { return (d.lines || []).filter(l => l.stops && l.sto
 function busLinked(h, b) {
   if (typeof trainLinked === 'function' && trainLinked(h, b)) return true;   // anche col treno o col tram (trains.js)
   if (typeof metroLinked === 'function' && metroLinked(h, b)) return true;   // o con la metro (metro.js)
+  if (typeof ferryLinked === 'function' && ferryLinked(h, b)) return true;   // o con il traghetto (ferry.js)
   const N = game.bus && game.bus.near;
   if (!N) return false;
   const a = N.get(h.id), c = N.get(b.id);

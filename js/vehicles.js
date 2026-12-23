@@ -535,8 +535,8 @@ function blockedAhead(v) {
   }
   return null;
 }
-function shipHalfW(v) { return v.shipType === 'fishing' ? FISH_HW : SHIP_HW; }
-function halfLen(v) { return v.kind === 'march' ? 0.07 : v.kind === 'ship' ? (v.shipType === 'fishing' ? FISH_HL : SHIP_HL) : v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
+function shipHalfW(v) { return v.shipType === 'fishing' ? FISH_HW : v.shipType === 'ferry' ? FERRY_HW : SHIP_HW; }
+function halfLen(v) { return v.kind === 'march' ? 0.07 : v.kind === 'ship' ? (v.shipType === 'fishing' ? FISH_HL : v.shipType === 'ferry' ? FERRY_HL : SHIP_HL) : v.kind === 'bus' ? 0.4 : v.kind === 'van' || v.kind === 'fire' || v.kind === 'ambulance' || v.kind === 'garbage' ? 0.27 : v.kind === 'hearse' ? 0.25 : 0.22; }
 
 // Collegamenti tra strade e vicini di ogni nodo: si ricordano finché strade, terreno, ponti e svincoli restano gli stessi
 // (13/12; prima solo dentro un passo). Per sicurezza si rifanno comunque ogni SIM_MEMO_STEPS passi. Valgono solo dentro
@@ -616,6 +616,7 @@ function simUpdate0(dt) {
 //  - furgoni diretti lì: tornano a casa con la merce; furgoni senza più casa: escono dalla mappa
 function removeVehiclesFor(id, b) {
   for (const v of vehicles.slice()) {
+    if (v.kind === 'ship' && v.shipType === 'ferry') { if (v.ferry === id || v.from === id || v.to === id) vehicles = vehicles.filter(o => o !== v); continue; }   // traghetti (ferry.js)
     if (v.kind === 'ship') {   // navi: se sparisce il porto tornano alla piattaforma; senza piattaforma vanno via
       if (v.moored && v.from === id) { vehicles = vehicles.filter(o => o !== v); continue; }   // peschereccio ormeggiato del porto di pesca demolito
       if (v.to === id) { const t = game.buildings.get(id); if (t && v.load) addTo(t.expect || {}, v.good, -v.load); redirectShip(v); }
@@ -810,7 +811,7 @@ function vehiclesByTile() {
     // (quello più avanti in +x e +y), così nessun tile disegnato dopo (strada, terreno, acqua) lo copre;
     // i tile che stanno davanti a una parte del veicolo aspettano lui (m.foot, usato da drawFrame)
     const dd = v.pts ? vehicleDir(v) : 1, F = v.kind === 'ship' && v.pts ? shipHeading(v) : DIRS[dd];   // la nave anche in diagonale
-    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? (v.shipType === 'fishing' ? [FISH_HL + 0.08, FISH_HL + 0.4, FISH_HW + 0.06] : [SHIP_HL + 0.1, SHIP_HL + (v.hold > 0 ? 0.1 : 0.55), SHIP_HW + 0.04]) : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? (v.banner ? [0.08, 0.08, 0.22] : [0.06, 0.06, 0.06]) : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
+    const [front, back, side] = v.kind === 'railcar' ? [0.46, 0.46, 0.14] : v.kind === 'ship' ? (v.shipType === 'fishing' ? [FISH_HL + 0.08, FISH_HL + 0.4, FISH_HW + 0.06] : v.shipType === 'ferry' ? [FERRY_HL + 0.1, FERRY_HL + (v.hold > 0 ? 0.1 : 0.5), FERRY_HW + 0.04] : [SHIP_HL + 0.1, SHIP_HL + (v.hold > 0 ? 0.1 : 0.55), SHIP_HW + 0.04]) : v.kind === 'bus' ? [0.4, 0.4, 0.14] : v.kind === 'ped' ? (v.banner ? [0.08, 0.08, 0.22] : [0.06, 0.06, 0.06]) : v.kind === 'van' ? [0.27, 0.27, 0.13] : [0.22, 0.22, 0.12];
     const xs = [p.mx + F.dx * front, p.mx - F.dx * back], ys = [p.my + F.dy * front, p.my - F.dy * back];
     const sx = Math.abs(F.dy) * side, sy = Math.abs(F.dx) * side;
     const cl = n => Math.min(game.size - 1, Math.max(0, n));
@@ -1637,8 +1638,13 @@ function shipHullClear(cx, cy, ax, ay, hl = SHIP_HL, hw = SHIP_HW) {
   return true;
 }
 function shipBerth(b, toward) {
-  const gap = SHIP_HW + 0.12;   // l'ingombro per l'ordine di disegno (SHIP_HW + 0.04) non deve toccare i tile del porto, se no la nave passa sopra l'edificio
+  const gap = (b.kind === 'ferryTerminal' ? FERRY_HW : SHIP_HW) + 0.12;   // l'ingombro per l'ordine di disegno (SHIP_HW + 0.04) non deve toccare i tile del porto, se no la nave passa sopra l'edificio
   const cands = [];
+  if (b.kind === 'ferryTerminal') {   // terminal dei traghetti 3x2 (ferry.js): di fianco alla banchina, al centro
+    const o = withRotRect(3, 2, () => rotUV(1.5, -gap, b.rot || 0)), along = rotVec(1, 0, b.rot || 0);
+    cands.push({ c: [b.ax + o[0], b.ay + o[1]], along });
+    return cands.find(k => shipHullClear(k.c[0], k.c[1], k.along[0], k.along[1], FERRY_HL, FERRY_HW)) || null;
+  }
   if (b.kind === 'port') {
     const o = rotUV(1, -gap, b.rot || 0), along = rotVec(1, 0, b.rot || 0);
     cands.push({ c: [b.ax + o[0], b.ay + o[1]], along });
@@ -1690,7 +1696,7 @@ function shipPath(A, B, tiles, start) {
 }
 function platformTiles(b) { return footprint(b.kind, b.ax, b.ay, b.rot).map(p => [p.x, p.y]); }
 // Da dove parte una nave: la piattaforma (è nell'acqua) o le caselle d'acqua dietro al porto
-function shipStarts(b) { return BUILDINGS[b.kind].water ? platformTiles(b) : b.kind === 'port' ? dockTiles(b) : []; }
+function shipStarts(b) { return BUILDINGS[b.kind].water ? platformTiles(b) : b.kind === 'port' || b.kind === 'ferryTerminal' ? dockTiles(b) : []; }
 // La merce va in nave: dalla piattaforma al porto, oppure da un porto a un altro porto
 function bySea(from, to) { return BUILDINGS[from.kind].water || (from.kind === 'port' && to.kind === 'port'); }
 // Petroliera per petrolio, carbone e carburanti; nave portacontainer per tutto il resto
@@ -1776,10 +1782,10 @@ function drawShip(c, v) {
   const f = shipHeading(v), sd = [-f.dy, f.dx];   // direzione di marcia qualsiasi (anche in curva)
   const bob = DETAIL ? Math.sin(animT * 2.2 + (v.from || 0)) * 0.025 : 0;
   const h = v.pos.h + bob;
-  const L = 0.46, W = 0.115, DECK = 3.2, K = SHIP_K;   // K = grandezza della nave (tutto in proporzione)
+  const L = 0.46, W = 0.115, DECK = 3.2, K = v.shipType === 'ferry' ? FERRY_K : SHIP_K;   // K = grandezza della nave (tutto in proporzione); il traghetto è più piccolo (ferry.js)
   const LP = (a, w, z) => iso(0, 0, mx + (f.dx * a + sd[0] * w) * K, my + (f.dy * a + sd[1] * w) * K, h + z * K / STEP);
   const P3 = (a, w, z) => [(f.dx * a + sd[0] * w) * K, (f.dy * a + sd[1] * w) * K, z * K / SLOPE_LZ];   // nel mondo (tile)
-  const cargo = v.shipType === 'cargo';
+  const cargo = v.shipType === 'cargo', ferry = v.shipType === 'ferry';
   const seed = (v.from || 0) * 7 + (v.id || 0);
   if (DETAIL && !(v.hold > 0)) {   // scia dietro e onde ai lati della prua (non con la nave ferma all'attracco)
     const wake = 0.35 + 0.15 * Math.sin(animT * 3);
@@ -1862,13 +1868,13 @@ function drawShip(c, v) {
   const deckR = sideRing((t, s) => [t * L, s * wDeck(t), zDeck(t)]);
   const wlR = sideRing((t, s) => [aWl(t), s * wDeck(t) * (t < -0.95 ? 0.9 : 0.86), 0]);
   const midR = deckR.map((p, i) => lerp3(wlR[i], p, 0.3));   // fine della fascia rossa
-  const hullCol = cargo ? '#2c5a47' : '#22314a', HC = [0, 0, DECK / 2];
+  const hullCol = ferry ? '#f3f5f7' : cargo ? '#2c5a47' : '#22314a', HC = [0, 0, DECK / 2];
   // ombra scura nell'acqua intorno allo scafo
   if (DETAIL) fill(sideRing((t, s) => LP(aWl(t) + (t >= 1 ? 0.03 : 0), s * (wDeck(t) * 0.86 + 0.025), 0)), 'rgba(10,30,50,0.25)', false);
   const hullQuads = [];
   for (let i = 0; i < deckR.length; i++) {
     const j = (i + 1) % deckR.length;
-    for (const [lo, hi, col] of [[wlR, midR, '#b8483a'], [midR, deckR, hullCol]]) {
+    for (const [lo, hi, col] of [[wlR, midR, ferry ? '#2f5fa8' : '#b8483a'], [midR, deckR, hullCol]]) {
       const q = [lo[i], lo[j], hi[j], hi[i]];
       if (Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) < 1e-4 && Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]) < 1e-4) continue;
       const tri = q.filter((p, k) => k === 0 || Math.hypot(p[0] - q[k - 1][0], p[1] - q[k - 1][1], p[2] - q[k - 1][2]) > 1e-4);
@@ -1877,7 +1883,7 @@ function drawShip(c, v) {
   }
   for (const [q, col] of hullQuads) fill(q.map(p => LP(...p)), col, true);
   // coperta, bordo bianco e linea di galleggiamento
-  fill(deckR.map(p => LP(...p)), cargo ? '#7c838b' : '#5c7d55', true);
+  fill(deckR.map(p => LP(...p)), ferry ? '#c9ccd0' : cargo ? '#7c838b' : '#5c7d55', true);
   if (DETAIL) {
     c.strokeStyle = '#eef0f0'; c.lineWidth = 0.55; c.beginPath(); deckR.forEach((p, i) => i ? c.lineTo(...LP(...p)) : c.moveTo(...LP(...p))); c.closePath(); c.stroke();
     // nome/numero a prua e ancora sui due fianchi (solo il fianco che si vede)
@@ -1891,7 +1897,24 @@ function drawShip(c, v) {
   }
   const parts = [];
   // ---- coperta: carico
-  if (cargo) {
+  if (ferry) {
+    // traghetto: due ponti passeggeri con le finestre, la plancia davanti, il fumaiolo blu, le scialuppe arancioni
+    const FW = W * 0.92, D1 = DECK + 2.5, D2 = D1 + 2.2, D3 = D2 + 1.7;
+    const deck1 = box(-0.4, 0.24, -FW, FW, DECK, D1, '#f6f7f8', { win: { rows: [[0.35, 0.78]], per: 52, col: '#2a4a68' }, bands: [[0, 0.18, '#2f78d8']] });
+    const deck2 = box(-0.34, 0.15, -FW * 0.88, FW * 0.88, D1, D2, '#f6f7f8', { win: { rows: [[0.3, 0.75]], per: 48, col: '#2a4a68' } });
+    const brg = box(0.05, 0.15, -FW * 0.96, FW * 0.96, D2, D3, '#f7f7f4', { band: [0.35, 0.85, '#26333f'] });
+    const fun = prism(ring(-0.25, 0, 0.032, 0.028, 10), D2, D2 + 4.2, '#f2f2ef', { sc: 0.9, da: -0.01, bands: [[0.45, 0.75, '#2f78d8'], [0.85, 1, '#26262b']], top: '#141417',
+      after() { if (DETAIL) smokePuff(c, ...LP(-0.26, 0, D2 + 4.4), 0.4 + (v.from || 0) * 0.1); } });
+    const lbs = [-1, 1].map(s => ({ s, p: box(-0.2, -0.07, s > 0 ? FW * 0.88 + 0.002 : -FW * 0.88 - 0.024, s > 0 ? FW * 0.88 + 0.024 : -FW * 0.88 - 0.002, D1 + 0.4, D1 + 1.3, '#ef8424', { top: '#f6f1e8' }) }));
+    const far = sg => !seen(normal([[0, sg, 0], [1, sg, 0], [1, sg, 1], [0, sg, 1]], [0.5, 0, 0.5]));
+    parts.push({ cen: [-0.08, 0, DECK], z0: DECK, draw() {
+      deck1.draw();
+      for (const b of lbs) if (far(b.s)) b.p.draw();
+      deck2.draw();
+      for (const b of lbs) if (!far(b.s)) b.p.draw();
+      for (const p of depthOf(fun) < depthOf(brg) ? [fun, brg] : [brg, fun]) p.draw();
+    } });
+  } else if (cargo) {
     const CONT = ['#c9453a', '#3c67c8', '#e3b93a', '#3f9a4a', '#dc7535', '#8a5ac9', '#2f9fa8', '#d9d3c4'];
     const bays = 6, b0 = -0.235, b1 = 0.24, bl = (b1 - b0) / bays;
     for (let b = 0; b < bays; b++) {
@@ -1944,7 +1967,7 @@ function drawShip(c, v) {
     const order = fnd < brd ? [funnel, bridge, roof, mast] : [bridge, roof, mast, funnel];
     for (const p of order) p.draw();
   } };
-  parts.push(castle);
+  if (!ferry) parts.push(castle);
   // ordine: dal più lontano (u + v del centro), a parità dal basso
   function depthOf(p) { const C = P3(...p.cen); return C[0] + C[1]; }
   parts.sort((p, q) => (depthOf(p) - depthOf(q)) || (p.z0 - q.z0));

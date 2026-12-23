@@ -88,7 +88,7 @@ function lawOn(id) { if (LAW_MAP !== game.map) lawsRecalc(); return LAW_ACT && l
 function lawRoadSpeed(p) { return LAW_SLOW_PATHS.has(p) ? lawFx('slow') : 1; }
 // casa vicina a una fermata servita da un bus, un tram o un treno
 function transitNear(h) {
-  return !!((game.bus && game.bus.near && game.bus.near.has(h.id)) || (game.trainNet && game.trainNet.near && game.trainNet.near.has(h.id)) || (typeof metroNear === 'function' && metroNear(h)));
+  return !!((game.bus && game.bus.near && game.bus.near.has(h.id)) || (game.trainNet && game.trainNet.near && game.trainNet.near.has(h.id)) || (typeof metroNear === 'function' && metroNear(h)) || (typeof ferryNear === 'function' && ferryNear(h)));
 }
 function lawHappy(h) {
   if (LAW_MAP !== game.map) lawsRecalc();

@@ -2025,3 +2025,24 @@ Object.assign(TOOL_TEXT.es, {
 });
 Object.assign(DICT.es, { 'Guasta': 'Averiada' });
 Object.assign(DICT.es, { 'Centrale nucleare guasta: ferma finché non è riparata': 'Central nuclear averiada: parada hasta que la reparen' });
+
+// traghetti (ferry.js, 0.55.0)
+Object.assign(DICT.es, {
+  'Terminal dei traghetti': 'Terminal de ferris', 'Traghetti': 'Ferris', 'Traghetto': 'Ferri', 'Traghetto vicino': 'Ferri cerca',
+  'Traghetti (biglietti e manutenzione)': 'Ferris (billetes y mantenimiento)', 'Biglietti dei traghetti, meno la manutenzione': 'Billetes de los ferris, menos el mantenimiento',
+  "Terminal dei traghetti in riva all'acqua: il traghetto porta la gente dall'altra parte del fiume, del lago o del mare.": 'Terminal de ferris en la orilla: el ferri lleva a la gente al otro lado del río, del lago o del mar.',
+  "Il terminal dei traghetti va in riva all'acqua: il retro sull'acqua, dove attracca il traghetto (R per ruotarlo)": 'La terminal de ferris va en la orilla: la parte de atrás sobre el agua, donde atraca el ferri (R para girarla)',
+  "⛴ Il traghetto non ha dove andare: serve un altro terminal sulla stessa acqua (sceglilo come destinazione nel pannello).": '⛴ El ferri no tiene adónde ir: hace falta otra terminal en la misma agua (elígela como destino en el panel).',
+  'Destinazione: {b} ({n} tile)': 'Destino: {b} ({n} casillas)', 'Nessuna destinazione: scegline una.': 'Sin destino: elige uno.',
+  "Nessun altro terminal raggiungibile via acqua: costruiscine un altro sulla stessa acqua.": 'No hay otra terminal a la que llegar por agua: construye otra en la misma agua.',
+  '⛴ Cambia destinazione': '⛴ Cambiar destino', '⛴ Scegli la destinazione': '⛴ Elegir el destino',
+  'Il traghetto è attraccato: sale e scende la gente.': 'El ferri está atracado: la gente sube y baja.', 'Il traghetto è in viaggio.': 'El ferri está navegando.',
+  'Senza lavoratori il traghetto non parte.': 'Sin trabajadores el ferri no sale.',
+  'Biglietto {t} € a viaggio · manutenzione {m} al minuto.': 'Billete {t} € por viaje · mantenimiento {m} por minuto.',
+  "⛴ Terminal dei traghetti vicino: ci si va a lavorare anche dall'altra parte dell'acqua.": '⛴ Terminal de ferris cerca: se viene a trabajar aquí incluso desde el otro lado del agua.',
+  '{n} in bus': '{n} en autobús', '{n} in metro': '{n} en metro', '{n} in traghetto': '{n} en ferri', '{n} a piedi': '{n} a pie',
+  "I <b>traghetti</b> collegano le due sponde di un fiume, di un lago o di un braccio di mare. Metti due <b>terminal</b> in riva alla stessa acqua (il retro sull'acqua): il traghetto va avanti e indietro da solo, e nel pannello puoi cambiare la destinazione. Chi abita entro {n} tile da un terminal va a lavorare, a scuola e a fare la spesa dall'altra parte. Biglietto di {t} € alla città, manutenzione di {u} € al minuto.": 'Los <b>ferris</b> unen las dos orillas de un río, de un lago o de un brazo de mar. Pon dos <b>terminales</b> en la orilla de la misma agua (la parte de atrás sobre el agua): el ferri va y vuelve solo, y en el panel puedes cambiar el destino. Quien vive a menos de {n} casillas de una terminal va a trabajar, a la escuela y a comprar al otro lado. Billete de {t} € para la ciudad, mantenimiento de {u} € por minuto.',
+});
+Object.assign(TOOL_TEXT.es, {
+  ferryTerminal: { label: 'Terminal de ferris (3x2)', desc: `En la orilla, con la parte de atrás sobre el agua. El ferri va y vuelve hasta otra terminal en la misma agua (la elige solo, en el panel se cambia): quien vive a menos de ${FERRY.walk} casillas va a trabajar, a la escuela y a comprar al otro lado. Billete ${FERRY.ticket} €, mantenimiento ${FERRY.upkeep} € por minuto. 4 marineros.` },
+});
