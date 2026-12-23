@@ -2,7 +2,7 @@
 // aprendone una si chiudono le altre (prove del 16/12: con il deposito aperto il tasto O apriva gli ordini sotto)
 function closeBigWindows(keep) {
   const W = [['stats', 'closeStats', 'statsIsOpen'], ['orders', 'closeOrders', 'ordersIsOpen'], ['goals', 'closeGoals', 'goalsIsOpen'], ['laws', 'closeLaws', 'lawsIsOpen'], ['manual', 'closeManual', 'manualIsOpen'],
-    ['progress', 'closeProgress', 'progressIsOpen'], ['depot', 'closeDepot', 'depotIsOpen'], ['air', 'closeAirWin', 'airWinOpen'], ['bus', 'closeBusLines', 'busLinesOpen']];
+    ['progress', 'closeProgress', 'progressIsOpen'], ['depot', 'closeDepot', 'depotIsOpen'], ['air', 'closeAirWin', 'airWinOpen'], ['bus', 'closeBusLines', 'busLinesOpen'], ['metro', 'closeMetroLines', 'metroLinesOpen']];
   for (const [k, close, isOpen] of W) if (k !== keep && typeof window[close] === 'function' && typeof window[isOpen] === 'function' && window[isOpen]()) window[close]();
 }
 // ---------- Interfaccia: barra strumenti, contatori, messaggi ----------
@@ -116,6 +116,9 @@ const TOOL_INFO = {
   parking: { label: 'Parcheggio (2x1)', cost: BUILDINGS.parking.cost, desc: 'Otto posti auto: chi abita entro ' + STREET.lotRadius + ' tile lascia qui la macchina invece che in strada lungo il marciapiede. Serve la strada davanti.' },
   pitch: { label: 'Campetto da calcio (3x2)', cost: BUILDINGS.pitch.cost, desc: 'Un campetto di quartiere con le porte piccole e la rete intorno: i ragazzi delle case vicine ci giocano. Le case entro ' + SPORT.pitch.radius + ' tile sono più felici (+' + SPORT.pitch.happy + ', si somma al parco). Niente lavoratori né strada.' },
   university: { label: 'Università (3x3)', cost: BUILDINGS.university.cost, desc: 'Gli studenti arrivano da tutte le case entro 24 tile (o con il bus): la città è più felice. 400 posti, 8 professori.' },
+  metroTunnel: { label: 'Galleria della metro', cost: METRO.tunnelCost, desc: 'Si scava sotto terra e passa sotto tutto: strade, case e anche l\'acqua. Un clic = un tratto; trascinando, il gioco sceglie la galleria fino al punto d\'arrivo. Collega le stazioni tra loro e al deposito. Si vede nel sottosuolo (tasto U), dove la ruspa la toglie.' },
+  metroStation: { label: 'Stazione della metro', cost: BUILDINGS.metroStation.cost, desc: 'Accanto a una strada: sotto ha già un pezzo di galleria, collegalo alle altre stazioni. Chi abita entro ' + METRO.walk + ' tile va in metro a lavorare, a scuola e a fare la spesa vicino alle altre stazioni della stessa rete, senza auto in strada.' },
+  metroDepot: { label: 'Deposito della metro (2x2)', cost: BUILDINGS.metroDepot.cost, desc: 'Da qui partono i treni della metro: le linee si fanno come quelle dei bus, scegliendo le stazioni in ordine, e il treno va avanti e indietro. Ogni treno costa ' + METRO.upkeep + ' € al minuto; i biglietti li paga chi viaggia. 6 macchinisti.' },
   busDepot: { label: 'Deposito dei bus (3x4)', cost: BUILDINGS.busDepot.cost, desc: 'Da qui partono i bus per tutte le fermate che raggiunge per strada. 3 autisti.' },
   demolish:  { label: 'Demolisci', desc: 'Toglie edifici, strade, ponti, tunnel, campi e alberi. Trascinando toglie solo cose dello stesso tipo del primo clic. Un edificio demolito ti ridà il 75% del costo.' },
   plantTree: { label: 'Pianta alberi', cost: COSTS.tree, desc: 'Trascina sul prato per piantare un bosco: gli alberi puliscono l\'aria intorno (meno inquinamento) e l\'azienda forestale ha più legna. Si tolgono con la ruspa.' },
@@ -154,6 +157,7 @@ const TOOL_GROUPS = [
   { key: '6', id: 'bus',      parent: 'transport', label: 'Bus',   tools: ['busStop', 'busDepot'] },
   { id: 'trains',   parent: 'transport', label: 'Treni',  tools: ['rail', 'railEl', 'railTunnel', 'trainStation', 'trainDepot'] },
   { id: 'tram',     parent: 'transport', label: 'Tram',   tools: ['tram', 'tramStop', 'trainDepot'] },
+  { id: 'metro',    parent: 'transport', label: 'Metro',  tools: ['metroTunnel', 'metroStation', 'metroDepot'] },
   { id: 'air',      parent: 'transport', label: 'Aerei',  tools: ['airport'] },   // airport.js (09/12)
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level', 'plantTree'] },
 ];
@@ -624,6 +628,15 @@ function buildIcons() {
   ICONS.pipe = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); const m = P(0.5, 0.5); c.strokeStyle = '#4faaff'; c.lineWidth = 3; c.beginPath(); c.moveTo(...P(0, 0.5)); c.lineTo(...P(1, 0.5)); c.stroke(); c.fillStyle = '#4faaff'; c.beginPath(); c.arc(m[0], m[1], 2.5, 0, Math.PI * 2); c.fill(); });
   ICONS.busStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBusStop(c, 0, 0, 0, 0); }, 1.1);
   ICONS.waterPlant = bigIcon(c => drawWaterPlant(c, 0, 0, 0, 0), '#9a9a92');
+  ICONS.metroStation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawMetroStation(c, 0, 0, 0, 0); }, 1.1);
+  ICONS.metroDepot = bigIcon(c => drawMetroDepot(c, 0, 0, 0, 0), '#bdb9b0', 2);
+  ICONS.metroTunnel = tileIcon((c, P) => {   // galleria: la terra tagliata con la galleria e i binari, la M rossa
+    diamond(c, P, '#8a6a4a');
+    const L = (a, b, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(...P(...a)); c.lineTo(...P(...b)); c.stroke(); };
+    L([0.08, 0.5], [0.92, 0.5], '#15161a', 9); L([0.08, 0.5], [0.92, 0.5], '#625e58', 6.5);
+    for (const o of [-0.07, 0.07]) L([0.1, 0.5 + o], [0.9, 0.5 + o], '#c9ced3', 0.8);
+    const m = P(0.5, 0.5); c.fillStyle = '#d42a2a'; c.fillRect(m[0] - 5, m[1] - 15, 10, 10); c.fillStyle = '#fff'; c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('M', m[0], m[1] - 9.6);
+  }, 1.3);
   ICONS.busDepot = bigIcon(c => drawBusDepotBig(c, 0, 0, 0, 0), '#62666d', 4);
   ICONS.townHall = bigIcon(c => drawTownHall(c, 0, 0, 0, 0), '#b8b4a8');
   ICONS.police = bigIcon(c => drawPolice(c, 0, 0, 0, 0), '#8f939a');

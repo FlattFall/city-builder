@@ -1971,3 +1971,36 @@ Object.assign(DICT.en, {
 });
 Object.assign(DICT.en, {"Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c'è il simbolo della strada che manca).": "One house isn't connected: families arrive by car from the main road and can't get there. Connect its road (the house shows the missing-road icon)."});
 Object.assign(DICT.en, {"Il ponte non può arrivare fino al bordo della mappa: fermati un tile prima": "The bridge can't reach the edge of the map: stop one tile before it"});
+// metropolitana (metro.js, 0.53.0)
+Object.assign(DICT.en, {
+  'Stazione della metro': 'Subway station', 'Deposito della metro': 'Subway depot', 'Metro': 'Subway', 'Metropolitana vicina': 'Subway nearby',
+  'Metropolitana (biglietti e manutenzione)': 'Subway (tickets and upkeep)', 'Biglietti della metro, meno la manutenzione dei treni': 'Subway tickets, minus the upkeep of the trains',
+  'Metropolitana: gallerie sotto la città, stazioni e treni. La gente va in metro invece che in auto.': 'Subway: tunnels under the city, stations and trains. People take the subway instead of the car.',
+  'Accanto alla stazione serve una strada: la gente ci arriva a piedi.': 'The station needs a road next to it: people walk there.',
+  "Clic con la Mano su una stazione della mappa per aggiungerla o toglierla. Il treno va avanti e indietro tra la prima e l'ultima stazione; le linee con una stazione in comune fanno una rete sola.": 'Click a station on the map with the Hand to add or remove it. The train goes back and forth between the first and the last station; lines that share a station make a single network.',
+  'Galleria già scavata': 'Tunnel already dug', 'Galleria scavata: 1 tratto ({m})': 'Tunnel dug: 1 section ({m})', 'Galleria scavata: {n} tratti ({m})': 'Tunnel dug: {n} sections ({m})',
+  'Il deposito non ha ancora macchinisti': 'The depot has no drivers yet',
+  'Il deposito non ha ancora macchinisti: i treni partono quando arrivano i lavoratori.': 'The depot has no drivers yet: trains leave when the workers arrive.',
+  'Il deposito non è collegato alla prima stazione con le gallerie': 'The depot is not connected to the first station by tunnels',
+  'Il deposito è ancora in costruzione.': 'The depot is still under construction.',
+  'La galleria non ci passa': "The tunnel can't get through", 'Linee della metro': 'Subway lines', 'Manca la galleria fino a {s}': 'Missing tunnel to {s}',
+  'Manutenzione: {m} al minuto per treno.': 'Upkeep: {m} per minute per train.', 'Meno treni': 'Fewer trains', 'Più treni': 'More trains',
+  'Nessuna stazione: clic con la Mano sulle stazioni della mappa per aggiungerle, oppure costruiscine di nuove.': 'No stations: click the stations on the map with the Hand to add them, or build new ones.',
+  'Non servita: serve una linea con almeno 2 stazioni collegate al deposito dalle gallerie.': 'Not served: it needs a line with at least 2 stations connected to the depot by tunnels.',
+  'Ora metti le stazioni della {l} accanto alle strade e collegale al deposito con la Galleria della metro: le gallerie passano sotto tutto (si vedono nel sottosuolo).': 'Now place the stations of {l} next to the roads and connect them to the depot with the Subway tunnel: tunnels go under everything (you see them underground).',
+  'Passeggeri partiti da qui: {n}': 'Passengers who left from here: {n}', 'Servono almeno 2 stazioni': 'At least 2 stations are needed',
+  "Sottosuolo: si vedono i tubi dell'acqua e le gallerie della metro (con la ruspa si tolgono)": 'Underground: you see the water pipes and the subway tunnels (the bulldozer removes them)',
+  'Stazioni della {l}, in ordine': 'Stations of {l}, in order', 'Treni in giro: {n}': 'Trains running: {n}', 'Troppo vicino al bordo della mappa': 'Too close to the edge of the map',
+  '{b} in bus · {m} in metro · {c} a piedi': '{b} by bus · {m} by subway · {c} on foot', '{n} tratti di galleria · {m}': '{n} tunnel sections · {m}',
+  '{s} stazioni · treni in giro {b}/{m}': '{s} stations · trains running {b}/{m}', '⛏ Scava gallerie': '⛏ Dig tunnels', '🚇 Costruisci stazioni': '🚇 Build stations', '🚇 Linee della metro': '🚇 Subway lines',
+  '🚇 Nessuna linea della metro ci passa: collega la stazione con le gallerie e aggiungila a una linea del deposito (servono almeno 2 stazioni).': '🚇 No subway line stops here: connect the station with tunnels and add it to a line of the depot (at least 2 stations are needed).',
+  '🚇 Servita: chi abita entro {n} tile prende la metro.': '🚇 Served: whoever lives within {n} tiles takes the subway.',
+  '🚇 Stazione della metro vicina: ci si va a lavorare anche da lontano, senza auto.': '🚇 Subway station nearby: people come to work here even from far away, without cars.',
+});
+Object.assign(TOOL_TEXT.en, {
+  metroTunnel: { label: 'Subway tunnel', desc: "Dug underground, it passes under everything: roads, houses and even water. One click = one section; dragging, the game picks the tunnel up to the end point. Connect the stations to each other and to the depot. You see it underground (U key), where the bulldozer removes it." },
+  metroStation: { label: 'Subway station', desc: `Next to a road: it already has a piece of tunnel underneath, connect it to the other stations. Whoever lives within ${METRO.walk} tiles takes the subway to work, school and shopping near the other stations of the same network, without cars on the road.` },
+  metroDepot: { label: 'Subway depot (2x2)', desc: `Subway trains leave from here: lines are made like the bus ones, picking the stations in order, and the train goes back and forth. Each train costs ${METRO.upkeep} € per minute; passengers pay the tickets. 6 drivers.` },
+});
+Object.assign(DICT.en, { 'non collegata': 'not connected' });
+Object.assign(DICT.en, { "La <b>metropolitana</b> corre sotto terra: con la <b>Galleria della metro</b> scavi i tunnel (passano sotto strade, case e acqua) e colleghi le <b>stazioni</b> al <b>deposito</b>. Le linee si fanno come quelle dei bus; il treno va avanti e indietro tra la prima e l'ultima stazione. Chi abita entro {n} tile da una stazione va in metro vicino alle altre stazioni della stessa rete: niente auto in strada, case più felici e un biglietto di {t} € alla città. Ogni treno costa {u} € al minuto. Gallerie e treni si vedono nel <b>Sottosuolo (U)</b>.": "The <b>subway</b> runs underground: with the <b>Subway tunnel</b> you dig the tunnels (they go under roads, houses and water) and connect the <b>stations</b> to the <b>depot</b>. Lines are made like the bus ones; the train goes back and forth between the first and the last station. Whoever lives within {n} tiles of a station takes the subway to places near the other stations of the same network: no cars on the road, happier homes and a {t} € ticket for the city. Each train costs {u} € per minute. Tunnels and trains can be seen <b>Underground (U)</b>." });

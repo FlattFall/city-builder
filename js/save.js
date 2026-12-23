@@ -28,7 +28,7 @@ function buildingData(b) {
 
 function serializeGame() {
   const N = game.size, base = game.base;
-  const diffs = [], paths = [], fields = [], pipes = [], apaths = [];
+  const diffs = [], paths = [], fields = [], pipes = [], apaths = [], metro = [];
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = game.map[y][x], i = y * N + x;
@@ -36,11 +36,12 @@ function serializeGame() {
       if (t.path) paths.push(PATHS[t.path].oneway ? [x, y, PATH_CODES[t.path], t.main ? 1 : 0, t.dir ?? 1] : [x, y, PATH_CODES[t.path], t.main ? 1 : 0]);
       if (t.field) fields.push([x, y, t.farm || 0]);
       if (t.pipe) pipes.push(i);
+      if (t.metro) metro.push(i);   // gallerie della metro (metro.js)
       if (t.ap) apaths.push(i, t.ap);   // vialetti del parco divertimenti (amuse.js)
     }
   return {
     v: 3, seed: game.seed, size: N, tg: game.terrainGen || 1, money: game.money, nextId: game.nextId,
-    entries: game.entries, diffs, paths, fields, pipes, apaths: apaths.length ? apaths : undefined,
+    entries: game.entries, diffs, paths, fields, pipes, apaths: apaths.length ? apaths : undefined, metro: metro.length ? metro : undefined,
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,
     fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
@@ -199,6 +200,7 @@ function loadGame(id) {
     game.interchanges = d.interchanges || []; cloverLoaded();   // svincoli: si rifanno le rampe (interchange.js)
     for (const [x, y, farm] of d.fields) { game.map[y][x].field = true; game.map[y][x].farm = farm || null; }
     for (const i of d.pipes || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].pipe = true; }
+    for (const i of d.metro || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].metro = true; }
     const ap = d.apaths || [];   // vialetti del parco divertimenti (amuse.js)
     for (let k = 0; k + 1 < ap.length; k += 2) { const i = ap[k], x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].ap = ap[k + 1]; }
     for (const bd of d.buildings) {

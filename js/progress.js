@@ -17,6 +17,7 @@ const UNLOCKS = [
   { id: 'railEl', sector: 'Trasporti', tools: ['railEl'], cost: 8000, needs: ['rail'], desc: "Ferrovia elettrificata con la linea aerea: serve all'alta velocità (300 km/h)." },
   { id: 'railTunnel', sector: 'Trasporti', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
   { id: 'tram', sector: 'Trasporti', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
+  { id: 'metro', sector: 'Trasporti', tools: ['metroTunnel', 'metroStation', 'metroDepot'], cost: 20000, needs: ['bus'], desc: 'Metropolitana: gallerie sotto la città, stazioni e treni. La gente va in metro invece che in auto.' },
   { id: 'airport', sector: 'Trasporti', tools: ['airport'], cost: 40000, desc: 'Aeroporto con la pista: aerei passeggeri e cargo che decollano e atterrano.' },
   { id: 'parkingTower', sector: 'Strade', tools: ['parkingTower'], cost: 8000, desc: 'Parcheggio a più piani: 48 posti, le case fino a 10 tile lasciano qui la macchina.' },
   { id: 'bus', sector: 'Strade', tools: ['busStop', 'busDepot'], cost: 3000, desc: 'Fermate e deposito dei bus: la gente va a lavorare anche lontano da casa.' },

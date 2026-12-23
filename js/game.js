@@ -499,6 +499,7 @@ function newBuilding(kind, x, y) {
   const b = { id: game.nextId++, kind, variant: buildVariant(kind, x, y), ax: x, ay: y, rot: game.rotation || 0 };
   if (hl) { b.kind = kind = 'house'; b.hlevel = hl; b.variant = buildVariant('house', x, y); }
   if (kind === 'busStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);
+  if (kind === 'metroStation' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot);   // l'entrata della scala verso la strada (metro.js)
   if (kind === 'tramStop' && typeof busStopRotation === 'function') b.rot = busStopRotation(x, y, b.rot, 'tram');   // la pensilina guarda i binari del tram   // la pensilina guarda la strada
   if (BUILDINGS[kind].green) { const N = variantsOf(kind); game.parkNext[kind] = (b.variant + 1 + Math.floor(Math.random() * (N - 1))) % N; }   // il prossimo parco avrà un aspetto diverso
   if (isHome(b)) { b.residents = 0; b.incoming = 0; }
@@ -610,6 +611,7 @@ function newGame(seed, size) {
   if (typeof resetUnlocks === 'function') resetUnlocks();   // mappa nuova: si parte con poco (progress.js)
   game.pathKeys = new Set();
   game.pipes = new Set();
+  game.metros = new Set(); game.metroVer = (game.metroVer || 0) + 1; game.metroNet = null;   // gallerie della metropolitana (metro.js)
   game.underground = false; { const ub = typeof document !== 'undefined' && document.getElementById('under-btn'); if (ub) ub.classList.remove('active'); }
   game.trafficView = false; game.trafficTip = false; game.junc = null; game.traffic = null; game.trips = null;   // traffico (traffic.js)
   { const tb = typeof document !== 'undefined' && document.getElementById('traffic-btn'); if (tb) tb.classList.remove('active'); }
@@ -650,6 +652,7 @@ function recount() {
   game.maxElev = 0;
   game.pathKeys = new Set();
   game.pipes = new Set();
+  game.metros = new Set(); game.metroVer = (game.metroVer || 0) + 1; game.metroNet = null;
   game.buildings = new Map();
   const owned = [];   // campi di una fattoria: si controlla dopo che la fattoria c'è ancora
   for (let y = 0; y < game.size; y++)
@@ -659,6 +662,7 @@ function recount() {
       if (t.path) { game.pathKeys.add(y * game.size + x); if (netOf(t.path) !== 'road') game.rails++; else game.roads++; }
       if (t.field) { game.fields++; if (t.farm != null) owned.push(t); }
       if (t.pipe) game.pipes.add(y * game.size + x);
+      if (t.metro) game.metros.add(y * game.size + x);
       if (t.building && t.building.ax === x && t.building.ay === y) {
         const b = t.building;
         game.buildings.set(b.id, b);
@@ -762,9 +766,9 @@ function checkTool(tool, x, y) {
   const t = game.map[y][x];
   if (typeof apCheck === 'function') { const m = apCheck(tool, x, y, t); if (m !== undefined) return m; }   // parco divertimenti: vialetti e strutture (amuse.js)
   if (tool === 'mwRamp' || tool === 'roadCurve') return null;   // uscita e curva: due clic (ramps.js, input.js)
-  if (t.air && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe' && !(PATHS[tool] && !t.ramp && skyClear(x, y) >= BRIDGE.clearPath))   // sotto una strada alzata in curva (elevated.js): solo strade e binari, se ci sono 2 livelli liberi
+  if (t.air && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe' && tool !== 'metroTunnel' && !(PATHS[tool] && !t.ramp && skyClear(x, y) >= BRIDGE.clearPath))   // sotto una strada alzata in curva (elevated.js): solo strade e binari, se ci sono 2 livelli liberi
     return { msg: PATHS[tool] ? TR('Sopra passa una strada alzata troppo bassa: qui sotto non ci sta') : TR('Sopra passa una strada alzata: qui sotto non si costruisce') };
-  if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe')   // sotto e accanto alle rampe dello svincolo non si costruisce
+  if (t.ramp && tool !== 'demolish' && tool !== 'hand' && tool !== 'pipe' && tool !== 'metroTunnel')   // sotto e accanto alle rampe dello svincolo non si costruisce
     return { msg: t.path ? (t.path === 'motorway' ? TR("Qui escono le rampe dello svincolo: l'autostrada non si cambia") : TR('Qui arriva una rampa: questa strada non si cambia')) : TR("Qui c'è lo svincolo: demoliscilo prima") };
   if (PATHS[tool]) {
     // senso unico già fatto: ripassandoci sopra si cambia la direzione
@@ -800,6 +804,10 @@ function checkTool(tool, x, y) {
     if (tool === 'lower' && t.type === T.WATER) return { msg: TR('Più in basso non si può') };
     if (tool === 'level' && game.levelTarget != null && t.elev === game.levelTarget) return { silent: true };
     return null;
+  }
+  if (tool === 'metroTunnel') {   // galleria della metropolitana (metro.js): passa sotto tutto, anche sotto l'acqua
+    if (metroEdge(x, y)) return { msg: TR('Troppo vicino al bordo della mappa') };
+    return t.metro ? { silent: true } : null;
   }
   if (tool === 'pipe') {   // tubo dell'acqua sotto terra: non sull'acqua né sotto gli edifici; sotto le strade c'è già
     if (t.type === T.WATER) return { msg: TR("I tubi non vanno nell'acqua") };
@@ -862,7 +870,7 @@ function checkTool(tool, x, y) {
   }
   if (tool === 'demolish') {
     const what = demolishTarget(x, y);
-    if (game.underground) return what === 'pipe' ? null : { silent: true };   // nel sottosuolo solo i tubi
+    if (game.underground) return what === 'pipe' || what === 'metro' ? null : { silent: true };   // nel sottosuolo solo i tubi e le gallerie della metro
     if (what === 'bridge') return bridgeOver(t).main ? { msg: TR('La strada principale non si può demolire') } : null;
     if (what === 'tunnel' || what === 'interchange') return null;
     if (t.ramp && t.path && !t.building) return { msg: TR("Qui escono le rampe dello svincolo: demolisci prima lo svincolo") };
@@ -878,7 +886,7 @@ function checkTool(tool, x, y) {
 function demolishTarget(x, y) {
   if (!inMap(x, y)) return null;
   const t = game.map[y][x];
-  if (game.underground) return t.pipe ? 'pipe' : null;   // vista del sottosuolo: la ruspa toglie SOLO i tubi (anche sotto gli edifici), niente in superficie
+  if (game.underground) return t.pipe ? 'pipe' : t.metro && !t.building ? 'metro' : null;   // vista del sottosuolo: la ruspa toglie SOLO i tubi (anche sotto gli edifici), niente in superficie
   if (game.pickAir && t.air) return 'interchange';   // il mouse è su una strada alzata in curva (elevated.js): si toglie quel pezzo
   if (bridgeOver(t) && game.pickDeck !== false) return 'bridge';
   if (t.ramp && !t.path) return 'interchange';   // rampe dello svincolo (interchange.js): si toglie tutto lo svincolo
@@ -908,6 +916,7 @@ function toolCost(tool, x, y) {
   if (tool === 'field') return t.field ? 0 : COSTS.field;
   if (tool === 'apPath') return COSTS.apPath + forest;   // vialetto del parco divertimenti (amuse.js)
   if (tool === 'pipe') return COSTS.pipe;
+  if (tool === 'metroTunnel') return METRO.tunnelCost;
   if (tool === 'raise' || tool === 'lower') return COSTS.terrain;
   if (tool === 'plantTree') return COSTS.tree;
   if (tool === 'level') return COSTS.terrain * Math.abs((game.levelTarget ?? t.elev) - t.elev);
@@ -950,6 +959,8 @@ function useTool(tool, x, y) {
   } else if (tool === 'pipe') {
     t.pipe = true; game.pipes.add(y * game.size + x);
     if (typeof elecChanged === 'function') elecChanged();
+  } else if (tool === 'metroTunnel') {
+    metroSet(x, y, true);
   } else if (tool === 'field') {
     if (t.type === T.FOREST) t.type = T.GRASS;
     if (!t.field) game.fields++;
@@ -976,7 +987,8 @@ function useTool(tool, x, y) {
     if (tool === 'trainDepot' && typeof onDepotPlaced === 'function') onDepotPlaced(b);
     if (tool === 'trainStation' && typeof onStationPlaced === 'function') onStationPlaced(b);
     if (tool === 'busDepot' && typeof onBusDepotPlaced === 'function') onBusDepotPlaced(b);   // Linea 1 e strumento Fermata (buslines.js)
-    if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
+    if (tool === 'busStop' && typeof onBusStopPlaced === 'function') onBusStopPlaced(b);
+    if ((tool === 'metroStation' || tool === 'metroDepot') && typeof onMetroBuilt === 'function') onMetroBuilt(b);   // galleria sotto e linea scelta (metro.js)     // con la finestra delle linee aperta va nella linea   // binario lungo la banchina (trains.js)   // si apre la finestra per comporre il primo treno (trains.js)
   } else if (tool === 'plantTree') {   // il prato diventa bosco (Ctrl+Z lo rimette com'era)
     noteTerrainUndo(x, y, toolCost(tool, x, y));
     t.type = T.FOREST;
@@ -991,6 +1003,11 @@ function useTool(tool, x, y) {
       t.pipe = false; game.pipes.delete(y * game.size + x);
       if (typeof elecChanged === 'function') elecChanged();
       return { ok: true };
+    }
+    if (demolishTarget(x, y) === 'metro' && game.underground) {   // galleria della metro: si riprende metà del costo
+      metroSet(x, y, false);
+      const back = Math.floor(METRO.tunnelCost / 2); game.money += back;
+      return { ok: true, refund: back };
     }
     if (demolishTarget(x, y) === 'interchange') {   // svincolo: si riprende metà di quello che era costato
       const ap = game.pickAir && t.air ? skyPieceAt(x, y) : null;
@@ -1047,6 +1064,7 @@ function removeBuilding(b) {
   if (typeof onTrainBuildingRemoved === 'function') onTrainBuildingRemoved(b);   // treni (trains.js)
   if (typeof onAirportRemoved === 'function') onAirportRemoved(b);   // aerei venduti (airport.js)
   if (typeof apOnRemoved === 'function') apOnRemoved(b);   // parco divertimenti (amuse.js)
+  if ((b.kind === 'metroStation' || b.kind === 'metroDepot') && typeof onMetroRemoved === 'function') onMetroRemoved(b);   // metro.js
   // 21/12: finestra aperta sull'edificio demolito (deposito dei treni, aeroporto): si chiude (prima restava e i pulsanti davano errori)
   if (typeof depotIsOpen === 'function' && depotIsOpen() && TC && TC.depot === b.id) closeDepot();
   if (typeof airWinOpen === 'function' && airWinOpen() && AW && AW.ap === b.id) closeAirWin();

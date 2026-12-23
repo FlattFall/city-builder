@@ -1969,3 +1969,36 @@ Object.assign(DICT.es, {
 });
 Object.assign(DICT.es, {"Una casa non è collegata: le famiglie arrivano in auto dalla strada principale e lì non ci arrivano. Collega la sua strada (sopra la casa c'è il simbolo della strada che manca).": "Una casa no está conectada: las familias llegan en coche por la carretera principal y no pueden llegar allí. Conecta su calle (sobre la casa aparece el icono de la calle que falta)."});
 Object.assign(DICT.es, {"Il ponte non può arrivare fino al bordo della mappa: fermati un tile prima": "El puente no puede llegar hasta el borde del mapa: detente una casilla antes"});
+// metropolitana (metro.js, 0.53.0)
+Object.assign(DICT.es, {
+  'Stazione della metro': 'Estación de metro', 'Deposito della metro': 'Cochera del metro', 'Metro': 'Metro', 'Metropolitana vicina': 'Metro cerca',
+  'Metropolitana (biglietti e manutenzione)': 'Metro (billetes y mantenimiento)', 'Biglietti della metro, meno la manutenzione dei treni': 'Billetes del metro, menos el mantenimiento de los trenes',
+  'Metropolitana: gallerie sotto la città, stazioni e treni. La gente va in metro invece che in auto.': 'Metro: túneles bajo la ciudad, estaciones y trenes. La gente va en metro en lugar de en coche.',
+  'Accanto alla stazione serve una strada: la gente ci arriva a piedi.': 'La estación necesita una calle al lado: la gente llega a pie.',
+  "Clic con la Mano su una stazione della mappa per aggiungerla o toglierla. Il treno va avanti e indietro tra la prima e l'ultima stazione; le linee con una stazione in comune fanno una rete sola.": 'Haz clic con la Mano en una estación del mapa para añadirla o quitarla. El tren va y viene entre la primera y la última estación; las líneas con una estación en común forman una sola red.',
+  'Galleria già scavata': 'Túnel ya excavado', 'Galleria scavata: 1 tratto ({m})': 'Túnel excavado: 1 tramo ({m})', 'Galleria scavata: {n} tratti ({m})': 'Túnel excavado: {n} tramos ({m})',
+  'Il deposito non ha ancora macchinisti': 'La cochera aún no tiene conductores',
+  'Il deposito non ha ancora macchinisti: i treni partono quando arrivano i lavoratori.': 'La cochera aún no tiene conductores: los trenes salen cuando llegan los trabajadores.',
+  'Il deposito non è collegato alla prima stazione con le gallerie': 'La cochera no está conectada a la primera estación por túneles',
+  'Il deposito è ancora in costruzione.': 'La cochera todavía está en construcción.',
+  'La galleria non ci passa': 'El túnel no pasa por ahí', 'Linee della metro': 'Líneas de metro', 'Manca la galleria fino a {s}': 'Falta el túnel hasta {s}',
+  'Manutenzione: {m} al minuto per treno.': 'Mantenimiento: {m} por minuto por tren.', 'Meno treni': 'Menos trenes', 'Più treni': 'Más trenes',
+  'Nessuna stazione: clic con la Mano sulle stazioni della mappa per aggiungerle, oppure costruiscine di nuove.': 'Ninguna estación: haz clic con la Mano en las estaciones del mapa para añadirlas, o construye otras nuevas.',
+  'Non servita: serve una linea con almeno 2 stazioni collegate al deposito dalle gallerie.': 'Sin servicio: hace falta una línea con al menos 2 estaciones conectadas a la cochera por túneles.',
+  'Ora metti le stazioni della {l} accanto alle strade e collegale al deposito con la Galleria della metro: le gallerie passano sotto tutto (si vedono nel sottosuolo).': 'Ahora pon las estaciones de la {l} junto a las calles y conéctalas a la cochera con el Túnel del metro: los túneles pasan por debajo de todo (se ven en el subsuelo).',
+  'Passeggeri partiti da qui: {n}': 'Pasajeros que salieron de aquí: {n}', 'Servono almeno 2 stazioni': 'Hacen falta al menos 2 estaciones',
+  "Sottosuolo: si vedono i tubi dell'acqua e le gallerie della metro (con la ruspa si tolgono)": 'Subsuelo: se ven las tuberías de agua y los túneles del metro (la excavadora los quita)',
+  'Stazioni della {l}, in ordine': 'Estaciones de la {l}, en orden', 'Treni in giro: {n}': 'Trenes en circulación: {n}', 'Troppo vicino al bordo della mappa': 'Demasiado cerca del borde del mapa',
+  '{b} in bus · {m} in metro · {c} a piedi': '{b} en autobús · {m} en metro · {c} a pie', '{n} tratti di galleria · {m}': '{n} tramos de túnel · {m}',
+  '{s} stazioni · treni in giro {b}/{m}': '{s} estaciones · trenes en circulación {b}/{m}', '⛏ Scava gallerie': '⛏ Excavar túneles', '🚇 Costruisci stazioni': '🚇 Construir estaciones', '🚇 Linee della metro': '🚇 Líneas de metro',
+  '🚇 Nessuna linea della metro ci passa: collega la stazione con le gallerie e aggiungila a una linea del deposito (servono almeno 2 stazioni).': '🚇 Ninguna línea de metro pasa por aquí: conecta la estación con túneles y añádela a una línea de la cochera (hacen falta al menos 2 estaciones).',
+  '🚇 Servita: chi abita entro {n} tile prende la metro.': '🚇 Con servicio: quien vive a menos de {n} casillas toma el metro.',
+  '🚇 Stazione della metro vicina: ci si va a lavorare anche da lontano, senza auto.': '🚇 Estación de metro cerca: se viene a trabajar aquí incluso desde lejos, sin coche.',
+});
+Object.assign(TOOL_TEXT.es, {
+  metroTunnel: { label: 'Túnel del metro', desc: 'Se excava bajo tierra y pasa por debajo de todo: calles, casas e incluso el agua. Un clic = un tramo; arrastrando, el juego elige el túnel hasta el punto de llegada. Conecta las estaciones entre sí y con la cochera. Se ve en el subsuelo (tecla U), donde la excavadora lo quita.' },
+  metroStation: { label: 'Estación de metro', desc: `Junto a una calle: debajo ya tiene un trozo de túnel, conéctalo con las otras estaciones. Quien vive a menos de ${METRO.walk} casillas va en metro a trabajar, a la escuela y a comprar cerca de las otras estaciones de la misma red, sin coches en la calle.` },
+  metroDepot: { label: 'Cochera del metro (2x2)', desc: `De aquí salen los trenes del metro: las líneas se hacen como las de los autobuses, eligiendo las estaciones en orden, y el tren va y viene. Cada tren cuesta ${METRO.upkeep} € por minuto; los billetes los paga quien viaja. 6 conductores.` },
+});
+Object.assign(DICT.es, { 'non collegata': 'sin conexión' });
+Object.assign(DICT.es, { "La <b>metropolitana</b> corre sotto terra: con la <b>Galleria della metro</b> scavi i tunnel (passano sotto strade, case e acqua) e colleghi le <b>stazioni</b> al <b>deposito</b>. Le linee si fanno come quelle dei bus; il treno va avanti e indietro tra la prima e l'ultima stazione. Chi abita entro {n} tile da una stazione va in metro vicino alle altre stazioni della stessa rete: niente auto in strada, case più felici e un biglietto di {t} € alla città. Ogni treno costa {u} € al minuto. Gallerie e treni si vedono nel <b>Sottosuolo (U)</b>.": "El <b>metro</b> va bajo tierra: con el <b>Túnel del metro</b> excavas los túneles (pasan bajo calles, casas y agua) y conectas las <b>estaciones</b> a la <b>cochera</b>. Las líneas se hacen como las de los autobuses; el tren va y viene entre la primera y la última estación. Quien vive a menos de {n} casillas de una estación va en metro cerca de las otras estaciones de la misma red: sin coches en la calle, casas más felices y un billete de {t} € para la ciudad. Cada tren cuesta {u} € por minuto. Túneles y trenes se ven en el <b>Subsuelo (U)</b>." });

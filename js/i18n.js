@@ -99,6 +99,7 @@ function setLanguage(l) {
   if (typeof depotIsOpen === 'function' && depotIsOpen()) renderDepot();
   if (typeof airWinOpen === 'function' && airWinOpen()) renderAirWin();
   if (typeof busLinesOpen === 'function' && busLinesOpen()) renderBusLines();
+  if (typeof metroLinesOpen === 'function' && metroLinesOpen()) renderMetroLines();
   if (typeof parkEditOpen === 'function' && parkEditOpen()) { apEdBuild(); apEdSync(); }
   if (typeof lawsIsOpen === 'function' && lawsIsOpen()) renderLaws();
   if (typeof goalsIsOpen === 'function' && goalsIsOpen()) renderGoals();

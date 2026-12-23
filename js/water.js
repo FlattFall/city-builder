@@ -142,7 +142,7 @@ function toggleUnderground() {
   game.underground = !game.underground;
   const btn = document.getElementById('under-btn');
   if (btn) btn.classList.toggle('active', game.underground);
-  if (typeof toast === 'function') toast(game.underground ? TR('Sottosuolo: si vedono i tubi dell\'acqua (con la ruspa si tolgono)') : TR('Sottosuolo nascosto'));
+  if (typeof toast === 'function') toast(game.underground ? (game.metros && game.metros.size ? TR('Sottosuolo: si vedono i tubi dell\'acqua e le gallerie della metro (con la ruspa si tolgono)') : TR('Sottosuolo: si vedono i tubi dell\'acqua (con la ruspa si tolgono)')) : TR('Sottosuolo nascosto'));
   requestDraw();
 }
 // ---------- Tubi con il percorso automatico (09/12, l'utente: i tubi erano difficili da mettere, salivano e

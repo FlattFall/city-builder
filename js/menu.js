@@ -264,6 +264,7 @@ function initMenu() {
       if (typeof depotIsOpen === 'function' && depotIsOpen()) { closeDepot(); return; }
       if (typeof airWinOpen === 'function' && airWinOpen()) { closeAirWin(); return; }
       if (typeof busLinesOpen === 'function' && busLinesOpen()) { closeBusLines(); return; }
+      if (typeof metroLinesOpen === 'function' && metroLinesOpen()) { closeMetroLines(); return; }
       if (!document.getElementById('submenu').hidden) { closeSubmenu(); return; }
       if (game.fieldMode) { exitFieldMode(); return; }
       if (game.parkEdit) { closeParkEditor(); return; }   // editor del parco divertimenti (amuse.js)

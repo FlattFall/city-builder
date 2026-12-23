@@ -3099,7 +3099,7 @@ function check(cond, msg) {
     const behind = car(lead.x - f[0] * 0.42, lead.y - f[1] * 0.42, 1), o = blockedAhead(behind);
     r.carWaits = !!o && !!o.march;
     const other = car(lead.x + f[0] * 0.42 - n[0] * 0.32, lead.y + f[1] * 0.42 - n[1] * 0.32, -1);
-    r.otherLane = !blockedAhead(other);
+    { const o2 = blockedAhead(other); r.otherLane = !o2 || !o2.march; }   // il corteo non blocca l'altra corsia (un'auto vera lì davanti può capitare: prova che falliva ogni tanto)
     try { cam.zi = 4; protestGoTo(); drawFrame(); r.draw = true; } catch (e) { r.draw = e.message; }
     for (let i = 0; i < 2000 && MARCH.g && MARCH.g.phase === 'march'; i++) simUpdate(0.1);
     for (let i = 0; i < 300; i++) simUpdate(0.1);
@@ -3325,6 +3325,60 @@ function check(cond, msg) {
     return r;
   });
   check(Object.entries(sl).every(([k, v]) => v === true || k === 'mainIn' && v === 0), 'salite: strade affiancate, incrocio e T ai piedi della rampa, villa che cambia aspetto: ' + JSON.stringify(sl));
+
+  // ---- metropolitana: gallerie, stazioni, deposito, linee, treni, viaggi, salvataggio (metro.js, 0.53.0) ----
+  const metro1 = await page.evaluate(() => {
+    const r = {};
+    newGame(7, 128); unlockAll(); game.money = 1e8; game.freePeople = true;
+    for (let y = 28; y < 64; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: 3 }); delete t.bridge; }
+    recount(); game.terrVer = (game.terrVer || 0) + 1;
+    for (let x = 28; x <= 76; x++) useTool('road', x, 45);
+    for (const X of [34, 50, 66]) for (let y = 34; y <= 56; y++) useTool('road', X, y);
+    const put = (k, x, y, rot = 0) => { game.rotation = rot; return useTool(k, x, y).ok ? game.map[y][x].building : null; };
+    const homes = []; for (let y = 36; y <= 54; y++) if (y !== 45) { const h = put('houseTown', 33, y, 1); if (h) homes.push(h); }
+    const shop = put('factory', 67, 47, 3);
+    r.unlock = UNLOCKS.some(u => u.id === 'metro' && u.tools.includes('metroTunnel'));
+    const s1 = put('metroStation', 36, 44), s2 = put('metroStation', 51, 44), s3 = put('metroStation', 65, 44), d = put('metroDepot', 40, 43);
+    r.built = !!(s1 && s2 && s3 && d) && game.map[44][36].metro && game.map[44][41].metro;
+    const m0 = game.money, p1 = planMetro({ x: 39, y: 44 }, { x: 36, y: 44 });
+    r.tunnel = layMetro(p1).ok && layMetro(planMetro({ x: 36, y: 44 }, { x: 51, y: 44 })).ok && layMetro(planMetro({ x: 51, y: 44 }, { x: 65, y: 44 })).ok && game.money < m0;
+    r.water = !planMetro({ x: 60, y: 30 }, { x: 62, y: 30 }).bad && !!planMetro({ x: 0, y: 30 }, null).bad;   // sotto tutto, ma non sul bordo
+    d.lines = []; const l = newMetroLine(d); l.stops = [s1.id, s2.id, s3.id]; l.trains = 2;
+    for (let i = 0; i < 300; i++) simUpdate(0.1);
+    buildMetroNet();
+    const L = [...game.metroNet.lines.values()][0];
+    r.net = !!L && L.ok && L.stopS.length === 3 && s1._ms === 1 && metroNear(homes[0]);
+    r.linked = metroLinked(homes[0], shop) && busLinked(homes[0], shop) && !metroLinked(homes[0], homes[1]);
+    let moved = false, stopped = new Set(); const s0 = MR.trains.map(t => t.s);
+    for (let i = 0; i < 400; i++) { simUpdate(0.1); MR.trains.forEach((t, k) => { if (Math.abs(t.s - (s0[k] ?? t.s)) > 1) moved = true; if (t.state === 'stop') stopped.add(L.st[t.k]); }); }
+    r.trains = MR.trains.length === 2 && moved && stopped.size === 3;
+    const mm = game.money; metroRide(homes[0], shop); r.ticket = game.money > mm && (stats().cur.money.metro || 0) !== 0 && s1.mriders > 0;
+    updateHappiness(); r.happy = (homes[0].happyWhy || {}).metro === METRO.happy;
+    // finestra delle linee: clic sulla stazione la toglie e la rimette, Esc la chiude
+    openMetroLines(d); const w = document.getElementById('metro-win');
+    r.win = !w.hidden && w.querySelectorAll('.bw-stops li').length === 3;
+    metroLineClick(s2); r.click = l.stops.length === 2; metroLineClick(s2); r.click = r.click && l.stops.length === 3;
+    game.underground = true; drawFrame(); game.underground = false; drawFrame();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    r.esc = w.hidden && document.getElementById('menu').hidden;
+    // salvataggio
+    const nT = game.metros.size;
+    game.saveId = null; saveGame(); const sid = game.saveId; loadGame(sid); deleteSave(sid);
+    const d2 = [...game.buildings.values()].find(b => b.kind === 'metroDepot');
+    r.save = game.metros.size === nT && d2 && d2.lines.length === 1 && d2.lines[0].stops.length === 3;
+    for (let i = 0; i < 60; i++) simUpdate(0.1);
+    r.afterLoad = game.metroNet && [...game.metroNet.lines.values()][0].ok;
+    // ruspa nel sottosuolo: toglie la galleria (non quella sotto la stazione)
+    game.underground = true;
+    const a1 = useTool('demolish', 45, 44), a2 = useTool('demolish', 36, 44);
+    r.demolish = a1.ok && !game.map[44][45].metro && !a2.ok && game.map[44][36].metro;
+    game.underground = false;
+    for (let i = 0; i < 60; i++) simUpdate(0.1);
+    r.broken = !game.metroNet.lines.values().next().value.ok && MR.trains.length === 0;
+    game.freePeople = false;
+    return r;
+  });
+  check(Object.values(metro1).every(v => v === true), 'metropolitana: gallerie, stazioni, deposito, linee, treni, viaggi, salvataggio: ' + JSON.stringify(metro1));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

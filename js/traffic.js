@@ -426,7 +426,7 @@ function trafficTick(dt) {
 
 // ---- viaggi quotidiani ----
 function tripsState() {
-  if (!game.trips || game.trips.map !== game.map) game.trips = { map: game.map, acc: 0, wave: TRIPS.waveEvery, waveOn: 0, back: [], cur: { car: 0, bus: 0, walk: 0 }, last: null, minT: 60, cache: null, cacheT: 0 };
+  if (!game.trips || game.trips.map !== game.map) game.trips = { map: game.map, acc: 0, wave: TRIPS.waveEvery, waveOn: 0, back: [], cur: { car: 0, bus: 0, walk: 0, metro: 0 }, last: null, minT: 60, cache: null, cacheT: 0 };
   return game.trips;
 }
 // mete possibili (rifatte ogni 5 s): lavoro, negozi, parchi
@@ -503,7 +503,7 @@ function noteTrip(mode, n = 1) { const S = tripsState(); S.cur[mode] += n; }
 function tripsTick(dt) {
   const S = tripsState();
   S.cacheT -= dt;
-  if ((S.minT -= dt) <= 0) { S.minT = 60; S.last = S.cur; S.cur = { car: 0, bus: 0, walk: 0 }; }
+  if ((S.minT -= dt) <= 0) { S.minT = 60; S.last = S.cur; S.cur = { car: 0, bus: 0, walk: 0, metro: 0 }; }
   // ritorni a casa
   for (let i = S.back.length - 1; i >= 0; i--) {
     const r = S.back[i];
@@ -532,6 +532,7 @@ function tripsTick(dt) {
     if (!dest || !game.buildings.has(dest.id)) continue;
     const d = distHome(dest, h);
     if (d <= TRIPS.walk * walkMul() * lawFx('walkTrips')) { noteTrip('walk'); continue; }   // domeniche a piedi (laws.js)   // con la pioggia si cammina meno (weather.js)
+    if (typeof metroLinked === 'function' && metroLinked(h, dest)) { noteTrip('metro'); metroRide(h, dest); continue; }   // in metro (metro.js)
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }
     // più persone della stessa casa nella stessa auto (richiesta dell'utente: prima una persona per auto)
     const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));
@@ -544,8 +545,8 @@ function tripsTick(dt) {
 function tripModes() {
   const S = game.trips && game.trips.map === game.map ? game.trips : null;
   if (!S) return null;
-  const m = S.last || S.cur, tot = m.car + m.bus + m.walk;
-  return tot ? { car: m.car, bus: m.bus, walk: m.walk, tot } : null;
+  const m = S.last || S.cur, tot = m.car + m.bus + m.walk + (m.metro || 0);
+  return tot ? { car: m.car, bus: m.bus, walk: m.walk, metro: m.metro || 0, tot } : null;
 }
 
 // ---- vista del traffico (tasto T) ----

@@ -119,6 +119,7 @@ function statusHelp(b, st) {
   }
   if (st === 'noDest') return TR('La merce è pronta ma non ha dove andare: nella scheda Spedizioni premi "+ Aggiungi destinazione" (un magazzino, una fabbrica o un negozio).');
   if (st === 'noRoad' && b.kind === 'trainStation') return TR('Davanti alla stazione (lungo il marciapiede) serve un binario.');
+  if (st === 'noRoad' && b.kind === 'metroStation') return TR('Accanto alla stazione serve una strada: la gente ci arriva a piedi.');
   if (st === 'noRoad' && b.kind === 'tramStop') return TR('Accanto alla fermata serve la via del tram.');
   if (st === 'noRoad' && b.kind === 'trainDepot') return TR('Davanti al portone del deposito serve un binario o la via del tram.');
   if (st === 'noRoad') return !isHome(b) ? TR("L'entrata non è collegata a una strada.") : !accessTiles(b).length ? TR('Nessuna strada accanto alla casa.') : TR('Non è collegata alla strada principale.');
@@ -128,6 +129,7 @@ function statusHelp(b, st) {
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
+    if (b.kind === 'metroStation') return TR('🚇 Nessuna linea della metro ci passa: collega la stazione con le gallerie e aggiungila a una linea del deposito (servono almeno 2 stazioni).');
     if (POWER[b.kind] && POWER[b.kind].fuel) return TR('Senza carbone è spenta: mandalo qui dalla carbonaia o mettilo in un magazzino merci.');
     const L = natureOf(b);
     if (L && L.trees) return TR('Nessun bosco vicino: mettila accanto a una foresta.');
@@ -674,6 +676,7 @@ function waterBusSection(box, b) {
     btn.onclick = () => openBusLines(b);
     box.appendChild(btn);
   }
+  if (typeof metroSection === 'function') metroSection(box, b);   // metropolitana (metro.js)
   if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));
 }

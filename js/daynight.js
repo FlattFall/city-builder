@@ -187,7 +187,7 @@ function nightBuilding(c, x, y, b) {
     const e = BCACHE.get(b.id * 16 + cacheZk(c.getTransform().a));
     if (e && e.w) NIGHT.blds.push(x + y, e.x0, e.y0, e.x0 + e.w / e.s, e.y0 + e.h / e.s);
   }
-  const lights = !(b.fire || (!isHome(b) && !jobsOf(b)));   // parchi, parcheggi, tralicci: niente finestre
+  const lights = !(b.fire || (!isHome(b) && !jobsOf(b) && b.kind !== 'metroStation'));   // parchi, parcheggi, tralicci: niente finestre (la stazione della metro ha la M e l'atrio accesi)
   const share = !lights ? 0 : isHome(b) ? (b.residents > 0 ? NIGHT.lit : 0.08) : (b.workers > 0 ? NIGHT.lit * 0.8 : 0.25);
   if (NIGHT.reuse) {   // tela del fotogramma prima: basta controllare che per questo edificio non sia cambiato niente
     const em = b._wins && b._wins.em;

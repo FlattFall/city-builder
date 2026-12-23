@@ -915,6 +915,7 @@ function economyUpdate(dt) {
   updateGrid(gen, dt);
   updateWater(dt);
   busTick(dt);
+  if (typeof metroUpdate === 'function') metroUpdate(dt);   // metropolitana (metro.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
@@ -947,6 +948,7 @@ function buildingStatus(b) {
   if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || trashStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
   if (b.kind === 'sewage') return waterStatus(b);
   if (b.kind === 'busStop') return accessTiles(b).length ? (b.depot ? null : 'noInput') : 'noRoad';
+  if (b.kind === 'metroStation') return accessTiles(b).length ? (b._ms ? null : 'noInput') : 'noRoad';   // metro.js
   if (b.kind === 'tramStop' || b.kind === 'trainStation' || b.kind === 'trainDepot') return trainBldStatus(b);   // trains.js
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (BUILDINGS[b.kind].apark) return typeof apStatus === 'function' ? apStatus(b) : null;   // strutture del parco divertimenti (amuse.js)

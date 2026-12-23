@@ -66,6 +66,7 @@ function paintTo(tile) {
     if (r.ok && PATHS[game.tool] && PATHS[game.tool].pair) { if (game.pairPending) placePartner(game.pairPending); game.pairPending = { x: p.x, y: p.y }; }   // la fila accanto del viale
     if (r.ok && BUILDINGS[game.tool] && typeof startConstruction === 'function') startConstruction(game.map[p.y][p.x].building);   // cantiere (construction.js)
     if (r.ok && game.tool === 'airport' && typeof onAirportPlaced === 'function') onAirportPlaced(game.map[p.y][p.x].building);
+    if (r.ok && game.tool === 'metroDepot' && typeof onMetroDepotPlaced === 'function') onMetroDepotPlaced(game.map[p.y][p.x].building);   // Linea 1, finestra delle linee e strumento Stazione (metro.js)
     if (r.ok && game.tool === 'amusePark' && typeof onAmuseParkPlaced === 'function') onAmuseParkPlaced(game.map[p.y][p.x].building);   // vialetti dietro il cancello e editor del parco (amuse.js)   // finestra degli aerei, come il deposito dei treni
     if (r.ok && BUILDINGS[game.tool] && typeof autoDests === 'function') autoDests(game.map[p.y][p.x].building);   // destinazioni scelte da sole (economy.js)
     if (r.ok) { changed = true; game.dirty = true; paintedNow.add(p.y * game.size + p.x); if (r.refund) toast(TR('Demolito: ti ridanno {m}', { m: money(r.refund) }), null, 'ok'); }
@@ -90,6 +91,7 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 2 && (game.roadDrag || game.roadEnd)) { roadCancel(); return; }   // annulla la strada
   if (e.button === 2 && game.rampStart) { game.rampStart = null; game.cloverPlan = null; game.cloverKey = null; setPlanMsg(null); updateLiftButtons(); requestDraw(); return; }   // annulla l'uscita
   if (e.button === 2 && pipeDown) { pipeDown = null; game.pipePlan = null; requestDraw(); return; }   // annulla il tubo
+  if (e.button === 2 && metroDown) { metroDown = null; game.metroPlan = null; requestDraw(); return; }   // annulla la galleria della metro
   if (e.button === 1 || e.button === 2 || (e.button === 0 && game.tool === 'hand')) {
     panning = true; lastX = e.clientX; lastY = e.clientY;
     downX = e.clientX; downY = e.clientY; handDown = e.button === 0;
@@ -125,6 +127,12 @@ canvas.addEventListener('mousedown', e => {
     const tile = pickTile(e.clientX, e.clientY);
     if (!tile) return;
     pipeDown = tile; game.pipePlan = planPipe(tile, null);
+    requestDraw();
+  } else if (e.button === 0 && game.tool === 'metroTunnel') {
+    // galleria della metro (metro.js): come il tubo, un clic = un tratto, trascinando fino all'arrivo
+    const tile = pickTile(e.clientX, e.clientY);
+    if (!tile) return;
+    metroDown = tile; game.metroPlan = planMetro(tile, null);
     requestDraw();
   } else if (e.button === 0 && (game.tool === 'mwRamp' || game.tool === 'roadCurve')) {
     // uscita / entrata e curva (ramps.js): primo clic = partenza, secondo clic = arrivo (stesso tile = annulla)
@@ -193,7 +201,7 @@ addEventListener('mouseup', e => {
   if (handDown && Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) < 5 && !menuIsOpen()) {
     const t = pickTile(e.clientX, e.clientY);
     const b = t && game.map[t.y][t.x].building;
-    if (b) { if (!(typeof busLineClick === 'function' && busLineClick(b))) openBuildingPanel(b); }   // con le linee dei bus aperte: aggiunge/toglie la fermata
+    if (b) { if (!(typeof busLineClick === 'function' && busLineClick(b)) && !(typeof metroLineClick === 'function' && metroLineClick(b))) openBuildingPanel(b); }   // con le linee dei bus aperte: aggiunge/toglie la fermata
     else if (panelIsOpen()) closePanel();
   }
   handDown = false;
@@ -203,6 +211,16 @@ addEventListener('mouseup', e => {
     if (h && (h.x !== s.x || h.y !== s.y)) { game.hover = h; roadAskShow(h); }
     else if (game.roadDrag.deck && openBridgeAt(game.roadDrag.x, game.roadDrag.y, game.tool)) toast(TR('Dalla punta del ponte: trascina avanti e il ponte scende fino a terra; con ▲ resta in alto; trascina di lato per girare'));
     else if (!game.roadHint) { game.roadHint = true; toast(TR('Ora sposta il mouse e clicca dove finisce la strada (clic sullo stesso punto = un tile solo)')); }
+  }
+  if (metroDown) {   // galleria della metro: si scava quella dell'anteprima
+    const end = pickTile(e.clientX, e.clientY) || game.hover;
+    const plan = planMetro(metroDown, end && (end.x !== metroDown.x || end.y !== metroDown.y) ? end : null);
+    metroDown = null;
+    const r = layMetro(plan);
+    if (r.ok) { updateHud(); toast(r.n === 1 ? TR('Galleria scavata: 1 tratto ({m})', { m: money(r.cost) }) : TR('Galleria scavata: {n} tratti ({m})', { n: r.n, m: money(r.cost) }), null, 'ok'); }
+    else if (r.msg) toast(r.msg);
+    game.metroPlan = game.hover ? planMetro(game.hover, null) : null;
+    requestDraw();
   }
   if (pipeDown) {   // tubo: si costruisce quello dell'anteprima
     const end = pickTile(e.clientX, e.clientY) || game.hover;
@@ -230,7 +248,7 @@ addEventListener('mouseup', e => {
   canvas.style.cursor = game.tool === 'hand' ? 'grab' : 'crosshair';
 });
 
-let mouseX = 0, mouseY = 0, pipeDown = null;
+let mouseX = 0, mouseY = 0, pipeDown = null, metroDown = null;
 addEventListener('mousemove', e => {
   mouseX = e.clientX; mouseY = e.clientY;
   if (inputNotReady() || menuIsOpen()) return;
@@ -241,6 +259,7 @@ addEventListener('mousemove', e => {
   game.hover = pickTile(e.clientX, e.clientY);
   if (painting && game.hover) paintTo(game.hover);
   if (bridgeStart && game.hover) game.bridgePlan = planBridge(bridgeStart, game.hover, game.tool === 'hwBridge' ? 'highway' : 'road');
+  if (game.tool === 'metroTunnel') game.metroPlan = metroDown ? planMetro(metroDown, game.hover && (game.hover.x !== metroDown.x || game.hover.y !== metroDown.y) ? game.hover : null) : game.hover ? planMetro(game.hover, null) : null;
   if (game.tool === 'pipe') game.pipePlan = pipeDown ? planPipe(pipeDown, game.hover && (game.hover.x !== pipeDown.x || game.hover.y !== pipeDown.y) ? game.hover : null) : game.hover ? planPipe(game.hover, null) : null;
   if (isTunnelTool(game.tool)) game.bridgePlan = game.hover ? planTunnel(game.hover, rotationDir(), tunnelPath(game.tool)) : null;
   if ((game.tool === 'mwRamp' || game.tool === 'roadCurve') && game.rampStart) { const h = game.hover, k = h ? h.x + ',' + h.y + ',' + game.curveDir + ',' + (game.rampStart.air ? game.roadLift : '') : ''; if (k !== game.cloverKey) { game.cloverKey = k; game.cloverPlan = planRampTool(game.rampStart, h, game.tool === 'roadCurve' ? 'curve' : 'ramp'); setPlanMsg(game.cloverPlan); } }

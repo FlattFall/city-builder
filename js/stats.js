@@ -50,6 +50,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   import: ['Corrente comprata', 'Corrente che manca, comprata fuori mappa'],
   parking: ['Parcheggi', 'Auto che pagano il parcheggio'],
   recycling: ['Materiali riciclati', 'Materiali del riciclaggio venduti'],
+  metro: ['Metropolitana (biglietti e manutenzione)', 'Biglietti della metro, meno la manutenzione dei treni'],
   trains: ['Treni (biglietti, merci, manutenzione)', 'Biglietti e merci, meno la manutenzione dei treni'],
   airport: ['Aeroporto (biglietti, merce venduta, voli)', 'Biglietti e merce, meno il costo dei voli'],
   accidents: ['Incidenti stradali', 'Danni degli incidenti'],
@@ -180,7 +181,7 @@ function renderStats() {
   if (game.waterSum && game.waterSum.demand > 0) { const w = Math.round(Math.min(1, game.waterSum.cover) * 100); card(TR('Acqua'), w + '%', w < 95 ? 'neg' : 'pos', TR('Case e attività con l\'acqua')); }
   const tm = typeof tripModes === 'function' ? tripModes() : null;
   const red = (game.traffic && game.traffic.map === game.map && game.traffic.red) || 0;
-  if (tm) { const pc = n => Math.round(n / tm.tot * 100) + '%'; card(TR('Come si muove la gente'), TR('{a} in auto', { a: pc(tm.car) }), '', TR('{b} in bus · {c} a piedi', { b: pc(tm.bus), c: pc(tm.walk) })); }
+  if (tm) { const pc = n => Math.round(n / tm.tot * 100) + '%'; card(TR('Come si muove la gente'), TR('{a} in auto', { a: pc(tm.car) }), '', tm.metro ? TR('{b} in bus · {m} in metro · {c} a piedi', { b: pc(tm.bus), m: pc(tm.metro), c: pc(tm.walk) }) : TR('{b} in bus · {c} a piedi', { b: pc(tm.bus), c: pc(tm.walk) })); }
   card(TR('Strade intasate'), String(red), red ? 'neg' : '', TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) }));
   { const P = pollCity(); if (P.n) { const lv = pollLevel(P.avg), pc = Math.round(P.bad / P.n * 100);   // inquinamento (pollution.js)
     card(TR('Aria'), TR(POLL_WORDS[lv]), pc >= 25 ? 'neg' : pc ? '' : 'pos', TR('{p}% degli abitanti respira aria inquinata', { p: pc })); } }

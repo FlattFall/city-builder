@@ -254,6 +254,10 @@ const MANUAL = [
     b.appendChild(item('busStop'));
     b.appendChild(item('busDepot'));
     b.appendChild(mEl('div', 'man-tip', TR("<b>Linee dei bus</b>: appena costruisci il deposito nasce la Linea 1 e puoi mettere subito le fermate, che si aggiungono alla linea nell'ordine. Dal pannello del deposito apri le <b>Linee dei bus</b>: crei altre linee, scegli quanti bus ci girano e, con un clic della Mano sulle fermate della mappa, le aggiungi o le togli. Il bus si ferma solo dalla parte della strada dove sta la fermata: se arriva dall'altra parte fa il giro. Nel golfo della fermata si ferma fuori dalla corsia e le auto passano.")));
+    b.appendChild(mEl('p', null, TR("La <b>metropolitana</b> corre sotto terra: con la <b>Galleria della metro</b> scavi i tunnel (passano sotto strade, case e acqua) e colleghi le <b>stazioni</b> al <b>deposito</b>. Le linee si fanno come quelle dei bus; il treno va avanti e indietro tra la prima e l'ultima stazione. Chi abita entro {n} tile da una stazione va in metro vicino alle altre stazioni della stessa rete: niente auto in strada, case più felici e un biglietto di {t} € alla città. Ogni treno costa {u} € al minuto. Gallerie e treni si vedono nel <b>Sottosuolo (U)</b>.", { n: METRO.walk, t: METRO.ticket, u: METRO.upkeep })));
+    b.appendChild(item('metroTunnel'));
+    b.appendChild(item('metroStation'));
+    b.appendChild(item('metroDepot'));
     b.appendChild(mEl('p', null, TR('<b>Miglioramenti</b>: nel pannello di fattorie, allevamenti, aziende e fabbriche si comprano fino a {n} miglioramenti; ognuno fa coltivare, produrre e trasformare più in fretta (fino a x{m}). Negli allevamenti si vedono più animali.', { n: UPGRADE.max, m: UPGRADE.speed[UPGRADE.max].toLocaleString(LOCALE()) })));
     b.appendChild(mEl('div', 'man-tip', TR('Attenzione al traffico: ogni tanto succede un <b>incidente stradale</b>. I veicoli coinvolti restano fermi un po\' (si forma la coda) e paghi danni e soccorsi ({a}-{b} €). Più veicoli ci sono in giro, più è probabile.', { a: ACCIDENT.costMin, b: ACCIDENT.costMax })));
   } },
