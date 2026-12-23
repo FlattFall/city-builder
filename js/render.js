@@ -1003,6 +1003,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
   // vialetto davanti alla porta e due cespugli
   const toEdge = { '+v': [0.43, B, 0.57, 1], '+u': [B, 0.43, 1, 0.57], '-v': [0.43, 0, 0.57, A], '-u': [0, 0.43, A, 0.57] }[doorFace];
   poly(c, [P(toEdge[0], toEdge[1], 0), P(toEdge[2], toEdge[1], 0), P(toEdge[2], toEdge[3], 0), P(toEdge[0], toEdge[3], 0)], '#c9bfa8');
+  if (window.FLOOD_LOT) floodLotDraw(c);   // alluvione: l'acqua (o il fango) nel lotto, sotto la casa (events.js)
   const bush = { l: '#4a9a3c', r: '#3a7f30', t: '#5aae48', plain: true };
   // porte e passanti (anim.js): dove sta la porta; chi cammina dietro la casa si disegna prima dei muri
   if (DOOR_COLLECT) {
@@ -1039,6 +1040,7 @@ function drawHouse(c, x, y, base, variant, rot, level) {
       if (tall) { windowOn(face, 0.3, 12); windowOn(face, 0.7, 12); }
     } else for (const z of floors) { windowOn(face, 0.33, z - 0.4); windowOn(face, 0.67, z - 0.4); }
   }
+  if (window.FLOOD_LOT) floodHouseBand(c, x, y, base, A, B);   // alluvione: l'acqua (poi la riga del fango) sui due muri davanti
   // cespugli tondi agli angoli davanti, con i fiori
   for (const [u, v] of [[0.09, 0.91], [0.91, 0.09]]) {
     const p = P(u, v, 0);
@@ -2602,7 +2604,8 @@ function drawFrameInner(linePlan) {
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (game.mapView === 'pollution' && !game.map[y][x].building) drawPollTile(ctx, x, y);   // mappa dell'inquinamento (mapviews.js)
-    if (game.events && game.events.cur && !game.map[y][x].building) drawFloodTile(ctx, x, y);   // alluvione (events.js)
+    if (EVS.fl && !game.map[y][x].building) drawFloodTile(ctx, x, y);   // alluvione (events.js): l'acqua sopra il tile; sotto gli edifici ci pensa la loro immagine
+    if (EVS.cr && !game.map[y][x].building) drawQuakeTile(ctx, x, y);   // terremoto: la crepa nel terreno
     if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -2658,7 +2661,7 @@ function drawFrameInner(linePlan) {
       if (!visible(x, y)) continue;
       if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
       if (game.mapView === 'pollution') drawPollTile(ctx, x, y);   // da lontano anche sotto gli edifici (sono già nelle immagini)
-      if (game.events && game.events.cur) drawFloodTile(ctx, x, y);   // alluvione (events.js)
+      if (EVS.fl) drawFloodTile(ctx, x, y, true);   // alluvione (events.js)
       if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
@@ -2911,7 +2914,7 @@ function drawWorkerIcons(c) {
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     let m = b._stat;
     if (!m || now - m.t > 250 || now < m.t) m = b._stat = { t: now - (b.id % 16) * 8, st: buildingStatus(b) };   // non tutti nello stesso fotogramma
-    if (m.st) drawStatusIconCached(c, m.st, x, y);
+    if (m.st && !(m.st === 'damaged' && b._qd > animT)) drawStatusIconCached(c, m.st, x, y);   // (terremoto: l'icona arriva con l'onda, events.js)
   }
 }
 // icone di stato già disegnate (una tela per tipo e zoom): sopra una città grande ce ne sono centinaia

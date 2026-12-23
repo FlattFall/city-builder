@@ -45,6 +45,7 @@ function drawParts1(c, x, y, base, r, parts) {
 // gruppo unico rispetto agli altri pezzi; dentro, dal basso verso l'alto e poi dal fondo al davanti
 function drawParts2(c, ax, ay, base, r, parts, one) {   // one = edificio 1x1 (riquadri da 0 a 1)
   if (!one && typeof agSet === "function") agSet(c, ax, ay, base, r);   // i pezzi disegnati a mano (panchine, siepi...) usano agP
+  if (window.FLOOD_LOT && !window.FLOOD_LOT.done) floodLotDraw(c);   // edificio allagato: l'acqua (o il fango) nel lotto prima dei pezzi (events.js)
   const rb = bx => one ? rotBox(bx.map(v => v * 2), r).map(v => v / 2) : rotBox(bx, r);
   const flat = [];
   for (const p of parts) {
@@ -111,8 +112,12 @@ function drawPart2(c, ax, ay, base, r, p, b, G) {   // G = cancello degli edific
   let top;
   if (p.draw) { p.draw(b, z0); return; }   // pezzo disegnato a mano (es. un veicolo parcheggiato)
   if (DOOR_COLLECT && p.h >= 5 && (p.z || 0) < 2) DOOR_COLLECT.boxes.push([ax + b[0], ay + b[1], ax + b[2], ay + b[3], p.h]);   // muri (anim.js)
-  if (p.cyl) top = cyl(c, ax, ay, z0, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(b[2] - b[0], b[3] - b[1]) / 2, p.h, p.col);
-  else top = box(c, ax, ay, z0, b[0], b[1], b[2], b[3], p.h, p.col);
+  // edificio allagato (events.js): il pezzo parte dal pelo dell'acqua; se è tutto sotto non si disegna
+  let fz = 0;
+  if (window.FLOOD_LOT) { fz = floodPartCut(ax, ay, b, p); if (fz < 0) return; }
+  const zb = fz ? z0 + fz / STEP : z0, hh = fz ? p.h - fz : p.h;
+  if (p.cyl) top = cyl(c, ax, ay, zb, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(b[2] - b[0], b[3] - b[1]) / 2, hh, p.col);
+  else top = box(c, ax, ay, zb, b[0], b[1], b[2], b[3], hh, p.col);
   let chim = null;
   if (p.roof) {
     const alongV = ((r & 1) === 1) !== !!p.roof.cross;   // cross: colmo lungo v (ali lunghe)
@@ -121,7 +126,12 @@ function drawPart2(c, ax, ay, base, r, p, b, G) {   // G = cancello degli edific
     gableRoof(c, ax, ay, top, R[0], R[1], R[2], R[3], p.roof.rh, Object.assign({ gableL: p.col.l }, p.roof), alongV, chim && chim.back ? chim.draw : null);
     if (chim && !chim.back) chim.draw();
   }
-  if (p.doors) for (const d of p.doors) drawDoor(c, ax, ay, z0, r, p.box, d);
+  if (p.doors) {
+    if (fz > 0) { c.save(); floodClipAbove(c, ax, ay, b, zb); }   // porte e finestre solo sopra l'acqua
+    for (const d of p.doors) drawDoor(c, ax, ay, z0, r, p.box, d);
+    if (fz > 0) c.restore();
+  }
+  if (window.FLOOD_LOT && !fz) floodMudBand(c, ax, ay, b, z0, p);   // la riga del fango sui muri dove l'acqua è arrivata
   if (p.after) { if (G) G.after(); p.after(b, top); }   // le decorazioni a mano (bandiere, fumo, insegne): segmento a parte
 }
 

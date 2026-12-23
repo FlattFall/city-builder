@@ -2100,3 +2100,10 @@ Object.assign(DICT.en, {
   "Un edificio <b>danneggiato</b> (crepe, macerie e nastro) non lavora e le case sono scontente ({h} di felicità). Si ripara da solo in circa {m} minuti, il doppio più in fretta se una caserma dei pompieri lo copre; oppure subito, pagando il {p}% del suo costo (nel pannello o con <b>Ripara tutto</b> nella scheda).": "A <b>damaged</b> building (cracks, rubble and tape) doesn't work and homes are unhappy ({h} happiness). It repairs itself in about {m} minutes, twice as fast if a fire station covers it; or right away, paying {p}% of its cost (in the panel or with <b>Repair all</b> on the card).",
   "Per stare tranquillo: caserme dei pompieri vicino alle case, un depuratore sul mare oltre ai pozzi, due sottostazioni sulla stessa rete, ospedali e farmacie, e niente case sulla terra bassa in riva all'acqua. Gli eventi si spengono nelle Opzioni.": "To stay safe: fire stations near the homes, a water treatment plant on the sea besides the wells, two substations on the same grid, hospitals and pharmacies, and no homes on low land by the water. Disasters can be turned off in the Options.",
 });
+
+// eventi brutti rifatti (events.js, 0.57.0)
+Object.assign(DICT.en, {
+  "Scossa di assestamento!": "Aftershock!",
+  "Nessun edificio danneggiato: l'acqua si ritira da sola.": "No buildings damaged: the water goes down by itself.",
+  "Il terremoto parte da un punto e si allarga come un'onda: gli edifici sobbalzano, nel terreno si apre una crepa, dopo qualche secondo arriva una scossa di assestamento e ogni tanto in un edificio colpito scoppia un incendio. Con l'alluvione arriva il temporale e il fiume si gonfia fino a uscire: nell'acqua i veicoli vanno piano, e quando si ritira resta il fango per un po'.": "An earthquake starts from one point and spreads like a wave: buildings jolt, a crack opens in the ground, an aftershock follows a few seconds later and now and then a fire breaks out in a building that was hit. A flood comes with a thunderstorm and the river swells until it spills over: vehicles are slow in the water, and when it goes down mud is left behind for a while.",
+});

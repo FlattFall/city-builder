@@ -3479,6 +3479,8 @@ function check(cond, msg) {
     // terremoto
     const E = startEvent('quake', { x: 51, y: 47 });
     r.quake = !!E && E.n > 0 && evDamaged(E).length === E.n && EVS.shake > 0;
+    // 0.57.0: l'onda che si allarga, la crepa nel terreno, gli edifici che sobbalzano
+    evFrame(); r.quakeFx = !!EVS.q && EVS.q.E === E && !!EVS.cr && EVS.cr.map.size > 3 && evDamaged(E).every(b => b._qd >= EVS.q.t0);
     const d = evDamaged(E), h = d.find(b => isHome(b)), f = d.find(b => !isHome(b));
     r.status = buildingStatus(d[0]) === 'damaged' && (!f || staffOf(f) === 0);
     updateHappiness(); r.happy = !h || (h.happyWhy || {}).damaged === EVENTS.happy;
@@ -3497,8 +3499,15 @@ function check(cond, msg) {
     for (let i = 0; i < 500; i++) simUpdate(0.1);
     r.floodHit = F.hit && floodLevel() > 0.9 && evDamaged(F).length > 0;
     drawFrame();
+    // 0.57.0: il fiume gonfio, l'acqua sulla terra bassa e nei lotti, asciutto più in alto
+    const FX = EVS.fl, fh = evDamaged(F)[0];
+    r.floodWater = !!FX && FX.E === F && FX.hr > 1.5 && floodDepthAt(FX, 44.5, 66.5, FX.hr) > 1 && floodDepthAt(FX, 44.5, 62.5, FX.hr) > 0.2
+      && !(floodDepthAt(FX, 44.5, 56.5, FX.hr) > 0) && !!fh && !!floodLotState(FX, fh) && !!floodPoly(FX, 44, 63, FX.hr);
     repairAll(evDamaged(F)); for (let i = 0; i < 1300 && game.events.cur; i++) simUpdate(0.1);
     r.floodEnd = !game.events.cur;
+    r.floodMud = !!EVS.fl && EVS.fl.hr === 0 && EVS.fl.mudA > 0 && EVS.fl.mudA <= 1;   // resta il fango, poi sparisce
+    for (let i = 0; i < 1000 && EVS.fl; i++) simUpdate(0.1);
+    r.floodDry = !EVS.fl;
     // blackout
     const B = startEvent('blackout', { id: subB.id });
     r.blackout = !!B && !!subB.dmg && !substationWorks(subB);
@@ -3512,7 +3521,7 @@ function check(cond, msg) {
     startEvent('epidemic'); r.epidemic = evSickMul() === EVENTS.epidemic.sick;
     game.events.cur.t = 1e9; simUpdate(0.1); r.epidemicEnd = !game.events.cur;
     r.option = !!document.getElementById('set-events') || typeof settings.events === 'undefined' || settings.events !== false;
-    r.text = ['Terremoto!', 'Alluvione!', 'Blackout!', 'Siccità', 'Epidemia di influenza', 'Danneggiato', 'Casa danneggiata', 'Ripara tutto ({m})', 'Ripara subito ({m})', 'Eventi brutti', 'Terremoto! {n} edifici danneggiati.'].every(k => DICT.en[k] && DICT.es[k]);
+    r.text = ['Terremoto!', 'Alluvione!', 'Blackout!', 'Siccità', 'Epidemia di influenza', 'Danneggiato', 'Casa danneggiata', 'Ripara tutto ({m})', 'Ripara subito ({m})', 'Eventi brutti', 'Terremoto! {n} edifici danneggiati.', 'Scossa di assestamento!', 'Nessun edificio danneggiato: l\'acqua si ritira da sola.'].every(k => DICT.en[k] && DICT.es[k]);
     // stazione della metro 2x1: si gira di mezzo giro se la strada è dietro; le 1x1 di prima restano 1x1
     game.rotation = 0; useTool('road', 70, 40); useTool('road', 71, 40);
     const ms = put('metroStation', 70, 41, 0);
