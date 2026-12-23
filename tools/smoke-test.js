@@ -3303,7 +3303,7 @@ function check(cond, msg) {
   // ---- salite: strade affiancate che salgono insieme, incrocio e T ai piedi della rampa (22/12, 0.52.4) ----
   const sl = await page.evaluate(() => {
     const r = {};
-    newGame(5, 128); unlockAll(); game.money = 1e8;
+    MAIN_GRADE.on = false; newGame(5, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e8;   // la mappa di sempre (principale di prima: qui si costruisce in posti fissi)
     for (let y = 20; y < 90; y++) for (let x = 20; x < 78; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: y >= 50 ? 3 : 2 }); }
     recount(); game.terrVer = (game.terrVer || 0) + 1;
     game.roadLift = 0;   // le prove dei ponti prima lasciano la strada alzata (▲)
@@ -3329,7 +3329,7 @@ function check(cond, msg) {
   // ---- metropolitana: gallerie, stazioni, deposito, linee, treni, viaggi, salvataggio (metro.js, 0.53.0) ----
   const metro1 = await page.evaluate(() => {
     const r = {};
-    newGame(7, 128); unlockAll(); game.money = 1e8; game.freePeople = true;
+    MAIN_GRADE.on = false; newGame(7, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e8; game.freePeople = true;   // la mappa di sempre (principale di prima: qui si costruisce in posti fissi)
     for (let y = 28; y < 64; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: 3 }); delete t.bridge; }
     recount(); game.terrVer = (game.terrVer || 0) + 1;
     for (let x = 28; x <= 76; x++) useTool('road', x, 45);
@@ -3456,7 +3456,7 @@ function check(cond, msg) {
   // e la stazione della metro 2x1 (le 1x1 di prima restano)
   const ev56 = await page.evaluate(() => {
     const r = {};
-    newGame(13, 128); unlockAll(); game.money = 1e7; WATER.required = false; game.started = true;
+    MAIN_GRADE.on = false; newGame(13, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e7; WATER.required = false; game.started = true;   // la mappa di sempre (principale di prima: qui si costruisce in posti fissi)
     for (let y = 26; y < 80; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, tree: false, field: null, elev: 2 }); delete t.bridge; }
     for (let y = 62; y < 80; y++) for (let x = 26; x < 80; x++) { const t = game.map[y][x]; if (t.main) continue; if (y >= 64) Object.assign(t, { type: T.WATER, elev: 0 }); else t.elev = 1; }
     game.terrVer = (game.terrVer || 0) + 1; recount();
@@ -3576,6 +3576,55 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(nat58).every(v => v === true), 'natura in piastrelle: attive con la Mano, uguali al giro del pittore, rettangolo sotto il mouse, spente con uno strumento, modifiche, altri zoom: ' + JSON.stringify(nat58));
+
+  // ---- strada principale armoniosa (0.59.0): profilo senza dossi, banchine in piano, isolotto e ponte sul mare ----
+  const mr59 = await page.evaluate(() => {
+    const r = {};
+    const look = () => {
+      const N = game.size, P = game.mainPath, M = P.length, o = { old: !!game.mainOld, unl: 0, hump: 0, tight: 0, side: 0 };
+      const E = entryTiles(); o.ends = E.length;
+      if (E.length === 4) { const [a, b2, c, d] = E; o.go = !!findRoute([[a[0], a[1], 0]], [b2]) && !!findRoute([[d[0], d[1], 0]], [c]); o.against = !!findRoute([[b2[0], b2[1], 0]], [a]); }
+      const pe = P.map(([x, y]) => (game.map[y][x].path ? game.map[y][x].elev : null));
+      let ls = 0, lr = -99, lc = -99;
+      for (let k = 1; k < M; k++) {
+        const dx = P[k][0] - P[k - 1][0], dy = P[k][1] - P[k - 1][1], d = DIRS.findIndex(D => D.dx === dx && D.dy === dy);
+        if (pe[k] != null && pe[k - 1] != null) {
+          if (!roadLinked(P[k - 1][0], P[k - 1][1], d)) o.unl++;
+          if (pe[k] !== pe[k - 1]) { const sg = Math.sign(pe[k] - pe[k - 1]); if (ls && sg !== ls && k - lr <= 5) o.hump++; ls = sg; lr = k; }
+        }
+        if (k < M - 1 && (P[k + 1][0] - P[k][0] !== dx || P[k + 1][1] - P[k][1] !== dy)) { if (k - lc < 6) o.tight++; lc = k; }
+      }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const t = game.map[y][x]; if (!t.main || !t.path || rampDir(x, y) !== -1) continue;
+        for (const q of DIRS) { const nx = x + q.dx, ny = y + q.dy; if (!inMap(nx, ny)) continue; const n = game.map[ny][nx]; if (n.main || n.bridge || n.type === T.WATER || n.path) continue; if (n.elev !== t.elev) o.side++; }
+      }
+      return o;
+    };
+    let all = true, why = '';
+    for (const [seed, size] of [[4421, 128], [20259, 128], [59854, 256], [7368, 128], [83611, 128], [41991, 128]]) {
+      newGame(seed, size); const o = look();
+      if (o.old || o.ends !== 4 || !o.go || o.against || o.unl || o.hump || o.tight || o.side) { all = false; why += seed + ':' + JSON.stringify(o) + ' '; }
+    }
+    r.maps = all || why;
+    // isola: il mare al bordo = isolotto (terra sul bordo) e ponte fino alla costa, l'acqua sotto resta acqua (le navi passano)
+    newGame(28178, 128);
+    const P = game.mainPath, N = game.size, B = game.base, [x0, y0] = P[0];
+    r.islet = B.type[y0 * N + x0] === T.WATER && game.map[y0][x0].type !== T.WATER && game.map[y0][x0].path === 'motorway' && game.map[y0][x0].elev === 1;
+    const under = P.filter(([x, y]) => game.map[y][x].bridge);
+    r.bridge = under.length >= 6 && under.every(([x, y]) => game.map[y][x].type === T.WATER && isWaterFree(x, y)) && [...game.bridges.values()].every(b => b.main);
+    let strip = 0; for (const [x, y] of P) if (B.type[y * N + x] === T.WATER && game.map[y][x].type !== T.WATER) strip++;
+    r.noCauseway = strip <= 2 * MAIN_GRADE.islet;
+    // salva e ricarica: uguale
+    const snap = () => { let h = 0; for (const row of game.map) for (const t of row) h = (Math.imul(h, 31) + t.type * 7 + t.elev * 13 + (t.path ? 17 : 0) + (t.main ? 19 : 0) + ((t.dir ?? 9) * 23) + (t.bridge ? 29 : 0)) | 0; return h + ':' + game.bridges.size; };
+    const h0 = snap(); saveGame('prova-strada', true); const id = game.saveId; newGame(3, 128); r.saved = loadGame(id) && snap() === h0; deleteSave(id);
+    // spento (o non riuscito): il generatore di prima, con il terreno rimesso com'era
+    MAIN_GRADE.on = false; newGame(4421, 128); const eOff = entryTiles().length, hOff = snap(); MAIN_GRADE.on = true;
+    const keep = mainRoadProfile; mainRoadProfile = () => null; newGame(4421, 128); r.fallback = game.mainOld === true && eOff === 4 && snap() === hOff; mainRoadProfile = keep;
+    newGame(4421, 128); r.back = !game.mainOld;
+    unlockAll();
+    return r;
+  });
+  check(Object.values(mr59).every(v => v === true), 'strada principale armoniosa: collegata, senza dossi né zig-zag, banchine in piano, isolotto e ponte sul mare, salvataggio, ritorno al generatore di prima: ' + JSON.stringify(mr59));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

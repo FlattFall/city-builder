@@ -16,7 +16,8 @@ const LOCO = process.argv[3] || 'diesel';
   let ok = true;
   const check = (c, m) => { console.log((c ? 'OK   ' : 'FALLITO ') + m); if (!c) ok = false; };
   const setup = await page.evaluate((LOCO) => {
-    newGame(4242, 128); unlockAll(); game.started = true; closeMenu(); document.getElementById('menu').hidden = true; game.money = 1e9;
+    MAIN_GRADE.on = false; newGame(4242, 128); MAIN_GRADE.on = true;   // la mappa di sempre (principale di prima): qui si spiana e si costruisce in posti fissi
+    unlockAll(); game.started = true; closeMenu(); document.getElementById('menu').hidden = true; game.money = 1e9;
     const st = document.createElement('style'); st.textContent = 'body > *:not(canvas){display:none!important}'; document.head.appendChild(st);
     drawWorkerIcons = () => {}; ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; WATER.required = false;
     if (typeof WASTE !== 'undefined') WASTE.minPop = 1e9;
