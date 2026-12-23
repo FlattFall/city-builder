@@ -2002,3 +2002,26 @@ Object.assign(TOOL_TEXT.es, {
 });
 Object.assign(DICT.es, { 'non collegata': 'sin conexión' });
 Object.assign(DICT.es, { "La <b>metropolitana</b> corre sotto terra: con la <b>Galleria della metro</b> scavi i tunnel (passano sotto strade, case e acqua) e colleghi le <b>stazioni</b> al <b>deposito</b>. Le linee si fanno come quelle dei bus; il treno va avanti e indietro tra la prima e l'ultima stazione. Chi abita entro {n} tile da una stazione va in metro vicino alle altre stazioni della stessa rete: niente auto in strada, case più felici e un biglietto di {t} € alla città. Ogni treno costa {u} € al minuto. Gallerie e treni si vedono nel <b>Sottosuolo (U)</b>.": "El <b>metro</b> va bajo tierra: con el <b>Túnel del metro</b> excavas los túneles (pasan bajo calles, casas y agua) y conectas las <b>estaciones</b> a la <b>cochera</b>. Las líneas se hacen como las de los autobuses; el tren va y viene entre la primera y la última estación. Quien vive a menos de {n} casillas de una estación va en metro cerca de las otras estaciones de la misma red: sin coches en la calle, casas más felices y un billete de {t} € para la ciudad. Cada tren cuesta {u} € por minuto. Túneles y trenes se ven en el <b>Subsuelo (U)</b>." });
+// energie nuove (energy.js, 0.54.0)
+Object.assign(DICT.es, {
+  'Centrale idroelettrica': 'Central hidroeléctrica', 'Centrale nucleare': 'Central nuclear', 'Centrale nucleare vicina': 'Central nuclear cerca', 'Nucleare': 'Nuclear',
+  'Centrale nucleare (combustibile e guasti)': 'Central nuclear (combustible y averías)', 'Combustibile della centrale nucleare e riparazioni dei guasti': 'Combustible de la central nuclear y reparación de averías',
+  'Centrale idroelettrica in riva a un fiume o a un lago: più corrente in primavera e quando piove.': 'Central hidroeléctrica a la orilla de un río o un lago: más electricidad en primavera y cuando llueve.',
+  'Centrale nucleare: tantissima corrente, ma costa, alle case vicine non piace e si può guastare.': 'Central nuclear: muchísima electricidad, pero cuesta, a las casas cercanas no les gusta y puede averiarse.',
+  "La centrale idroelettrica va in riva a un fiume o a un lago: il retro sull'acqua (R per ruotarla)": 'La central hidroeléctrica va a la orilla de un río o un lago: la parte de atrás sobre el agua (R para girarla)',
+  '{b} riparata: produce di nuovo corrente.': '{b} reparada: vuelve a producir electricidad.',
+  'Guasto alla {b}: resta ferma per {s} s e la riparazione costa {m}. Con tutti i tecnici e una caserma dei pompieri vicina succede molto meno.': 'Avería en la {b}: se queda parada {s} s y la reparación cuesta {m}. Con todos los técnicos y un parque de bomberos cerca pasa mucho menos.',
+  'Acqua del fiume: {p}% (primavera di più, estate di meno, con la pioggia sale).': 'Agua del río: {p}% (más en primavera, menos en verano, sube con la lluvia).',
+  '⚠ Guasta: ferma ancora {s} s.': '⚠ Averiada: parada {s} s más.', 'Combustibile: {m} al minuto.': 'Combustible: {m} por minuto.',
+  'basso': 'bajo', 'medio': 'medio', 'alto': 'alto', 'Rischio di guasto: {l}': 'Riesgo de avería: {l}', 'nessuna caserma dei pompieri vicina': 'ningún parque de bomberos cerca', 'mancano tecnici': 'faltan técnicos',
+  'Alle case entro {n} tile non piace.': 'A las casas a menos de {n} casillas no les gusta.',
+  "{n} di energia, di più in primavera e quando piove, di meno d'estate.": '{n} de energía, más en primavera y cuando llueve, menos en verano.',
+  '{n} di energia; combustibile {m} al minuto; guasto: ferma {s} s e riparazione da {r}.': '{n} de energía; combustible {m} por minuto; avería: parada {s} s y reparación de {r}.',
+  'Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.': 'Avería: la central está parada para la reparación. Con todos los técnicos y un parque de bomberos cerca las averías son raras.',
+});
+Object.assign(TOOL_TEXT.es, {
+  hydroPlant: { label: 'Central hidroeléctrica (3x2)', desc: `A la orilla de un río o un lago, con la parte de atrás sobre el agua. Produce ${POWER.hydroPlant.out} de energía sin materias primas: más en primavera (se derrite la nieve) y cuando llueve, menos en verano. 3 trabajadores.` },
+  nuclearPlant: { label: 'Central nuclear (4x4)', desc: `Muchísima electricidad (${POWER.nuclearPlant.out}), pero el combustible cuesta ${NUCLEAR.fuel} € por minuto y a las casas a menos de ${NUCLEAR.happyR} casillas no les gusta. De vez en cuando se avería: se para y la reparación es cara. Con los 14 técnicos y un parque de bomberos cerca las averías son raras.` },
+});
+Object.assign(DICT.es, { 'Guasta': 'Averiada' });
+Object.assign(DICT.es, { 'Centrale nucleare guasta: ferma finché non è riparata': 'Central nuclear averiada: parada hasta que la reparen' });

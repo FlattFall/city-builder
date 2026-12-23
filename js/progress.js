@@ -59,6 +59,8 @@ const UNLOCKS = [
   { id: 'coalPlant', sector: 'Energia', tools: ['coalPlant'], cost: 8000, needs: ['charcoalKiln'] },
   { id: 'solarPlant', sector: 'Energia', tools: ['solarPlant'], cost: 10000 },
   { id: 'windPlant', sector: 'Energia', tools: ['windPlant'], cost: 9000 },
+  { id: 'hydroPlant', sector: 'Energia', tools: ['hydroPlant'], cost: 9000, desc: 'Centrale idroelettrica in riva a un fiume o a un lago: più corrente in primavera e quando piove.' },
+  { id: 'nuclearPlant', sector: 'Energia', tools: ['nuclearPlant'], cost: 30000, needs: ['coalPlant'], desc: 'Centrale nucleare: tantissima corrente, ma costa, alle case vicine non piace e si può guastare.' },
   // turismo (tourism.js, 0.36.0)
   { id: 'hotel', sector: 'Turismo', tools: ['hotel'], cost: 8000, desc: 'Hotel: i turisti pagano la camera e spendono in città, se intorno ci sono cose belle da vedere.' },
   { id: 'museum', sector: 'Turismo', tools: ['museum'], cost: 10000, needs: ['hotel'] },

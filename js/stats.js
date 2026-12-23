@@ -50,6 +50,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   import: ['Corrente comprata', 'Corrente che manca, comprata fuori mappa'],
   parking: ['Parcheggi', 'Auto che pagano il parcheggio'],
   recycling: ['Materiali riciclati', 'Materiali del riciclaggio venduti'],
+  nuclear: ['Centrale nucleare (combustibile e guasti)', 'Combustibile della centrale nucleare e riparazioni dei guasti'],
   metro: ['Metropolitana (biglietti e manutenzione)', 'Biglietti della metro, meno la manutenzione dei treni'],
   trains: ['Treni (biglietti, merci, manutenzione)', 'Biglietti e merci, meno la manutenzione dei treni'],
   airport: ['Aeroporto (biglietti, merce venduta, voli)', 'Biglietti e merce, meno il costo dei voli'],

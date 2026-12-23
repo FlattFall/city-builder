@@ -3380,6 +3380,36 @@ function check(cond, msg) {
   });
   check(Object.values(metro1).every(v => v === true), 'metropolitana: gallerie, stazioni, deposito, linee, treni, viaggi, salvataggio: ' + JSON.stringify(metro1));
 
+  // ---- energie nuove: idroelettrica in riva al fiume, nucleare con i guasti (energy.js, 0.54.0) ----
+  const en54 = await page.evaluate(() => {
+    const r = {};
+    newGame(11, 128); unlockAll(); game.money = 1e7;
+    let hy = null;
+    for (let y = 10; y < 118 && !hy; y++) for (let x = 10; x < 118 && !hy; x++) for (let rot = 0; rot < 4 && !hy; rot++) { game.rotation = rot; if (!checkTool('hydroPlant', x, y) && useTool('hydroPlant', x, y).ok) hy = game.map[y][x].building; }
+    r.hydro = !!hy && dockTiles(hy).length > 0;
+    game.rotation = 0;
+    let land = null; for (let y = 20; y < 100 && !land; y++) for (let x = 20; x < 100 && !land; x++) if (game.map[y][x].type !== T.WATER && dockTiles({ kind: 'hydroPlant', ax: x, ay: y, rot: 0 }).length === 0 && game.map[y][x].type === T.GRASS) land = [x, y];
+    r.needWater = !!land && /fiume o a un lago/.test((checkTool('hydroPlant', land[0], land[1]) || {}).msg || '');
+    let nu = null;
+    for (let y = 10; y < 110 && !nu; y += 2) for (let x = 10; x < 110 && !nu; x += 2) if (!checkTool('nuclearPlant', x, y) && useTool('nuclearPlant', x, y).ok) nu = game.map[y][x].building;
+    r.nuclear = !!nu;
+    hy.workers = JOBS.hydroPlant; nu.workers = JOBS.nuclearPlant;
+    const nw = window.__noWeather; window.__noWeather = false;   // le prove hanno il meteo spento (sempre primavera)
+    game.dayN = 0; const sp = updatePower(hy, 1); game.dayN = SEASON.days; const su = updatePower(hy, 1); game.dayN = 0; window.__noWeather = nw;
+    r.season = sp > su;
+    r.out = updatePower(nu, 1) === POWER.nuclearPlant.out;
+    const m0 = game.money, R0 = Math.random; Math.random = () => 0; nu.ncheck = NUCLEAR.every; const o = updatePower(nu, 1); Math.random = R0;
+    r.fault = o === 0 && nu.nfault > 0 && game.money <= m0 - NUCLEAR.repair && buildingStatus(nu) === 'fault';
+    for (let i = 0; i < NUCLEAR.down + 2; i++) updatePower(nu, 1);
+    r.repaired = !(nu.nfault > 0) && updatePower(nu, 1) > 0;
+    const h = { kind: 'house', ax: nu.ax + 5, ay: nu.ay + 6, residents: 3 };
+    r.happy = nuclearHappy(h, [nu]) === NUCLEAR.happy;
+    r.unlock = ['hydroPlant', 'nuclearPlant'].every(t => UNLOCKS.some(u => (u.tools || []).includes(t)));
+    openBuildingPanel(nu); r.panel = /Rischio di guasto/.test(document.getElementById('panel').innerText); closePanel();
+    return r;
+  });
+  check(Object.values(en54).every(v => v === true), 'energie nuove (idroelettrica, nucleare): ' + JSON.stringify(en54));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

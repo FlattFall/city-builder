@@ -99,7 +99,7 @@ function destChoices(b) {
 // (solo le destinazioni scelte, le altre con "+ Aggiungi destinazione"). Le spiegazioni lunghe stanno nel Manuale.
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
-const STATUS_TITLE = { noDest: 'Nessuna destinazione', noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
+const STATUS_TITLE = { fault: 'Guasta', noDest: 'Nessuna destinazione', noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
   noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male', trash: 'Spazzatura da raccogliere' };
 const statusIconUrl = {};
 function statusIcon(st) {
@@ -127,6 +127,7 @@ function statusHelp(b, st) {
   if (st === 'full' && b.kind === 'landfill') return TR('Discarica piena: chiudila (diventa una collina verde), demoliscila o costruiscine un\'altra. Un centro di riciclaggio vicino la svuota piano piano.');
   if (st === 'full' && b.kind === 'recycling') return TR('Troppi scarti: serve una discarica o un inceneritore.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
+  if (st === 'fault') return TR('Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
     if (b.kind === 'metroStation') return TR('🚇 Nessuna linea della metro ci passa: collega la stazione con le gallerie e aggiungila a una linea del deposito (servono almeno 2 stazioni).');
@@ -623,6 +624,7 @@ function renderPanel() {
     const P = POWER[b.kind];
     prod.appendChild(liveText('div', 'prow', () => TR('Energia prodotta: {n}', { n: b.power || 0 }) + (P.perLevel ? ' ' + TR('(quota {n})', { n: game.map[b.ay][b.ax].elev }) : '')));
     if (P.fuel) prod.appendChild(barWithLabels(() => (b.input || {})[P.fuel] || 0, CAPS[b.kind].input, () => GOODS[P.fuel].name + ': ' + ((b.input || {})[P.fuel] || 0) + ' / ' + CAPS[b.kind].input, () => TR('(1 ogni {n} s)', { n: P.burn })));
+    if (typeof energyPlantSection === 'function') energyPlantSection(prod, b);   // idroelettrica e nucleare (energy.js)
     netSection(prod, b);
   }
   if (b.kind === 'pylon' || b.kind === 'pole' || b.kind === 'substation') netSection(box, b);

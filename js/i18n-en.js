@@ -2004,3 +2004,26 @@ Object.assign(TOOL_TEXT.en, {
 });
 Object.assign(DICT.en, { 'non collegata': 'not connected' });
 Object.assign(DICT.en, { "La <b>metropolitana</b> corre sotto terra: con la <b>Galleria della metro</b> scavi i tunnel (passano sotto strade, case e acqua) e colleghi le <b>stazioni</b> al <b>deposito</b>. Le linee si fanno come quelle dei bus; il treno va avanti e indietro tra la prima e l'ultima stazione. Chi abita entro {n} tile da una stazione va in metro vicino alle altre stazioni della stessa rete: niente auto in strada, case più felici e un biglietto di {t} € alla città. Ogni treno costa {u} € al minuto. Gallerie e treni si vedono nel <b>Sottosuolo (U)</b>.": "The <b>subway</b> runs underground: with the <b>Subway tunnel</b> you dig the tunnels (they go under roads, houses and water) and connect the <b>stations</b> to the <b>depot</b>. Lines are made like the bus ones; the train goes back and forth between the first and the last station. Whoever lives within {n} tiles of a station takes the subway to places near the other stations of the same network: no cars on the road, happier homes and a {t} € ticket for the city. Each train costs {u} € per minute. Tunnels and trains can be seen <b>Underground (U)</b>." });
+// energie nuove (energy.js, 0.54.0)
+Object.assign(DICT.en, {
+  'Centrale idroelettrica': 'Hydroelectric plant', 'Centrale nucleare': 'Nuclear power plant', 'Centrale nucleare vicina': 'Nuclear plant nearby', 'Nucleare': 'Nuclear',
+  'Centrale nucleare (combustibile e guasti)': 'Nuclear plant (fuel and breakdowns)', 'Combustibile della centrale nucleare e riparazioni dei guasti': 'Nuclear plant fuel and breakdown repairs',
+  'Centrale idroelettrica in riva a un fiume o a un lago: più corrente in primavera e quando piove.': 'Hydroelectric plant on the bank of a river or lake: more power in spring and when it rains.',
+  'Centrale nucleare: tantissima corrente, ma costa, alle case vicine non piace e si può guastare.': 'Nuclear power plant: lots of power, but it costs, nearby homes dislike it and it can break down.',
+  "La centrale idroelettrica va in riva a un fiume o a un lago: il retro sull'acqua (R per ruotarla)": 'The hydroelectric plant goes on the bank of a river or lake: the back on the water (R to rotate it)',
+  '{b} riparata: produce di nuovo corrente.': '{b} repaired: it produces power again.',
+  'Guasto alla {b}: resta ferma per {s} s e la riparazione costa {m}. Con tutti i tecnici e una caserma dei pompieri vicina succede molto meno.': 'Breakdown at {b}: it stays off for {s} s and the repair costs {m}. With all the technicians and a fire station nearby it happens much less.',
+  'Acqua del fiume: {p}% (primavera di più, estate di meno, con la pioggia sale).': 'River water: {p}% (more in spring, less in summer, it rises with rain).',
+  '⚠ Guasta: ferma ancora {s} s.': '⚠ Broken: off for {s} more s.', 'Combustibile: {m} al minuto.': 'Fuel: {m} per minute.',
+  'basso': 'low', 'medio': 'medium', 'alto': 'high', 'Rischio di guasto: {l}': 'Breakdown risk: {l}', 'nessuna caserma dei pompieri vicina': 'no fire station nearby', 'mancano tecnici': 'technicians missing',
+  'Alle case entro {n} tile non piace.': 'Homes within {n} tiles dislike it.',
+  "{n} di energia, di più in primavera e quando piove, di meno d'estate.": '{n} power, more in spring and when it rains, less in summer.',
+  '{n} di energia; combustibile {m} al minuto; guasto: ferma {s} s e riparazione da {r}.': '{n} power; fuel {m} per minute; breakdown: off {s} s and a {r} repair.',
+  'Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.': 'Breakdown: the plant is off for repairs. With all the technicians and a fire station nearby breakdowns are rare.',
+});
+Object.assign(TOOL_TEXT.en, {
+  hydroPlant: { label: 'Hydroelectric plant (3x2)', desc: `On the bank of a river or lake, with the back on the water. It makes ${POWER.hydroPlant.out} power without raw materials: more in spring (melting snow) and when it rains, less in summer. 3 workers.` },
+  nuclearPlant: { label: 'Nuclear power plant (4x4)', desc: `Lots of power (${POWER.nuclearPlant.out}), but fuel costs ${NUCLEAR.fuel} € per minute and homes within ${NUCLEAR.happyR} tiles dislike it. Every now and then it breaks down: it stops and the repair is expensive. With all 14 technicians and a fire station nearby breakdowns are rare.` },
+});
+Object.assign(DICT.en, { 'Guasta': 'Broken down' });
+Object.assign(DICT.en, { 'Centrale nucleare guasta: ferma finché non è riparata': 'Nuclear plant broken down: off until it is repaired' });

@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.53.0';
+const GAME_VERSION = '0.54.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -146,6 +146,9 @@ const BUILDINGS = {
   coalPlant:  { name: 'Centrale a carbone', w: 3, h: 3, cost: 4000, height: 88, group: 'energy' },   // 3x3 dal 08/12 (le 2x2 di prima: b.small)
   solarPlant: { name: 'Centrale solare', w: 2, h: 2, cost: 5000, height: 10, group: 'energy' },
   windPlant:  { name: 'Centrale eolica', w: 2, h: 2, cost: 4500, height: 74, group: 'energy', anySide: true },   // strada da qualsiasi lato
+  // energie nuove (energy.js, 0.54.0): idroelettrica in riva a un fiume o a un lago (il retro sull'acqua) e nucleare
+  hydroPlant: { name: 'Centrale idroelettrica', w: 3, h: 2, cost: 9000, height: 30, group: 'energy', coast: true },
+  nuclearPlant: { name: 'Centrale nucleare', w: 4, h: 4, cost: 40000, height: 80, group: 'energy' },
   oilWell:    { name: 'Pozzo petrolifero', w: 1, h: 1, cost: 1500, height: 26, group: 'energy', oil: true },
   oilPlatform: { name: 'Piattaforma petrolifera', w: 2, h: 2, cost: 6000, height: 52, group: 'energy', oil: true, water: true },   // sull'acqua
   port:       { name: 'Porto', w: 2, h: 2, cost: 3500, height: 36, group: 'energy', coast: true },   // il retro sull'acqua
@@ -436,6 +439,8 @@ const POWER = {
   coalPlant: { out: 80, fuel: 'coal', burn: 4 },
   solarPlant: { out: 30 },
   windPlant: { out: 16, perLevel: 4, max: 60 },
+  hydroPlant: { out: 70, hydro: true },   // x la stagione e la pioggia (hydroMul)
+  nuclearPlant: { out: 420, nuclear: true },   // combustibile e guasti (nuclearTick)
   incinerator: { out: 45, waste: true },   // brucia i rifiuti (waste.js): fa corrente solo quando ha qualcosa da bruciare
 };
 // Rete elettrica (una sola per tutta la mappa): consumo = abitanti + attività; le case pagano la
@@ -540,7 +545,7 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
+const JOBS = { hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,

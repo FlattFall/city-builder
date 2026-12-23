@@ -27,7 +27,7 @@ const POLICE = { radius: 16, smallRadius: 10, carSpeed: 1.9 };
 const isPoliceSt = b => b.kind === 'police' || b.kind === 'policeSmall';
 const policeRadius = b => (b.kind === 'policeSmall' || (b === 'policeSmall')) ? POLICE.smallRadius : POLICE.radius;
 const CRIME = { every: 14, minPop: 24, perResident: 0.0035, max: 0.75, policeCut: 0.3, stealMin: 60, stealPer: 0.5, stealMax: 400, memory: 90, radius: 7, icon: 14 };
-const HAPPY_LABELS = { metro: 'Metropolitana vicina', water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
+const HAPPY_LABELS = { nuclear: 'Centrale nucleare vicina', metro: 'Metropolitana vicina', water: 'Acqua', power: 'Corrente', jobs: 'Lavoro', shops: 'Altri negozi (vestiti, mobili, benzina)', safety: 'Sicurezza', crime: 'Furti recenti',
   food: 'Spesa nei negozi', taxes: 'Tasse', noise: 'Fabbriche vicine', hall: 'Municipio', bus: 'Bus', commute: 'Traffico per andare al lavoro',
   school: 'Scuola elementare', highSchool: 'Scuola superiore', university: 'Università', parks: 'Parchi', sport: 'Campetto da calcio vicino', culture: 'Cultura (museo vicino)', cinema: 'Cinema vicino', theatre: 'Teatro vicino', library: 'Biblioteca vicina', pool: 'Piscina vicina', stadium: 'Stadio vicino', prison: 'Carcere vicino', court: 'Tribunale (giustizia)', post: 'Posta consegnata', pharmacy: 'Farmacia vicina', comfort: 'Casa con il giardino', lux: 'Parco vicino al condominio di lusso', locali: 'Bar e locali vicini' };
 // PARCHI (richiesta dell'utente): le case entro `radius` tile da un parco sono più felici; conta il parco
@@ -137,6 +137,7 @@ function houseHappiness(h, ctx) {
   if (h.crimeT > 0) why.crime = -Math.round(15 * h.crimeT / CRIME.memory);
   why.taxes = Math.round((TAX_RATE - taxRate()) * HAPPY.taxMul);
   if (ctx.noisy.some(n => distHome(n, h) <= HAPPY.noise)) why.noise = -10;
+  if (ctx.nuclear && ctx.nuclear.length) { const v = nuclearHappy(h, ctx.nuclear); if (v) why.nuclear = v; }   // centrale nucleare vicina (energy.js)
   if (ctx.hall) why.hall = HAPPY.hall; else if (pop >= EXPECT.hall) why.hall = HAPPY.noHall;
   if (game.bus && game.bus.near && game.bus.near.has(h.id)) why.bus = HAPPY.bus;
   if (typeof metroNear === 'function' && metroNear(h)) why.metro = METRO.happy;   // stazione della metro vicina (metro.js)
@@ -203,6 +204,7 @@ function updateHappiness() {
     food: all.filter(b => FOOD_SHOPS[b.kind] && b.workers > 0 && (b.kind !== 'bakery' || b.sRate != null)),
     police: all.filter(b => isPoliceSt(b) && b.workers > 0),
     noisy: all.filter(isNoisy),
+    nuclear: all.filter(b => b.kind === 'nuclearPlant' && !b.build),   // energy.js
     hall: all.some(b => b.kind === 'townHall' && b.workers > 0),
     parks: all.filter(b => PARKS[b.kind] && !b.build),
     sports: all.filter(b => SPORT[b.kind] && !b.build),

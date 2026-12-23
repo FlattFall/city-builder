@@ -587,3 +587,179 @@ function drawSubstation(c, x, y, base, r) {
     if (DETAIL) { const q = rotUV(0.8, 1, r); enDanger(iso(x, y, q[0], q[1], base + 3.5 / STEP), 0.6); }
   });
 }
+
+// ============ Energie nuove (0.54.0, 23/12, l'utente: "metti anche energie nuove") ============
+// Centrale idroelettrica 3x2 in riva a un fiume o a un lago (il retro sull'acqua, come il porto): fa più corrente in
+// primavera (neve che si scioglie) e meno d'estate, di più quando piove. Centrale nucleare 4x4: tanta corrente ma
+// costa, consuma combustibile ogni minuto, alle case vicine non piace e si può guastare (ferma e da riparare): con
+// tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.
+const HYDRO = { season: [1.3, 0.7, 1.0, 0.85], rain: 0.2 };
+function hydroMul() { const k = wxKind(); return HYDRO.season[seasonIdx()] + ((k === 'rain' || k === 'storm') ? HYDRO.rain * wxK() : 0); }
+const NUCLEAR = { happyR: 12, happy: -6, fearR: 18, fear: -14, every: 60, risk: 0.015, riskNoFire: 0.06, riskFew: 0.2, down: 180, repair: 8000, fuel: 60 };
+function nuclearFireCover(b) { return typeof svcNearest === 'function' && !!svcNearest('fire', b); }
+function nuclearRisk(b) { return staffOf(b) < 1 ? NUCLEAR.riskFew : nuclearFireCover(b) ? NUCLEAR.risk : NUCLEAR.riskNoFire; }
+// da updatePower (economy.js): combustibile, controlli e guasti; restituisce false se è ferma
+function nuclearTick(b, dt) {
+  if (!(b.workers > 0)) return true;
+  b.nfuel = (b.nfuel || 0) + NUCLEAR.fuel / 60 * dt;
+  if (b.nfuel >= 20) { const c = Math.round(b.nfuel); b.nfuel -= c; game.money -= c; noteMoney('nuclear', -c); }
+  if (b.nfault > 0) {
+    b.nfault -= dt;
+    if (b.nfault <= 0) { delete b.nfault; if (typeof toast === 'function') toast(TR('{b} riparata: produce di nuovo corrente.', { b: buildingName(b) }), null, 'ok'); }
+    return false;
+  }
+  b.ncheck = (b.ncheck || 0) + dt;
+  if (b.ncheck >= NUCLEAR.every) {
+    b.ncheck = 0;
+    if (Math.random() < nuclearRisk(b)) {
+      b.nfault = NUCLEAR.down; game.money -= NUCLEAR.repair; noteMoney('nuclear', -NUCLEAR.repair);
+      if (typeof toast === 'function') toast(TR('Guasto alla {b}: resta ferma per {s} s e la riparazione costa {m}. Con tutti i tecnici e una caserma dei pompieri vicina succede molto meno.', { b: buildingName(b), s: NUCLEAR.down, m: money(NUCLEAR.repair) }), 7000);
+      return false;
+    }
+  }
+  return true;
+}
+// felicità delle case vicine (city.js): la centrale nucleare non piace, e ancora meno quando è guasta
+function nuclearHappy(h, list) {
+  let v = 0;
+  for (const n of list) { const d = distHome(n, h); if (n.nfault > 0 && d <= NUCLEAR.fearR) v = Math.min(v, NUCLEAR.fear); else if (d <= NUCLEAR.happyR) v = Math.min(v, NUCLEAR.happy); }
+  return v;
+}
+// pannello (panel.js): quanto rende l'acqua e come sta la centrale nucleare
+function energyPlantSection(box, b) {
+  if (b.kind === 'hydroPlant') box.appendChild(liveText('div', 'pnote', () => TR('Acqua del fiume: {p}% (primavera di più, estate di meno, con la pioggia sale).', { p: Math.round(hydroMul() * 100) })));
+  if (b.kind !== 'nuclearPlant') return;
+  box.appendChild(liveText('div', 'pnote', () => b.nfault > 0 ? TR('⚠ Guasta: ferma ancora {s} s.', { s: Math.ceil(b.nfault) }) : TR('Combustibile: {m} al minuto.', { m: money(NUCLEAR.fuel) })));
+  box.appendChild(liveText('div', 'pnote', () => {
+    const r = nuclearRisk(b), lv = r <= NUCLEAR.risk ? TR('basso') : r <= NUCLEAR.riskNoFire ? TR('medio') : TR('alto');
+    return TR('Rischio di guasto: {l}', { l: lv }) + (nuclearFireCover(b) ? '' : ' · ' + TR('nessuna caserma dei pompieri vicina')) + (staffOf(b) < 1 ? ' · ' + TR('mancano tecnici') : '');
+  }));
+  box.appendChild(el('div', 'pnote', TR('Alle case entro {n} tile non piace.', { n: NUCLEAR.happyR })));
+}
+
+// ---------- Disegno: centrale idroelettrica 3x2 (retro -v sull'acqua) ----------
+// dietro la diga con le paratoie e le gru delle griglie, le condotte forzate che scendono nella sala macchine, a destra
+// il canale di scarico con l'acqua che schiuma e torna nel fiume; davanti trasformatori, portale dell'alta tensione,
+// parcheggio
+function drawHydroPlant(c, ax, ay, base, r) { withRotRect(3, 2, () => drawHydroPlant1(c, ax, ay, base, r)); }
+function drawHydroPlant1(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  groundRect(c, ax, ay, base, [0.03, 0.03, 2.97, 1.97], r, '#aeaaa0');
+  groundRect(c, ax, ay, base, [0.06, 1.5, 1.5, 1.95], r, '#7d8187');   // parcheggio
+  // canale di scarico: acqua che scorre verso il fiume dietro, con la schiuma
+  const CH = [2.32, 0.0, 2.9, 1.42];
+  groundRect(c, ax, ay, base, CH, r, '#2f6f9e');
+  if (DETAIL) {
+    for (let k = 0; k < 9; k++) {
+      const f = (animT * 0.32 + k / 9) % 1, v = CH[3] - 0.08 - f * (CH[3] - 0.1), w = 0.06 + 0.1 * Math.sin(k * 2.3 + 1);
+      groundLine(c, ax, ay, base, r, [[2.38 + (k % 3) * 0.17, v], [2.38 + (k % 3) * 0.17 + w, v - 0.06]], 'rgba(235,245,250,' + (0.75 * (1 - f)).toFixed(2) + ')', 1.1);
+    }
+    groundLine(c, ax, ay, base, r, [[CH[0], 1.2], [CH[2], 1.2]], '#e8f4fa', 1.4);   // dove esce dalla sala: acqua bianca
+    for (const u of [0.42, 0.78, 1.14]) groundLine(c, ax, ay, base, r, [[u, 1.56], [u, 1.92]], '#e8e8e8', 0.5);
+    animSeen = true;
+  }
+  const DAM = [0.04, 0.04, 2.28, 0.3], PH = [0.18, 0.62, 2.22, 1.36], CON = hflat('#cfcac0', '#b2ada3', '#d9d5cc');
+  drawParts2(c, ax, ay, base, r, [
+    // diga con le paratoie sul lato dell'acqua, il camminamento e la ringhiera
+    { box: DAM, h: 15, col: CON, doors: [0.5, 1.15, 1.8].map(u => ({ face: '-v', a: u - 0.2, b: u + 0.2, z0: 1, z1: 11, color: '#3a3f47', paint(c2, P, q) { sbFill(c2, q, '#2f343b'); for (let k = 1; k < 8; k++) aline(c2, P(k / 8, 0), P(k / 8, 1), '#6b7077', 0.5); aline(c2, P(0, 0.35), P(1, 0.35), '#6b7077', 0.6); } })), after(bx, top) {
+      if (!DETAIL) return;
+      for (const f of ['+u', '-u', '+v', '-v']) if (sbSeen(f)) { const [a, b2] = agFaceSpan(f, DAM); for (let z = 3; z < 15; z += 3) aline(R_C, agFacePt(f, DAM, a, z), agFacePt(f, DAM, b2, z), '#000000', 0.08); }
+      enLn(agP(0.06, 0.06, 17), agP(2.26, 0.06, 17), '#6a7078', 0.6); enLn(agP(0.06, 0.28, 17), agP(2.26, 0.28, 17), '#6a7078', 0.6);
+    } },
+    // casette delle paratoie sulla diga (con il verricello)
+    ...[0.5, 1.15, 1.8].map(u => ({ box: [u - 0.12, 0.08, u + 0.12, 0.26], h: 6, z: 15, col: hflat('#e8c23a', '#c9a42a', '#f0d466'), doors: [{ face: '+v', a: u - 0.04, b: u + 0.04, z0: 0, z1: 4, color: '#5b6068' }] })),
+    // condotte forzate dalla diga alla sala macchine
+    ...[0.62, 1.2, 1.78].map(u => ({ box: [u - 0.08, 0.3, u + 0.08, 0.62], h: 9, col: hflat('#5f7a6a', '#4b6355', '#6f8c7a'), after(bx, top) {
+      if (!DETAIL) return; for (const v of [0.4, 0.52]) { enLn(agP(u - 0.08, v, 0), agP(u - 0.08, v, 9), '#3d5045', 0.6); if (sbSeen('+u')) enLn(agP(u + 0.08, v, 0), agP(u + 0.08, v, 9), '#3d5045', 0.6); }
+    } })),
+    // sala macchine: vetrate alte, fascia blu con la goccia e il fulmine, tetto con i lucernari
+    { box: PH, h: 19, col: hflat('#e6e1d6', '#c9c4b8', '#dcd7cc'), doors: [
+      ...agWins('+v', [0.3, 0.62, 0.94, 1.26, 1.58, 1.9], 3, 13, 0.2), ...agWins('-v', [0.3, 0.62, 0.94, 1.26, 1.58, 1.9], 6, 13, 0.2),
+      ...agWins('+u', [0.75, 1.0], 3, 13, 0.16), ...agWins('-u', [0.75, 1.0], 3, 13, 0.16),
+      { face: '+v', a: 1.06, b: 1.34, z0: 0, z1: 8, color: '#6b7077' },
+    ], after(bx, top) {
+      if (!DETAIL) return;
+      for (const f of ['+u', '-u', '+v', '-v']) if (sbSeen(f)) { const [a, b2] = agFaceSpan(f, PH); trRect(f, PH, a, b2, 14.5, 16.5, '#2f78d8'); }
+      if (sbSeen('+v')) {   // goccia e fulmine sulla fascia
+        const m = agFacePt('+v', PH, 1.2, 15.5);
+        R_C.fillStyle = '#ffffff'; R_C.beginPath(); R_C.arc(m[0] - 2, m[1] + 0.3, 0.8, 0, Math.PI * 2); R_C.moveTo(m[0] - 2.8, m[1] + 0.1); R_C.lineTo(m[0] - 2, m[1] - 1.1); R_C.lineTo(m[0] - 1.2, m[1] + 0.1); R_C.fill();
+        enBolt((du, dz) => agFacePt('+v', PH, 1.26 + du * 0.02, 15.5 + dz * 0.3), 1, '#ffd34d');
+      }
+      agFlatRoof(PH, top, '#8d939a');
+      for (const u of [0.5, 1.2, 1.9]) agSkylight(u - 0.2, 0.76, u + 0.2, 1.2, top);
+    } },
+    // muretti del canale
+    { box: [2.28, 0.3, 2.32, 1.42], h: 2.5, col: CON }, { box: [2.9, 0.0, 2.95, 1.42], h: 2.5, col: CON },
+    // trasformatori e portale dell'alta tensione
+    enTransformer([1.62, 1.5, 1.92, 1.74], 8), enTransformer([1.62, 1.76, 1.92, 1.95], 7),
+    { box: [2.1, 1.52, 2.88, 1.9], h: 18, draw() {
+      for (const u of [2.14, 2.84]) for (const v of [1.56, 1.86]) enLn(agP(u, v, 0), agP(u, v, 18), '#7a8088', 0.9);
+      enLn(agP(2.14, 1.56, 17), agP(2.84, 1.56, 17), '#7a8088', 0.9); enLn(agP(2.14, 1.86, 17), agP(2.84, 1.86, 17), '#7a8088', 0.9);
+      if (DETAIL) for (const u of [2.3, 2.49, 2.68]) { const p = agP(u, 1.71, 17); R_C.fillStyle = '#b5643a'; R_C.fillRect(p[0] - 0.5, p[1], 1, 2.6); enLn(agP(u, 1.56, 17), agP(u, 1.86, 17), '#7a8088', 0.5); }
+    } },
+    agVehicle('car', 0.25, 1.73, true), agVehicle('car', 0.6, 1.73, true, '#d94141'),
+    agLamp(1.5, 1.95, 13), agLamp(0.06, 0.6, 13),
+  ]);
+}
+
+// ---------- Disegno: centrale nucleare 4x4 ----------
+// dietro le due grandi torri di raffreddamento col vapore; in mezzo la sala turbine e l'edificio del reattore (cilindro
+// con la cupola); davanti a destra i trasformatori, a sinistra la palazzina di controllo, il parcheggio, la portineria
+// con la sbarra e la recinzione
+function drawNuclearPlant(c, ax, ay, base, r) { withRotSize(4, () => drawNuclearPlant1(c, ax, ay, base, r)); }
+function drawNuclearPlant1(c, ax, ay, base, r) {
+  agSet(c, ax, ay, base, r);
+  groundRect(c, ax, ay, base, [0.04, 0.04, 3.96, 3.96], r, '#b0ada5');
+  groundRect(c, ax, ay, base, [0.08, 3.36, 1.6, 3.94], r, '#7d8187');   // parcheggio
+  groundRect(c, ax, ay, base, [1.7, 3.1, 2.15, 3.98], r, '#7d8187');    // strada d'entrata
+  if (DETAIL) {
+    for (const u of [0.38, 0.68, 0.98, 1.28]) groundLine(c, ax, ay, base, r, [[u, 3.42], [u, 3.9]], '#e8e8e8', 0.5);
+    groundLine(c, ax, ay, base, r, [[1.92, 3.12], [1.92, 3.96]], '#e8e8e8', 0.4);
+  }
+  const F = enFence([[[0.04, 0.04], [3.96, 0.04]], [[0.04, 0.04], [0.04, 3.96]], [[3.96, 0.04], [3.96, 3.96]], [[0.04, 3.96], [1.66, 3.96]], [[2.2, 3.96], [3.96, 3.96]]], 4, 5);
+  F.back();
+  const TH = [0.2, 1.75, 2.1, 2.95], RX = [2.45, 1.75, 3.75, 3.05], CT = [0.25, 3.0, 1.45, 3.3], CB = hflat('#dcd8cf', '#bfbab0', '#cfcbc2');
+  drawParts2(c, ax, ay, base, r, [
+    enCoolingTower([0.08, 0.06, 1.78, 1.66], 64, 0),
+    enCoolingTower([2.08, 0.06, 3.78, 1.66], 64, 0.45),
+    // sala turbine: lunga, fascia blu, finestre a nastro, tetto con i lucernari
+    { box: TH, h: 24, col: hflat('#e4e0d6', '#c6c1b5', '#d6d2c8'), doors: [
+      ...agWins('+v', [0.35, 0.75, 1.15, 1.55], 13, 19, 0.3), ...agWins('-v', [0.35, 0.75, 1.15, 1.55], 13, 19, 0.3),
+      ...agWins('+u', [1.95, 2.35, 2.65], 13, 19, 0.2), ...agWins('-u', [1.95, 2.35, 2.65], 13, 19, 0.2),
+      { face: '+v', a: 0.9, b: 1.3, z0: 0, z1: 10, color: '#6b7077' },
+    ], after(bx, top) {
+      if (!DETAIL) return;
+      for (const f of ['+u', '-u', '+v', '-v']) if (sbSeen(f)) { const [a, b2] = agFaceSpan(f, TH); trRect(f, TH, a, b2, 20.5, 22.5, '#2f78d8'); }
+      agRollerLines('+v', TH, 0.9, 1.3, 0, 10);
+      agFlatRoof(TH, top, '#8d939a'); for (const u of [0.55, 1.15, 1.75]) agSkylight(u - 0.2, 1.95, u + 0.2, 2.75, top);
+    } },
+    // edificio del reattore: cilindro bianco con la fascia, la cupola e le aperture
+    { box: RX, h: 30, cyl: true, col: { l: '#f1efe9', r: '#cfcbc2', t: '#e6e3dc', band: [0.12, 0.16], bandColor: '#9aa1a9' }, after(bx, top) {
+      agDome(RX, top, '#e4e1da', 8);
+      if (!DETAIL) return;
+      const cu = (RX[0] + RX[2]) / 2, cv = (RX[1] + RX[3]) / 2, rr = (RX[2] - RX[0]) / 2 * TW * 0.7071, p = agP(cu, cv, 22), q = agP(cu, cv, 6);
+      R_C.fillStyle = '#3a3f47'; R_C.fillRect(q[0] - 2.2, q[1] - 7, 4.4, 7);   // porta del reattore (verso lo schermo)
+      R_C.fillStyle = '#ffd34d'; R_C.beginPath(); R_C.arc(p[0], p[1] + 2, 3.2, 0, Math.PI * 2); R_C.fill();   // simbolo giallo
+      R_C.fillStyle = '#2b2b30';
+      for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 3; R_C.beginPath(); R_C.moveTo(p[0], p[1] + 2); R_C.arc(p[0], p[1] + 2, 2.8, a - 0.5, a + 0.5); R_C.closePath(); R_C.fill(); }
+      R_C.fillStyle = '#ffd34d'; R_C.beginPath(); R_C.arc(p[0], p[1] + 2, 0.9, 0, Math.PI * 2); R_C.fill(); R_C.fillStyle = '#2b2b30'; R_C.beginPath(); R_C.arc(p[0], p[1] + 2, 0.55, 0, Math.PI * 2); R_C.fill();
+      R_C.strokeStyle = 'rgba(0,0,0,0.12)'; R_C.lineWidth = 0.5; for (let z = 8; z < 30; z += 7) { const s = agP(cu, cv, z); R_C.beginPath(); R_C.ellipse(s[0], s[1], rr, rr * TH / TW, 0, 0, Math.PI); R_C.stroke(); }
+    } },
+    // palazzina di controllo
+    { box: CT, h: 12, col: CB, doors: [...agWins('+v', [0.35, 0.6, 0.85, 1.1], 4, 9, 0.16), ...agWins('-v', [0.35, 0.6, 0.85, 1.1], 4, 9, 0.16), { face: '+u', a: 3.08, b: 3.22, z0: 0, z1: 7, color: '#6b7077' }], after(bx, top) { agFlatRoof(CT, top, '#9aa1a9'); if (DETAIL) for (const f of ['+v', '-v']) if (sbSeen(f)) trRect(f, CT, CT[0], CT[2], 10, 11, '#2f78d8'); } },
+    // trasformatori e linea
+    enTransformer([2.5, 3.2, 2.85, 3.5], 9), enTransformer([3.1, 3.2, 3.45, 3.5], 9),
+    { box: [2.45, 3.6, 3.6, 3.85], h: 20, draw() {
+      for (const u of [2.5, 3.55]) for (const v of [3.64, 3.82]) enLn(agP(u, v, 0), agP(u, v, 20), '#7a8088', 0.9);
+      enLn(agP(2.5, 3.64, 19), agP(3.55, 3.64, 19), '#7a8088', 0.9); enLn(agP(2.5, 3.82, 19), agP(3.55, 3.82, 19), '#7a8088', 0.9);
+      if (DETAIL) for (const u of [2.8, 3.02, 3.25]) { const p = agP(u, 3.73, 19); R_C.fillStyle = '#b5643a'; R_C.fillRect(p[0] - 0.5, p[1], 1, 2.6); }
+    } },
+    // portineria con la sbarra e il cartello
+    { box: [2.22, 3.62, 2.42, 3.86], h: 7, col: CB, doors: [{ face: '-u', a: 3.66, b: 3.82, z0: 3, z1: 5.5, color: '#9fd3e8' }, { face: '+v', a: 2.26, b: 2.38, z0: 3, z1: 5.5, color: '#9fd3e8' }], after(bx, top) { agFlatRoof([2.22, 3.62, 2.42, 3.86], top, '#6b7077'); } },
+    { box: [1.72, 3.7, 2.2, 3.74], h: 3.4, draw() { enLn(agP(2.2, 3.72, 3), agP(1.74, 3.72, 3), '#e04848', 1.1); if (DETAIL) for (const u of [1.84, 2.02]) enLn(agP(u, 3.72, 3), agP(u + 0.08, 3.72, 3), '#ffffff', 1.1); } },
+    { box: [1.6, 3.9, 1.66, 3.94], h: 6, col: AGC.dark, after() { if (DETAIL) enDanger(agP(1.63, 3.94, 6.5), 0.9); } },
+    agVehicle('car', 0.53, 3.66, true), agVehicle('car', 0.83, 3.66, true, '#3f6fd9'), agVehicle('car', 1.13, 3.66, true, '#f2f2ee'),
+    agLamp(1.66, 3.3, 14), agLamp(0.08, 3.3, 14), agLamp(3.9, 3.0, 14),
+  ]);
+  F.front();
+}

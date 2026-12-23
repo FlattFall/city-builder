@@ -1753,6 +1753,8 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'coalPlant') drawCoalPlant(c, b.ax, b.ay, base, b.rot || 0, b.small);   // small = centrale 2x2 dei salvataggi di prima
   else if (b.kind === 'solarPlant') drawSolarPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'windPlant') drawWindPlant(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'hydroPlant') drawHydroPlant(c, b.ax, b.ay, base, b.rot || 0);   // energy.js
+  else if (b.kind === 'nuclearPlant') drawNuclearPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
@@ -2736,7 +2738,7 @@ function drawOwnVehicles(c, b) {
 
 // Con il traliccio (o il palo) in mano: linee tratteggiate verso quelli a cui si collegherebbe.
 // Traliccio vicino al bordo: freccia che esce dalla mappa = si compra e si vende la corrente fuori.
-const ELEC_TOOLS = ['pylon', 'pole', 'substation', 'coalPlant', 'solarPlant', 'windPlant'];
+const ELEC_TOOLS = ['pylon', 'pole', 'substation', 'coalPlant', 'solarPlant', 'windPlant', 'hydroPlant', 'nuclearPlant'];
 function drawPylonPreview(c, h, lv) {
   if (!inMap(h.x, h.y)) return;
   const N = game.size, t = game.map[h.y][h.x];
@@ -2891,7 +2893,7 @@ function drawSelection(c, b) {
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
 // colori dei segnaposto (04/12, richiesta dell'utente: icone più belle; trash = spazzatura, waste.js)
 const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e8782f', noInput: '#3f76e0', empty: '#9560d8', noRoad: '#6c717e', noPower: '#e0920e',
-  noWater: '#2f8fe6', noSewage: '#8d5c32', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52', noDest: '#1f9e8f' };
+  noWater: '#2f8fe6', noSewage: '#8d5c32', fault: '#e8b020', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52', noDest: '#1f9e8f' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   // 13/12: prima per OGNI edificio della città, a ogni fotogramma, si calcolava lo stato (strade intorno, acqua,
@@ -3015,6 +3017,13 @@ const STATUS_SYMBOLS = {
     c.fillRect(x - 4.6, y - 3, 5.6, 2.6); c.fillRect(x + 0.6, y - 3.9, 2, 4.2);
     if (!sh) { c.fillStyle = '#d9a86a'; c.beginPath(); c.moveTo(x + 1.6, y + 1); c.quadraticCurveTo(x + 3.4, y + 3.4, x + 1.6, y + 4.4); c.quadraticCurveTo(x - 0.2, y + 3.4, x + 1.6, y + 1); c.fill(); }
     iconSlash(c, x, y, sh);
+  },
+  fault(c, x, y, k, sh) {   // chiave inglese: guasto (centrale nucleare, energy.js)
+    c.save(); c.translate(x, y); c.rotate(-0.75); c.fillStyle = k;
+    c.fillRect(-0.9, -0.6, 1.8, 5.2);
+    c.beginPath(); c.arc(0, -2.4, 2.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = sh ? 'rgba(0,0,0,0)' : '#e8b020'; if (!sh) { c.fillRect(-0.85, -5.2, 1.7, 2.6); }
+    c.restore();
   },
   noPower(c, x, y, k, sh) {   // fulmine sbarrato
     c.fillStyle = k;

@@ -572,11 +572,12 @@ function entrancesOf(b) {
 
 // Porto: le due caselle d'acqua dietro (lato opposto all'entrata) dove attraccano le navi
 function dockTiles(b) {
-  const out = [];
-  for (const u of [0.5, 1.5]) {
-    const p = rotUV(u, -0.5, b.rot || 0), x = b.ax + Math.floor(p[0]), y = b.ay + Math.floor(p[1]);
+  const out = [], D = BUILDINGS[b.kind] || {}, W = D.w || 2, H = D.h || 2;
+  const go = () => { for (let k = 0; k < W; k++) {
+    const p = rotUV(k + 0.5, -0.5, b.rot || 0), x = b.ax + Math.floor(p[0]), y = b.ay + Math.floor(p[1]);
     if (inMap(x, y) && game.map[y][x].type === T.WATER && !game.map[y][x].building) out.push([x, y]);
-  }
+  } };
+  if (W === 2 && H === 2) go(); else withRotRect(W, H, go);   // centrale idroelettrica 3x2 (energy.js)
   return out;
 }
 
@@ -843,6 +844,7 @@ function checkTool(tool, x, y) {
     if (b.coast && !dockTiles({ kind: tool, ax: x, ay: y, rot: game.rotation }).length)
       return { msg: tool === 'fishery' ? TR('Il retro del porto di pesca deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare') : tool === 'port' ? TR('Il retro del porto deve dare sull\'acqua (R per ruotarlo): davanti la strada, dietro il mare')
         : tool === 'sewage' ? TR('Lo scarico va costruito in riva al mare: il retro sull\'acqua (R per ruotarlo)')
+        : tool === 'hydroPlant' ? TR('La centrale idroelettrica va in riva a un fiume o a un lago: il retro sull\'acqua (R per ruotarla)')
         : TR('Il retro del depuratore deve dare sul mare (R per ruotarlo): davanti la strada, dietro il mare') };
     if (b.unique && [...game.buildings.values()].some(o => o.kind === tool)) return { msg: TR('Ne puoi costruire uno solo per città') };
     if (b.oil && !oilUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è petrolio (scegli una zona scura)') };

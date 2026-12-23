@@ -669,7 +669,8 @@ function updatePower(b, dt) {
       b.noInput = !b.burnLeft && !b.input[P.fuel];
     } else {
       const lvl = P.perLevel ? Math.min(P.max, P.out + P.perLevel * game.map[b.ay][b.ax].elev) : P.out;   // eolica: in alto c'è più vento
-      out = lvl * Math.min(1, staff) * (b.kind === 'solarPlant' ? solarMul() : b.kind === 'windPlant' ? windMul() : 1);   // sole, nuvole e vento (weather.js)
+      out = lvl * Math.min(1, staff) * (b.kind === 'solarPlant' ? solarMul() : b.kind === 'windPlant' ? windMul() : P.hydro ? hydroMul() : 1);   // sole, nuvole e vento (weather.js); acqua del fiume (energy.js)
+      if (P.nuclear && !nuclearTick(b, dt)) out = 0;   // combustibile e guasti della centrale nucleare (energy.js)
     }
   }
   b.power = Math.round(out);
@@ -944,6 +945,7 @@ function buildingStatus(b) {
   if (b.fire) return 'fire';   // brucia (services.js)
   if (b.sick) return 'sick';   // qualcuno sta male: aspetta l'ambulanza
   if (b.theftT > 0) return 'theft';   // appena derubato (city.js)
+  if (b.nfault > 0) return 'fault';   // centrale nucleare guasta (energy.js)
   // casa senza strada accanto o non raggiungibile dalla strada principale
   if (isHome(b)) return (!accessTiles(b).length || b.unreachable) ? 'noRoad' : waterStatus(b) || powerStatus(b) || trashStatus(b) || (b.residents > 0 && b.happy != null && b.happy < HAPPY.unhappy ? 'unhappy' : null) || (isShopHome(b) ? shopStatus(b) : null);
   if (b.kind === 'sewage') return waterStatus(b);
