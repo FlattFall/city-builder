@@ -2057,7 +2057,7 @@ Object.assign(DICT.es, {
   "Riparazioni finite: la città si è ripresa.": "Reparaciones terminadas: la ciudad se ha recuperado.",
   "Terremoto! {n} edifici danneggiati.": "¡Terremoto! {n} edificios dañados.",
   "Allerta alluvione! Tra poco l'acqua esce vicino a {b}.": "¡Alerta de inundación! Dentro de poco el agua se desbordará cerca de {b}.",
-  "la riva": "la orilla",
+  "questa zona": "esta zona",
   "Alluvione! {n} edifici danneggiati.": "¡Inundación! {n} edificios dañados.",
   "Alluvione! Per fortuna nessun edificio danneggiato.": "¡Inundación! Por suerte ningún edificio dañado.",
   "Blackout! {b} è guasta: la sua zona è senza corrente.": "¡Apagón! {b} está averiada: su zona se ha quedado sin electricidad.",

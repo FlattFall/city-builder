@@ -158,7 +158,7 @@ function quakeStart(E, o) {
   const hit = [];
   for (const [b, d] of near) if (hit.length < Q.max && (!hit.length || Math.random() < 0.12 + 0.48 * (1 - d / R))) hit.push(b);
   if (!hit.length) return false;
-  for (const b of hit) { damageBuilding(b, 'quake', E.seq); b._puff = animT; }
+  for (const b of hit) { damageBuilding(b, 'quake', E.seq); b._qd = animT + 0.15 * Math.random(); }   // nuvola di polvere (drawQuakeDust)
   Object.assign(E, { x: cx + 0.5, y: cy + 0.5, R: Math.round(R), ids: hit.map(b => b.id), n: hit.length });
   EVS.shake = Q.shake; EVS.shakeT = performance.now();
   evRumble();
@@ -254,7 +254,11 @@ function floodArea(cx, cy, L) {
 }
 function floodStart(E, o) {
   const F = EVENTS.flood;
-  let cands = o.x != null ? [{ ax: o.x, ay: o.y }] : floodCandidates();
+  let cands = floodCandidates();
+  if (o.x != null) {   // dalle prove: il candidato più vicino al punto dato (così ha un nome), o il punto stesso
+    const near = cands.filter(b => Math.hypot(b.ax - o.x, b.ay - o.y) <= 3).sort((a, b) => Math.hypot(a.ax - o.x, a.ay - o.y) - Math.hypot(b.ax - o.x, b.ay - o.y));
+    cands = near.length ? [near[0]] : [{ ax: o.x, ay: o.y }];
+  }
   for (let tries = 0; tries < 12 && cands.length; tries++) {
     const i = Math.floor(Math.random() * cands.length), c = cands[i];
     cands = cands.filter((_, j) => j !== i);
@@ -262,8 +266,8 @@ function floodStart(E, o) {
     const A = floodArea(c.ax, c.ay, L);
     if (A.size < 6) continue;
     const tiles = []; for (const [k, d] of A) tiles.push(k, d);
-    Object.assign(E, { x: c.ax + 0.5, y: c.ay + 0.5, tiles, name: c.id ? buildingName(c) : '', ids: [], n: 0 });
-    toast(TR('Allerta alluvione! Tra poco l\'acqua esce vicino a {b}.', { b: E.name || TR('la riva') }), 7000);
+    Object.assign(E, { x: c.ax + 0.5, y: c.ay + 0.5, tiles, name: c.id ? buildingName(c) : TR('questa zona'), ids: [], n: 0 });
+    toast(TR('Allerta alluvione! Tra poco l\'acqua esce vicino a {b}.', { b: E.name }), 7000);
     return true;
   }
   return false;
@@ -296,10 +300,12 @@ function drawFloodTile(c, x, y) {
   if (lv <= 0) return;
   const d = floodMap(E).get(y * game.size + x);
   if (d == null) return;
-  const reach = EVENTS.flood.reach, a = lv * Math.min(1, (reach + 1.2 - d) / 1.6);   // verso l'interno l'acqua è più bassa e più chiara
+  // l'acqua arriva prima sui tile vicini alla riva e si allarga verso l'interno (e si ritira prima dall'interno)
+  const reach = EVENTS.flood.reach, loc = Math.max(0, Math.min(1, lv * (reach + 1) - (d - 1)));
+  const a = loc * Math.min(1, (reach + 1.4 - d) / 1.4);   // verso l'interno l'acqua è più bassa e più chiara
   if (a <= 0.02) return;
   const h = cornerHeights(x, y), P = (u, v, z = 0) => iso(x, y, u, v, heightIn(h, u, v) + z / STEP);
-  const z = 0.6 + lv * 1.4;
+  const z = 0.4 + loc * 1.6;
   c.fillStyle = `rgba(84,128,158,${(0.78 * a).toFixed(3)})`;   // acqua un po' torbida
   c.beginPath(); const q = [P(0, 0, z), P(1, 0, z), P(1, 1, z), P(0, 1, z)];
   c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) c.lineTo(q[i][0], q[i][1]); c.closePath(); c.fill();
@@ -323,7 +329,7 @@ function blackoutStart(E, o) {
   const ts = o.id ? [game.buildings.get(o.id)].filter(b => b && !b.dmg) : blackoutTargets();
   if (!ts.length) return false;
   const b = ts[Math.floor(Math.random() * ts.length)];
-  damageBuilding(b, 'power', E.seq); b._puff = animT;
+  damageBuilding(b, 'power', E.seq);
   Object.assign(E, { x: b.ax + 0.5, y: b.ay + 0.5, ids: [b.id], n: 1, name: buildingName(b) });
   toast(TR('Blackout! {b} è guasta: la sua zona è senza corrente.', { b: E.name }), 7000);
   return true;
@@ -375,6 +381,46 @@ function drawDamagedSprite(c, x, y, b) {
   if (e.cv) c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
   return true;
 }
+// terremoto: nuvola di polvere che sale dall'edificio e si allarga alla base, sassi che cadono dalla facciata
+const QDUST = 3.6;
+function drawQuakeDust(c, b) {
+  const q = (animT - b._qd) / QDUST;
+  if (q >= 1) { delete b._qd; return; }
+  animSeen = true;
+  if (q < 0) return;
+  const D = dimsOf(b), e = game.map[b.ay][b.ax].elev;
+  const H = Math.max(10, Math.min(70, topHeightPx(b.ax, b.ay, true) - e * STEP));
+  const P = (u, v, z) => iso(b.ax, b.ay, u, v, e + z / STEP), t = q * QDUST;
+  c.save();
+  // sassi e calcinacci che cadono nel primo secondo
+  for (let k = 0; k < 6 + D.w * 3; k++) {
+    const t0 = 0.6 * evHash(b.id, k, 50), tt = t - t0, fall = 0.55 + 0.4 * evHash(b.id, k, 51);
+    if (tt < 0 || tt > fall) continue;
+    const onU = k % 2 === 0, u = onU ? D.w * (0.15 + 0.7 * evHash(b.id, k, 52)) : D.w + 0.05, v = onU ? D.h + 0.05 : D.h * (0.15 + 0.7 * evHash(b.id, k, 53));
+    const z0 = H * (0.4 + 0.5 * evHash(b.id, k, 54)), z = z0 * (1 - (tt / fall) * (tt / fall)), p = P(u, v, z), s = 1.2 + evHash(b.id, k, 55) * 1.4;
+    c.globalAlpha = 1; c.fillStyle = k % 3 ? '#8a8174' : '#6e665b'; c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s);
+  }
+  // nuvola bassa che si allarga intorno alla base
+  const ring = 14;
+  for (let k = 0; k < ring; k++) {
+    const a = k / ring * Math.PI * 2 + evHash(b.id, k, 56), grow = 0.1 + Math.min(1, q * 1.6) * 0.55;
+    const u = D.w / 2 + Math.cos(a) * (D.w / 2 + grow), v = D.h / 2 + Math.sin(a) * (D.h / 2 + grow), p = P(u, v, 2 + q * 3);
+    c.globalAlpha = 0.5 * Math.min(1, t * 3) * (1 - q); c.fillStyle = k % 2 ? '#cbbfa8' : '#bfb29a';
+    c.beginPath(); c.arc(p[0], p[1], 4 + q * 9, 0, Math.PI * 2); c.fill();
+  }
+  // sbuffi che salgono dalla facciata e dal tetto
+  const n = 10 + D.w * D.h * 4;
+  for (let k = 0; k < n; k++) {
+    const del = 0.3 * evHash(b.id, k, 57), qq = (q - del) / (1 - del);
+    if (qq <= 0) continue;
+    const u = D.w * (0.1 + 0.85 * evHash(b.id, k, 58)), v = D.h * (0.1 + 0.85 * evHash(b.id, k, 59));
+    const z = H * (0.15 + 0.85 * evHash(b.id, k, 60)) + qq * 16, p = P(u, v, z), r = (4 + 5 * evHash(b.id, k, 61)) * (0.6 + qq * 1.6);
+    c.globalAlpha = 0.65 * Math.min(1, qq * 5) * (1 - qq);
+    c.fillStyle = k % 3 ? '#d6cbb6' : '#b8aa92';
+    c.beginPath(); c.arc(p[0] + (evHash(b.id, k, 62) - 0.5) * 12 * qq, p[1], r, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
 // macerie e nastro sui lati davanti (dopo l'edificio, sul suo tile più avanti)
 const DMG_STONE = [{ l: '#a49c90', r: '#8c857a', t: '#c2bbb0' }, { l: '#9a8b78', r: '#82755f', t: '#b8a994' }, { l: '#8e8f92', r: '#77787b', t: '#adaeb1' }];
 function drawDamage(c, b) {
@@ -425,9 +471,11 @@ function drawDamage(c, b) {
       return;
     }
     const D = dimsOf(b), last = (D.w === 1 && D.h === 1) || (x === b.ax + D.w - 1 && y === b.ay + D.h - 1);
-    if (DETAIL && last && drawDamagedSprite(c, x, y, b)) { drawDamage(c, b); if (NIGHT.on || NIGHT.pre) nightBuilding(c, x, y, b); return; }
+    // terremoto appena cominciato: l'edificio è ancora intero, le crepe arrivano sotto la polvere
+    if (b._qd != null && animT - b._qd < 0.8) { drawBuildingOnNoDmg(c, x, y, b); if (last) drawQuakeDust(c, b); return; }
+    if (DETAIL && last && drawDamagedSprite(c, x, y, b)) { drawDamage(c, b); if (b._qd != null) drawQuakeDust(c, b); if (NIGHT.on || NIGHT.pre) nightBuilding(c, x, y, b); return; }
     drawBuildingOnNoDmg(c, x, y, b);
-    if (last) drawDamage(c, b);
+    if (last) { drawDamage(c, b); if (b._qd != null) drawQuakeDust(c, b); }
   };
 }
 
@@ -459,7 +507,7 @@ function evDetail(E) {
   const dm = evDamaged(E).length;
   if (E.kind === 'drought') return TR('I pozzi danno il {p}% dell\'acqua e i campi rendono meno. Il depuratore (acqua di mare) non ne risente. Finisce tra {t}.', { p: Math.round(EVENTS.drought.well * 100), t: evMinutes(evRealSec(E.dur - E.t)) });
   if (E.kind === 'epidemic') return TR('Ci si ammala {n} volte di più: ospedali, cliniche e farmacie vicine aiutano. Finisce tra {t}.', { n: EVENTS.epidemic.sick, t: evMinutes(evRealSec(E.dur - E.t)) });
-  if (E.kind === 'flood' && E.t < EVENTS.flood.warn) return TR('Tra {s} secondi l\'acqua esce vicino a {b}: gli edifici sulla terra bassa vicino all\'acqua si danneggeranno.', { s: Math.ceil(evRealSec(EVENTS.flood.warn - E.t)), b: E.name || TR('la riva') });
+  if (E.kind === 'flood' && E.t < EVENTS.flood.warn) return TR('Tra {s} secondi l\'acqua esce vicino a {b}: gli edifici sulla terra bassa vicino all\'acqua si danneggeranno.', { s: Math.ceil(evRealSec(EVENTS.flood.warn - E.t)), b: E.name });
   if (E.kind === 'blackout') return dm ? TR('{b} è guasta: {n} edifici senza corrente.', { b: E.name, n: evNoPower() }) : TR('Riparata.');
   if (E.kind === 'flood' && !E.hit) return TR('L\'acqua sta salendo...');
   return dm ? TR('{n} edifici danneggiati: non lavorano e le case sono scontente.', { n: dm }) : TR('Riparato.');

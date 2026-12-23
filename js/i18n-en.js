@@ -2059,7 +2059,7 @@ Object.assign(DICT.en, {
   "Riparazioni finite: la città si è ripresa.": "Repairs done: the city has recovered.",
   "Terremoto! {n} edifici danneggiati.": "Earthquake! {n} buildings damaged.",
   "Allerta alluvione! Tra poco l'acqua esce vicino a {b}.": "Flood warning! Soon the water will overflow near {b}.",
-  "la riva": "the shore",
+  "questa zona": "this area",
   "Alluvione! {n} edifici danneggiati.": "Flood! {n} buildings damaged.",
   "Alluvione! Per fortuna nessun edificio danneggiato.": "Flood! Luckily no buildings were damaged.",
   "Blackout! {b} è guasta: la sua zona è senza corrente.": "Blackout! {b} is broken: its area has no power.",
