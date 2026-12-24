@@ -379,6 +379,16 @@ const MANUAL = [
     b.appendChild(mEl('div', 'man-tip', TR('Con un aeroporto arrivano il 50% di turisti in più, con una stazione dei treni il 20%.')));
   } },
 
+  { id: 'research', title: 'Ricerca', icon: 'radioTelescope', build(b) {   // research.js (0.66.0)
+    const R = RESEARCH;
+    b.appendChild(mEl('p', null, TR('I centri di ricerca sono uno per tipo in tutta la città. Ci lavora solo chi ha fatto l\'università: servono almeno metà dei ricercatori e la corrente. Mentre lavorano costano dei fondi ogni minuto, aiutano tutta la città e ogni tanto fanno una <b>scoperta</b>, che porta un premio (voci "Fondi alla ricerca" e "Premi di ricerca" nella finestra Produzione). Nel pannello vedi quanto manca alla prossima.')));
+    const every = k => TR('Con tutti i ricercatori fa una scoperta ogni {m} minuti circa.', { m: Math.round(R[k].every / (1 + JOB_BONUS) / 60) });
+    b.appendChild(item('geoCenter', every('geoCenter')));
+    b.appendChild(item('radioTelescope', every('radioTelescope') + ' ' + TR('Non metterlo troppo lontano: i ricercatori devono arrivarci (case entro {r} tile, o con il bus).', { r: JOB_RADIUS })));
+    b.appendChild(item('collider', every('collider')));
+    b.appendChild(mEl('div', 'man-tip', TR('Con il radiotelescopio in mano vedi la zona del silenzio radio e il segnale che avrebbe in quel punto.')));
+  } },
+
   { id: 'leisure', title: 'Svago e cultura', icon: 'theatre', build(b) {
     const L = LEISURE;
     b.appendChild(mEl('p', null, TR('Cinema, teatro, biblioteca e piscina rendono più felici le case vicine: ognuno conta per conto suo, quindi si sommano. Servono lavoratori. Cinema, teatro e piscina vendono anche i biglietti a chi abita vicino (voce "Biglietti" nella finestra Produzione).')));

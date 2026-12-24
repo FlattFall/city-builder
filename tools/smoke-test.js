@@ -4090,7 +4090,7 @@ function check(cond, msg) {
     const NEW = ['crematorium', 'healthLab', 'techUni', 'medUni'];
     r.locked = NEW.every(t => !START_TOOLS.includes(t) && UNLOCKS.some(u => u.id === t && u.tools.includes(t)))
       && UNLOCKS.find(u => u.id === 'medUni').needs.join() === 'university,hospital' && UNLOCKS.find(u => u.id === 'crematorium').needs.join() === 'cemetery';
-    r.bar = NEW.every(t => groupOf(t) && groupOf(t).id === 'healthEdu') && groupOf('townHall').id === 'services' && groupOf('hospital').id === 'healthEdu';
+    r.bar = NEW.every(t => groupOf(t) && groupOf(t).id === (t === 'healthLab' ? 'research' : 'healthEdu')) && groupOf('townHall').id === 'services' && groupOf('hospital').id === 'healthEdu';   // 0.66.0: l'istituto sta nella scheda Ricerca
     unlockAll(); game.money = 1e7; game.rotation = 0;
     const N = game.size; let X0 = -1, Y0 = -1;
     for (let y = 6; y < N - 34 && X0 < 0; y += 4) for (let x = 6; x < N - 34; x += 4) {
@@ -4180,6 +4180,101 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(he65).every(v => v === true), 'salute e istruzione: crematorio (più vicino, mai pieno, svuota il cimitero, conta come cimitero), istituto di ricerca (solo laureati, corrente, meno malati, fondi), università tecnica e di medicina come università, +10% a fabbriche e uffici, ambulanza in più, salvataggio: ' + JSON.stringify(he65));
+
+  // ---- ricerca (0.66.0): radiotelescopio, centro di ricerca geologica, acceleratore di particelle (research.js) ----
+  const rs66 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu();
+    const NEW = ['radioTelescope', 'geoCenter', 'collider'];
+    const need = id => (UNLOCKS.find(u => u.id === id).needs || []).join();
+    r.locked = NEW.every(t => !START_TOOLS.includes(t) && UNLOCKS.some(u => u.id === t && u.tools.includes(t))) && need('geoCenter') === 'university' && need('radioTelescope') === 'geoCenter' && need('collider') === 'techUni,radioTelescope';
+    r.bar = [...NEW, 'healthLab'].every(t => groupOf(t) && groupOf(t).id === 'research') && groupOf('medUni').id === 'healthEdu';
+    unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size, SZ = 44; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - SZ - 4 && X0 < 0; y += 4) for (let x = 6; x < N - SZ - 4; x += 4) {
+      let ok = true;
+      for (let j = 0; j < SZ && ok; j++) for (let i = 0; i < SZ; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    for (let j = 0; j < SZ; j++) for (let i = 0; i < SZ; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = 2; delete t.tree; t.field = null; }
+    game.terrVer = (game.terrVer || 0) + 1;
+    for (let x = X0 + 1; x <= X0 + 40; x++) useTool('road', x, Y0 + 15);
+    const put = (k, i, j, rot = 0) => { game.rotation = rot; const u = useTool(k, X0 + i, Y0 + j); game.rotation = 0; return u.ok ? game.map[Y0 + j][X0 + i].building : null; };
+    const ore0 = oreAt; oreAt = () => 1;
+    const COL = put('collider', 2, 9), GEO = put('geoCenter', 10, 13), OF = put('officeSmall', 14, 13), MINE = put('mine', 17, 13), TEL = put('radioTelescope', 36, 12);
+    const HS = []; for (let i = 20; i <= 23; i++) HS.push(put('houseTown', i, 14));
+    oreAt = ore0;
+    r.built = [COL, GEO, OF, MINE, TEL, ...HS].every(b => !!b);
+    if (!r.built) return r;
+    r.dims = dimsOf(COL).w === 6 && dimsOf(COL).h === 6 && dimsOf(TEL).w === 3 && dimsOf(TEL).h === 3 && dimsOf(GEO).w === 3 && dimsOf(GEO).h === 2 && entrancesOf(COL).length === 2;
+    r.unique = NEW.every(t => BUILDINGS[t].unique) && !!checkTool('geoCenter', X0 + 26, Y0 + 13);
+    r.eduWork = NEW.every(t => officeEdu(t) === 3) && jobsNear(TEL).req === 3;
+    r.use = consumerDemand(COL) === GRID.perBusiness * 40 * lawFx('power') && waterDemand(COL) === WATER.perBusiness * 6 * lawFx('water') && waterDemand(OF) === WATER.perBusiness * 2 * lawFx('water');
+    // --- lavora solo con metà dei ricercatori e la corrente ---
+    const on = b => { b.workers = jobsBase(b); b.powered = 1; }, S = rsState();
+    r.why = NEW.every(t => { const b = { radioTelescope: TEL, geoCenter: GEO, collider: COL }[t];
+      b.workers = Math.ceil(jobsBase(b) * RESEARCH.staff) - 1; b.powered = 1; const y1 = rsWhy(b); on(b); b.powered = 0; const y2 = rsWhy(b); b.powered = 1; const y3 = rsWhy(b); b.workers = 0;
+      return y1 === 'staff' && y2 === 'power' && y3 === null; });
+    rsRefresh(); r.off = !S.tel && !S.geo && !S.col && rsTourMul() === 1 && rsMineMul() === 1 && rsQuakeMul() === 1 && rsOfficeMul() === 1 && rsWellMul(0.45) === 0.45 && rsLive(COL) === 0;
+    on(TEL); on(GEO); on(COL); rsRefresh();
+    r.on = S.tel === TEL.id && S.geo === GEO.id && S.col === COL.id && rsLive(COL) === 1 && bcacheSig(COL) !== (COL.workers = 0, bcacheSig(COL)); on(COL);
+    // --- radiotelescopio: silenzio radio (ogni edificio entro 8 tile toglie il 4%; parchi, pali e tralicci no) ---
+    const far = { kind: 'radioTelescope', ax: X0 + 36, ay: Y0 + 30, rot: 0 }, n0 = rsNoise(far);
+    put('garden', 34, 30); put('pole', 34, 32); const n1 = rsNoise(far);
+    const H2 = put('houseTown', 34, 34); const n2 = rsNoise(far); const H3 = put('houseTown', 26, 30); const n3 = rsNoise(far);   // a 9 tile: fuori
+    r.signal = n0 === 0 && n1 === 0 && n2 === 1 && n3 === 1 && rsSignalOf(0) === 1 && Math.abs(rsSignalOf(5) - 0.8) < 1e-9 && rsSignalOf(99) === RESEARCH.minSignal;
+    const g = rsSignal(TEL); r.sigLive = g.n >= 0 && g.s === rsSignalOf(g.n) && Math.abs(rsSpeed(TEL) - staffOf(TEL) * g.s * RESEARCH.collider.speed) < 1e-9;
+    // --- l'acceleratore fa correre gli altri due ---
+    const s1 = rsSpeed(GEO); COL.workers = 0; rsRefresh(); const s0 = rsSpeed(GEO); on(COL); rsRefresh();
+    r.speed = s0 > 0 && Math.abs(s1 / s0 - RESEARCH.collider.speed) < 1e-9 && Math.abs(rsSpeed(COL) - staffOf(COL)) < 1e-9;
+    // --- scoperta: premio, conto, messaggio; mai due volte di fila la stessa ---
+    const rnd = Math.random; Math.random = () => 0;
+    const m0 = game.money; GEO.rp = RESEARCH.geoCenter.every - 0.5; GEO.last = 0; S.t = 0.05; S.bill = 99; rsTick(0.1);
+    Math.random = rnd;
+    r.discover = GEO.found === 1 && GEO.earned === RESEARCH.geoCenter.prize && game.money - m0 === RESEARCH.geoCenter.prize && GEO.last === 1 && GEO.rp < 3 && (stats().cur.money.grants || 0) >= RESEARCH.geoCenter.prize
+      && document.getElementById('toast').textContent.includes(RS_FOUND.geoCenter[1]);
+    // --- fondi: la somma dei tre, solo mentre lavorano ---
+    const m1 = game.money; S.t = 99; S.bill = 0.05; rsTick(0.1); const all = m1 - game.money;
+    COL.workers = 0; S.t = 0.05; rsTick(0.1); const m2 = game.money; S.t = 99; S.bill = 0.05; rsTick(0.1); const two = m2 - game.money; on(COL); rsRefresh();
+    const up = RESEARCH.radioTelescope.upkeep + RESEARCH.geoCenter.upkeep;
+    r.upkeep = all === Math.round((up + RESEARCH.collider.upkeep) * RESEARCH.bill / 60) && two === Math.round(up * RESEARCH.bill / 60) && (stats().cur.money.research || 0) < 0;
+    // --- effetti: turisti, miniera, pozzi nella siccità, uffici, terremoto ---
+    const t1 = tourismArrive(); TEL.workers = 0; rsRefresh(); const t0 = tourismArrive(); on(TEL); rsRefresh();
+    r.tour = t0 > 0 && Math.abs(t1 / t0 - RESEARCH.radioTelescope.tourists) < 1e-9;
+    MINE.workers = jobsBase(MINE); MINE.ore = 1; MINE.store = {}; MINE.growth = 0; updateLivestock(MINE, 0.5); const g1 = MINE.growth; MINE.growth = 0; GEO.workers = 0; rsRefresh(); updateLivestock(MINE, 0.5); const g0 = MINE.growth; on(GEO); rsRefresh();
+    r.mine = g0 > 0 && Math.abs(g1 / g0 - RESEARCH.geoCenter.mine) < 1e-6;
+    OF.workers = jobsBase(OF); OF.powered = 1; OF.watered = 1; const o1 = officeRate(OF); COL.workers = 0; rsRefresh(); const o0 = officeRate(OF); on(COL); rsRefresh();
+    r.offices = o0 > 0 && Math.abs(o1 / o0 - RESEARCH.collider.offices) < 1e-6;
+    const EV = evState(), cur0 = EV.cur; EV.cur = { kind: 'drought', t: 0, dur: 99 }; const w1 = evWellMul(); GEO.workers = 0; rsRefresh(); const w0 = evWellMul(); on(GEO); rsRefresh(); EV.cur = cur0;
+    r.well = w0 === EVENTS.drought.well && Math.abs(w1 - (w0 + (1 - w0) * RESEARCH.geoCenter.drought)) < 1e-9;
+    // terremoto con il caso fermo a 0,5: senza il centro si rompono anche le case vicine all'epicentro, con il centro solo la prima
+    const quake = () => { for (const b of game.buildings.values()) if (b.dmg) fixBuilding(b); EV.cur = null; Math.random = () => 0.5; const E = startEvent('quake', { x: HS[1].ax, y: HS[1].ay }); Math.random = rnd; const n = E ? E.n : -1, geo = E ? !!E.geo : null; for (const b of game.buildings.values()) if (b.dmg) fixBuilding(b); EV.cur = null; return [n, geo]; };
+    const q1 = quake(); GEO.workers = 0; rsRefresh(); const q0 = quake(); on(GEO); rsRefresh();
+    r.quake = q0[0] >= 2 && q1[0] === 1 && q1[1] === true && q0[1] === false;
+    if (!r.quake) r.quakeDbg = [q0, q1];
+    if (typeof EVS !== 'undefined') { EVS.q = null; EVS.cr = null; }
+    // --- pannello, disegni (anche di notte), salvataggio, traduzioni ---
+    drawFrame();
+    for (const b of [TEL, GEO, COL, MINE, OF]) { const box = document.createElement('div'); rsSection(box, b); if (!box.children.length) r['panel_' + b.kind] = false; }
+    r.icons = NEW.every(t => !!ICONS[t] && !!TOOL_INFO[t]);
+    r.draws = (() => { try { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const c = cv.getContext('2d'); c.translate(200, 60);
+      for (let rot = 0; rot < 4; rot++) { drawRadioTelescope(c, 0, 0, 0, rot, 1); drawGeoCenter(c, 0, 0, 0, rot, 1); drawCollider(c, 0, 0, 0, rot, 1); drawCollider(c, 0, 0, 0, rot, 0); }
+      researchNightGlow(c, { e: 0, f: 0 }, 2, 0.8, 400, 300); return true; } catch (e) { return 'ERR ' + e.message; } })();
+    GEO.rp = 123;
+    { const list = readSaves(); list.push({ id: 'rs66', name: 'rs', time: Date.now(), data: JSON.parse(JSON.stringify(serializeGame())) }); writeSaves(list); r.loaded = loadGame('rs66') !== false; deleteSave('rs66'); } game.started = true; closeMenu();
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    r.saved = !!B('collider') && !!B('radioTelescope') && !!B('geoCenter') && B('geoCenter').found === 1 && B('geoCenter').earned === RESEARCH.geoCenter.prize && B('geoCenter').rp === 123 && B('geoCenter').last === 1 && dimsOf(B('collider')).w === 6;
+    const IT = { radioTelescope: 'Radiotelescopio', geoCenter: 'Centro di ricerca geologica', collider: 'Acceleratore di particelle' };
+    const keep = LANG; missingText.clear();
+    r.tr = ['en', 'es'].every(l => { setLanguage(l); const box = document.createElement('div'); rsSection(box, B('collider')); rsSection(box, B('radioTelescope'));
+      return NEW.every(t => (BUILDINGS[t].name !== IT[t] || (l === 'es' && t === 'radioTelescope')) && TOOL_INFO[t].desc !== TOOL_INFO[t]._it_desc) && TR('Ricerca') !== 'Ricerca' && TR('Prossima scoperta') !== 'Prossima scoperta' && RS_FOUND.collider.every(x => TR(x) !== x) && TR(STATS_MONEY.grants[0]) !== 'Premi di ricerca'; });
+    r.noMissing = missingText.size === 0 || [...missingText].join(' | ');
+    setLanguage(keep);
+    game.freePeople = false; unlockAll();
+    return r;
+  });
+  check(Object.values(rs66).every(v => v === true), 'ricerca: tre centri (solo laureati, metà dei ricercatori e corrente), silenzio radio del radiotelescopio, scoperte con premio, fondi, più turisti, miniere, uffici, pozzi nella siccità, meno danni dei terremoti, salvataggio, traduzioni: ' + JSON.stringify(rs66));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

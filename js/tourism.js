@@ -31,7 +31,7 @@ function hotelAttraction(b) {
 function tourismArrive() {
   let m = 1;
   for (const [k, f] of Object.entries(TOURISM.arrive)) if ([...game.buildings.values()].some(o => o.kind === k && !o.build && (o.workers || 0) > 0)) m = Math.max(m, f);
-  return m * tourismWxMul() * lawFx('tourists');   // promozione turistica (laws.js)   // più turisti d'estate, meno con la pioggia (weather.js)
+  return m * tourismWxMul() * lawFx('tourists') * (typeof rsTourMul === 'function' ? rsTourMul() : 1);   // radiotelescopio (research.js)   // promozione turistica (laws.js)   // più turisti d'estate, meno con la pioggia (weather.js)
 }
 // ospiti dell'hotel adesso: camere x riempimento x personale
 function hotelGuests(b, arrive) {

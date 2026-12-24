@@ -68,6 +68,9 @@ const TOOL_INFO = {
   healthLab: { label: 'Istituto di ricerca sanitaria (3x2)', cost: BUILDINGS.healthLab.cost, desc: 'Uno solo per città. Mentre lavora, in tutta la città ci si ammala il ' + Math.round((1 - HEDU.labSick) * 100) + '% in meno e un\'epidemia fa la metà dei malati in più. Ci lavorano 12 ricercatori che hanno fatto l\'università; vuole la corrente e costa ' + HEDU.labUpkeep + ' € al minuto di fondi per la ricerca.' },
   techUni: { label: 'Università tecnica (4x3)', cost: BUILDINGS.techUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.techUni.seats + ' posti, case entro ' + SCHOOLS.techUni.radius + ' tile o con il bus). In più, con professori e studenti, le fabbriche e gli uffici di tutta la città rendono il ' + Math.round((HEDU.techBoost - 1) * 100) + '% in più. 16 professori.' },
   medUni: { label: 'Università di medicina (3x3)', cost: BUILDINGS.medUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.medUni.seats + ' posti, case entro ' + SCHOOLS.medUni.radius + ' tile o con il bus). In più, con professori e studenti, ogni ospedale e clinica ha un\'ambulanza in più e in ospedale muore la metà dei malati. 16 professori.' },
+  radioTelescope: { label: 'Radiotelescopio (3x3)', cost: BUILDINGS.radioTelescope.cost, desc: 'Uno solo per città. Vuole silenzio radio: ogni edificio entro ' + RESEARCH.quiet + ' tile toglie il ' + Math.round(RESEARCH.perBld * 100) + '% di segnale (parchi, pali e tralicci no), quindi mettilo lontano dalle case. Mentre lavora fa scoperte che pagano un premio (' + RESEARCH.radioTelescope.prize + ' € l\'una) e in città arriva il ' + Math.round((RESEARCH.radioTelescope.tourists - 1) * 100) + '% di turisti in più. Costa ' + RESEARCH.radioTelescope.upkeep + ' € al minuto.' },
+  geoCenter: { label: 'Centro di ricerca geologica (3x2)', cost: BUILDINGS.geoCenter.cost, desc: 'Uno solo per città. Mentre lavora: miniere, pozzi di petrolio e centrali geotermiche rendono il ' + Math.round((RESEARCH.geoCenter.mine - 1) * 100) + '% in più, un terremoto danneggia meno edifici e nella siccità i pozzi dell\'acqua perdono la metà. Fa scoperte che pagano un premio (' + RESEARCH.geoCenter.prize + ' € l\'una). Costa ' + RESEARCH.geoCenter.upkeep + ' € al minuto.' },
+  collider: { label: 'Acceleratore di particelle (6x6)', cost: BUILDINGS.collider.cost, desc: 'Uno solo per città: il grande anello dove si scontrano le particelle. Consuma tantissima corrente. Mentre lavora fa le scoperte più importanti (premio ' + RESEARCH.collider.prize + ' € l\'una), gli uffici di tutta la città rendono il ' + Math.round((RESEARCH.collider.offices - 1) * 100) + '% in più e gli altri centri di ricerca vanno il ' + Math.round((RESEARCH.collider.speed - 1) * 100) + '% più in fretta. Costa ' + RESEARCH.collider.upkeep + ' € al minuto.' },
   gasPlant: { label: 'Centrale a gas (3x2)', cost: BUILDINGS.gasPlant.cost, desc: 'Tanta corrente (' + POWER.gasPlant.out + ') con meno della metà del fumo di una centrale a carbone, senza carbonaia né magazzini: il gas arriva nei tubi e costa ' + GASP.fuel + ' € al minuto mentre lavora. 6 lavoratori.' },
   batteryBank: { label: 'Batterie d\'emergenza (2x1)', cost: BUILDINGS.batteryBank.cost, desc: 'Si caricano quando la corrente basta e la ridanno al quartiere quando manca (blackout, centrale ferma, sottostazione al limite): fino a ' + BATTERY.rate + ' di corrente per ' + Math.round(BATTERY.cap / BATTERY.rate / 60) + ' minuti. Vanno accanto a una strada o a un palo della luce. Niente lavoratori.' },
   nuclearPlant: { label: 'Centrale nucleare (4x4)', cost: BUILDINGS.nuclearPlant.cost, desc: 'Tantissima corrente (' + POWER.nuclearPlant.out + '), ma il combustibile costa ' + NUCLEAR.fuel + ' € al minuto e alle case entro ' + NUCLEAR.happyR + ' tile non piace. Ogni tanto si guasta: resta ferma e la riparazione costa cara. Con tutti i 14 tecnici e una caserma dei pompieri vicina i guasti sono rari.' },
@@ -153,7 +156,9 @@ const TOOL_GROUPS = [
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
   { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'fireSmall', 'fireStation', 'garden', 'park', 'bigPark', 'pitch'] },
   // 0.65.0 (healthedu.js): salute e scuole in una scheda loro (prima stavano in Servizi, che con i quattro edifici nuovi sarebbe arrivata a 17 strumenti)
-  { id: 'healthEdu', parent: 'public', label: 'Salute e istruzione', tools: ['clinic', 'hospital', 'healthLab', 'cemetery', 'crematorium', 'school', 'highSchool', 'university', 'techUni', 'medUni'] },
+  { id: 'healthEdu', parent: 'public', label: 'Salute e istruzione', tools: ['clinic', 'hospital', 'cemetery', 'crematorium', 'school', 'highSchool', 'university', 'techUni', 'medUni'] },
+  // 0.66.0 (research.js): i centri di ricerca in una scheda loro, con l'istituto di ricerca sanitaria (prima in Salute e istruzione)
+  { id: 'research', parent: 'public', label: 'Ricerca', tools: ['healthLab', 'geoCenter', 'radioTelescope', 'collider'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'hypermarket', 'exportHub'] },
@@ -688,6 +693,9 @@ function buildIcons() {
   ICONS.healthLab = bigIcon(c => drawHealthLab(c, 0, 0, 0, 0), '#cfcabd', 3, 2);
   ICONS.techUni = bigIcon(c => drawTechUni(c, 0, 0, 0, 0), '#cfcabd', 4, 3);
   ICONS.medUni = bigIcon(c => drawMedUni(c, 0, 0, 0, 0), '#6bb35a', 3);
+  ICONS.radioTelescope = bigIcon(c => drawRadioTelescope(c, 0, 0, 0, 0, 0), '#6bb35a', 3);   // research-bld.js
+  ICONS.geoCenter = bigIcon(c => drawGeoCenter(c, 0, 0, 0, 0, 0), '#cfcabd', 3, 2);
+  ICONS.collider = bigIcon(c => drawCollider(c, 0, 0, 0, 0, 0), '#6bb35a', 6);
   ICONS.substation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawSubstation(c, 0, 0, 0, 0); }, 1.3);
   ICONS.hydroPlant = bigIcon(c => drawHydroPlant(c, 0, 0, 0, 0), '#aeaaa0', 3, 2);
   ICONS.geoPlant = bigIcon(c => drawGeoPlant(c, 0, 0, 0, 0), '#b3aea2');   // powergrid-bld.js
@@ -854,6 +862,12 @@ function buildToolbar() {
   setTool('hand');
 }
 
+// Parole troppo lunghe per il pulsante del telefono (Radiotelescopio): un trattino morbido dopo il prefisso, così vanno a capo
+// lì invece di uscire dal pulsante sopra quello accanto. Dove la parola ci sta non si vede niente.
+function softLabel(s) {
+  return String(s).replace(/(Radio)(?=[a-zà-ú]{8,})/g, '$1\u00AD');
+}
+
 function openSubmenu(g) {
   const sm = document.getElementById('submenu');
   sm.textContent = '';
@@ -884,7 +898,7 @@ function openSubmenu(g) {
     const img = document.createElement('img');
     img.src = ICONS[id]; img.alt = '';
     const lbl = document.createElement('span');
-    lbl.textContent = TOOL_INFO[id].label;
+    lbl.textContent = softLabel(TOOL_INFO[id].label);
     const cost = document.createElement('small');
     cost.textContent = TOOL_INFO[id].cost ? money(TOOL_INFO[id].cost) : '';
     b.append(img, lbl, cost);

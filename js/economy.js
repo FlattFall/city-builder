@@ -530,12 +530,12 @@ function updateLivestock(b, dt) {
   let staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul();
   if (L.oil) {   // pozzo e piattaforma: in proporzione al giacimento sotto
     if (b.oil === undefined) b.oil = oilUnder(b.kind, b.ax, b.ay);
-    staff *= depositMul(b.oil);
+    staff *= depositMul(b.oil) * (typeof rsMineMul === 'function' ? rsMineMul() : 1);   // centro di ricerca geologica (research.js)
     b.noInput = !b.oil;
   }
   if (L.ore) {   // miniera: in proporzione al giacimento di minerale sotto (heavy.js)
     if (b.ore === undefined) b.ore = oreUnder(b.kind, b.ax, b.ay);
-    staff *= depositMul(b.ore);
+    staff *= depositMul(b.ore) * (typeof rsMineMul === 'function' ? rsMineMul() : 1);
     b.noInput = !b.ore;
   }
   if (L.sea) {   // porto di pesca: più mare aperto intorno = più pesce (fishing.js)
@@ -669,7 +669,7 @@ function updatePower(b, dt) {
       const lvl = P.perLevel ? Math.min(P.max, P.out + P.perLevel * game.map[b.ay][b.ax].elev) : P.out;   // eolica: in alto c'è più vento
       out = lvl * Math.min(1, staff) * (b.kind === 'solarPlant' ? solarMul() : b.kind === 'windPlant' ? windMul() : P.hydro ? hydroMul() : 1);   // sole, nuvole e vento (weather.js); acqua del fiume (energy.js)
       if (P.nuclear && !nuclearTick(b, dt)) out = 0;   // combustibile e guasti della centrale nucleare (energy.js)
-      if (P.geo) { if (b.geo === undefined) b.geo = geoUnder(b.kind, b.ax, b.ay); out *= depositMul(b.geo); }   // calore del sottosuolo (powergrid.js)
+      if (P.geo) { if (b.geo === undefined) b.geo = geoUnder(b.kind, b.ax, b.ay); out *= depositMul(b.geo) * (typeof rsMineMul === 'function' ? rsMineMul() : 1); }   // calore del sottosuolo (powergrid.js)
       if (P.gas) gasTick(b, dt);   // il gas si paga mentre lavora
     }
   }
@@ -942,6 +942,7 @@ function economyUpdate(dt) {
   if (typeof ferryUpdate === 'function') ferryUpdate(dt);   // traghetti (ferry.js)
   if (typeof taxiTick === 'function') taxiTick(dt);   // taxi (taxi.js)
   if (typeof heTick === 'function') heTick(dt);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
+  if (typeof rsTick === 'function') rsTick(dt);   // centri di ricerca: scoperte e fondi (research.js)
   if (typeof roadCareTick === 'function') roadCareTick(dt);   // usura delle strade, camion della manutenzione e spazzaneve (roadcare.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)

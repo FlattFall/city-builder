@@ -1509,7 +1509,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', b.kind === 'crematorium' ? (cremBurning(b) ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', b.kind === 'crematorium' ? (cremBurning(b) ? 1 : 0) : '', typeof RS_KINDS !== 'undefined' && RS_KINDS[b.kind] ? rsLive(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1560,6 +1560,7 @@ function bcacheAnimState(b) {
     case 'sewage': return b.flow > 0 ? 'f' : '';
     case 'landfill': return b.closed ? 'c' : '';
     case 'crematorium': return cremBurning(b) ? 'b' : '';   // il camino fuma solo dopo un arrivo (healthedu.js)
+    case 'radioTelescope': case 'geoCenter': case 'collider': return rsLive(b);   // fermo o al lavoro (research-bld.js)
   }
   if (BUILDINGS[b.kind] && BUILDINGS[b.kind].apark) return b.apRun ? 'r' : '';   // giostre del parco: si muovono solo quando lavorano (amuse.js)
   return '';
@@ -1807,6 +1808,9 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'healthLab') drawHealthLab(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'techUni') drawTechUni(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'medUni') drawMedUni(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'radioTelescope') drawRadioTelescope(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));   // research-bld.js
+  else if (b.kind === 'geoCenter') drawGeoCenter(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));
+  else if (b.kind === 'collider') drawCollider(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
@@ -2657,6 +2661,9 @@ function drawFrameInner(linePlan) {
     if (mt) { const R = Math.round(METRO.walk * lawFx('walk')), D = dimsOf(mt); return { x0: mt.ax - R, y0: mt.ay - R, x1: mt.ax + D.w - 1 + R, y1: mt.ay + D.h - 1 + R, elec: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
+    // radiotelescopio: la zona di silenzio radio, dove ogni edificio toglie segnale (research.js)
+    const rt = game.tool === 'radioTelescope' && game.hover ? { kind: 'radioTelescope', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'radioTelescope' ? sel : null;
+    if (rt) { const R = RESEARCH.quiet, D = dimsOf(rt); return { x0: rt.ax - R, y0: rt.ay - R, x1: rt.ax + D.w - 1 + R, y1: rt.ay + D.h - 1 + R, elec: true }; }
     // attività: la zona da cui arrivano i lavoratori (15/12), in arancione; selezionata solo se le mancano lavoratori
     const jb = jobToolPreview() ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && jobsOf(sel) && !isHome(sel) && !sel.build && (sel.workers || 0) < jobsBase(sel) ? sel : null;
@@ -2801,6 +2808,7 @@ function drawFrameInner(linePlan) {
   if (game.tool === 'substation' && game.hover) drawSubstationPreview(ctx, game.hover);
   if (game.tool === 'forestry' && game.hover) drawForestPreview(ctx, game.hover);   // quanti alberi nella zona
   if (jobToolPreview()) drawJobPreview(ctx, game.hover);   // quanti lavoratori troverebbe qui
+  if (game.tool === 'radioTelescope' && game.hover && typeof drawSignalPreview === 'function') drawSignalPreview(ctx, game.hover);   // segnale del radiotelescopio (research.js)
   if (ELEC_TOOLS.includes(game.tool)) drawPowerIcons(ctx);
   if (typeof drawFireHose === 'function') drawFireHose(ctx);   // getto d'acqua dei pompieri (services.js)
   if (!game.trafficView && !game.mapView) drawWorkerIcons(ctx);   // con una mappa a colori le icone si tolgono: si vedono i colori

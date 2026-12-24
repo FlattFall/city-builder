@@ -408,7 +408,7 @@ function powerWhy(b) {
 function powerGridSection(box, b) {
   if (POWER[b.kind] && elecCapOn()) box.appendChild(liveText('div', 'pnote pcab', () => (b._gcab ?? 1) < 0.97 && (b.power || 0) > 0
     ? '⚠ ' + TR('Il cavo che porta via la corrente di questa centrale è al limite: ne esce solo il {n}%. Mettila accanto a una strada e più vicino a una sottostazione, o fai una seconda strada altrettanto corta fino alla sottostazione.', { n: Math.round(b._gcab * 100) }) : ''));
-  if (b.kind === 'geoPlant') box.appendChild(liveText('div', 'pnote', () => TR('Calore del sottosuolo: produce al {n}%. Corrente costante, senza combustibile e senza fumo.', { n: Math.round(depositMul(b.geo ?? geoUnder(b.kind, b.ax, b.ay)) * 100) })));
+  if (b.kind === 'geoPlant') box.appendChild(liveText('div', 'pnote', () => TR('Calore del sottosuolo: produce al {n}%. Corrente costante, senza combustibile e senza fumo.', { n: Math.round(depositMul(b.geo ?? geoUnder(b.kind, b.ax, b.ay)) * (typeof rsMineMul === 'function' ? rsMineMul() : 1) * 100) })));
   if (b.kind === 'gasPlant') box.appendChild(el('div', 'pnote', TR('Gas: {m} al minuto mentre lavora. Sporca meno della metà di una centrale a carbone.', { m: money(GASP.fuel) })));
   if (b.kind === 'substation' && elecCapOn()) {
     box.appendChild(liveText('div', 'prow', () => { const E = game.elec, p = E && E.pieces && b.lv != null ? E.pieces.get(b.lv) : null; if (!p || !b.works) return ''; const cap = p.cap || 0, use = Math.round(p.load * cap);

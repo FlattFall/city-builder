@@ -33,6 +33,10 @@ const UNLOCKS = [
   { id: 'crematorium', sector: 'Servizi', tools: ['crematorium'], cost: 5000, needs: ['cemetery'], desc: 'Crematorio 2x2: come il cimitero ma non si riempie mai, e svuota i cimiteri pieni.' },
   { id: 'healthLab', sector: 'Servizi', tools: ['healthLab'], cost: 15000, needs: ['hospital'], desc: 'Istituto di ricerca sanitaria: in tutta la città ci si ammala meno e le epidemie fanno meno malati.' },
   { id: 'techUni', sector: 'Istruzione', tools: ['techUni'], cost: 18000, needs: ['university'], desc: 'Università tecnica: un\'università in più, e fabbriche e uffici di tutta la città rendono il 10% in più.' },
+  // ricerca (0.66.0, research.js): una scala, dal centro geologico al radiotelescopio all'acceleratore (in fila sotto l'università quattro sblocchi si toccavano)
+  { id: 'geoCenter', sector: 'Istruzione', tools: ['geoCenter'], cost: 14000, needs: ['university'], desc: 'Centro di ricerca geologica: miniere, petrolio e geotermia rendono di più, i terremoti fanno meno danni; scoperte con premio.' },
+  { id: 'radioTelescope', sector: 'Istruzione', tools: ['radioTelescope'], cost: 20000, needs: ['geoCenter'], desc: 'Radiotelescopio: da mettere lontano dagli edifici; scoperte con premio e più turisti in città.' },
+  { id: 'collider', sector: 'Istruzione', tools: ['collider'], cost: 50000, needs: ['techUni', 'radioTelescope'], desc: 'Acceleratore di particelle 6x6: le scoperte più importanti, uffici che rendono di più e ricerca più veloce. Consuma tantissima corrente.' },
   { id: 'medUni', sector: 'Istruzione', tools: ['medUni'], cost: 18000, needs: ['university', 'hospital'], desc: 'Università di medicina: un\'università in più, e ospedali e cliniche hanno più ambulanze e curano meglio.' },
   { id: 'recycling', sector: 'Rifiuti', tools: ['recycling'], cost: 6000, desc: 'Centro di riciclaggio 3x3: divide i rifiuti in carta, plastica, vetro e metallo e li vende. Non si riempie mai.' },
   { id: 'incinerator', sector: 'Rifiuti', tools: ['incinerator'], cost: 8000, desc: 'Inceneritore 2x2: brucia i rifiuti e fa corrente. Non si riempie mai.' },

@@ -34,7 +34,7 @@ function officeRate(b) {
   if (!O || b.build) return 0;
   const w = staffOf(b) * (jobsBase(b) || 0);   // posti in più (0.49.0): fino a +20%, non il doppio
   if (!(w > 0)) return 0;
-  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1) * (typeof techBoost === 'function' ? techBoost() : 1);   // università tecnica (healthedu.js)   // sciopero (protest.js)
+  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1) * (typeof techBoost === 'function' ? techBoost() : 1) * (typeof rsOfficeMul === 'function' ? rsOfficeMul() : 1);   // acceleratore di particelle (research.js)   // università tecnica (healthedu.js)   // sciopero (protest.js)
 }
 function officesState() {
   if (!game.offices || game.offices.map !== game.map) game.offices = { map: game.map, acc: 0, t: OFFICE_PAY, rate: 0 };

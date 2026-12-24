@@ -147,7 +147,7 @@ function evEnd(E) {
   if (typeof requestDraw === 'function') requestDraw();
 }
 // effetti sulle altre parti del gioco
-function evWellMul() { const E = game.events && game.events.cur; return E && E.kind === 'drought' ? EVENTS.drought.well : 1; }
+function evWellMul() { const E = game.events && game.events.cur; return E && E.kind === 'drought' ? (typeof rsWellMul === 'function' ? rsWellMul(EVENTS.drought.well) : EVENTS.drought.well) : 1; }   // centro di ricerca geologica: i pozzi perdono la metà (research.js)
 function evSickMul() { const E = game.events && game.events.cur; return E && E.kind === 'epidemic' ? EVENTS.epidemic.sick : 1; }
 if (typeof cropMul === 'function') {
   const cropMulNoEv = cropMul;
@@ -170,7 +170,9 @@ function quakeStart(E, o) {
   const Q = EVENTS.quake, R = Math.min(Q.maxR, Q.minR + game.population / 300);
   const near = all.map(b => { const D = dimsOf(b); return [b, Math.hypot(b.ax + D.w / 2 - cx - 0.5, b.ay + D.h / 2 - cy - 0.5)]; }).filter(e => e[1] <= R).sort((a, b) => a[1] - b[1]);
   const hit = [];
-  for (const e of near) if (hit.length < Q.max && (!hit.length || Math.random() < 0.12 + 0.48 * (1 - e[1] / R))) hit.push(e);
+  const gk = typeof rsQuakeMul === 'function' ? rsQuakeMul() : 1;   // centro di ricerca geologica: allarme in tempo, meno edifici danneggiati (research.js)
+  if (gk < 1) E.geo = 1;
+  for (const e of near) if (hit.length < Q.max && (!hit.length || Math.random() < (0.12 + 0.48 * (1 - e[1] / R)) * gk)) hit.push(e);
   if (!hit.length) return false;
   const t0 = animT;
   for (const [b, d] of hit) {
@@ -1213,6 +1215,7 @@ function renderEventCard(box, E) {
   }
   const tip = { blackout: 'Con due sottostazioni o una centrale sulla stessa rete la corrente non si ferma del tutto.', drought: 'Un depuratore sul mare non sente la siccità.', epidemic: 'Gli ospedali mandano le ambulanze: costruiscine vicino alle case.', flood: 'Gli edifici sulla terra bassa vicino all\'acqua sono quelli a rischio: costruisci un po\' più in alto.', quake: 'Le caserme dei pompieri aiutano a riparare.' }[E.kind];
   if (tip) box.appendChild(el('div', 'ev-tip', TR(tip)));
+  if (E.kind === 'quake' && E.geo) box.appendChild(el('div', 'ev-tip', '✓ ' + TR('Il centro di ricerca geologica ha dato l\'allarme in tempo: meno edifici danneggiati.')));
   const btns = el('div', 'ev-btns');
   if (E.x != null) { const go = el('button', 'ev-btn', TR('Vai a vedere')); go.addEventListener('click', e => { e.stopPropagation(); if (typeof protestLook === 'function') protestLook(E.x, E.y); requestDraw(); }); btns.appendChild(go); }
   if (evDamaged(E).length) {

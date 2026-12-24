@@ -538,6 +538,7 @@ function renderPanel() {
   if (isPoliceSt(b)) policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (typeof heSection === 'function' && (HEDU_KINDS[b.kind] || SVC[b.kind])) heSection(box, b);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
+  if (typeof rsSection === 'function') rsSection(box, b);   // centri di ricerca, e chi riceve il loro aiuto (research.js)
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
   if (b.kind === 'airport') airportSection(box, b);   // aerei (airport.js)
@@ -608,8 +609,8 @@ function renderPanel() {
     left.appendChild(el('span', 'pdim', TR('ogni {n} s', { n: L.every })));
     prod.prepend(flowBox(left, goodsList(() => b.store, TR('Ancora niente.'))));
     prod.appendChild(barWithLabels(() => b.growth || 0, 1, () => TR('Prossima produzione: {n}%', { n: Math.floor((b.growth || 0) * 100) }), () => TR('Deposito: {a} / {b}', { a: sumOf(b.store), b: CAPS[b.kind].store })));
-    if (L.oil) prod.appendChild(liveText('div', 'pnote', () => TR('Giacimento: produce al {n}%', { n: Math.round(depositMul(b.oil ?? oilUnder(b.kind, b.ax, b.ay)) * 100) })));
-    if (L.ore) prod.appendChild(liveText('div', 'pnote', () => TR('Giacimento: produce al {n}%', { n: Math.round(depositMul(b.ore ?? oreUnder(b.kind, b.ax, b.ay)) * 100) })));
+    if (L.oil) prod.appendChild(liveText('div', 'pnote', () => TR('Giacimento: produce al {n}%', { n: Math.round(depositMul(b.oil ?? oilUnder(b.kind, b.ax, b.ay)) * (typeof rsMineMul === 'function' ? rsMineMul() : 1) * 100) })));
+    if (L.ore) prod.appendChild(liveText('div', 'pnote', () => TR('Giacimento: produce al {n}%', { n: Math.round(depositMul(b.ore ?? oreUnder(b.kind, b.ax, b.ay)) * (typeof rsMineMul === 'function' ? rsMineMul() : 1) * 100) })));
     if (L.sea) prod.appendChild(liveText('div', 'pnote', () => TR('Mare aperto intorno: {n} tile - produzione {p}% (100% con {m} tile, fino a 130%)', { n: b.sea || 0, p: Math.round(seaRatio(b, L) * 100), m: L.need })));
     if (L.trees) prod.appendChild(liveText('div', 'pnote', () => TR('Alberi nella zona: {n} - produzione {p}% (100% con {m} alberi, fino a 150%)', { n: b.trees || 0, p: Math.round(forestRatio(b, L) * 100), m: L.trees })));
   }
