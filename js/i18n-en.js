@@ -2107,3 +2107,22 @@ Object.assign(DICT.en, {
   "Nessun edificio danneggiato: l'acqua si ritira da sola.": "No buildings damaged: the water goes down by itself.",
   "Il terremoto parte da un punto e si allarga come un'onda: gli edifici sobbalzano, nel terreno si apre una crepa, dopo qualche secondo arriva una scossa di assestamento e ogni tanto in un edificio colpito scoppia un incendio. Con l'alluvione arriva il temporale e il fiume si gonfia fino a uscire: nell'acqua i veicoli vanno piano, e quando si ritira resta il fango per un po'.": "An earthquake starts from one point and spreads like a wave: buildings jolt, a crack opens in the ground, an aftershock follows a few seconds later and now and then a fire breaks out in a building that was hit. A flood comes with a thunderstorm and the river swells until it spills over: vehicles are slow in the water, and when it goes down mud is left behind for a while.",
 });
+
+// taxi (taxi.js, 0.61.0)
+Object.assign(DICT.en, {
+  'Deposito dei taxi': 'Taxi depot', 'Taxi': 'Taxi',
+  'Taxi (corse e manutenzione)': 'Taxis (rides and upkeep)', 'Le corse dei taxi, meno la manutenzione dei depositi': 'Taxi rides, minus the upkeep of the depots',
+  'Deposito dei taxi: portano la gente tra aeroporto, stazione dei treni, hotel e case.': 'Taxi depot: taxis carry people between the airport, the train station, hotels and homes.',
+  '🚕 I taxi non hanno chi portare: serve un aeroporto o una stazione dei treni entro {n} tile dal deposito.': '🚕 The taxis have nobody to carry: an airport or a train station is needed within {n} tiles of the depot.',
+  '🚕 Servito dai taxi ({b}): più ospiti.': '🚕 Served by taxis ({b}): more guests.',
+  '🚕 Deposito dei taxi vicino ({b}), ma nella sua zona non ci sono aeroporti né stazioni.': '🚕 Taxi depot nearby ({b}), but there are no airports or stations in its area.',
+  '🚕 Servito dai taxi ({b}).': '🚕 Served by taxis ({b}).', '🚕 Nessun deposito dei taxi entro {n} tile.': '🚕 No taxi depot within {n} tiles.',
+  'Posti di chiamata nella zona: {l}.': 'Taxi ranks in the area: {l}.',
+  'Nessun aeroporto né stazione dei treni entro {n} tile: i taxi non hanno chi portare.': 'No airport or train station within {n} tiles: the taxis have nobody to carry.',
+  'Taxi in giro: {a}/{b}': 'Taxis out: {a}/{b}', 'Corse fatte: {n} · passeggeri {p} · incassato {m}': 'Rides: {n} · passengers {p} · earned {m}',
+  'Corsa da {a} € più {b} € a tile · manutenzione {m} al minuto. Gli hotel nella zona hanno il {p}% di ospiti in più.': 'Ride from {a} € plus {b} € per tile · upkeep {m} per minute. Hotels in the area get {p}% more guests.',
+  "I <b>taxi</b> portano chi arriva all'<b>aeroporto</b> o alla <b>stazione dei treni</b> fino agli hotel e alle case, e chi parte fin lì. Metti un <b>Deposito dei taxi</b> con un aeroporto o una stazione entro {n} tile: i taxi partono da soli (fino a {c} insieme), ogni corsa paga e gli hotel nella zona hanno il {p}% di ospiti in più.": 'The <b>taxis</b> carry people who arrive at the <b>airport</b> or the <b>train station</b> to hotels and homes, and those who leave back there. Place a <b>Taxi depot</b> with an airport or a station within {n} tiles: the taxis leave by themselves (up to {c} at a time), every ride pays and hotels in the area get {p}% more guests.',
+});
+Object.assign(TOOL_TEXT.en, {
+  taxiDepot: { label: 'Taxi depot (2x2)', desc: `Taxis carry people who arrive at the airport or the train station to hotels and homes, and those who leave back there. It needs an airport or a station within ${TAXI.radius} tiles. Every ride pays, and the hotels it serves get more guests.` },
+});

@@ -8,7 +8,7 @@ let moveInTimer = 0, houseCursor = 0, jobsTimer = 0;
 const CAR_COLORS = ['#d94141', '#3f6fd9', '#e8c23a', '#3fa34d', '#e8e8e8', '#2b2b33', '#e07b39', '#8e5bd1', '#9aa1aa', '#5fc0c8', '#24365e', '#7a2a33', '#2f5d3a', '#d8c9a3', '#c8d43a', '#e86a9a'];
 // Quattro modelli di auto (richiesta dell'utente del 07/12): 0 berlina, 1 utilitaria, 2 SUV, 3 pick-up (CAR_PRO, più sotto).
 function carModel(v) {
-  if (v.kind === 'police') return 0;
+  if (v.kind === 'police' || v.kind === 'taxi') return 0;
   if (v.model != null) return v.model;
   let h = 7; for (const ch of String(v.color || '')) h = (h * 31 + ch.charCodeAt(0)) | 0;   // senza modello: dal colore
   return Math.abs(h) % CAR_PRO.length;
@@ -765,7 +765,7 @@ function vehiclePos(v) {
 }
 
 // quota della strada lungo il percorso del veicolo, ds tile avanti (o indietro se negativo)
-const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, hearse: 0.14 };
+const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, taxi: 0.13, hearse: 0.14 };
 function vehPathH(v, ds) {
   let seg = v.seg, s = v.s, P = v.pts;
   if (!P || P.length < 2) return null;
@@ -995,6 +995,7 @@ function vehSpriteKey(v, d) {
   if (k === 'van') return v.farm ? 'f' + (v.load > 0 ? v.good || '' : '-') + d : 'v' + (v.stripe || '') + d;
   if (k === 'police' || k === 'fire' || k === 'ambulance' || k === 'garbage') return k + lightPhase(v) + d;   // le luci che lampeggiano
   if (k === 'hearse' || k === 'bus') return k + (v.livery || '') + d;
+  if (k === 'taxi') return 'tx' + (v.fare ? 1 : 0) + d;   // insegna accesa = libero (taxi.js)
   return null;
 }
 function drawVehicleSprite(c, v) {
@@ -1013,7 +1014,7 @@ function drawVehicleSprite(c, v) {
     let cut;
     VEH_POSE = null;
     try {
-      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, livery: v.livery, farm: v.farm, good: v.good, load: v.load, calm: v.calm,
+      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, livery: v.livery, farm: v.farm, good: v.good, load: v.load, calm: v.calm, fare: v.fare,
         pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [F.dx, F.dy]], seg: 0 });
     } finally { cut = cacheCut(W, H, s, VSPR_SHEET); VEH_POSE = pose; animSeen = as; }
     e = cut ? { cv: cut.cv, dx: cut.L - B.ox * s, dy: cut.T - B.oy * s, w: cut.w, h: cut.h, px: cut.w * cut.h } : { cv: null, px: 1 };
@@ -1043,8 +1044,15 @@ function drawVehicle0(c, v) {
   const { mx, my, h } = v.pos;
   const d = vehicleDir(v), f = DIRS[d], sd = [-f.dy, f.dx];   // avanti e di lato
   // tutti i veicoli di strada disegnati a mano (07/12): auto, polizia, carro funebre, furgoni, bus
-  if (v.kind === 'car' || v.kind === 'police') {
-    const P = CAR_PRO[carModel(v)], K = drawCarPro(c, v, mx, my, h, d, P, v.color || '#d94141');
+  if (v.kind === 'car' || v.kind === 'police' || v.kind === 'taxi') {
+    const taxi = v.kind === 'taxi';
+    const P = CAR_PRO[carModel(v)], K = drawCarPro(c, v, mx, my, h, d, P, taxi ? TAXI_YEL : v.color || '#d94141');
+    if (taxi) {   // taxi (taxi.js): berlina gialla con la fascia a scacchi sul fianco e l'insegna sul tetto (chiara = libero, spenta = con i passeggeri)
+      const n = 9, a0 = -P.L + 0.02, da = (2 * P.L - 0.04) / n;
+      for (let k = 0; k < n; k++) K.sq(a0 + k * da, a0 + (k + 1) * da, K.nearSide * P.W * 1.004, 1.5, 2.15, k % 2 ? '#f4f4f4' : '#1d1f24');
+      const ac = (P.cab.t0 + P.cab.t1) / 2 * P.L, hw = P.cab.wt * P.W * 0.5, z = P.cab.z1;
+      K.part(ac - 0.02, ac + 0.02, ac - 0.016, ac + 0.016, hw, hw * 0.9, z, z + 0.85, n2 => v.fare ? (K.lit(n2) ? '#8a7420' : '#6f5d18') : (K.lit(n2) ? '#fff6c0' : '#f0dc86'), v.fare ? '#9a8326' : '#fffbe0');
+    }
     if (v.kind === 'police') {   // fascia blu sul fianco e sul cofano, sirena sul tetto (city.js)
       K.sq(-P.L + 0.012, P.L - 0.012, K.nearSide * P.W * 1.004, 1.55, 2.1, '#2f55b0');
       drawLightBar(K, (P.cab.t0 + P.cab.t1) / 2 * P.L, P.cab.z1, P.cab.wt * P.W * 0.92, ['red', 'blue'], lightPhase(v));

@@ -51,6 +51,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   parking: ['Parcheggi', 'Auto che pagano il parcheggio'],
   recycling: ['Materiali riciclati', 'Materiali del riciclaggio venduti'],
   repairs: ['Riparazioni', 'Edifici danneggiati dagli eventi riparati subito'],
+  taxi: ['Taxi (corse e manutenzione)', 'Le corse dei taxi, meno la manutenzione dei depositi'],
   ferry: ['Traghetti (biglietti e manutenzione)', 'Biglietti dei traghetti, meno la manutenzione'],
   nuclear: ['Centrale nucleare (combustibile e guasti)', 'Combustibile della centrale nucleare e riparazioni dei guasti'],
   metro: ['Metropolitana (biglietti e manutenzione)', 'Biglietti della metro, meno la manutenzione dei treni'],

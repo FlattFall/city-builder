@@ -1767,6 +1767,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'busDepot') { if (b.small) drawBusDepot(c, b.ax, b.ay, base, b.rot || 0); else drawBusDepotBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = deposito 2x2 dei salvataggi di prima
   else if (b.kind === 'metroDepot') drawMetroDepot(c, b.ax, b.ay, base, b.rot || 0);   // metro.js
   else if (b.kind === 'ferryTerminal') drawFerryTerminal(c, b.ax, b.ay, base, b.rot || 0);   // ferry.js
+  else if (b.kind === 'taxiDepot') drawTaxiDepot(c, b.ax, b.ay, base, b.rot || 0);   // taxi.js
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
@@ -2609,6 +2610,8 @@ function drawFrameInner(linePlan) {
     const po = isPoliceSt({ kind: game.tool }) && game.hover ? { ax: game.hover.x, ay: game.hover.y, kind: game.tool } : sel && isPoliceSt(sel) ? sel : null;
     if (po) { const R = policeRadius(po), S = po.kind === 'policeSmall' ? 0 : 1; return { x0: po.ax - R, y0: po.ay - R, x1: po.ax + S + R, y1: po.ay + S + R, elec: true }; }
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
+    const tx = game.tool === 'taxiDepot' && game.hover ? { kind: 'taxiDepot', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'taxiDepot' ? sel : null;   // zona dei taxi (taxi.js)
+    if (tx) { const R = TAXI.radius, D = dimsOf(tx); return { x0: tx.ax - R, y0: tx.ay - R, x1: tx.ax + D.w - 1 + R, y1: tx.ay + D.h - 1 + R, elec: true }; }
     const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && SVC[sel.kind] ? sel : null;
     if (sv) { const R = svcRadius(sv), D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }

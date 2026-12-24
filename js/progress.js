@@ -17,6 +17,7 @@ const UNLOCKS = [
   { id: 'railEl', sector: 'Trasporti', tools: ['railEl'], cost: 8000, needs: ['rail'], desc: "Ferrovia elettrificata con la linea aerea: serve all'alta velocità (300 km/h)." },
   { id: 'railTunnel', sector: 'Trasporti', tools: ['railTunnel'], cost: 6000, needs: ['rail'], desc: 'Tunnel ferroviari sotto colline e montagne.' },
   { id: 'tram', sector: 'Trasporti', tools: ['tram', 'tramStop', 'trainDepot'], cost: 6000, desc: 'Via del tram con i fili e le fermate: la gente va a lavorare in tram.' },
+  { id: 'taxi', sector: 'Trasporti', tools: ['taxiDepot'], cost: 5000, needs: ['bus'], desc: 'Deposito dei taxi: portano la gente tra aeroporto, stazione dei treni, hotel e case.' },
   { id: 'ferry', sector: 'Trasporti', tools: ['ferryTerminal'], cost: 12000, needs: ['bus'], desc: 'Terminal dei traghetti in riva all\'acqua: il traghetto porta la gente dall\'altra parte del fiume, del lago o del mare.' },
   { id: 'metro', sector: 'Trasporti', tools: ['metroTunnel', 'metroStation', 'metroDepot'], cost: 20000, needs: ['bus'], desc: 'Metropolitana: gallerie sotto la città, stazioni e treni. La gente va in metro invece che in auto.' },
   { id: 'airport', sector: 'Trasporti', tools: ['airport'], cost: 40000, desc: 'Aeroporto con la pista: aerei passeggeri e cargo che decollano e atterrano.' },

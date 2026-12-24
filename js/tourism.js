@@ -37,7 +37,7 @@ function tourismArrive() {
 function hotelGuests(b, arrive) {
   const A = hotelAttraction(b);
   b.att = A.att; b.attSea = A.sea;
-  const fill = Math.min(1, A.att / TOURISM.need * arrive);
+  const fill = Math.min(1, A.att / TOURISM.need * arrive * (typeof taxiHotelMul === 'function' ? taxiHotelMul(b) : 1));   // serviti dai taxi: più ospiti (taxi.js)
   return Math.round(TOURISM.hotel.rooms * fill * Math.min(1, staffOf(b)));
 }
 function tourismTick(dt) {

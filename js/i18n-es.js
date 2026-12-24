@@ -2105,3 +2105,22 @@ Object.assign(DICT.es, {
   "Nessun edificio danneggiato: l'acqua si ritira da sola.": "Ningún edificio dañado: el agua se retira sola.",
   "Il terremoto parte da un punto e si allarga come un'onda: gli edifici sobbalzano, nel terreno si apre una crepa, dopo qualche secondo arriva una scossa di assestamento e ogni tanto in un edificio colpito scoppia un incendio. Con l'alluvione arriva il temporale e il fiume si gonfia fino a uscire: nell'acqua i veicoli vanno piano, e quando si ritira resta il fango per un po'.": "El terremoto sale de un punto y se extiende como una ola: los edificios dan un salto, se abre una grieta en el suelo, unos segundos después llega una réplica y de vez en cuando en un edificio dañado estalla un incendio. Con la inundación llega la tormenta y el río crece hasta desbordarse: en el agua los vehículos van despacio, y cuando se retira queda el barro durante un rato.",
 });
+
+// taxi (taxi.js, 0.61.0)
+Object.assign(DICT.es, {
+  'Deposito dei taxi': 'Parada de taxis', 'Taxi': 'Taxi',
+  'Taxi (corse e manutenzione)': 'Taxis (carreras y mantenimiento)', 'Le corse dei taxi, meno la manutenzione dei depositi': 'Las carreras de los taxis, menos el mantenimiento de las paradas',
+  'Deposito dei taxi: portano la gente tra aeroporto, stazione dei treni, hotel e case.': 'Parada de taxis: llevan a la gente entre el aeropuerto, la estación de trenes, los hoteles y las casas.',
+  '🚕 I taxi non hanno chi portare: serve un aeroporto o una stazione dei treni entro {n} tile dal deposito.': '🚕 Los taxis no tienen a quién llevar: hace falta un aeropuerto o una estación de trenes a menos de {n} casillas.',
+  '🚕 Servito dai taxi ({b}): più ospiti.': '🚕 Con servicio de taxis ({b}): más huéspedes.',
+  '🚕 Deposito dei taxi vicino ({b}), ma nella sua zona non ci sono aeroporti né stazioni.': '🚕 Parada de taxis cerca ({b}), pero en su zona no hay aeropuertos ni estaciones.',
+  '🚕 Servito dai taxi ({b}).': '🚕 Con servicio de taxis ({b}).', '🚕 Nessun deposito dei taxi entro {n} tile.': '🚕 Ninguna parada de taxis a menos de {n} casillas.',
+  'Posti di chiamata nella zona: {l}.': 'Puntos de recogida en la zona: {l}.',
+  'Nessun aeroporto né stazione dei treni entro {n} tile: i taxi non hanno chi portare.': 'Ningún aeropuerto ni estación de trenes a menos de {n} casillas: los taxis no tienen a quién llevar.',
+  'Taxi in giro: {a}/{b}': 'Taxis en la calle: {a}/{b}', 'Corse fatte: {n} · passeggeri {p} · incassato {m}': 'Carreras: {n} · pasajeros {p} · ingresado {m}',
+  'Corsa da {a} € più {b} € a tile · manutenzione {m} al minuto. Gli hotel nella zona hanno il {p}% di ospiti in più.': 'Carrera desde {a} € más {b} € por casilla · mantenimiento {m} por minuto. Los hoteles de la zona tienen un {p}% más de huéspedes.',
+  "I <b>taxi</b> portano chi arriva all'<b>aeroporto</b> o alla <b>stazione dei treni</b> fino agli hotel e alle case, e chi parte fin lì. Metti un <b>Deposito dei taxi</b> con un aeroporto o una stazione entro {n} tile: i taxi partono da soli (fino a {c} insieme), ogni corsa paga e gli hotel nella zona hanno il {p}% di ospiti in più.": 'Los <b>taxis</b> llevan a quien llega al <b>aeropuerto</b> o a la <b>estación de trenes</b> hasta los hoteles y las casas, y a quien se va hasta allí. Pon una <b>Parada de taxis</b> con un aeropuerto o una estación a menos de {n} casillas: los taxis salen solos (hasta {c} a la vez), cada carrera paga y los hoteles de la zona tienen un {p}% más de huéspedes.',
+});
+Object.assign(TOOL_TEXT.es, {
+  taxiDepot: { label: 'Parada de taxis (2x2)', desc: `Los taxis llevan a quien llega al aeropuerto o a la estación de trenes hasta los hoteles y las casas, y a quien se va hasta allí. Hace falta un aeropuerto o una estación a menos de ${TAXI.radius} casillas. Cada carrera paga, y los hoteles con servicio tienen más huéspedes.` },
+});

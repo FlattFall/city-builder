@@ -388,6 +388,7 @@ function airBoard(A, p, T, to) {
   if (p.type === 'pax') {
     const n = Math.min(T.cap, Math.floor(A.waiting || 0));
     A.waiting -= n; p.last = n; p.carried = (p.carried || 0) + n;
+    if (typeof taxiNote === 'function') taxiNote(A, n * 0.5);   // una parte di chi parte è arrivata in taxi (taxi.js)
     earn = n * T.ticket;
   } else {
     let room = T.cap; p.last = 0; p.cargo = {};
@@ -406,7 +407,7 @@ function airBoard(A, p, T, to) {
 }
 // arrivato alla piazzola: scendono i passeggeri, la merce va nel deposito dell'aeroporto (i furgoni la portano alle destinazioni)
 function airUnload(A, p) {
-  if (p.type === 'pax') { A.arrived = (A.arrived || 0) + (p.last || 0); return; }
+  if (p.type === 'pax') { A.arrived = (A.arrived || 0) + (p.last || 0); if (typeof taxiNote === 'function') taxiNote(A, p.last || 0); return; }   // chi arriva chiama un taxi (taxi.js)
   A.store = A.store || {};
   for (const [g, q] of Object.entries(p.cargo || {})) {
     if (q <= 0) continue;

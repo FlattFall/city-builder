@@ -916,6 +916,7 @@ function economyUpdate(dt) {
   busTick(dt);
   if (typeof metroUpdate === 'function') metroUpdate(dt);   // metropolitana (metro.js)
   if (typeof ferryUpdate === 'function') ferryUpdate(dt);   // traghetti (ferry.js)
+  if (typeof taxiTick === 'function') taxiTick(dt);   // taxi (taxi.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)
@@ -961,6 +962,7 @@ function buildingStatus(b) {
   const need = jobsBase(b);   // i posti in più (0.49.0) non mancano: con quelli di base lavora a pieno ritmo
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';
   if (!accessTiles(b).length) return 'noRoad';
+  if (b.kind === 'taxiDepot' && !taxiHubs(b).length) return 'noInput';   // nessun aeroporto né stazione nella zona (taxi.js)
   if (b.kind === 'ferryTerminal' && !ferryDest(b)) return 'noInput';   // nessun altro terminal raggiungibile (ferry.js)
   if (isWasteSite(b)) return wasteSiteStatus(b) || powerStatus(b);
   if (trashStatus(b)) return 'trash';

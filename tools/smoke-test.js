@@ -3714,6 +3714,67 @@ function check(cond, msg) {
   });
   check(Object.values(fl60).every(v => v === true), 'gioco più fluido: lavoro e clienti ricordati uguali al conto da capo, firme dei tile e lampioni ricordati, passanti da immagine, felicità e inquinamento a pezzi, giri nel giardino condivisi: ' + JSON.stringify(fl60));
 
+  // ---- taxi (0.61.0): deposito, corse tra stazione, hotel e case, incassi, hotel con più ospiti ----
+  const tx61 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu();
+    r.locked = !START_TOOLS.includes('taxiDepot') && UNLOCKS.some(u => u.id === 'taxi' && u.tools.includes('taxiDepot') && u.needs.includes('bus'));   // da sbloccare (qui newGame sblocca tutto: si guarda l'elenco)
+    unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - 34 && X0 < 0; y += 4) for (let x = 6; x < N - 34; x += 4) {
+      let ok = true;
+      for (let j = 0; j < 28 && ok; j++) for (let i = 0; i < 28; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building || t.type === T.WATER) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    const E = Math.max(1, game.map[Y0 + 14][X0 + 14].elev);
+    for (let j = 0; j < 28; j++) for (let i = 0; i < 28; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = E; delete t.tree; t.field = null; }
+    game.terrVer = (game.terrVer || 0) + 1;
+    for (let x = X0 + 1; x <= X0 + 26; x++) useTool('road', x, Y0 + 12);
+    const st = useTool('trainStation', X0 + 3, Y0 + 13), ho = useTool('hotel', X0 + 13, Y0 + 10), de = useTool('taxiDepot', X0 + 20, Y0 + 10);
+    for (let x = X0 + 8; x <= X0 + 11; x++) useTool('house', x, Y0 + 11);
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    const S = B('trainStation'), H = B('hotel'), D = B('taxiDepot');
+    r.built = !!(st.ok && ho.ok && de.ok && S && H && D);
+    if (!r.built) return r;
+    for (const h of game.buildings.values()) if (isHome(h)) { h.residents = 3; } game.population = 12; game.freePeople = true;
+    r.noStaff = !taxiWorks(D);
+    D.workers = jobsBase(D); H.workers = jobsBase(H); H.guests = 20; S.workers = jobsBase(S);
+    r.hubs = taxiHubs(D).length === 1 && buildingStatus(D) !== 'noInput' && taxiFor(H) === D && taxiFor(S) === D;
+    taxiNote(S, 40); r.queue = S.taxiQ === 40 * TAXI.share; taxiNote(H, 10); r.onlyHubs = H.taxiQ === undefined;
+    const m0 = game.money; let maxOut = 0, seen = 0, fareSeen = 0;
+    for (let i = 0; i < 900; i++) {
+      D.workers = jobsBase(D); H.workers = jobsBase(H); H.guests = 20; if (i % 100 === 0 && i < 500) taxiNote(S, 12);
+      simUpdate(0.1);
+      const out = taxiOut(D); if (out > maxOut) maxOut = out; if (out) seen++; if (vehicles.some(v => v.kind === 'taxi' && v.fare)) fareSeen++;
+      if (i === 300) drawFrame();
+    }
+    const TS = taxiState();
+    r.rides = TS.rides >= 2 && (D.rides || 0) === TS.rides && (D.earned || 0) > 0 && (D.carried || 0) >= TS.rides;
+    r.cars = maxOut >= 1 && maxOut <= TAXI.cars && seen > 50 && fareSeen > 10;
+    r.money = (stats().cur.money.taxi || 0) + (stats().last ? stats().last.money.taxi || 0 : 0) !== 0;
+    r.boost = taxiHotelMul(H) === TAXI.hotelBoost;
+    r.fare = taxiFare(20, 1) === Math.round(TAXI.base + TAXI.perTile * 20) && taxiFare(20, 3) > taxiFare(20, 1);
+    // disegno del taxi (libero e con i passeggeri) e del deposito in memoria
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 60; const g = cv.getContext('2d'); g.setTransform(3, 0, 0, 3, 30, 30); const o = iso(0, 0, 0, 0, 0); g.translate(-o[0], -o[1]);
+      const sd = DETAIL; DETAIL = true; drawVehicle(g, { kind: 'taxi', pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [1, 0]], seg: 0 }); DETAIL = sd;
+      const px = g.getImageData(0, 0, 60, 60).data; let yel = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] > 150 && px[i + 2] < 90) yel++; r.draw = yel > 40; }
+    // salvataggio: corse e incassi restano
+    const rides = D.rides, earned = D.earned; { const list = readSaves(); list.push({ id: 'tx61', name: 'tx', time: Date.now(), data: JSON.parse(JSON.stringify(serializeGame())) }); writeSaves(list); r.loaded = loadGame('tx61') !== false; deleteSave('tx61'); } game.started = true; closeMenu();
+    const D2 = [...game.buildings.values()].find(b => b.kind === 'taxiDepot');
+    r.saved = !!D2 && D2.rides === rides && D2.earned === earned && taxiOut(D2) === 0; if (!r.saved) r.savedDbg = [rides, earned, D2 && D2.rides, D2 && D2.earned, D2 && taxiOut(D2), vehicles.length];
+    // senza stazione: niente posti di chiamata, il deposito lo dice
+    const S2 = [...game.buildings.values()].find(b => b.kind === 'trainStation'); removeBuilding(S2);
+    D2.workers = jobsBase(D2); r.noHub = taxiHubs(D2).length === 0 && buildingStatus(D2) === 'noInput';
+    for (let i = 0; i < 60; i++) simUpdate(0.1);
+    r.noHubNoRide = taxiOut(D2) === 0; if (!r.noHubNoRide) r.noHubDbg = vehicles.filter(v => v.kind === 'taxi').map(v => [v.from, v.taxiTo, v.fare || 0, v.seg, v.pts.length]);
+    // testi tradotti
+    const keep = LANG; r.tr = ['en', 'es'].every(l => { setLanguage(l); return TOOL_INFO.taxiDepot.label !== 'Deposito dei taxi (2x2)' && BUILDINGS.taxiDepot.name !== 'Deposito dei taxi'; }); setLanguage(keep);
+    game.freePeople = false; unlockAll();
+    return r;
+  });
+  check(Object.values(tx61).every(v => v === true), 'taxi: deposito da sbloccare, posti di chiamata, corse con incasso, al massimo 3 taxi in giro, hotel con più ospiti, salvataggio, senza stazione niente corse: ' + JSON.stringify(tx61));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

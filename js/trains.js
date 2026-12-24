@@ -888,7 +888,7 @@ function arriveStop(t, r) {
   t.target = r.target;
   if (!b) return;
   let earn = 0;
-  if (r.pass > 0) { earn += r.pass * TRAIN.ticket * lawFx('fare'); t.carried = (t.carried || 0) + r.pass; b.served = (b.served || 0) + r.pass; r.off = r.pass; r.pass = 0; }
+  if (r.pass > 0) { earn += r.pass * TRAIN.ticket * lawFx('fare'); t.carried = (t.carried || 0) + r.pass; b.served = (b.served || 0) + r.pass; r.off = r.pass; r.pass = 0; if (b.kind === 'trainStation' && typeof taxiNote === 'function') taxiNote(b, r.off); }   // chi scende alla stazione chiama un taxi (taxi.js)
   const seats = trainSeats(t);
   if (seats && b.waiting >= 1) { const n = Math.min(Math.floor(b.waiting), seats); b.waiting -= n; r.pass = n; r.on = n; }
   if (b.kind === 'trainStation') {
