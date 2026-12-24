@@ -165,6 +165,8 @@ function statusHelp(b, st) {
   if (st === 'noPower') {
     if (b.kind === 'substation') return b.hv == null ? TR('Manca il traliccio: mettine uno entro {n} tile.', { n: ELEC.linkRange }) : TR('Non collegata alla bassa tensione: mettila accanto a una strada o a un palo della luce entro {n} tile.', { n: ELEC.poleReach });
     if (POWER[b.kind]) return TR('Non collegata: serve una strada accanto o un palo della luce entro {n} tile.', { n: ELEC.poleReach });
+    const why = typeof powerWhy === 'function' ? powerWhy(b) : null;   // limiti della rete (powergrid.js)
+    if (why) return why;
     return b.lv == null ? TR('⚡ Senza corrente: collegala a una strada (i cavi sono sotto le strade) o a un palo della luce.') : TR('⚡ Senza corrente: la sua rete non ha centrali né collegamento fuori mappa.');
   }
   return '';
@@ -502,6 +504,7 @@ function renderPanel() {
   box.appendChild(head);
 
   statusSection(box, b);
+  if (typeof powerWhy === 'function' && isConsumer(b)) box.appendChild(liveText('div', 'pnote pcab', () => (b.powered || 0) >= 0.5 ? powerWhy(b) || '' : ''));   // poca corrente per i limiti della rete
   if (b.dmg && typeof damageSection === 'function') damageSection(box, b);   // danneggiato da un evento: riparazione (events.js)
   if (b.fire) fireCallSection(box, b);   // incendio: chi arriva o il pulsante per chiamare i pompieri da lontano (services.js)
   chipsSection(box, b);

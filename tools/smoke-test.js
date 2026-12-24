@@ -3878,7 +3878,7 @@ function check(cond, msg) {
   const pg63 = await page.evaluate(() => {
     const r = {};
     MAIN_GRADE.on = false; newGame(7, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e7;
-    window.__noElecCap = false;
+    window.__noElecCap = false; window.__noCableCap = true;   // qui i conti di sottostazioni e linee, senza il limite dei cavi (0.64.0: prova sotto)
     const _bn = buildElecNets;
     try {
       r.capNew = game.elecCap === true && elecCapOn();
@@ -3909,12 +3909,12 @@ function check(cond, msg) {
       r.linked = S1.works === true && SB.works === true && S1.lv != null && S1.lv !== SB.lv;
       r.enough = cov(HA) === 1 && cov(HB) === 1 && game.grid.imported === 420 && !S1._over && Math.abs(S1._load - 300 / ELEC.subCap) < 0.01;
       setDemand(HA, 800); step();   // una sottostazione porta 500: collo di bottiglia
-      r.bottleneck = cov(HA) === +(ELEC.subCap / 800).toFixed(3) && cov(HB) === 1 && S1._over === true && buildingStatus(S1) === 'overload' && gridBottlenecks().join() === '1,0';
+      r.bottleneck = cov(HA) === +(ELEC.subCap / 800).toFixed(3) && cov(HB) === 1 && S1._over === true && buildingStatus(S1) === 'overload' && gridBottlenecks().join() === '1,0,0';
       r.help = /al massimo/.test(statusHelp(S1, 'overload') || '') && !!STATUS_SYMBOLS.overload && !!STATUS_COLORS.overload;
       const S2 = put('substation', 9, 7); step();
       r.second = !!S2 && cov(HA) === 1 && !S1._over && game.grid.imported === 920;
       setDemand(HA, 1000); setDemand(HB, 500); step();   // linea verso fuori: 1200
-      r.line = cov(HA) === 0.8 && cov(HB) === 0.8 && game.grid.imported === ELEC.lineCap && gridBottlenecks().join() === '0,1';
+      r.line = cov(HA) === 0.8 && cov(HB) === 0.8 && game.grid.imported === ELEC.lineCap && gridBottlenecks().join() === '0,1,0';
       window.__out = 2; step();
       r.twoLines = cov(HA) === 1 && cov(HB) === 1 && game.grid.imported === 1500;
       window.__out = 1; window.__noElecCap = true; setDemand(HA, 3000); step();   // senza limiti: come prima
@@ -3964,9 +3964,124 @@ function check(cond, msg) {
       setLanguage('es'); r.es = /geotérmica/.test(TOOL_INFO.geoPlant.label) && BUILDINGS.gasPlant.name === 'Central de gas' && TR('Al limite') === 'Al límite';
       setLanguage('it');
       return r;
-    } finally { buildElecNets = _bn; window.__noElecCap = true; window.__out = 0; }
+    } finally { buildElecNets = _bn; window.__noElecCap = true; window.__noCableCap = false; window.__out = 0; }
   });
   check(Object.values(pg63).every(v => v === true), 'energia: capacità di sottostazioni e linee (colli di bottiglia), seconda sottostazione, senza limiti come prima, centrale a gas, batterie che si caricano e coprono il blackout, geotermica sulle zone calde, salvataggio: ' + JSON.stringify(pg63));
+
+  // cavi con il limite (0.64.0, powergrid.js): ogni cavo sotto una strada e ogni filo tra due pali ha la sua portata
+  const cb64 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(7, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e7;
+    window.__noElecCap = false; window.__noCableCap = false;
+    const _bn = buildElecNets, cc0 = ELEC.cableCap, pc0 = ELEC.poleCap, sc0 = ELEC.subCap;
+    try {
+      r.balance = ELEC.cableCap > ELEC.subCap && ELEC.poleCap < ELEC.cableCap;   // un cavo porta più di una sottostazione: da sola non lo riempie
+      ELEC.cableCap = 300; ELEC.poleCap = 150;   // numeri piccoli e tondi per i conti di questa prova
+      const W = 34, H = 16; let O = null;
+      for (let y = 4; y < 128 - H - 4 && !O; y++) for (let x = 4; x < 128 - W - 4 && !O; x++) {
+        let ok = true;
+        for (let j = -1; j <= H && ok; j++) for (let i = -1; i <= W && ok; i++) { const t = game.map[y + j][x + i]; if (t.path || t.building || t.type === T.WATER || t.bridge) ok = false; }
+        if (ok) O = [x, y];
+      }
+      if (!O) return { place: false };
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const t = game.map[O[1] + j][O[0] + i]; t.type = T.GRASS; t.elev = 3; t.tree = false; }
+      game.terrVer = (game.terrVer || 0) + 1;
+      const errs = [];
+      const put = (k, i, j) => { game.rotation = 0; const e = checkTool(k, O[0] + i, O[1] + j); if (e) { errs.push(k + ' ' + i + ',' + j + ': ' + (e.msg || '')); return {}; } useTool(k, O[0] + i, O[1] + j); return game.map[O[1] + j][O[0] + i].building || {}; };
+      const road = (i0, i1, j) => { for (let i = i0; i <= i1; i++) useTool('road', O[0] + i, O[1] + j); };
+      const roadV = (i, j0, j1) => { for (let j = j0; j <= j1; j++) useTool('road', O[0] + i, O[1] + j); };
+      const node = (i, j) => cableNodeAt(O[0] + i, O[1] + j), C = () => game.elec.cab, bn = () => cableBottlenecks();
+      const near = (a, b, e = 0.006) => Math.abs(a - b) <= e;
+      // A: dieci case lungo una strada senza uscita, la sottostazione a un capo
+      road(0, 12, 6);
+      const HA = []; for (let i = 2; i <= 11; i++) HA.push(put('houseTown', i, 5));
+      for (const i of [0, 6, 12, 18]) put('pylon', i, 10);
+      const S1 = put('substation', 0, 7);
+      window.__out = 1;
+      buildElecNets = function () { _bn(); if (window.__out) for (const n of game.elec.hvNets.values()) if (n.pylons >= 4) { n.outside = true; n.lines = window.__out; } };
+      const setD = (hs, tot) => { for (const h of hs) h.residents = tot / hs.length; };
+      const step = (n = 1) => { for (let k = 0; k < n; k++) { game.elecVer = (game.elecVer || 0) + 1; game.gridAcc = null; updateGrid(0, 1); } };
+      const cv = h => h.powered || 0;
+      setD(HA, 250); step();
+      r.under = cv(HA[0]) === 1 && cv(HA[9]) === 1 && near(game.grid.imported, 250, 0.5) && bn().length === 0 && near(C().ratio[node(1, 6)], 250 / 300);
+      setD(HA, 400); step();   // 400 dietro un cavo da 300: tutte le case al 75%, si comprano solo 300, il segnaposto sul primo tratto
+      r.limit = near(cv(HA[0]), 0.75) && near(cv(HA[9]), 0.75) && near(game.grid.imported, 300, 0.5) && bn().length === 1 && bn()[0].k === (O[1] + 6) * 128 + O[0] + 1 && Math.round(bn()[0].need) === 400 && bn()[0].cap === 300;
+      r.notSub = !S1._over && gridBottlenecks().join() === '0,0,1' && buildingStatus(HA[0]) !== 'noPower' && /cav/i.test(powerWhy(HA[0]) || '');
+      r.colour = cableColor(C().ratio[node(1, 6)]) === CAB_COL[3] && cableColor(C().ratio[node(9, 6)]) === CAB_COL[0];
+      setD(HA, 900); step();
+      r.dark = near(cv(HA[0]), 1 / 3) && buildingStatus(HA[0]) === 'noPower' && /cav/i.test(statusHelp(HA[0], 'noPower'));
+      setD(HA, 400);
+      const S2 = put('substation', 12, 7); step();   // seconda sottostazione all'altro capo: la corrente arriva dai due lati
+      r.second = cv(HA[0]) === 1 && cv(HA[9]) === 1 && near(game.grid.imported, 400, 0.5) && bn().length === 0 && C().nroot === 2 && powerWhy(HA[0]) === null;
+      // B: centrale a gas in fondo alla strada
+      road(0, 12, 12);
+      const HB = []; for (let i = 2; i <= 11; i++) HB.push(put('houseTown', i, 11));
+      const SB = put('substation', 0, 13), G = put('gasPlant', 9, 13);
+      G.workers = jobsOf(G); updatePower(G, 1);
+      setD(HB, 400); step();   // la centrale accanto alle case: dal cavo passano solo i 180 che mancano
+      r.plantNear = G.power === 220 && cv(HB[0]) === 1 && cv(HB[9]) === 1 && bn().length === 0 && near(game.grid.imported, 580, 0.5) && G._gcab === 1;
+      ELEC.cableCap = 100; setD(HB, 0); setD(HA, 0); step();   // cavo troppo sottile: la centrale non riesce a mandare via tutta la sua corrente
+      r.plantCut = near(G._gcab, 100 / 220) && near(game.grid.exported, 100, 0.5) && bn().length === 1 && bn()[0].out === true;
+      ELEC.cableCap = 300;
+      // C: anello, la casa dalla parte opposta prende la corrente dai due lati
+      put('pylon', 13, 5); put('pylon', 14, 3);
+      road(16, 24, 1); road(16, 24, 5); roadV(16, 2, 4); roadV(24, 2, 4);
+      const SC = put('substation', 15, 3), HC = put('houseTown', 25, 3);
+      ELEC.subCap = 5000; HC.residents = 500; step();
+      r.ring = SC.works === true && cv(HC) === 1 && bn().length === 0 && near(C().ratio[node(24, 2)], 250 / 300) && near(C().ratio[node(24, 4)], 250 / 300);
+      HC.residents = 700; step();
+      r.ringLimit = near(cv(HC), 600 / 700) && bn().length === 2;
+      ELEC.subCap = sc0; HC.residents = 0;
+      // D: pali della luce (filo più sottile)
+      G.power = 0; G.workers = 0;
+      put('pole', 14, 12); put('pole', 18, 12); const HD = put('houseTown', 19, 13);
+      HD.residents = 100; step();
+      r.poles = HD.lv === SB.lv && cv(HD) === 1 && bn().length === 0;
+      HD.residents = 200; step();
+      r.poleLimit = near(cv(HD), ELEC.poleCap / 200) && bn().length === 1 && bn()[0].cap === ELEC.poleCap;
+      HD.residents = 0;
+      // sottostazione attaccata alla strada con un palo: il suo palo non la strozza
+      put('pylon', 24, 10); put('pylon', 28, 10); road(27, 33, 14);
+      const SP = put('substation', 28, 12), PP = put('pole', 28, 13), HP = put('houseTown', 30, 13);
+      HP.residents = 250; step();   // più del filo di un palo (150), meno del cavo (300)
+      r.subPole = SP.works === true && HP.lv === SP.lv && cv(HP) === 1 && bn().length === 0;
+      HP.residents = 0;
+      // due colli di bottiglia uno dentro l'altro: il ramo dei pali può usare solo 150, quello che avanza va all'altro ramo
+      road(26, 33, 7); roadV(29, 4, 6);
+      const SN = put('substation', 26, 8), HN = [31, 32, 33].map(i => put('houseTown', i, 6)); put('pole', 29, 2); const HF = put('houseTown', 29, 0);
+      const sub0 = ELEC.subCap; ELEC.subCap = 5000; setD(HN, 300); HF.residents = 400; step();
+      r.nested = SN.works === true && HF.lv === SN.lv && near(cv(HF), 150 / 400) && near(cv(HN[0]), 0.5) && near(cv(HN[2]), 0.5) && bn().length === 2 && near(game.grid.imported, 300, 0.5);
+      ELEC.subCap = sub0; setD(HN, 0); HF.residents = 0;
+      // E: senza il limite dei cavi resta quello delle sottostazioni; senza limiti tutto passa
+      setD(HA, 900); S2.dmg = { t: 1 }; step();
+      const e0 = near(cv(HA[0]), 1 / 3);
+      window.__noCableCap = true; step();
+      const e1 = C() == null && near(cv(HA[0]), 500 / 900) && gridBottlenecks().join() === '1,0,0';
+      window.__noCableCap = false; window.__noElecCap = true; step();
+      r.off = e0 && e1 && C() == null && cv(HA[0]) === 1 && gridBottlenecks().join() === '0,0,0';
+      window.__noElecCap = false; delete S2.dmg; setD(HA, 400); step();
+      // F: blackout, le batterie fanno da radice
+      const BT = put('batteryBank', 5, 7);
+      BT.charge = BATTERY.cap; setD(HA, 200); S1.dmg = { t: 1 }; S2.dmg = { t: 1 }; step(3);
+      r.battery = near(cv(HA[0]), 0.75) && Math.round(BT._flow) === -150 && C().nroot >= 1;
+      delete S1.dmg; delete S2.dmg; step(2);
+      // mappa Corrente, clic sulla strada, consigli, salvataggio
+      setD(HA, 400); S2.dmg = { t: 1 }; step();
+      setMapView('power'); let ok = true; try { drawFrame(); } catch (e) { ok = String(e); }
+      r.map = ok === true && currentMapView() === 'power' && document.querySelectorAll('#view-legend .mv-row').length === 5 && /1/.test((document.querySelector('#view-legend .mv-stat') || {}).textContent || '');
+      r.click = cableClick({ x: O[0] + 1, y: O[1] + 6 }) === true && cableClick({ x: O[0] + 30, y: O[1] + 8 }) === false;
+      setMapView(null); ok = true; try { drawFrame(); } catch (e) { ok = String(e); }
+      r.pins = ok === true && cableClick({ x: O[0] + 1, y: O[1] + 6 }) === true && cableClick({ x: O[0] + 9, y: O[1] + 6 }) === false;
+      r.stats = energySummary().cablesOver === 1;
+      r.saved = !serializeGame().buildings.some(b => Object.keys(b).some(k => k[0] === '_'));
+      setLanguage('en'); r.en = TR('Cavo oltre il 90%') === 'Cable over 90%' && /cable/i.test(powerWhy(HA[0]) || '') && /cable/i.test(TOOL_INFO.pole.desc);
+      setLanguage('es'); r.es = TR('Nessun collo di bottiglia.') === 'Ningún cuello de botella.' && /cable/i.test(TOOL_INFO.substation.desc);
+      setLanguage('it');
+      r.built = errs.length === 0 || errs.join(' | ');
+      return r;
+    } finally { buildElecNets = _bn; ELEC.cableCap = cc0; ELEC.poleCap = pc0; ELEC.subCap = sc0; window.__noElecCap = true; window.__noCableCap = false; window.__out = 0; if (typeof setMapView === 'function') setMapView(null); }
+  });
+  check(Object.values(cb64).every(v => v === true), 'cavi con il limite: stessa percentuale a tutte le case dietro il cavo pieno, segnaposto sul primo tratto, seconda sottostazione, centrale dietro un cavo sottile, anello, pali, senza limiti come prima, batterie, mappa Corrente, clic sulla strada: ' + JSON.stringify(cb64));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

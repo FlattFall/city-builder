@@ -805,6 +805,7 @@ function buildElecNets() {
     if (best) { s.hv = best.hv; links.push([best, s]); }
   }
   game.elec = { ver: game.elecVer || 0, hvNets, wires, links, lvWires, lvLinks, systems: new Map(), timer: 0 };
+  if (typeof cableBuild === 'function') cableBuild(game.elec, all, poles, find);   // i cavi come grafo, per i limiti (powergrid.js)
 }
 // sottostazione che lavora: attaccata ai due lati, alta (traliccio) e bassa tensione (strada accanto o palo
 // della luce vicino). Niente lavoratori e niente strada obbligatoria: va da sola (richiesta dell'utente)
@@ -835,7 +836,7 @@ function updateGrid(gen, dt) {
   }
   for (const k of E.hvNets.keys()) find('H' + k);
   const systems = new Map(), sysOf = new Map();
-  const sys = r => { if (!systems.has(r)) systems.set(r, { id: r, gen: 0, demand: 0, cover: 0, outside: false, imported: 0, exported: 0, plants: 0, subs: 0, pylons: 0, consumers: 0, lines: 0, pieces: [], bats: 0 }); return systems.get(r); };
+  const sys = r => { if (!systems.has(r)) systems.set(r, { id: r, gen: 0, demand: 0, cover: 0, outside: false, imported: 0, exported: 0, plants: 0, subs: 0, pylons: 0, consumers: 0, lines: 0, pieces: [], bats: 0, gcut: 0, cshort: 0 }); return systems.get(r); };
   for (const k of par.keys()) { const r = find(k); sysOf.set(k, r); sys(r); }
   for (const [k, n] of E.hvNets) { const s = sys(sysOf.get('H' + k)); s.pylons += n.pylons; if (n.outside) s.outside = true; s.lines += n.lines || 0; }
   E.systems = systems; E.sysOf = sysOf;
@@ -844,18 +845,28 @@ function updateGrid(gen, dt) {
   const pieces = new Map();
   const piece = (lv, s) => { let p = pieces.get(lv); if (!p) { pieces.set(lv, p = { lv, gen: 0, demand: 0, subs: 0, bats: [], cover: 0, short: 0, load: 0, over: false }); s.pieces.push(p); } return p; };
   E.pieces = pieces;
+  // (0.64.0) limite dei cavi (powergrid.js): prima si vede quanta corrente i cavi riescono a portare a ogni casa e
+  // attività (`_cab`) e fuori da ogni centrale (`_gcab`), poi i conti dei pezzi si fanno con quella
+  const capOn = elecCapOn(), C = capOn && E.cab ? E.cab : null;
+  if (C) cableBegin(C);
+  for (const b of all) {
+    const cons = isConsumer(b);
+    if (cons) b._dem = consumerDemand(b);
+    if (C && b.lv != null && b._cid === C.id && b._cn >= 0) cableLoad(C, b, b._cn, cons);
+  }
+  if (C) cableSolve(C);
   for (const b of all) {
     if (b.lv == null) continue;
-    const s = systems.get(sysOf.get('L' + b.lv)), p = piece(b.lv, s);
-    if (POWER[b.kind]) { s.gen += b.power || 0; s.plants++; p.gen += b.power || 0; }
+    const s = systems.get(sysOf.get('L' + b.lv)), p = piece(b.lv, s), v = C && b._cid === C.id ? b._cn : -1;
+    if (POWER[b.kind]) { const pw = b.power || 0, k = v >= 0 ? C.gam[v] : 1; s.gen += pw; s.plants++; p.gen += pw * k; s.gcut += pw * (1 - k); b._gcab = k; }
     else if (b.kind === 'substation') { if (b.works) { s.subs++; p.subs++; } }
     else if (b.kind === 'batteryBank') { if (!b.build && !b.fire && !b.dmg) { p.bats.push(b); s.bats++; } else b._flow = 0; }
-    else if (isConsumer(b)) { const d = consumerDemand(b); s.demand += d; s.consumers++; p.demand += d; }
+    else if (isConsumer(b)) { const d = b._dem, k = v >= 0 ? C.rho[v] : 1; b._cab = k; s.demand += d * k; s.consumers++; p.demand += d * k; s.cshort += d * (1 - k); }
   }
   let tg = 0, td = 0, covered = 0, imported = 0, exported = 0;
-  const capOn = elecCapOn();
   for (const s of systems.values()) {
     gridSolve(s, dt, capOn);
+    s.wasted += s.gcut;   // corrente delle centrali che i cavi non riescono a portare via
     tg += s.gen; covered += s.demand * s.cover; imported += s.imported; exported += s.exported;
   }
   let allDemand = 0;
@@ -863,8 +874,8 @@ function updateGrid(gen, dt) {
     if (b.kind === 'substation') { const p = b.works && b.lv != null ? pieces.get(b.lv) : null; b._load = p ? p.load : 0; b._over = !!(p && p.over); continue; }
     if (!isConsumer(b)) continue;
     const p = b.lv != null ? pieces.get(b.lv) : null;
-    b.powered = game.freePeople ? 1 : p ? p.cover : 0;   // modalità prova: corrente ovunque
-    allDemand += consumerDemand(b);
+    b.powered = game.freePeople ? 1 : p ? p.cover * (C ? b._cab ?? 1 : 1) : 0;   // modalità prova: corrente ovunque
+    allDemand += b._dem;
   }
   gridCapTip(systems);
   td = allDemand;

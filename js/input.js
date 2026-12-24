@@ -202,6 +202,7 @@ addEventListener('mouseup', e => {
     const t = pickTile(e.clientX, e.clientY);
     const b = t && game.map[t.y][t.x].building;
     if (b) { if (!(typeof busLineClick === 'function' && busLineClick(b)) && !(typeof metroLineClick === 'function' && metroLineClick(b))) openBuildingPanel(b); }   // con le linee dei bus aperte: aggiunge/toglie la fermata
+    else if (typeof cableClick === 'function' && cableClick(t)) { /* carico del cavo sotto la strada (powergrid.js) */ }
     else if (panelIsOpen()) closePanel();
   }
   handDown = false;

@@ -36,7 +36,7 @@ function energySummary() {
     out.gen += s.gen; out.demand += s.demand; out.imported += s.imported; out.exported += s.exported;
     out.wasted += s.wasted || 0; out.short += s.short || 0;   // conti di gridSolve (powergrid.js): contano anche i colli di bottiglia
   }
-  const bn = typeof gridBottlenecks === 'function' ? gridBottlenecks() : [0, 0]; out.subsOver = bn[0]; out.linesOver = bn[1];
+  const bn = typeof gridBottlenecks === 'function' ? gridBottlenecks() : [0, 0, 0]; out.subsOver = bn[0]; out.linesOver = bn[1]; out.cablesOver = bn[2] || 0;
   out.bats = 0; out.charge = 0;
   for (const b of game.buildings.values()) if (b.kind === 'batteryBank' && !b.build) { out.bats++; out.charge += b.charge || 0; }
   return out;
@@ -144,8 +144,10 @@ function renderStats() {
   if (en.subsOver === 1) tips.push(['warn', TR('Una sottostazione è al limite ({c} di corrente): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { c: ELEC.subCap })]);
   else if (en.subsOver) tips.push(['warn', TR('{n} sottostazioni sono al limite ({c} di corrente l\'una): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { n: en.subsOver, c: ELEC.subCap })]);
   if (en.linesOver) tips.push(['warn', TR('La linea dei tralicci verso fuori mappa è al limite ({c} di corrente per linea): porta un\'altra linea fino al bordo o costruisci centrali.', { c: ELEC.lineCap })]);
+  if (en.cablesOver === 1) tips.push(['warn', TR('Un cavo sotto una strada è al limite ({c} di corrente): alle case in fondo ne arriva meno. Metti una sottostazione più vicina alle case, costruisci una centrale lì o fai una seconda strada altrettanto corta. Si vede nella mappa Corrente (pulsante Mappe).', { c: ELEC.cableCap })]);
+  else if (en.cablesOver) tips.push(['warn', TR('{n} cavi sotto le strade sono al limite ({c} di corrente l\'uno): alle case in fondo ne arriva meno. Metti sottostazioni più vicine alle case, costruisci centrali lì o fai seconde strade altrettanto corte. Si vedono nella mappa Corrente (pulsante Mappe).', { n: en.cablesOver, c: ELEC.cableCap })]);
   if (en.imported > 0) tips.push(['warn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.')]);
-  if (en.subsOver || en.linesOver) { /* i colli di bottiglia spiegano già la corrente che manca o che non esce */ } else
+  if (en.subsOver || en.linesOver || en.cablesOver) { /* i colli di bottiglia spiegano già la corrente che manca o che non esce */ } else
   if (en.wasted > 0.5) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);
   if (en.short > 0.5 && !en.subsOver && !en.linesOver) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);
   if (game.waterSum && game.waterSum.demand > 0 && game.waterSum.cover < 0.95) tips.push(['warn', TR('L\'acqua non basta per tutti: costruisci altri pozzi o un depuratore e uno scarico.')]);
@@ -249,7 +251,7 @@ function renderStats() {
   if (en.imported > 0) ecard(TR('Comprata da fuori'), '−' + Math.round(en.imported), 'neg', TR('{m} al minuto', { m: '−' + money(Math.round(en.imported * ELEC.importPrice * perMin)) }));
   if (en.exported > 0) ecard(TR('Venduta fuori'), '+' + Math.round(en.exported), 'pos', TR('{m} al minuto', { m: '+' + money(Math.round(en.exported * ELEC.exportPrice * perMin)) }));
   if (en.bats) ecard(TR('Batterie'), Math.round(en.charge / (en.bats * BATTERY.cap) * 100) + '%', '', TR('{n} stazioni di batterie', { n: en.bats }));
-  if (en.subsOver || en.linesOver) ecard(TR('Colli di bottiglia'), String(en.subsOver + en.linesOver), 'neg', TR('sottostazioni o linee al limite'));
+  if (en.subsOver || en.linesOver || en.cablesOver) ecard(TR('Colli di bottiglia'), String(en.subsOver + en.linesOver + en.cablesOver), 'neg', TR('sottostazioni, linee o cavi al limite'));
   det.appendChild(ec);
   if (!en.gen && !en.demand) det.appendChild(el('div', 'pnote', TR('Ancora nessuna rete elettrica.')));
   const plants = {};

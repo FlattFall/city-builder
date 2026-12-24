@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.63.0';
+const GAME_VERSION = '0.64.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -467,7 +467,8 @@ const INCOME_TAX = { every: 20, perWorker: 1 };
 // La sottostazione (con lavoratori) collega le due. Un traliccio sul bordo della mappa porta fuori:
 // la corrente che manca si compra (importPrice), quella in più si vende (exportPrice), ogni billEvery s.
 const ELEC = { pylonRange: 7, linkRange: 3, poleRange: 5, poleReach: 2, importPrice: 0.2, exportPrice: 0.2, pylonSpacing: 5, poleSpacing: 4,
-  subCap: 500, lineCap: 1200 };   // capacità (0.63.0, powergrid.js): quanta corrente passa da una sottostazione e da una linea verso fuori mappa
+  subCap: 500, lineCap: 1200,     // capacità (0.63.0, powergrid.js): quanta corrente passa da una sottostazione e da una linea verso fuori mappa
+  cableCap: 600, poleCap: 250 };  // (0.64.0) e da un cavo sotto una strada / dal filo tra due pali della luce
 // Due magazzini: alimenti (cibo e animali) e merci (legno, mobili, fibre, tessuti, vestiti)
 const WAREHOUSE_CATS = {
   warehouse: ['raw', 'animal', 'food', 'bakery', 'dairy', 'meat', 'fish', 'drink'],

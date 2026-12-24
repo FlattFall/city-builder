@@ -3,11 +3,12 @@
 // mappe da scegliere e la legenda. Traffico (traffic.js, game.trafficView: strade colorate), Inquinamento
 // (pollution.js: colori a terra sotto gli edifici + quelli che inquinano in marrone trasparente), Felicità, Criminalità e Servizi
 // (blocchi colorati trasparenti sopra le case, gli edifici della polizia o dei servizi in blu).
-// game.mapView = 'pollution' | 'happy' | 'crime' | 'services' (null con il traffico o senza mappa); MV.last =
+// game.mapView = 'power' (0.64.0: carico dei cavi, powergrid.js) | 'pollution' | 'happy' | 'crime' | 'services' (null con il traffico o senza mappa); MV.last =
 // l'ultima mappa scelta (il tasto T la riapre). Disegno in drawMapView (render.js, dopo il meteo, come il traffico);
 // i colori a terra dell'inquinamento li mette drawPollTile tile per tile (drawNode in render.js).
 const MAP_VIEWS = [
   { id: 'traffic', name: 'Traffico' },
+  { id: 'power', name: 'Corrente' },
   { id: 'pollution', name: 'Inquinamento' },
   { id: 'happy', name: 'Felicità' },
   { id: 'crime', name: 'Criminalità' },
@@ -31,6 +32,9 @@ const SVC_KEYS = ['safety', 'fireSafety', 'health', 'school', 'parks'];
 const MV_LEGEND = {
   traffic: () => [[trafficLevelColor(0), 'Scorre'], [trafficLevelColor(TRAFFIC.yellow), 'Rallenta'], [trafficLevelColor(TRAFFIC.red), 'Ingorgo']],
   pollution: () => [['#5ead49', 'Aria pulita'], [pollRGBA(0.25), 'Un po\' inquinata'], [pollRGBA(0.47), 'Inquinata'], [pollRGBA(0.8), 'Molto inquinata'], [MV_COL.src, 'Edifici che inquinano']],
+  power: () => typeof elecCapOn === 'function' && elecCapOn()
+    ? [[CAB_COL[0], 'Cavo scarico · edificio con la corrente'], [CAB_COL[1], 'Cavo oltre il 60% · edificio con poca corrente'], [CAB_COL[2], 'Cavo oltre il 90%'], [CAB_COL[3], 'Cavo al limite · edificio senza corrente'], [MV_COL.svc, 'Centrali, sottostazioni e batterie']]
+    : [[CAB_COL[0], 'Strada con il cavo · edificio con la corrente'], [MV_COL.mid, 'Edificio con poca corrente'], [MV_COL.worst, 'Edificio senza corrente'], [MV_COL.svc, 'Centrali, sottostazioni e batterie']],   // (stessi colori per cavi ed edifici: legenda corta, sul telefono non ci sta di più)
   happy: () => [[MV_COL.good, 'Molto felici (75 e più)'], [MV_COL.ok, 'Felici (60-74)'], [MV_COL.mid, 'Così così (45-59)'], [MV_COL.bad, 'Scontenti (30-44)'], [MV_COL.worst, 'Molto scontenti (sotto 30)'], [MV_COL.none, 'Case vuote']],
   crime: () => [[MV_COL.good, 'Protette dalla polizia'], [MV_COL.ok, 'Ancora niente ladri'], [MV_COL.bad, 'Senza polizia vicina'], [MV_COL.worst, 'Furto da poco'], [MV_COL.svc, 'Polizia']],
   services: () => [[MV_COL.good, 'Tutti i servizi'], [MV_COL.ok, 'Ne manca 1'], [MV_COL.mid, 'Ne mancano 2'], [MV_COL.bad, 'Ne mancano 3'], [MV_COL.worst, 'Ne mancano 4 o 5'], [MV_COL.svc, 'Edifici dei servizi']],
@@ -38,6 +42,7 @@ const MV_LEGEND = {
 const MV_TIPS = {
   traffic: 'Le strade rosse sono intasate: aggiungi fermate del bus, viali o strade in più.',
   pollution: 'Fabbriche, centrali, discariche e traffico sporcano l\'aria; alberi e parchi la puliscono. Pianta un bosco (Demolisci, Pianta alberi) e tieni le case lontane.',
+  power: 'La corrente va dalle sottostazioni alle case per le strade più corte, e si divide tra due strade solo se sono lunghe uguali. Se un cavo è rosso metti una sottostazione più vicina alle case, costruisci una centrale lì o fai una seconda strada altrettanto corta. Clicca una strada per vedere quanta corrente passa.',
   happy: 'Clicca una casa con la Mano per vedere cosa la rende felice o scontenta.',
   crime: 'Metti un posto o una stazione di polizia vicino alle case scoperte.',
   services: 'Servizi: polizia, pompieri, clinica o ospedale, scuola elementare e parco. Clicca una casa per vedere cosa manca.',
@@ -57,10 +62,15 @@ function toggleTrafficView() { if (!game.started) return; setMapView(currentMapV
 function mapViewsUpdate(dt) {   // felicità, ladri e servizi cambiano ogni 2 secondi; l'inquinamento ogni 5 (pollUpdate ridisegna)
   if (!game.mapView || (MV.t -= dt) > 0) return;
   MV.t = 1;
-  if (game.mapView === 'pollution') mvStat(); else requestDraw();
+  if (game.mapView === 'pollution') mvStat(); else { if (game.mapView === 'power') mvStat(); requestDraw(); }
 }
 function mvStat() {
   if (!MV.stat) return;
+  if (game.mapView === 'power') {
+    const bn = typeof gridBottlenecks === 'function' ? gridBottlenecks() : [0, 0, 0], on = typeof elecCapOn === 'function' && elecCapOn();
+    MV.stat.textContent = !on ? TR('In questa partita la rete non ha limiti di capacità.') : bn[0] + bn[1] + bn[2] ? TR('Colli di bottiglia: cavi {c} · sottostazioni {s} · linee verso fuori {l}', { c: bn[2], s: bn[0], l: bn[1] }) : TR('Nessun collo di bottiglia.');
+    return;
+  }
   const P = pollCity();
   MV.stat.textContent = P.n ? TR('Respira aria inquinata il {p}% degli abitanti.', { p: Math.round(P.bad / P.n * 100) }) : '';
 }
@@ -94,7 +104,7 @@ function mapViewUi() {
     leg.appendChild(r);
   }
   box.append(head, tabs, leg);
-  if (cur === 'pollution') { MV.stat = el('div', 'mv-stat'); box.appendChild(MV.stat); mvStat(); } else MV.stat = null;
+  if (cur === 'pollution' || cur === 'power') { MV.stat = el('div', 'mv-stat'); box.appendChild(MV.stat); mvStat(); } else MV.stat = null;
   if (MV_TIPS[cur]) box.appendChild(el('div', 'mv-tip', TR(MV_TIPS[cur])));
 }
 
@@ -117,10 +127,18 @@ function drawMapView(c) {
     list.push([b.ax + b.ay + D.w + D.h, b, col]);
   }
   list.sort((a, b) => a[0] - b[0]);
-  for (const [, b, col] of list) mvBlock(c, b, col, v === 'pollution' ? 0.42 : 0.62);
+  for (const [, b, col] of list) mvBlock(c, b, col, v === 'pollution' ? 0.42 : v === 'power' ? 0.5 : 0.62);
+  // corrente: i cavi si disegnano dopo gli edifici, sopra a tutto come le strade della mappa del traffico (quelli dietro i palazzi si devono vedere)
+  if (v === 'power') { drawPowerMap(c); drawCablePins(c); }
 }
 function mvColorOf(v, b) {
   if (v === 'pollution') return POLL_SRC[b.kind] && pollEmission(b) > 0.12 ? MV_COL.src : null;
+  if (v === 'power') {
+    if (POWER[b.kind] || b.kind === 'substation' || b.kind === 'batteryBank') return MV_COL.svc;
+    if (!isConsumer(b)) return null;
+    const p = game.freePeople ? 1 : b.lv == null ? 0 : b.powered || 0;
+    return p >= 0.97 ? MV_COL.good : p >= 0.5 ? MV_COL.mid : MV_COL.worst;
+  }
   if (v === 'crime') {
     if (isPoliceSt(b)) return MV_COL.svc;
     if (!isHome(b)) return null;
