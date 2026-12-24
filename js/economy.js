@@ -565,7 +565,7 @@ function updateLivestock(b, dt) {
 
 // Trasformatori: a ogni ciclo ogni ricetta attiva con le materie prime fa 1 prodotto
 function updateProducer(b, dt) {
-  const staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul();
+  const staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul() * (typeof techBoost === 'function' ? techBoost() : 1);   // università tecnica (healthedu.js)
   const cap = CAPS[b.kind].store;
   b.full = sumOf(b.store) >= cap;
   if (staff > 0 && !b.full) {
@@ -941,6 +941,7 @@ function economyUpdate(dt) {
   if (typeof metroUpdate === 'function') metroUpdate(dt);   // metropolitana (metro.js)
   if (typeof ferryUpdate === 'function') ferryUpdate(dt);   // traghetti (ferry.js)
   if (typeof taxiTick === 'function') taxiTick(dt);   // taxi (taxi.js)
+  if (typeof heTick === 'function') heTick(dt);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
   if (typeof roadCareTick === 'function') roadCareTick(dt);   // usura delle strade, camion della manutenzione e spazzaneve (roadcare.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)

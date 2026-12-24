@@ -4083,6 +4083,104 @@ function check(cond, msg) {
   });
   check(Object.values(cb64).every(v => v === true), 'cavi con il limite: stessa percentuale a tutte le case dietro il cavo pieno, segnaposto sul primo tratto, seconda sottostazione, centrale dietro un cavo sottile, anello, pali, senza limiti come prima, batterie, mappa Corrente, clic sulla strada: ' + JSON.stringify(cb64));
 
+  // ---- salute e istruzione (0.65.0): crematorio, istituto di ricerca sanitaria, università tecnica e di medicina ----
+  const he65 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu();
+    const NEW = ['crematorium', 'healthLab', 'techUni', 'medUni'];
+    r.locked = NEW.every(t => !START_TOOLS.includes(t) && UNLOCKS.some(u => u.id === t && u.tools.includes(t)))
+      && UNLOCKS.find(u => u.id === 'medUni').needs.join() === 'university,hospital' && UNLOCKS.find(u => u.id === 'crematorium').needs.join() === 'cemetery';
+    r.bar = NEW.every(t => groupOf(t) && groupOf(t).id === 'healthEdu') && groupOf('townHall').id === 'services' && groupOf('hospital').id === 'healthEdu';
+    unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - 34 && X0 < 0; y += 4) for (let x = 6; x < N - 34; x += 4) {
+      let ok = true;
+      for (let j = 0; j < 30 && ok; j++) for (let i = 0; i < 30; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building || t.type === T.WATER) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    const E = Math.max(1, game.map[Y0 + 14][X0 + 14].elev);
+    for (let j = 0; j < 30; j++) for (let i = 0; i < 30; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = E; delete t.tree; t.field = null; }
+    game.terrVer = (game.terrVer || 0) + 1;
+    for (let x = X0 + 1; x <= X0 + 28; x++) useTool('road', x, Y0 + 12);
+    const put = (k, i, j, rot = 0) => { game.rotation = rot; const u = useTool(k, X0 + i, Y0 + j); game.rotation = 0; return u.ok ? game.map[Y0 + j][X0 + i].building : null; };
+    const CR = put('crematorium', 2, 10), CM = put('cemetery', 5, 8), LAB = put('healthLab', 9, 10), TU = put('techUni', 13, 9), MU = put('medUni', 18, 9), CL = put('clinic', 22, 11);
+    const HS = []; for (let i = 23; i <= 27; i++) HS.push(put('houseTown', i, 11));
+    const OF = put('officeSmall', 2, 13, 2), FA = put('factory', 5, 13, 2);
+    r.built = [CR, CM, LAB, TU, MU, CL, OF, FA, ...HS].every(b => !!b);
+    if (!r.built) return r;
+    r.dims = dimsOf(TU).w === 4 && dimsOf(TU).h === 3 && dimsOf(MU).w === 3 && dimsOf(LAB).w === 3 && dimsOf(LAB).h === 2 && entrancesOf(TU).length === 2;
+    r.unique = !!checkTool('healthLab', X0 + 9, Y0 + 14);                       // uno solo per città
+    const fill = () => { for (const h of HS) h.residents = 6; game.population = 30; };
+    fill(); game.freePeople = true;
+    // --- istruzione: le due università nuove valgono come università, solo con i professori ---
+    updateHappiness();
+    r.noTeachers = HS.every(h => !(h.edu && h.edu.university));
+    TU.workers = jobsBase(TU); updateHappiness();
+    r.asUni = HS.every(h => h.edu && h.edu.university === TU.id) && TU.pupils === 30 && homeEduLevel(HS[0]) === 3 && schoolLevel('techUni') === 'university' && schoolLevel('school') === 'school';
+    r.uniHappy = HS[0].happyWhy.university === SCHOOLS.techUni.happy;
+    TU.workers = 0; MU.workers = jobsBase(MU); updateHappiness();
+    r.medAsUni = HS.every(h => h.edu.university === MU.id) && MU.pupils === 30 && !TU.pupils;
+    // --- istituto di ricerca: solo chi ha fatto l'università, vuole metà dei ricercatori e la corrente ---
+    r.eduWork = officeEdu('healthLab') === 3 && officeEdu('factory') === 0;
+    game.freePeople = false; fill();
+    for (const h of HS) h.residents = 40; game.population = 200;   // tanta gente: i professori (che passano per primi) non bastano a finirla
+    for (const h of HS) h.edu = {}; updateJobs(); const w0 = LAB.workers || 0, J0 = jobsNear(LAB);
+    for (const h of HS) h.edu = { school: 1, highSchool: 1, university: MU.id }; updateJobs(); const w1 = LAB.workers || 0, J1 = jobsNear(LAB);
+    const wrapped = /orig\(\)|uj\.apply/.test(String(updateJobs));   // nel giro completo una prova di prima avvolge updateJobs e dà a tutti i lavoratori di base: lì si guarda solo jobsNear
+    r.gradsOnly = J0.req === 3 && J0.eduHomes === 0 && J1.eduHomes === HS.length && (wrapped || (w0 === 0 && w1 > 0 && FA.workers > 0));
+    if (!r.gradsOnly) r.gradsDbg = [w0, w1, J0.req, J0.eduHomes, J1.eduHomes, FA.workers];
+    fill();
+    LAB.workers = 2; LAB.powered = 1; const y1 = labWhy(LAB); LAB.workers = jobsBase(LAB); LAB.powered = 0; const y2 = labWhy(LAB); LAB.powered = 1; const y3 = labWhy(LAB);
+    r.labWhy = y1 === 'staff' && y2 === 'power' && y3 === null;
+    heRefresh(); const S = heState();
+    r.lab = S.lab === LAB.id && Math.abs(heSickMul(1) - HEDU.labSick) < 1e-9 && Math.abs(heSickMul(3) - HEDU.labSick * 2) < 1e-9;
+    LAB.workers = 0; heRefresh(); r.noLab = S.lab === 0 && heSickMul(3) === 3 && heSickMul(1) === 1;
+    // fondi della ricerca: 45 € al minuto solo mentre lavora
+    LAB.workers = jobsBase(LAB); LAB.powered = 1; heRefresh(); const m0 = game.money; S.bill = 0.05; S.t = 99; heTick(0.1);
+    r.upkeep = m0 - game.money === Math.round(HEDU.labUpkeep * HEDU.bill / 60) && (stats().cur.money.research || 0) < 0;
+    // --- università tecnica: fabbriche e uffici +10% solo con professori e studenti; due non si sommano ---
+    TU.workers = jobsBase(TU); TU.pupils = 0; MU.workers = 0; heRefresh(); const t0 = techBoost();
+    TU.pupils = 30; heRefresh(); const t1 = techBoost();
+    OF.workers = jobsBase(OF); OF.powered = 1; OF.watered = 1; const o1 = officeRate(OF); TU.workers = 0; heRefresh(); const o0 = officeRate(OF);
+    r.tech = t0 === 1 && t1 === HEDU.techBoost && o0 > 0 && Math.abs(o1 / o0 - HEDU.techBoost) < 1e-6 && techBoost() === 1;
+    // --- università di medicina: un'ambulanza in più e metà dei morti in ospedale ---
+    MU.workers = jobsBase(MU); MU.pupils = 30; heRefresh();
+    r.med = S.med === MU.id && medAmbulances() === HEDU.medAmb && medDieMul() === HEDU.medDie;
+    CL.workers = jobsBase(CL); const fake = () => vehicles.push({ kind: 'ambulance', from: CL.id, pts: [[0, 0], [1, 0]], seg: 0, t: 0 });
+    const out0 = SVC.clinic.out; for (let i = 0; i < out0; i++) fake();
+    let tried = 0; const d1 = svcDispatch('health', HS[0], 'ambulance', () => { tried++; return true; });
+    MU.workers = 0; heRefresh(); const d0 = svcDispatch('health', HS[0], 'ambulance', () => { tried += 10; return true; });
+    r.medAmb = d1 === 'ok' && tried === 1 && d0 === 'busy' && medAmbulances() === 0 && medDieMul() === 1;
+    vehicles.length = 0;
+    // --- crematorio: conta come cimitero, prende il morto più vicino a lui, non si riempie, svuota il cimitero ---
+    CR.workers = jobsBase(CR); CM.workers = jobsBase(CM);
+    const near = cemeteryFree(CR), far = cemeteryFree(CM);
+    r.nearest = near === CR && far === CM;
+    CM.buried = CEMETERY.cap; r.fullGoesCrem = cemeteryFree(CM) === CR;
+    CM.workers = 0; r.cremIsCemetery = servicesCtx([...game.buildings.values()]).cemetery === true;
+    CR.workers = 0; r.noneLeft = cemeteryFree(CM) === null && servicesCtx([...game.buildings.values()]).cemetery === false;
+    CR.workers = jobsBase(CR); CM.workers = jobsBase(CM);
+    funeralDone(CR, 1); r.cremated = CR.cremated === 1 && cremBurning(CR) && !CR.buried;
+    CR._burn = 0; const b0 = CM.buried; S.cremT = 0.05; S.t = 99; S.bill = 99; let seenHearse = false;
+    for (let i = 0; i < 600 && CM.buried === b0; i++) { CR.workers = jobsBase(CR); simUpdate(0.1); if (vehicles.some(v => v.kind === 'hearse' && v.from === CR.id)) seenHearse = true; if (i === 40) drawFrame(); }
+    r.empties = seenHearse && CM.buried === b0 - HEDU.cremBatch && CR.emptied === HEDU.cremBatch && CR.cremated === 1 + HEDU.cremBatch && cremBurning(CR);
+    r.smokeSig = bcacheSig(CR) !== (CR._burn = 0, bcacheSig(CR));
+    r.poll = POLL_SRC.crematorium > 0;
+    // --- pannello, disegni, salvataggio, traduzioni ---
+    drawFrame();
+    for (const b of [CR, LAB, TU, MU, CL]) { const box = document.createElement('div'); heSection(box, b); if (!box.children.length) r['panel_' + b.kind] = false; }
+    r.icons = NEW.every(t => !!ICONS[t] && !!TOOL_INFO[t]);
+    CR.cremated = 5; CR.emptied = 3;
+    { const list = readSaves(); list.push({ id: 'he65', name: 'he', time: Date.now(), data: JSON.parse(JSON.stringify(serializeGame())) }); writeSaves(list); r.loaded = loadGame('he65') !== false; deleteSave('he65'); } game.started = true; closeMenu();
+    const B = k => [...game.buildings.values()].find(b => b.kind === k);
+    r.saved = !!B('crematorium') && B('crematorium').cremated === 5 && B('crematorium').emptied === 3 && !!B('healthLab') && !!B('techUni') && !!B('medUni') && dimsOf(B('techUni')).w === 4;
+    const keep = LANG; r.tr = ['en', 'es'].every(l => { setLanguage(l); return NEW.every(t => TOOL_INFO[t].label.indexOf(BUILDINGS[t]._it_name || '###') < 0 && BUILDINGS[t].name !== ({ crematorium: 'Crematorio', healthLab: 'Istituto di ricerca sanitaria', techUni: 'Università tecnica', medUni: 'Università di medicina' })[t] || (l === 'es' && t === 'crematorium')) && TR('Salute e istruzione') !== 'Salute e istruzione' && TR('Ricerca sanitaria') !== 'Ricerca sanitaria'; }); setLanguage(keep);
+    game.freePeople = false; unlockAll();
+    return r;
+  });
+  check(Object.values(he65).every(v => v === true), 'salute e istruzione: crematorio (più vicino, mai pieno, svuota il cimitero, conta come cimitero), istituto di ricerca (solo laureati, corrente, meno malati, fondi), università tecnica e di medicina come università, +10% a fabbriche e uffici, ambulanza in più, salvataggio: ' + JSON.stringify(he65));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

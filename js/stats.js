@@ -55,6 +55,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   recycling: ['Materiali riciclati', 'Materiali del riciclaggio venduti'],
   repairs: ['Riparazioni', 'Edifici danneggiati dagli eventi riparati subito'],
   taxi: ['Taxi (corse e manutenzione)', 'Le corse dei taxi, meno la manutenzione dei depositi'],
+  research: ['Ricerca sanitaria', "I fondi dell'istituto di ricerca sanitaria"],
   roadcare: ['Manutenzione delle strade', 'I depositi che riparano le strade e passano lo spazzaneve'],
   ferry: ['Traghetti (biglietti e manutenzione)', 'Biglietti dei traghetti, meno la manutenzione'],
   gas: ['Gas delle centrali', 'Il gas che bruciano le centrali a gas'],

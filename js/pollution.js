@@ -16,9 +16,9 @@ const POLL = { every: 5, blur: 4, passes: 3, k: 90, keep: 0.55, traffic: 0.25, t
 const POLL_SRC = { coalPlant: 1.4, gasPlant: 0.6, steelMill: 1.2, refinery: 1.1, airport: 1.0, incinerator: 0.7, carFactory: 0.6, mine: 0.6,
   landfill: 0.5, port: 0.5, charcoalKiln: 0.4, textileMill: 0.4, factory: 0.35, sawmill: 0.3, cannery: 0.25, slaughterhouse: 0.25,
   furnitureFactory: 0.25, oilWell: 0.25, recycling: 0.2, trainDepot: 0.2, dairy: 0.15, clothingFactory: 0.15, busDepot: 0.15,
-  livestock: 0.15, exportHub: 0.15, winery: 0.1, gasStation: 0.1, fishery: 0.1, farm: 0.05, forestry: 0.05, warehouse: 0.05, goodsWarehouse: 0.05 };
+  livestock: 0.15, exportHub: 0.15, crematorium: 0.2, winery: 0.1, gasStation: 0.1, fishery: 0.1, farm: 0.05, forestry: 0.05, warehouse: 0.05, goodsWarehouse: 0.05 };
 // verde dei parchi (in tile di bosco per tile del parco)
-const POLL_GREEN = { garden: 1.5, park: 2, bigPark: 2.5, pitch: 0.4, cemetery: 0.8, university: 0.3 };
+const POLL_GREEN = { garden: 1.5, park: 2, bigPark: 2.5, pitch: 0.4, cemetery: 0.8, university: 0.3, medUni: 0.3, crematorium: 0.4 };
 
 function pollState() {
   const N = game.size;
@@ -37,6 +37,7 @@ function pollEmission(b) {
   else if (b.kind === 'gasPlant') a = (b.power || 0) > 0 ? 1 : 0.15;
   else if (b.kind === 'incinerator') a = b.wasteBurn ? 1 : 0.15;
   else if (b.kind === 'landfill') a = b.closed ? 0.05 : 1;
+  else if (b.kind === 'crematorium') a = typeof cremBurning === 'function' && cremBurning(b) ? 1 : 0.1;   // fuma solo dopo un arrivo (healthedu.js)
   else if (b.kind === 'airport') a = (b.planes || []).some(p => p.active) ? 1 : 0.3;
   else { const j = jobsBase(b) || 0; a = j ? 0.2 + 0.8 * Math.min(1, (b.workers || 0) / j) : 1; }
   if (b.fire) a = 0;   // brucia: non lavora (il fumo nero è un'altra cosa)

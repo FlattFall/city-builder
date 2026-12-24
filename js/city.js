@@ -46,7 +46,13 @@ const SCHOOLS = {
   school:     { seats: 300,  radius: 12, happy: 4, miss: -8 },   // miss = senza posto quando la città è grande (EXPECT)
   highSchool: { seats: 600,  radius: 16, happy: 4, miss: -6 },
   university: { seats: 2000, radius: 26, happy: 5, miss: -6 },
+  // (0.65.0, healthedu.js) università tecnica e di medicina: per l'istruzione sono università (`as`), in più aiutano
+  // fabbriche e uffici (tecnica) e ospedali e cliniche (medicina)
+  techUni:    { seats: 1500, radius: 26, happy: 5, miss: -6, as: 'university' },
+  medUni:     { seats: 1200, radius: 26, happy: 5, miss: -6, as: 'university' },
 };
+const EDU_KEYS = ['school', 'highSchool', 'university'];   // i tre livelli di istruzione (h.edu[livello] = id della scuola)
+function schoolLevel(kind) { const S = SCHOOLS[kind]; return S ? S.as || kind : null; }
 
 // CASE CHE CRESCONO (richiesta dell'utente del 30/11): una casa piena dove la gente sta bene sale di livello
 // dopo HOUSE_GROW.time secondi (1 casetta, 2 villetta, 3 palazzina, 4 condominio); se resta scontenta scende.
@@ -147,7 +153,7 @@ function houseHappiness(h, ctx) {
   if (typeof ferryNear === 'function' && ferryNear(h)) why.ferry = FERRY.happy;   // terminal dei traghetti vicino (ferry.js)   // stazione della metro vicina (metro.js)
   // viaggi in auto (traffic.js): commute = tempo vero / tempo senza traffico
   if (h.commute != null) why.commute = h.commute < 1.35 ? 3 : h.commute < 1.8 ? 0 : -Math.min(12, Math.round((h.commute - 1.8) * 8));
-  for (const k in SCHOOLS) if (h.edu && h.edu[k]) why[k] = SCHOOLS[k].happy; else if (pop >= EXPECT[k]) why[k] = SCHOOLS[k].miss;
+  for (const k of EDU_KEYS) if (h.edu && h.edu[k]) why[k] = SCHOOLS[k].happy; else if (pop >= EXPECT[k]) why[k] = SCHOOLS[k].miss;
   let park = 0;
   for (const p of ctx.parks) if (PARKS[p.kind].happy > park && distHome(p, h) <= PARKS[p.kind].radius) park = PARKS[p.kind].happy;
   if (park) why.parks = park; else if (pop >= EXPECT.park) why.parks = HAPPY.noPark;
@@ -179,8 +185,8 @@ function schoolReach(s, h) { return distHome(s, h) <= SCHOOLS[s.kind].radius || 
 function updateSchools(all) {
   const houses = all.filter(b => isHome(b));
   for (const h of houses) h.edu = null;
-  for (const kind in SCHOOLS) {
-    const schools = all.filter(b => b.kind === kind);
+  for (const kind of EDU_KEYS) {
+    const schools = all.filter(b => schoolLevel(b.kind) === kind);   // università = anche quella tecnica e quella di medicina
     for (const s of schools) { s.pupils = 0; s.homes = 0; s.free = schoolSeats(s); }
     if (!schools.length) continue;
     // le case più vicine prima, ognuna alla scuola più vicina che ha ancora posto

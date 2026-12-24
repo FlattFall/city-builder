@@ -458,16 +458,30 @@ function svcNearest(type, b, ok) { return svcList(type, b, ok)[0] || null; }
 function svcDispatch(type, b, vkind, trip) {
   const all = svcList(type, b);
   if (!all.length) return 'none';
-  const free = all.filter(s => svcOut(vkind, s) < SVC[s.kind].out);
+  const more = type === 'health' && typeof medAmbulances === 'function' ? medAmbulances() : 0;   // università di medicina: un'ambulanza in più (healthedu.js)
+  const free = all.filter(s => svcOut(vkind, s) < SVC[s.kind].out + more);
   for (const s of free) if (trip(s)) return 'ok';
   return free.length ? 'noRoad' : 'busy';
 }
 function fireStationFor(b, ok) { return svcNearest('fire', b, ok); }
 function svcOut(kind, s) { let n = 0; for (const v of vehicles) if (v.kind === kind && v.from === s.id) n++; return n; }
 function hospitalFor(b) { return svcNearest('health', b); }
-function cemeteryFree() {
-  for (const s of game.buildings.values()) if (s.kind === 'cemetery' && s.workers > 0 && (s.buried || 0) < CEMETERY.cap) return s;
-  return null;
+// dove portare chi muore: il più vicino tra i cimiteri con posto e i crematori (0.65.0: prima il primo cimitero della lista)
+function cemeteryFree(at) {
+  let best = null, bd = Infinity;
+  for (const s of game.buildings.values()) {
+    if (!(s.workers > 0) || !(s.kind === 'crematorium' || (s.kind === 'cemetery' && (s.buried || 0) < CEMETERY.cap))) continue;
+    const d = at ? distHome(s, at) : 0;
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+// il carro funebre è arrivato: al cimitero un posto in meno, al crematorio niente posti (healthedu.js)
+function funeralDone(c, n = 1) {
+  if (!c) return;
+  if (c.kind === 'crematorium') { c.cremated = (c.cremated || 0) + n; c._burn = (game.simT || 0) + (typeof HEDU !== 'undefined' ? HEDU.cremSmoke : 40); }
+  else c.buried = (c.buried || 0) + n;
+  svcState().buried += n;
 }
 // un veicolo di servizio va da `from` a `to`; all'arrivo resta fermo `stay` secondi (spegne, carica il malato...),
 // poi chiama done() e torna indietro (se si può). Restituisce false se non c'è strada.
@@ -648,7 +662,7 @@ function healthTick(dt) {
   const homes = [...game.buildings.values()].filter(h => isHome(h) && h.residents > 0 && !h.sick && !h.fire);
   if (!homes.length) return;
   const h = homes[Math.floor(Math.random() * homes.length)];   // prima la casa: dove l'aria è inquinata ci si ammala di più (pollution.js)
-  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident) * lawFx('sick') * pollSick(h) * (typeof evSickMul === 'function' ? evSickMul() : 1)) {   // epidemia (events.js)   // prevenzione, divieto di fumo (laws.js)
+  if (Math.random() < Math.min(HEALTH.max, game.population * HEALTH.perResident) * lawFx('sick') * pollSick(h) * (typeof heSickMul === 'function' ? heSickMul(typeof evSickMul === 'function' ? evSickMul() : 1) : typeof evSickMul === 'function' ? evSickMul() : 1)) {   // epidemia (events.js), istituto di ricerca (healthedu.js)   // prevenzione, divieto di fumo (laws.js)
     if (typeof pharmacyPrevents === 'function' && pharmacyPrevents(h)) return;   // farmacia vicina: si cura da solo
     h.sick = { t: HEALTH.wait };
     sendAmbulance(h);
@@ -664,7 +678,7 @@ function sendAmbulance(h) {
     if (!h.sick) return;
     h.sick = null;
     if (!hb) return;
-    if (Math.random() < HEALTH.dieInHospital) personDies(h, hb);
+    if (Math.random() < HEALTH.dieInHospital * (typeof medDieMul === 'function' ? medDieMul() : 1)) personDies(h, hb);   // università di medicina (healthedu.js)
     else { svcState().healed++; hb.healed = (hb.healed || 0) + 1; }
   }, {}, () => { if (h.sick && !h.sick.ride) h.sick.amb = false; }));   // non arriva: si manda un'altra ambulanza
   if (r === 'ok') h.sick.amb = true;
@@ -675,13 +689,10 @@ function personDies(home, place) {
   home.residents--; game.population--;
   const S = svcState(); S.deaths++;
   updateHud();
-  const cem = cemeteryFree(), at = place || home;
+  const at = place || home, cem = cemeteryFree(at);
   if (!cem) return;
-  const ok = svcTrip('hearse', cem, at, CEMETERY.hearseSpeed, CEMETERY.pickup, null, () => {
-    const c = game.buildings.get(cem.id);
-    if (c) { c.buried = (c.buried || 0) + 1; S.buried++; }
-  });
-  if (!ok) cem.buried = (cem.buried || 0) + 1;   // niente strada: lo si porta lo stesso (non resta in sospeso)
+  const ok = svcTrip('hearse', cem, at, CEMETERY.hearseSpeed, CEMETERY.pickup, null, () => funeralDone(game.buildings.get(cem.id)));
+  if (!ok) funeralDone(cem);   // niente strada: lo si porta lo stesso (non resta in sospeso)
 }
 
 // felicità: pezzi in più (chiamata da houseHappiness)
@@ -696,7 +707,7 @@ function servicesHappy(h, why, ctx) {
 }
 function servicesCtx(all) {
   return { burning: all.filter(b => b.fire), fireSt: all.filter(b => isFireSt(b) && b.workers > 0),
-    hospitals: all.filter(b => isHealthSt(b) && b.workers > 0), cemetery: all.some(b => b.kind === 'cemetery' && b.workers > 0 && (b.buried || 0) < CEMETERY.cap) };
+    hospitals: all.filter(b => isHealthSt(b) && b.workers > 0), cemetery: all.some(b => b.workers > 0 && (b.kind === 'crematorium' || (b.kind === 'cemetery' && (b.buried || 0) < CEMETERY.cap))) };   // anche il crematorio (healthedu.js)
 }
 function servicesTick(dt) { fireTick(dt); healthTick(dt); }
 

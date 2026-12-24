@@ -1509,7 +1509,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', b.kind === 'crematorium' ? (cremBurning(b) ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1559,6 +1559,7 @@ function bcacheAnimState(b) {
     case 'pitch': return (b.players | 0) > 0 ? 'p' : '';
     case 'sewage': return b.flow > 0 ? 'f' : '';
     case 'landfill': return b.closed ? 'c' : '';
+    case 'crematorium': return cremBurning(b) ? 'b' : '';   // il camino fuma solo dopo un arrivo (healthedu.js)
   }
   if (BUILDINGS[b.kind] && BUILDINGS[b.kind].apark) return b.apRun ? 'r' : '';   // giostre del parco: si muovono solo quando lavorano (amuse.js)
   return '';
@@ -1802,6 +1803,10 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'geoPlant') drawGeoPlant(c, b.ax, b.ay, base, b.rot || 0);   // powergrid-bld.js
   else if (b.kind === 'gasPlant') drawGasPlant(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'batteryBank') drawBatteryBank(c, b.ax, b.ay, base, b.rot || 0, batLevel(b));
+  else if (b.kind === 'crematorium') drawCrematorium(c, b.ax, b.ay, base, b.rot || 0, cremBurning(b));   // healthedu-bld.js
+  else if (b.kind === 'healthLab') drawHealthLab(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'techUni') drawTechUni(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'medUni') drawMedUni(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
@@ -2634,7 +2639,7 @@ function drawFrameInner(linePlan) {
     if (ws) { const R = WASTE_KINDS[ws.kind].radius, D = dimsOf(ws); return { x0: ws.ax - R, y0: ws.ay - R, x1: ws.ax + D.w - 1 + R, y1: ws.ay + D.h - 1 + R, elec: true }; }
     // scuole: la zona da cui arrivano gli studenti a piedi (city.js)
     const sc = SCHOOLS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && SCHOOLS[sel.kind] ? sel : null;
-    if (sc) { const R = SCHOOLS[sc.kind].radius, W = BUILDINGS[sc.kind].w - 1; return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + W + R, y1: sc.ay + W + R, elec: true }; }
+    if (sc) { const R = SCHOOLS[sc.kind].radius, D = dimsOf(sc.id ? sc : sc.kind); return { x0: sc.ax - R, y0: sc.ay - R, x1: sc.ax + D.w - 1 + R, y1: sc.ay + D.h - 1 + R, elec: true }; }
     // parchi: la zona delle case che diventano più felici, in verde
     const pk = PARKS[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y } : sel && PARKS[sel.kind] ? sel : null;
     if (pk) { const R = PARKS[pk.kind].radius, W = BUILDINGS[pk.kind].w - 1; return { x0: pk.ax - R, y0: pk.ay - R, x1: pk.ax + W + R, y1: pk.ay + W + R, forest: true }; }

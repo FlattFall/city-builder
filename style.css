@@ -114,6 +114,7 @@ canvas { display: block; }
 .prow { margin: 6px 0 3px; display: flex; align-items: center; gap: 6px; }
 .plabel { margin: 10px 0 4px; color: #94b0c2; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
 .pnote { margin: 4px 0; color: #c9d2dc; font-size: 12px; }
+.pnote:empty { display: none; }
 .pcab:empty { display: none; }
 .pcab { color: #ffcf8a; }
 .pwarn { margin: 4px 0; color: #ff9b6b; font-size: 12px; }

@@ -2237,3 +2237,39 @@ Object.assign(DICT.en, {
 });
 TOOL_TEXT.en.pole = { label: 'Power pole', desc: `Wooden low-voltage pole: carries road power up to ${ELEC.poleRange} tiles (from one pole to the next) and to whoever is within ${ELEC.poleReach} tiles. Drag to place them in a row. In new games a wire between two poles carries up to ${ELEC.poleCap} of power (the cable under a road ${ELEC.cableCap}).` };
 TOOL_TEXT.en.substation = { label: 'Substation', desc: `Turns high voltage into low (for houses and businesses) and back. Connects to a pylon within ${ELEC.linkRange} tiles and to low voltage: a road next to it (cables under the roads) or a power pole. No workers. In new games it carries up to ${ELEC.subCap} of power: when that is not enough, add another one on the same district. Each cable that leaves it carries ${ELEC.cableCap}: put it in the middle of the houses, not at the end of a road.` };
+
+// 0.65.0: salute e istruzione (crematorio, istituto di ricerca sanitaria, università tecnica e di medicina)
+Object.assign(DICT.en, {
+  "Salute e istruzione": "Health and education",
+  "Crematorio": "Crematorium",
+  "Istituto di ricerca sanitaria": "Health research institute",
+  "Università tecnica": "Technical university",
+  "Università di medicina": "Medical university",
+  "Crematorio 2x2: come il cimitero ma non si riempie mai, e svuota i cimiteri pieni.": "2x2 crematorium: like the cemetery but it never fills up, and it empties full cemeteries.",
+  "Istituto di ricerca sanitaria: in tutta la città ci si ammala meno e le epidemie fanno meno malati.": "Health research institute: fewer people fall ill in the whole city and epidemics make fewer people sick.",
+  "Università tecnica: un'università in più, e fabbriche e uffici di tutta la città rendono il 10% in più.": "Technical university: one more university, and factories and offices in the whole city yield 10% more.",
+  "Università di medicina: un'università in più, e ospedali e cliniche hanno più ambulanze e curano meglio.": "Medical university: one more university, and hospitals and clinics have more ambulances and treat people better.",
+  "Ricerca sanitaria": "Health research",
+  "I fondi dell'istituto di ricerca sanitaria": "The funds of the health research institute",
+  "Cremati: {n}": "Cremated: {n}",
+  "Non si riempie mai: il carro funebre porta qui chi muore più vicino a lui che a un cimitero.": "It never fills up: the hearse brings here whoever dies closer to it than to a cemetery.",
+  "Svuota i cimiteri pieni oltre il {p}% ({n} posti a viaggio). Tolti finora dai cimiteri: {m}": "It empties cemeteries that are more than {p}% full ({n} places per trip). Taken from the cemeteries so far: {m}",
+  "Ricerca ferma: servono almeno {n} ricercatori (ci lavora solo chi ha fatto l'università).": "Research stopped: at least {n} researchers are needed (only university graduates work here).",
+  "Ricerca ferma: i laboratori vogliono la corrente.": "Research stopped: the laboratories need power.",
+  "Ricerca in corso": "Research in progress",
+  "Mentre lavora, in tutta la città ci si ammala il {a}% in meno e un'epidemia fa la metà dei malati in più.": "While it works, {a}% fewer people fall ill in the whole city and an epidemic adds only half the extra sick people.",
+  "Fondi della ricerca: {m} al minuto mentre lavora. Ne basta uno per tutta la città.": "Research funds: {m} per minute while it works. One is enough for the whole city.",
+  "Professori e studenti ci sono: l'aiuto alla città è attivo.": "Professors and students are here: the help to the city is active.",
+  "Servono professori e studenti perché aiuti la città.": "It needs professors and students to help the city.",
+  "Con professori e studenti, le fabbriche e gli uffici di tutta la città rendono il {n}% in più. Per l'istruzione vale come un'università.": "With professors and students, the factories and offices of the whole city yield {n}% more. For education it counts as a university.",
+  "Con professori e studenti, ogni ospedale e clinica ha un'ambulanza in più e in ospedale muore la metà dei malati. Per l'istruzione vale come un'università.": "With professors and students, every hospital and clinic has one more ambulance and half as many patients die in hospital. For education it counts as a university.",
+  "Averne due non raddoppia l'aiuto: dà solo più posti agli studenti.": "Having two doesn't double the help: it only gives more places for students.",
+  "Università di medicina: un'ambulanza in più e cure migliori.": "Medical university: one more ambulance and better care.",
+  "Istituto di ricerca sanitaria: in città ci si ammala meno.": "Health research institute: fewer people fall ill in the city.",
+  "Il <b>crematorio</b> fa il lavoro del cimitero senza riempirsi mai, e in più svuota i cimiteri pieni oltre il {p}%. L'<b>istituto di ricerca sanitaria</b> (uno solo per città) fa ammalare il {a}% di gente in meno in tutta la città e dimezza i malati in più di un'epidemia: ci lavora solo chi ha fatto l'università, vuole la corrente e costa {m} al minuto.": "The <b>crematorium</b> does the cemetery's job without ever filling up, and it also empties cemeteries that are more than {p}% full. The <b>health research institute</b> (only one per city) makes {a}% fewer people fall ill in the whole city and halves the extra sick people of an epidemic: only university graduates work there, it needs power and costs {m} per minute.",
+  "L'<b>università tecnica</b> ({a} posti) e l'<b>università di medicina</b> ({b} posti) valgono come università per la felicità e per lavorare negli uffici. In più aiutano tutta la città quando hanno professori e studenti: la tecnica fa rendere il {t}% in più a fabbriche e uffici, quella di medicina dà un'ambulanza in più a ogni ospedale e clinica e dimezza chi muore in ospedale. Averne due dello stesso tipo dà solo più posti.": "The <b>technical university</b> ({a} places) and the <b>medical university</b> ({b} places) count as universities for happiness and for working in offices. They also help the whole city when they have professors and students: the technical one makes factories and offices yield {t}% more, the medical one gives every hospital and clinic one more ambulance and halves the people who die in hospital. Having two of the same kind only gives more places.",
+});
+TOOL_TEXT.en.crematorium = { label: 'Crematorium (2x2)', desc: `Like the cemetery, but it never fills up: the hearse brings here whoever dies closer to it than to a cemetery. It also empties cemeteries that are more than ${Math.round(HEDU.cremFrom * 100)}% full, ${HEDU.cremBatch} places per trip. 3 workers; a little smoke comes out of the chimney.` };
+TOOL_TEXT.en.healthLab = { label: 'Health research institute (3x2)', desc: `Only one per city. While it works, ${Math.round((1 - HEDU.labSick) * 100)}% fewer people fall ill in the whole city and an epidemic adds only half the extra sick people. 12 researchers who went to university work there; it needs power and costs ${HEDU.labUpkeep} € per minute of research funds.` };
+TOOL_TEXT.en.techUni = { label: 'Technical university (4x3)', desc: `Counts as a university (${SCHOOLS.techUni.seats} places, houses within ${SCHOOLS.techUni.radius} tiles or by bus). In addition, with professors and students, the factories and offices of the whole city yield ${Math.round((HEDU.techBoost - 1) * 100)}% more. 16 professors.` };
+TOOL_TEXT.en.medUni = { label: 'Medical university (3x3)', desc: `Counts as a university (${SCHOOLS.medUni.seats} places, houses within ${SCHOOLS.medUni.radius} tiles or by bus). In addition, with professors and students, every hospital and clinic has one more ambulance and half as many patients die in hospital. 16 professors.` };

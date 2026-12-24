@@ -537,6 +537,7 @@ function renderPanel() {
   if (b.kind === 'townHall') townHallSection(box, b);
   if (isPoliceSt(b)) policeSection(box, b);
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
+  if (typeof heSection === 'function' && (HEDU_KINDS[b.kind] || SVC[b.kind])) heSection(box, b);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
   if (b.kind === 'airport') airportSection(box, b);   // aerei (airport.js)

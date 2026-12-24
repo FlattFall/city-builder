@@ -148,7 +148,7 @@ function mvColorOf(v, b) {
     return (game.population || 0) < CRIME.minPop ? MV_COL.ok : MV_COL.bad;
   }
   if (v === 'services') {
-    if (isPoliceSt(b) || SVC[b.kind] || SCHOOLS[b.kind] || PARKS[b.kind]) return MV_COL.svc;
+    if (isPoliceSt(b) || SVC[b.kind] || SCHOOLS[b.kind] || PARKS[b.kind] || b.kind === 'healthLab' || b.kind === 'crematorium') return MV_COL.svc;
     if (!isHome(b)) return null;
     const why = b.happyWhy || {};
     const miss = SVC_KEYS.filter(k => !(why[k] > 0)).length;

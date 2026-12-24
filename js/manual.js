@@ -304,6 +304,9 @@ const MANUAL = [
     b.appendChild(item('clinic'));
     b.appendChild(item('hospital'));
     b.appendChild(item('cemetery'));
+    b.appendChild(item('crematorium'));
+    b.appendChild(item('healthLab'));
+    b.appendChild(mEl('p', null, TR('Il <b>crematorio</b> fa il lavoro del cimitero senza riempirsi mai, e in più svuota i cimiteri pieni oltre il {p}%. L\'<b>istituto di ricerca sanitaria</b> (uno solo per città) fa ammalare il {a}% di gente in meno in tutta la città e dimezza i malati in più di un\'epidemia: ci lavora solo chi ha fatto l\'università, vuole la corrente e costa {m} al minuto.', { p: Math.round(HEDU.cremFrom * 100), a: Math.round((1 - HEDU.labSick) * 100), m: money(HEDU.labUpkeep) })));
     b.appendChild(mEl('p', null, TR('Da {n} abitanti ogni tanto un edificio prende <b>fuoco</b>: brucia, non lavora e la gente vicina è scontenta. I <b>vigili del fuoco</b> entro {r} tile mandano il camion e lo spengono; senza, il fuoco continua e poco a poco passa agli edifici accanto.', { n: FIRE.minPop, r: FIRE.radius })));
     b.appendChild(mEl('p', null, TR("Quando qualcuno sta male (croce rossa sopra la casa) l'<b>ospedale</b> entro {r} tile manda l'ambulanza; se non arriva nessuno in tempo, muore. Per ogni morto il <b>carro funebre</b> parte dal cimitero e lo porta lì ({c} posti per cimitero). Da {n} abitanti una città senza cimitero è meno felice.", { r: HEALTH.radius, c: CEMETERY.cap, n: CEMETERY.minPop })));
     b.appendChild(mEl('div', 'man-tip', TR("All'inizio costruisci il <b>presidio dei pompieri</b> e la <b>clinica</b> (1x1): costano poco, coprono {r} tile e hanno un solo camion o una sola ambulanza. Quando la città cresce sblocca nei <b>Progressi</b> la <b>caserma</b> 3x3 e l'<b>ospedale</b>: coprono {a} e {b} tile e mandano fino a 3 veicoli insieme.", { r: SVC.fireSmall.radius, a: SVC.fireStation.radius, b: SVC.hospital.radius })));
@@ -311,9 +314,12 @@ const MANUAL = [
     b.appendChild(item('school'));
     b.appendChild(item('highSchool'));
     b.appendChild(item('university'));
+    b.appendChild(item('techUni'));
+    b.appendChild(item('medUni'));
     b.appendChild(mEl('p', null, TR('Le <b>scuole</b> rendono più felici le famiglie che ci vanno: scuola elementare +{a}, scuola superiore +{b}, università +{c}. Una casa ci va se sta entro {ra}, {rb} o {rc} tile dalla scuola, oppure se è vicina a una fermata dello stesso bus. Ogni scuola ha dei posti (contati in abitanti, meno se mancano maestri o professori): le case più vicine entrano per prime.',
       { a: SCHOOLS.school.happy, b: SCHOOLS.highSchool.happy, c: SCHOOLS.university.happy, ra: SCHOOLS.school.radius, rb: SCHOOLS.highSchool.radius, rc: SCHOOLS.university.radius })));
     b.appendChild(mEl('p', null, TR('Posti: scuola elementare {a}, scuola superiore {b}, università {c}. Quando una scuola è piena puoi <b>ampliarla</b> con Migliora nel suo pannello: fino a {n} ampliamenti, ogni volta più posti (alla fine x{m}).', { a: SCHOOLS.school.seats, b: SCHOOLS.highSchool.seats, c: SCHOOLS.university.seats, n: UPGRADE.max, m: UPGRADE.speed[UPGRADE.max].toLocaleString(LOCALE()) })));
+    b.appendChild(mEl('p', null, TR('L\'<b>università tecnica</b> ({a} posti) e l\'<b>università di medicina</b> ({b} posti) valgono come università per la felicità e per lavorare negli uffici. In più aiutano tutta la città quando hanno professori e studenti: la tecnica fa rendere il {t}% in più a fabbriche e uffici, quella di medicina dà un\'ambulanza in più a ogni ospedale e clinica e dimezza chi muore in ospedale. Averne due dello stesso tipo dà solo più posti.', { a: SCHOOLS.techUni.seats, b: SCHOOLS.medUni.seats, t: Math.round((HEDU.techBoost - 1) * 100) })));
     b.appendChild(mEl('div', 'man-tip', TR('Con una scuola in mano, o cliccandola con la Mano, vedi la zona da cui arrivano gli studenti. I ragazzi con lo zaino che camminano per strada stanno andando a scuola.')));
     b.appendChild(item('garden'));
     b.appendChild(item('park'));

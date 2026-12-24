@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.64.0';
+const GAME_VERSION = '0.65.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -202,6 +202,12 @@ const BUILDINGS = {
   clinic:      { name: 'Clinica', w: 1, h: 1, cost: 2500, height: 30, group: 'city' },
   hospital:    { name: 'Ospedale', w: 4, h: 4, cost: 15000, height: 66, group: 'city' },
   cemetery:    { name: 'Cimitero', w: 3, h: 4, cost: 5000, height: 22, group: 'city' },
+  // salute e istruzione (0.65.0, healthedu.js): crematorio, istituto di ricerca sanitaria (uno solo per città, ci lavora
+  // solo chi ha fatto l'università), università tecnica e di medicina (valgono come università: SCHOOLS in city.js)
+  crematorium: { name: 'Crematorio', w: 2, h: 2, cost: 6000, height: 48, group: 'city' },
+  healthLab:   { name: 'Istituto di ricerca sanitaria', w: 3, h: 2, cost: 18000, height: 36, group: 'city', unique: true, use: 3 },
+  techUni:     { name: 'Università tecnica', w: 4, h: 3, cost: 20000, height: 40, group: 'city', ents: [1.5, 2.5] },
+  medUni:      { name: 'Università di medicina', w: 3, h: 3, cost: 20000, height: 36, group: 'city' },
   // rifiuti (richiesta dell'utente del 04/12): discarica 4x4, inceneritore 2x2 (fa corrente), riciclaggio 3x3 (waste.js)
   landfill:    { name: 'Discarica', w: 4, h: 4, cost: 3000, height: 30, group: 'city' },
   incinerator: { name: 'Inceneritore', w: 2, h: 2, cost: 14000, height: 70, group: 'city' },
@@ -559,7 +565,7 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { geoPlant: 3, gasPlant: 6, roadDepot: 4, taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
+const JOBS = { crematorium: 3, healthLab: 12, techUni: 16, medUni: 16, geoPlant: 3, gasPlant: 6, roadDepot: 4, taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,

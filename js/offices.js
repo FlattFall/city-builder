@@ -23,7 +23,7 @@ const EDU_NAMES = ['', 'Scuola elementare', 'Scuola superiore', 'Università'];
 const OFFICE_EDU_TEXT = ['', 'Ci lavora solo chi ha fatto almeno la scuola elementare.', 'Ci lavora solo chi ha fatto almeno la scuola superiore.', "Ci lavora solo chi ha fatto l'università."];
 const OFFICE_EDU_BUILD = ['', 'Costruisci una scuola elementare vicino alle case.', 'Costruisci una scuola superiore vicino alle case.', "Costruisci un'università (ci si va anche con il bus)."];
 
-function officeEdu(kind) { const o = OFFICE[kind]; return o ? o.edu : 0; }
+function officeEdu(kind) { const o = OFFICE[kind]; return o ? o.edu : (typeof EDU_WORK !== 'undefined' && EDU_WORK[kind]) || 0; }   // EDU_WORK: istituto di ricerca (healthedu.js)
 function isOffice(b) { return !!(b && OFFICE[b.kind]); }
 function homeEduLevel(h) { let l = 0; if (h && h.edu) for (const k in h.edu) if ((EDU_LEVEL[k] || 0) > l) l = EDU_LEVEL[k]; return l; }
 function eduName(l) { return TR(EDU_NAMES[l] || EDU_NAMES[1]); }
@@ -34,7 +34,7 @@ function officeRate(b) {
   if (!O || b.build) return 0;
   const w = staffOf(b) * (jobsBase(b) || 0);   // posti in più (0.49.0): fino a +20%, non il doppio
   if (!(w > 0)) return 0;
-  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1);   // sciopero (protest.js)
+  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1) * (typeof techBoost === 'function' ? techBoost() : 1);   // università tecnica (healthedu.js)   // sciopero (protest.js)
 }
 function officesState() {
   if (!game.offices || game.offices.map !== game.map) game.offices = { map: game.map, acc: 0, t: OFFICE_PAY, rate: 0 };

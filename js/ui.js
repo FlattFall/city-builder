@@ -64,6 +64,10 @@ const TOOL_INFO = {
   substation: { label: 'Sottostazione elettrica', cost: BUILDINGS.substation.cost, desc: "Trasforma l'alta tensione in bassa (per case e attività) e al contrario. Si collega a un traliccio entro " + ELEC.linkRange + ' tile e alla bassa tensione: una strada accanto (cavi sotto le strade) o un palo della luce. Niente lavoratori. Nelle partite nuove porta fino a ' + ELEC.subCap + ' di corrente: quando non basta mettine un\'altra sullo stesso quartiere. Ogni cavo che esce ne porta ' + ELEC.cableCap + ': mettila in mezzo alle case, non in fondo a una strada.' },
   hydroPlant: { label: 'Centrale idroelettrica (3x2)', cost: BUILDINGS.hydroPlant.cost, desc: 'In riva a un fiume o a un lago, con il retro sull\'acqua. Fa ' + POWER.hydroPlant.out + ' di energia senza materie prime: di più in primavera (la neve si scioglie) e quando piove, di meno d\'estate. 3 lavoratori.' },
   geoPlant: { label: 'Centrale geotermica (2x2)', cost: BUILDINGS.geoPlant.cost, desc: 'Usa il calore del sottosuolo: va costruita su una zona calda (gialla, con il vapore, quando la prendi in mano). Fa fino a ' + POWER.geoPlant.out + ' di energia sempre uguale, di giorno e di notte e in ogni stagione, senza combustibile e senza fumo. 3 lavoratori.' },
+  crematorium: { label: 'Crematorio (2x2)', cost: BUILDINGS.crematorium.cost, desc: 'Come il cimitero, ma non si riempie mai: il carro funebre porta qui chi muore più vicino a lui che a un cimitero. Svuota anche i cimiteri pieni oltre il ' + Math.round(HEDU.cremFrom * 100) + '%, ' + HEDU.cremBatch + ' posti a viaggio. 3 addetti; dal camino esce un po\' di fumo.' },
+  healthLab: { label: 'Istituto di ricerca sanitaria (3x2)', cost: BUILDINGS.healthLab.cost, desc: 'Uno solo per città. Mentre lavora, in tutta la città ci si ammala il ' + Math.round((1 - HEDU.labSick) * 100) + '% in meno e un\'epidemia fa la metà dei malati in più. Ci lavorano 12 ricercatori che hanno fatto l\'università; vuole la corrente e costa ' + HEDU.labUpkeep + ' € al minuto di fondi per la ricerca.' },
+  techUni: { label: 'Università tecnica (4x3)', cost: BUILDINGS.techUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.techUni.seats + ' posti, case entro ' + SCHOOLS.techUni.radius + ' tile o con il bus). In più, con professori e studenti, le fabbriche e gli uffici di tutta la città rendono il ' + Math.round((HEDU.techBoost - 1) * 100) + '% in più. 16 professori.' },
+  medUni: { label: 'Università di medicina (3x3)', cost: BUILDINGS.medUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.medUni.seats + ' posti, case entro ' + SCHOOLS.medUni.radius + ' tile o con il bus). In più, con professori e studenti, ogni ospedale e clinica ha un\'ambulanza in più e in ospedale muore la metà dei malati. 16 professori.' },
   gasPlant: { label: 'Centrale a gas (3x2)', cost: BUILDINGS.gasPlant.cost, desc: 'Tanta corrente (' + POWER.gasPlant.out + ') con meno della metà del fumo di una centrale a carbone, senza carbonaia né magazzini: il gas arriva nei tubi e costa ' + GASP.fuel + ' € al minuto mentre lavora. 6 lavoratori.' },
   batteryBank: { label: 'Batterie d\'emergenza (2x1)', cost: BUILDINGS.batteryBank.cost, desc: 'Si caricano quando la corrente basta e la ridanno al quartiere quando manca (blackout, centrale ferma, sottostazione al limite): fino a ' + BATTERY.rate + ' di corrente per ' + Math.round(BATTERY.cap / BATTERY.rate / 60) + ' minuti. Vanno accanto a una strada o a un palo della luce. Niente lavoratori.' },
   nuclearPlant: { label: 'Centrale nucleare (4x4)', cost: BUILDINGS.nuclearPlant.cost, desc: 'Tantissima corrente (' + POWER.nuclearPlant.out + '), ma il combustibile costa ' + NUCLEAR.fuel + ' € al minuto e alle case entro ' + NUCLEAR.happyR + ' tile non piace. Ogni tanto si guasta: resta ferma e la riparazione costa cara. Con tutti i 14 tecnici e una caserma dei pompieri vicina i guasti sono rari.' },
@@ -147,7 +151,9 @@ const TOOL_GROUPS = [
   { key: '3', id: 'homes',    label: 'Città',     tools: ['house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'parkingTower'] },
   // servizi pubblici (richiesta dell'utente del 03/12: ospedale, pompieri... e i parchi in una sezione a parte;
   // 04/12: anche acqua ed energia come schede dello stesso pulsante)
-  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'fireSmall', 'fireStation', 'clinic', 'hospital', 'cemetery', 'school', 'highSchool', 'university', 'garden', 'park', 'bigPark', 'pitch'] },
+  { key: '4', id: 'services', parent: 'public', label: 'Servizi', tools: ['townHall', 'fireSmall', 'fireStation', 'garden', 'park', 'bigPark', 'pitch'] },
+  // 0.65.0 (healthedu.js): salute e scuole in una scheda loro (prima stavano in Servizi, che con i quattro edifici nuovi sarebbe arrivata a 17 strumenti)
+  { id: 'healthEdu', parent: 'public', label: 'Salute e istruzione', tools: ['clinic', 'hospital', 'healthLab', 'cemetery', 'crematorium', 'school', 'highSchool', 'university', 'techUni', 'medUni'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'hypermarket', 'exportHub'] },
@@ -378,6 +384,7 @@ function chainLines(id) {
   if (SHOPS[id]) out.push(TR('Vende:') + ' ' + Object.keys(GOODS).filter(g => shopSells(id, g)).map(g => GOODS[g].name.toLowerCase()).join(', '));
   if (DEST_KINDS[id]) out.push(TR('Manda la merce a:') + ' ' + DEST_KINDS[id].map(k => BUILDINGS[k].name.toLowerCase()).join(', '));
   if (JOBS[id]) out.push(TR('Lavoratori: {n} (posti fino a {m})', { n: JOBS[id], m: Math.round(JOBS[id] * JOB_EXTRA) }));
+  if (typeof EDU_WORK !== 'undefined' && EDU_WORK[id]) out.push(TR(OFFICE_EDU_TEXT[EDU_WORK[id]]));   // istituto di ricerca (healthedu.js)
   if (typeof OFFICE !== 'undefined' && OFFICE[id]) out.push(TR(OFFICE_EDU_TEXT[OFFICE[id].edu]), TR('Le aziende pagano {m} al minuto per ogni lavoratore.', { m: money(OFFICE[id].rate) }));   // uffici (offices.js)
   return out;
 }
@@ -677,6 +684,10 @@ function buildIcons() {
   ICONS.pitch = bigIcon(c => drawPitch(c, 0, 0, 0, 0, 0, 6), '#5aa845', 3, 2);
   ICONS.bigPark = bigIcon(c => drawBigPark(c, 0, 0, 0, 0), '#5aa845', 3);
   ICONS.university = bigIcon(c => drawUniversity(c, 0, 0, 0, 0), '#6bb35a', 3);
+  ICONS.crematorium = bigIcon(c => drawCrematorium(c, 0, 0, 0, 0, false), '#6bb35a');   // healthedu-bld.js
+  ICONS.healthLab = bigIcon(c => drawHealthLab(c, 0, 0, 0, 0), '#cfcabd', 3, 2);
+  ICONS.techUni = bigIcon(c => drawTechUni(c, 0, 0, 0, 0), '#cfcabd', 4, 3);
+  ICONS.medUni = bigIcon(c => drawMedUni(c, 0, 0, 0, 0), '#6bb35a', 3);
   ICONS.substation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawSubstation(c, 0, 0, 0, 0); }, 1.3);
   ICONS.hydroPlant = bigIcon(c => drawHydroPlant(c, 0, 0, 0, 0), '#aeaaa0', 3, 2);
   ICONS.geoPlant = bigIcon(c => drawGeoPlant(c, 0, 0, 0, 0), '#b3aea2');   // powergrid-bld.js
