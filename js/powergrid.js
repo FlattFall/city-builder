@@ -35,7 +35,7 @@ function geoUnder(kind, ax, ay) {
 }
 // macchie arancioni con il vapore sui tile caldi (con la centrale geotermica in mano)
 function drawGeoSpot(c, x, y) {
-  const o = geoAt(x, y);
+  const o = spotAt(geoAt, x, y);
   if (!o) return;
   const P = surface(x, y);
   c.fillStyle = 'rgba(252,186,40,' + (0.2 + 0.4 * o).toFixed(2) + ')';

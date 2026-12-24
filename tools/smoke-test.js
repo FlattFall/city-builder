@@ -4388,6 +4388,46 @@ function check(cond, msg) {
   });
   check(Object.values(tc67).every(v => v === true), 'telecomunicazioni: antenna (12 tile), torre (30 tile, radio e TV), server farm (internet veloce), felicità con e senza segnale, manutenzione, disturbo al radiotelescopio, prodotti degli uffici (cosa serve, mercato, premio), pannelli, mappa Segnale, disegni, salvataggio, traduzioni: ' + JSON.stringify(tc67));
 
+  // ottimizzazione 0.68.0: servizi per zona, reti rifatte solo se cambia qualcosa, suolo degli edifici nei blocchi, lampioni da immagine
+  const op68 = await page.evaluate(() => {
+    const out = {};
+    MAIN_GRADE.on = false; newGame(68, 128); MAIN_GRADE.on = true; unlockAll(); game.started = true; closeMenu(); game.money = 1e9; game.speed = 0;
+    for (let y = 20; y < 70; y++) for (let x = 20; x < 100; x++) { const t = game.map[y][x]; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, elev: 2, field: null, tree: false, main: false, bridge: null }); }
+    recount(); game.terrVer = (game.terrVer || 0) + 1;
+    const put = (k, x, y) => { game.rotation = 0; const r = useTool(k, x, y); return r.ok ? game.map[y][x].building : null; };
+    for (let y = 24; y < 68; y += 6) for (let x = 21; x < 99; x++) useTool('road', x, y);
+    for (let y = 24; y < 67; y++) useTool('road', 21, y);
+    const svc = ['policeSmall', 'fireSmall', 'clinic', 'garden', 'park', 'pitch', 'supermarket', 'bakery', 'library', 'cinema', 'factory', 'pharmacy', 'landfill'];
+    svc.forEach((k, i) => { const d = dimsOf(k, 0); const b = put(k, 24 + (i % 7) * 11, (i < 7 ? 30 : 48) - d.h); if (b) { b.workers = jobsBase(b) || 0; if (k === 'landfill') b.fill = 100; } });
+    let homes = 0; for (let y = 24; y < 68; y += 6) for (let x = 22; x < 99; x++) if (put('house', x, y + 1)) homes++;
+    for (const b of game.buildings.values()) if (isHome(b)) { b.residents = 3; if (b.id % 60 === 0) b.fire = { t: 0 }; }
+    game.population = homes * 3;
+    const R = happyPrep(), R1 = { ...R }; let diff = 0; const keys = new Set();
+    for (const h of R.homes) {
+      window.__noHappyCells = true; houseHappiness(h, happyCtx(h, R1)); const a = JSON.stringify(h.happyWhy);
+      window.__noHappyCells = false; houseHappiness(h, happyCtx(h, R)); if (JSON.stringify(h.happyWhy) !== a) diff++;
+      for (const k in h.happyWhy) keys.add(k);
+    }
+    out.happySame = diff === 0 && R.homes.length > 300 && ['parks', 'sport', 'health', 'fire', 'landfill'].every(k => keys.has(k));
+    for (const b of game.buildings.values()) b.fire = null;
+    // reti: senza cambi non si rifanno, con una strada tolta sì
+    game.elec = null; game.water = null; updateGrid(0, 0.1); updateWater(0.1);
+    const E = game.elec, W = game.water;
+    for (let i = 0; i < 60; i++) { SIM_STEP++; updateGrid(0, 0.1); SIM_STEP++; updateWater(0.1); }
+    out.netKept = game.elec === E && game.water === W;
+    const h0 = R.homes[5], lv0 = h0.lv; useTool('demolish', h0.ax, h0.ay - 1); updateGrid(0, 0.1); updateWater(0.1);
+    out.netRedone = game.elec !== E && game.water !== W && lv0 != null && h0.lv == null;
+    // suolo degli edifici nei blocchi: messo e tolto un edificio, il disegno è uguale a quello senza blocchi nuovi
+    game.elec = null; setTool('hand'); game.hover = null; window.__noIcons = true;
+    camLook(60, 40, 2);
+    const shot = f => { window.GRD_NOBLD = f; window.LAMP_SPR_OFF = f; for (let i = 0; i < 25; i++) { animT = 50; drawFrame(); } return ctx.getImageData(0, 0, canvas.width, canvas.height).data; };
+    const cmp = () => { const a = shot(true), b = shot(false); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 60 || Math.abs(a[i + 1] - b[i + 1]) > 60) n++; window.GRD_NOBLD = window.LAMP_SPR_OFF = false; return n; };
+    out.pix1 = cmp(); const c = game.map[43][60].building; if (c) removeBuilding(c); const g = put('garden', 60, 45); out.pix2 = cmp();
+    out.groundOk = out.pix1 < 1500 && out.pix2 < 1500 && GRD.skip > 0 && LAMP_SPR.size > 0;
+    window.__noIcons = false;
+    return out;
+  });
+  check(op68.happySame && op68.netKept && op68.netRedone && op68.groundOk, 'ottimizzazione 0.68.0: felicità uguale con i servizi per zona, reti rifatte solo se cambia qualcosa, suolo degli edifici nei blocchi e lampioni da immagine ' + JSON.stringify(op68));
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

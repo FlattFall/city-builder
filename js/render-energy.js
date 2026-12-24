@@ -163,8 +163,18 @@ const TANK = { l: '#f2f2ee', r: '#cfd1cc', t: '#e4e6e2' };
 const CRANE = { l: '#e8c23a', r: '#c9a42a', t: '#f2d870' };
 
 // Giacimenti di petrolio: con il pozzo o la piattaforma in mano si vedono le macchie scure
+// (0.68.0) giacimenti, falde e zone calde: il valore di ogni tile è un rumore che costa e con lo strumento in mano si
+// chiedeva di nuovo per ogni tile a ogni fotogramma. Si ricorda finché non cambiano mappa o terreno.
+const SPOT_MEMO = new Map();
+function spotAt(fn, x, y) {
+  const N = game.size, v = game.terrVer || 0;
+  let m = SPOT_MEMO.get(fn);
+  if (!m || m.map !== game.map || m.ver !== v || m.seed !== game.seed) SPOT_MEMO.set(fn, m = { map: game.map, ver: v, seed: game.seed, a: new Float32Array(N * N).fill(-1) });
+  const i = y * N + x;
+  return m.a[i] >= 0 ? m.a[i] : (m.a[i] = fn(x, y));
+}
 function drawOilSpot(c, x, y) {
-  const o = oilAt(x, y);
+  const o = spotAt(oilAt, x, y);
   if (!o) return;
   const P = surface(x, y);
   c.fillStyle = 'rgba(20,16,12,' + (0.15 + 0.45 * o).toFixed(2) + ')';

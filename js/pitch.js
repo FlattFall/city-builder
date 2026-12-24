@@ -21,7 +21,7 @@ function updatePitches(all) {
   for (const p of all) {
     if (p.kind !== 'pitch') continue;
     let res = 0;
-    for (const h of all) if (isHome(h) && (h.residents || 0) > 0 && distHome(p, h) <= S.radius) res += h.residents;
+    for (const h of homesWithin(p, S.radius)) if ((h.residents || 0) > 0) res += h.residents;
     p.homesNear = res;
     p.players = res > 0 ? Math.min(S.maxPlayers, Math.max(2, 2 * Math.floor(res / (S.perPlayer * 2)))) : 0;
   }

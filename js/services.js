@@ -436,10 +436,7 @@ function svcState() {
 // segnalazione dell'utente: prima si misurava solo dal tile d'angolo dietro, e un magazzino 2x2 dentro la
 // zona per metà non riceveva i pompieri)
 function svcDist(s, b) {
-  const D = dimsOf(b);
-  let best = Infinity;
-  for (let y = b.ay; y < b.ay + D.h; y++) for (let x = b.ax; x < b.ax + D.w; x++) best = Math.min(best, distToBuilding(s, x, y));
-  return best;
+  return distHome(s, b);   // tra i tile più vicini dei due (0.68.0: stesso numero di prima, senza provare ogni tile)
 }
 // i servizi di quel tipo ('fire' o 'health') che arrivano fin lì (ognuno con il suo raggio), dal più vicino
 function svcList(type, b, ok = () => true) {

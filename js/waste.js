@@ -503,10 +503,11 @@ function wasteTick(dt) {
   const W = wasteState();
   W._t = (W._t || 0) + dt;
   const on = game.population >= WASTE.minPop;   // sotto: niente rifiuti nuovi (ma i camion raccolgono quelli rimasti)
+  const lawT = lawFx('trash');   // raccolta differenziata (laws.js): uguale per tutti
   for (const b of game.buildings.values()) {
     if (on && makesWaste(b)) {
       const r = isHome(b) ? b.residents * WASTE.perRes : b.workers * WASTE.perWorker * (isProcessor(b) ? WASTE.procMul : 1);
-      b.trash = Math.min(trashWarn(b) * 2.5, (b.trash || 0) + r * dt * lawFx('trash'));   // raccolta differenziata (laws.js)
+      b.trash = Math.min(trashWarn(b) * 2.5, (b.trash || 0) + r * dt * lawT);
     }
     if (!isWasteSite(b)) continue;
     const staff = staffOf(b);

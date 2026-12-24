@@ -689,7 +689,7 @@ function updatePower(b, dt) {
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
 function isConsumer(b) { const d = BUILDINGS[b.kind]; return (!d.infra || !!d.pwr) && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }   // pwr: l'antenna radio non ha lavoratori ma consuma (telecom.js)
-function consumerDemand(b) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness * (BUILDINGS[b.kind].use || 1)) * lawFx('power'); }   // use: gli uffici consumano di più (offices.js)   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
+function consumerDemand(b, law = lawFx('power')) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness * (BUILDINGS[b.kind].use || 1)) * law; }   // use: gli uffici consumano di più (offices.js)   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
   const t = game.map[y][x];
@@ -816,9 +816,34 @@ function systemOf(b) {
   return k ? game.elec.systems.get(game.elec.sysOf.get(k)) || null : null;
 }
 const GRID_EVERY = 0.3;
+// (0.68.0) Le reti di corrente e acqua si rifacevano da capo ogni 2 secondi anche se non era cambiato niente: in una
+// città di 8000 edifici 20 ms l'una, uno scatto. Quando qualcosa cambia davvero lo dice elecVer (e si rifanno subito);
+// il giro ogni 2 secondi è solo una sicurezza: nelle città grandi ora guarda prima una somma di controllo (netStamp:
+// edifici con posto e rotazione, sottostazioni guaste, centrali accese, strade, terreno, ponti, tubi) e se è uguale non
+// rifà niente; comunque un giro vero ogni NET_FORCE secondi.
+const NET_FORCE = 20;
+function netStamp() {
+  let s = 0;
+  for (const b of game.buildings.values()) {
+    s = (Math.imul(s, 0x9E3779B1) + b.id * 73 + b.ax * 8191 + b.ay * 131 + (b.rot || 0)) | 0;
+    if (b.kind === 'substation') s = (s + (b.dmg ? 7 : 0) + (b.build ? 11 : 0) + (b.fire ? 13 : 0)) | 0;
+    else if (POWER[b.kind] && b.power > 0) s = (s + 17) | 0;
+  }
+  return s + '|' + simMemoKey() + '|' + (game.elecVer || 0) + '|' + (game.pipes ? game.pipes.size : 0) + '|' + elecCapOn() + !!window.__noCableCap;
+}
+// true = la rete N (game.elec o game.water) va rifatta: è passato il suo tempo ed è cambiato qualcosa
+function netDue(N, dt) {
+  N.age = (N.age || 0) + dt;
+  if ((N.timer -= dt) > 0 || !heavyTurn()) return false;
+  if (game.buildings.size < HEAVY_MIN || window.__noNetStamp) return true;
+  const s = netStamp();
+  if (N.stamp === undefined) { N.stamp = s; N.timer = 2; return false; }   // appena fatta
+  if (N.stamp === s && N.age < NET_FORCE) { N.timer = 2; return false; }
+  return true;
+}
 function updateGrid(gen, dt) {
-  if (!game.elec || game.elec.ver !== (game.elecVer || 0) || ((game.elec.timer -= dt) <= 0 && heavyTurn())) {   // ogni 2 s (case e strade nuove) o se cambia la rete
-    buildElecNets(); game.elec.timer = 2; game.gridAcc = null;
+  if (!game.elec || game.elec.ver !== (game.elecVer || 0) || netDue(game.elec, dt)) {   // se cambia la rete, e un controllo ogni 2 s
+    buildElecNets(); if (game.buildings.size >= HEAVY_MIN) game.elec.stamp = netStamp(); game.elec.timer = 2; game.gridAcc = null;
   }
   // 13/12: il conto di chi ha la corrente (tutti gli edifici, a ogni passo) si rifà ogni GRID_EVERY secondi di gioco, o
   // subito se cambiano la rete, gli edifici o la modalità prova: nel frattempo valgono i valori di prima
@@ -848,10 +873,11 @@ function updateGrid(gen, dt) {
   // (0.64.0) limite dei cavi (powergrid.js): prima si vede quanta corrente i cavi riescono a portare a ogni casa e
   // attività (`_cab`) e fuori da ogni centrale (`_gcab`), poi i conti dei pezzi si fanno con quella
   const capOn = elecCapOn(), C = capOn && E.cab ? E.cab : null;
+  const lawP = lawFx('power');
   if (C) cableBegin(C);
   for (const b of all) {
     const cons = isConsumer(b);
-    if (cons) b._dem = consumerDemand(b);
+    if (cons) b._dem = consumerDemand(b, lawP);
     if (C && b.lv != null && b._cid === C.id && b._cn >= 0) cableLoad(C, b, b._cn, cons);
   }
   if (C) cableSolve(C);

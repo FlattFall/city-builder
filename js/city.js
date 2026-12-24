@@ -235,8 +235,36 @@ function happyPrep() {
   };
   return { map: game.map, ctx, homes: all.filter(isHome), i: 0, sum: 0, n: 0 };
 }
+// (0.68.0) Per ogni zona di 16x16 tile solo i servizi che possono arrivare a una casa di quella zona: prima ogni casa
+// misurava la distanza da TUTTI i servizi della città. La distanza vera la guarda ancora houseHappiness, quindi il
+// risultato è lo stesso: qui si tolgono solo quelli troppo lontani per tutte le case della zona (che possono essere
+// larghe fino a 3 tile). I musei restano tutti: conta anche se in città non ce n'è nessuno.
+// Un servizio nuovo con un raggio: aggiungerlo qui, se no le sue case lontane guardano sempre l'elenco intero.
+// window.__noHappyCells = true: come prima.
+const HAPPY_CELL = 16;
+function happyCtx(h, run) {
+  if (window.__noHappyCells) return run.ctx;
+  const cx = Math.floor(h.ax / HAPPY_CELL), cy = Math.floor(h.ay / HAPPY_CELL), k = cy * 4096 + cx, M = run.cells || (run.cells = new Map());
+  const old = M.get(k);
+  if (old) return old;
+  const C = run.ctx, x0 = cx * HAPPY_CELL, y0 = cy * HAPPY_CELL, x1 = x0 + HAPPY_CELL + 2, y1 = y0 + HAPPY_CELL + 2;
+  const near = (list, reach) => list && list.filter(b => {
+    const d = dimsOf(b), r = typeof reach === 'function' ? reach(b) : reach;
+    return b.ax - x1 <= r && x0 - (b.ax + d.w - 1) <= r && b.ay - y1 <= r && y0 - (b.ay + d.h - 1) <= r;
+  });
+  const o = { ...C,
+    shops: near(C.shops, b => SHOPS[b.kind].radius), food: near(C.food, b => FOOD_SHOPS[b.kind]()), police: near(C.police, policeRadius),
+    noisy: near(C.noisy, HAPPY.noise), nuclear: near(C.nuclear, Math.max(NUCLEAR.fearR, NUCLEAR.happyR)), parks: near(C.parks, b => PARKS[b.kind].radius),
+    sports: near(C.sports, b => SPORT[b.kind].radius), locali: near(C.locali, SHOP_CFG.near) };
+  if (C.leisure) { o.leisure = {}; for (const q in C.leisure) o.leisure[q] = near(C.leisure[q], LEISURE[q].radius); }
+  if (C.civic) o.civic = { ...C.civic, prisons: near(C.civic.prisons, JAIL.near), courts: near(C.civic.courts, JAIL.court.radius), pharmacies: near(C.civic.pharmacies, PHARMACY.radius) };
+  if (C.svc) o.svc = { ...C.svc, burning: near(C.svc.burning, FIRE.burnRadius), fireSt: near(C.svc.fireSt, svcRadius), hospitals: near(C.svc.hospitals, svcRadius) };
+  if (C.waste) o.waste = { ...C.waste, dumps: near(C.waste.dumps, WASTE.smell), hills: near(C.waste.hills, WASTE.hillRadius), incin: near(C.waste.incin, WASTE.smoke) };
+  M.set(k, o);
+  return o;
+}
 function happyHouse(h, run) {
-  const ctx = run.ctx;
+  const ctx = happyCtx(h, run);
   {
     houseHappiness(h, ctx);
     houseLevelTick(h, HAPPY.every);

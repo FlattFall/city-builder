@@ -630,41 +630,73 @@ function lampSpot0(x, y, t) {
   return { m: 0, d: sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0] };
 }
 function lampSpot(x, y, t) { return typeof tmemoLamp === 'function' ? tmemoLamp(x, y, t) : lampSpot0(x, y, t); }
+// (0.68.0) Lampioni copiati da immagini. Un lampione sono 5 comandi del canvas (piede, palo, riflesso, testa, vetro) e a
+// zoom 1 in città se ne vedono 300: più comandi che per tutti gli edifici. Sui tile in piano il disegno è sempre lo
+// stesso (cambia solo il lato): si fa una volta per lato e zoom su una tela piccola, con l'origine sull'angolo in alto
+// del tile (numeri interi: gli stessi pixel del disegno dal vivo), e poi si copia. Sulle rampe, con la trasparenza
+// (strada in anteprima) e sulle altre tele (icone, tutorial, vista da lontano) come prima. window.LAMP_SPR_OFF = come prima.
+const LAMP_SPR = new Map(), LAMP_BOX = { x: TW / 2 + 3, up: 26, down: TH + 3 };
+function lampSprite(c, kind, d, O, paint) {
+  if (window.LAMP_SPR_OFF || c.globalAlpha !== 1 || typeof ctxScale !== 'function') return false;
+  const s = ctxScale(c);
+  if (!(s >= 1 && s <= 6 && s === Math.round(s))) return false;
+  const B = LAMP_BOX, k = kind * 64 + d * 8 + s;
+  let cv = LAMP_SPR.get(k);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = 2 * B.x * s; cv.height = (B.up + B.down) * s;
+    const g = cv.getContext('2d');
+    g.lineCap = c.lineCap; g.lineJoin = c.lineJoin; g.miterLimit = c.miterLimit;
+    g.setTransform(s, 0, 0, s, B.x * s, B.up * s);
+    paint(g);
+    LAMP_SPR.set(k, cv);
+  }
+  c.drawImage(cv, O[0] - B.x, O[1] - B.up, 2 * B.x, B.up + B.down);
+  return true;
+}
+function lampNear(p, O, q) { return Math.abs(p[0] - O[0] - q[0]) < 1e-6 && Math.abs(p[1] - O[1] - q[1]) < 1e-6; }   // il punto è dove sarebbe su un tile in piano
+function lampPaint(c, base, tip) {
+  const b = [base[0], base[1] - SW_UP], H = 14, top = [b[0], b[1] - H], hd = [tip[0], tip[1] - H - SW_UP + 0.5];
+  c.fillStyle = '#1f2b24'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
+  c.strokeStyle = '#24382c'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
+  c.quadraticCurveTo(top[0], top[1] - 1.5, (top[0] + hd[0]) / 2, (top[1] + hd[1]) / 2 - 1.2); c.lineTo(hd[0], hd[1]); c.stroke();
+  c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
+  c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
+  c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
+}
 function drawStreetLamps(c, x, y, P) {
   const t = game.map[y][x], L = lampSpot(x, y, t);
   if (!L) return;
   if (L.m) return drawMotorwayLamp(c, x, y, P, L.e);
   const d = L.d;
   const inw = [-DIRS[d].dx, -DIRS[d].dy], M = MID_UV[d];
-  const u = M[0] + inw[0] * SW * 0.5, v = M[1] + inw[1] * SW * 0.5;
-  const base = P(u, v), tip = P(M[0] + inw[0] * 0.34, M[1] + inw[1] * 0.34);
+  const u = M[0] + inw[0] * SW * 0.5, v = M[1] + inw[1] * SW * 0.5, tu = M[0] + inw[0] * 0.34, tv = M[1] + inw[1] * 0.34;
+  const base = P(u, v), tip = P(tu, tv);
   const draw = () => {
-    const b = [base[0], base[1] - SW_UP], H = 14, top = [b[0], b[1] - H], hd = [tip[0], tip[1] - H - SW_UP + 0.5];
-    c.fillStyle = '#1f2b24'; c.fillRect(b[0] - 0.9, b[1] - 1.2, 1.8, 1.2);                        // piede
-    c.strokeStyle = '#24382c'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(top[0], top[1]);
-    c.quadraticCurveTo(top[0], top[1] - 1.5, (top[0] + hd[0]) / 2, (top[1] + hd[1]) / 2 - 1.2); c.lineTo(hd[0], hd[1]); c.stroke();
-    c.strokeStyle = '#5f8f6d'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(b[0] - 0.25, b[1] - 1); c.lineTo(top[0] - 0.25, top[1] + 0.5); c.stroke();   // riflesso
-    c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.6, 0.7, 0, 0, Math.PI * 2); c.fill();     // testa
-    c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.1, 0.4, 0, 0, Math.PI * 2); c.fill();     // vetro
-    nightLamp(c, [hd[0], hd[1] + 0.7], tip, x + y);   // di notte si accende (daynight.js); tip = la strada sotto la lampada
+    const O = c === ctx ? P(0, 0) : null, b0 = O && iso(0, 0, u, v, 0), t0 = O && iso(0, 0, tu, tv, 0);
+    if (!(O && lampNear(base, O, b0) && lampNear(tip, O, t0) && lampSprite(c, 0, d, O, g => lampPaint(g, b0, t0)))) lampPaint(c, base, tip);
+    nightLamp(c, [tip[0], tip[1] - 14 - SW_UP + 0.5 + 0.7], tip, x + y);   // di notte si accende (daynight.js); tip = la strada sotto la lampada
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + u + y + v, draw }); else draw();
 }
 // lampione a due bracci sul muretto dell'autostrada a carreggiate, uno ogni 4 tile nei tratti dritti
 // (lo disegna solo una delle due file: quella con lo spartitraffico sul lato 0 o 3)
+function motorLampPaint(c, base, t1, t2) {
+  const H = 17, b = [base[0], base[1] - 2.5], top = [b[0], b[1] - H];
+  c.strokeStyle = '#24382c'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...b); c.lineTo(...top); c.stroke();
+  for (const tp of [t1, t2]) {
+    const hd = [tp[0], tp[1] - H - 2];
+    c.lineWidth = 0.7; c.beginPath(); c.moveTo(...top); c.quadraticCurveTo((top[0] + hd[0]) / 2, top[1] - 1.5, hd[0], hd[1]); c.stroke();
+    c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.7, 0.7, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.2, 0.4, 0, 0, Math.PI * 2); c.fill();
+  }
+}
 function drawMotorwayLamp(c, x, y, P, e) {   // e = lato dello spartitraffico (lampSpot0)
   const M = MID_UV[e], n = [DIRS[e].dx, DIRS[e].dy];
   const base = P(...M), t1 = P(M[0] + n[0] * 0.3, M[1] + n[1] * 0.3), t2 = P(M[0] - n[0] * 0.3, M[1] - n[1] * 0.3);
   const draw = () => {
-    const H = 17, b = [base[0], base[1] - 2.5], top = [b[0], b[1] - H];
-    c.strokeStyle = '#24382c'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...b); c.lineTo(...top); c.stroke();
-    for (const tp of [t1, t2]) {
-      const hd = [tp[0], tp[1] - H - 2];
-      c.lineWidth = 0.7; c.beginPath(); c.moveTo(...top); c.quadraticCurveTo((top[0] + hd[0]) / 2, top[1] - 1.5, hd[0], hd[1]); c.stroke();
-      c.fillStyle = '#1f2b24'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.2, 1.7, 0.7, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(hd[0], hd[1] + 0.7, 1.2, 0.4, 0, 0, Math.PI * 2); c.fill();
-      nightLamp(c, [hd[0], hd[1] + 0.7], [tp[0], tp[1]], x + y);   // daynight.js
-    }
+    const O = c === ctx ? P(0, 0) : null, b0 = O && iso(0, 0, M[0], M[1], 0), q1 = O && iso(0, 0, M[0] + n[0] * 0.3, M[1] + n[1] * 0.3, 0), q2 = O && iso(0, 0, M[0] - n[0] * 0.3, M[1] - n[1] * 0.3, 0);
+    if (!(O && lampNear(base, O, b0) && lampNear(t1, O, q1) && lampNear(t2, O, q2) && lampSprite(c, 1, e, O, g => motorLampPaint(g, b0, q1, q2)))) motorLampPaint(c, base, t1, t2);
+    for (const tp of [t1, t2]) nightLamp(c, [tp[0], tp[1] - 17 - 2 + 0.7], [tp[0], tp[1]], x + y);   // daynight.js
   };
   if (JUNC_DEFER) JUNC_DEFER.push({ depth: x + M[0] + y + M[1], draw }); else draw();
 }

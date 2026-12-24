@@ -401,9 +401,15 @@ function spawnVehicle(v) {
 // Ricalcola quali case sono raggiungibili dalla strada principale (per il simbolo "non collegata"):
 // una sola ricerca da tutte le entrate segna i tile di strada raggiungibili
 let linkCheckTimer = 0;
+const LINKS = { map: null, key: '', force: false, n: 0 };
 function checkHouseLinks() {
   if ((linkCheckTimer -= MOVE_IN_EVERY) > 0) return;
   linkCheckTimer = 3;
+  // (0.68.0) la ricerca su tutte le strade della città solo se sono cambiate le strade o le case, o se un'auto non ha
+  // trovato la strada (LINKS.force); comunque una volta ogni 10
+  const lk = simMemoKey() + '|' + homesIndex().ver;
+  if (game.buildings.size >= HEAVY_MIN && LINKS.map === game.map && LINKS.key === lk && !LINKS.force && ++LINKS.n < 10) return;
+  LINKS.map = game.map; LINKS.key = lk; LINKS.force = false; LINKS.n = 0;
   const seen = new Set();
   const queue = entryTiles().map(([x, y]) => nodeKey(x, y, 0));
   for (const k of queue) seen.add(k);
@@ -435,7 +441,7 @@ function spawnResident() {
     const hp = typeof homeParkGoal === 'function' ? homeParkGoal(b) : null;
     let route = findRoute(entries, hp ? hp.goals : accessTiles(b));
     if (!route && hp && hp.type !== 'street') route = findRoute(entries, accessTiles(b));
-    if (!route) { b.unreachable = true; continue; }
+    if (!route) { b.unreachable = true; LINKS.force = true; continue; }
     b.unreachable = false;
     const plan = hp ? homeParkPlan(b, hp, route) : null;
     if (plan) route = plan.route;

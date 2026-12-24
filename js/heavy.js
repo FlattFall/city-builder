@@ -19,7 +19,7 @@ function oreUnder(kind, ax, ay) {
 }
 // macchie rossicce sui tile con il minerale (con la miniera in mano)
 function drawOreSpot(c, x, y) {
-  const o = oreAt(x, y);
+  const o = spotAt(oreAt, x, y);
   if (!o) return;
   const P = surface(x, y);
   c.fillStyle = 'rgba(150,62,30,' + (0.18 + 0.42 * o).toFixed(2) + ')';

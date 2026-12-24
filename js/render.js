@@ -2068,6 +2068,12 @@ function tileCacheReady(x, y, s) {
   return !!e && e.sig === sig;
 }
 const TC_SCALE = { f: -1, s: 0 };
+// zoom intero della tela del gioco in questo fotogramma (0 = un'altra tela o una trasformazione che non è solo zoom)
+function ctxScale(c) {
+  if (c !== ctx) return 0;
+  if (TC_SCALE.f !== CACHE_FRAME) { const T0 = c.getTransform(); TC_SCALE.s = T0.b || T0.c ? 0 : T0.a; TC_SCALE.f = CACHE_FRAME; }
+  return TC_SCALE.s;
+}
 function drawTileCached(c, x, y, detail) {
   const t = game.map[y][x];
   if (window.TCACHE_OFF || !detail) return false;
@@ -2695,7 +2701,8 @@ function drawFrameInner(linePlan) {
     const signs = JUNC_DEFER = [];   // semafori e stop: dopo, in ordine con le auto del tile
     const lg = LINE_GHOST && LINE_GHOST.get(y * N + x);   // strada in anteprima: trasparente sopra il tile com'è (roadline.js)
     if (lg) drawGhostLineTile(ctx, x, y, detail, lg);
-    else if (!(GRD.active && groundSkip(x, y)) && !drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);   // terreno già nei blocchi (groundcache.js)
+    else if (GRD.active && groundSkip(x, y)) { const gb = game.map[y][x].building; if (gb) drawBuildingOn(BLD_LAYER || ctx, x, y, gb); }   // terreno già nei blocchi (groundcache.js): resta da disegnare l'edificio, se c'è
+    else if (!drawTileCached(ctx, x, y, detail)) drawTile(ctx, x, y, detail);
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (game.mapView === 'pollution' && !game.map[y][x].building) drawPollTile(ctx, x, y);   // mappa dell'inquinamento (mapviews.js)

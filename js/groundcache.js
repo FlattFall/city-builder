@@ -14,12 +14,30 @@
 // di un albero, il bordo del piazzale di un edificio) non viene più tagliato dal prato davanti.
 // zooms: dove si usa (a zoom 4 e 6 un blocco copre pochi tile e non conviene); max: blocchi in memoria (1 MB l'uno)
 const GRD = { on: true, size: 512, zooms: { 1: true, 2: true, 3: true }, max: CACHE_SMALL ? 16 : 36, ms: 8, chunks: new Map(), key: '', safe: null, safeKey: '',
-  ramp: null, rampKey: '', stale: new Map(), frame: 0, live: 0, skip: 0, built: 0, water: true, baking: false };
+  ramp: null, rampKey: '', stale: new Map(), frame: 0, live: 0, skip: 0, built: 0, water: true, baking: false, grid: [], gx: 0, gy: 0, gw: 0, gh: 0, chkS: -1, chkR: -1 };
 
 function groundReset() { GRD.chunks.clear(); GRD.stale.clear(); }
 // tile di solo terreno (si disegna uguale finché non cambiano il terreno e i vicini)
 function groundPlain(t) {
   return !t.path && !t.ap && !t.building && !t.field && !t.tree && t.type !== T.FOREST && !t.bridge && !t.ramp && !t.air;
+}
+// (0.68.0) Anche il suolo SOTTO gli edifici sta nei blocchi: è un rombo piatto del colore del lotto (GROUND) o del terreno,
+// e prima era una copia in più per ogni tile di ogni edificio a ogni fotogramma (in un quartiere di case metà di tutte
+// le copie dello schermo). L'edificio si disegna come sempre nel giro del pittore, sopra. groundCode: -1 = il tile non va
+// nei blocchi, 0 = solo terreno, 1 = sotto un edificio senza colore suo, 2+ = sotto un edificio col colore del suo tipo.
+// Il blocco ricorda il codice di ogni tile (ch.has): se cambia (edificio messo, tolto, di un altro tipo) il tile si
+// disegna dal vivo come prima finché il blocco non si rifà. window.GRD_NOBLD = true: come prima (solo terreno).
+const GRD_BK = new Map();
+function groundCode(t) {
+  if (t.path || t.ap || t.field || t.tree || t.type === T.FOREST || t.bridge || t.ramp || t.air) return -1;
+  const b = t.building;
+  if (!b) return 0;
+  if (t.type === T.WATER || window.GRD_NOBLD) return -1;
+  const k = b.kind === 'livestock' ? b.animal : b.kind;
+  if (!GROUND[k]) return 1;
+  let c = GRD_BK.get(k);
+  if (c === undefined) GRD_BK.set(k, c = GRD_BK.size + 2);
+  return c;
 }
 // Acqua nei blocchi (0.58.0, l'utente: girando per la mappa vuota il gioco è pesante; misurato: un tile d'acqua dal vivo
 // costava ~25 microsecondi e sul mare erano 700-1700 a fotogramma, metà del tempo). Nel blocco l'acqua è FERMA (colore
@@ -54,8 +72,12 @@ function groundSafeCalc(x, y) {
   return x < N && y < N;
 }
 function groundSafe(x, y) {
-  const N = game.size, k = (game.terrVer || 0) + ':' + N + ':' + (game.seed || 0);
-  if (GRD.safeKey !== k || !GRD.safe || GRD.safe.length !== N * N) { GRD.safe = new Uint8Array(N * N); GRD.safeKey = k; }
+  const N = game.size;
+  if (GRD.chkS !== CACHE_FRAME || !GRD.safe || GRD.safe.length !== N * N) {   // la chiave si guarda una volta a fotogramma (prima una stringa nuova per ogni tile)
+    const k = (game.terrVer || 0) + ':' + N + ':' + (game.seed || 0);
+    if (GRD.safeKey !== k || !GRD.safe || GRD.safe.length !== N * N) { GRD.safe = new Uint8Array(N * N); GRD.safeKey = k; }
+    GRD.chkS = CACHE_FRAME;
+  }
   const i = y * N + x, v = GRD.safe[i];
   if (v) return v === 1;
   const s = groundSafeCalc(x, y);
@@ -64,8 +86,12 @@ function groundSafe(x, y) {
 }
 // un vicino è una rampa (strada in salita): cambia le altezze dei suoi angoli, e quindi la scarpata di questo tile
 function groundRampNear(x, y) {
-  const N = game.size, k = (game.pathVer || 0) + ':' + (game.terrVer || 0) + ':' + N;
-  if (GRD.rampKey !== k || !GRD.ramp || GRD.ramp.length !== N * N) { GRD.ramp = new Uint8Array(N * N); GRD.rampKey = k; }
+  const N = game.size;
+  if (GRD.chkR !== CACHE_FRAME || !GRD.ramp || GRD.ramp.length !== N * N) {
+    const k = (game.pathVer || 0) + ':' + (game.terrVer || 0) + ':' + N;
+    if (GRD.rampKey !== k || !GRD.ramp || GRD.ramp.length !== N * N) { GRD.ramp = new Uint8Array(N * N); GRD.rampKey = k; }
+    GRD.chkR = CACHE_FRAME;
+  }
   const i = y * N + x, v = GRD.ramp[i];
   if (v) return v === 1;
   let r = false;
@@ -80,7 +106,7 @@ function groundRampNear(x, y) {
 }
 // il tile si può prendere dal blocco adesso (stato attuale, anteprima compresa)
 function groundOkNow(x, y, t) {
-  if (!groundPlain(t) || !groundSafe(x, y)) return false;
+  if (groundCode(t) < 0 || !groundSafe(x, y)) return false;
   if (t.type === T.WATER && !groundWaterOk(x, y)) return false;
   if (LINE_GHOST) {   // strada in anteprima (roadline.js): le sue rampe non sono nella cache delle rampe
     const N = game.size;
@@ -112,10 +138,11 @@ function groundRender(cx, cy, z) {
   c.imageSmoothingEnabled = false;
   c.setTransform(z, 0, 0, z, -cx * S, -cy * S);
   const wx0 = cx * S / z, wy0 = cy * S / z, w = S / z;
-  const R = groundRange(wx0, wy0, wx0 + w, wy0 + w), N = game.size, has = new Set();
+  const R = groundRange(wx0, wy0, wx0 + w, wy0 + w), N = game.size, has = new Map();   // tile -> codice del suolo (groundCode)
   const wat = [], wh = [], shore = [];   // acqua di questo blocco (i tile con il centro qui dentro): per l'animazione
   // in ordine di profondità (x + y), poi da sinistra: come il pittore, tra tile di terreno basta
   GRD.baking = true;   // drawTile: l'acqua senza le parti che si muovono
+  const np0 = TILE_NOPROPS; TILE_NOPROPS = true;   // sotto gli edifici solo il suolo (l'edificio lo disegna il giro del pittore)
   try {
     for (let s = Math.max(0, R.sMin); s <= Math.min(2 * N - 2, R.sMax); s++) {
       for (let x = Math.max(0, s - N + 1), xe = Math.min(N - 1, s); x <= xe; x++) {
@@ -126,7 +153,7 @@ function groundRender(cx, cy, z) {
         const B = groundBox(x, y);
         if (B[2] < wx0 || B[0] > wx0 + w || B[3] < wy0 || B[1] > wy0 + w) continue;
         drawTile(c, x, y, DETAIL);
-        has.add(y * N + x);
+        has.set(y * N + x, groundCode(t));
         if (t.type !== T.WATER) continue;
         const mx = (x - y) * TW / 2, my = (x + y + 1) * TH / 2;   // il centro del rombo: ogni tile ha un blocco solo che lo anima
         if (mx < wx0 || mx >= wx0 + w || my < wy0 || my >= wy0 + w) continue;
@@ -135,7 +162,7 @@ function groundRender(cx, cy, z) {
         for (let d = 0; d < 4; d++) { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy; if (inMap(nx, ny) && game.map[ny][nx].type !== T.WATER) shore.push(x, y, d); }
       }
     }
-  } finally { GRD.baking = false; }
+  } finally { GRD.baking = false; TILE_NOPROPS = np0; }
   return { cv, has, miss: 0, wat: Int32Array.from(wat), wh: Float32Array.from(wh), shore: Int32Array.from(shore) };
 }
 // Quello che si muove nell'acqua dei blocchi (vedi groundWaterOk): gli stessi numeri di drawTile e waterDetail, ma i tile
@@ -206,6 +233,11 @@ function groundBlit(z) {
   if (!preview) for (const [k, n] of GRD.stale) if (n >= 6) { GRD.chunks.delete(k); GRD.stale.delete(k); }
   GRD.stale.clear();
   const t0 = performance.now(), seen = [];
+  // (0.68.0) i blocchi di questo zoom in una tabella (GRD.grid, una colonna e una riga in più intorno allo schermo):
+  // groundSkip li trova con due conti, senza fare una stringa e cercarla per ogni tile
+  const gw = cx1 - cx0 + 3, gh = cy1 - cy0 + 3, G = GRD.grid.length === gw * gh ? GRD.grid : (GRD.grid = new Array(gw * gh));
+  GRD.gx = cx0 - 1; GRD.gy = cy0 - 1; GRD.gw = gw; GRD.gh = gh;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) G[j * gw + i] = GRD.chunks.get(z + ',' + (GRD.gx + i) + ',' + (GRD.gy + j)) || null;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
     if (NAT.any && natCovers(cx, cy, false)) continue;   // lì ci sono già le piastrelle di natura intere (sotto)
@@ -216,7 +248,7 @@ function groundBlit(z) {
     else if (performance.now() - t0 < GRD.ms) { ch = groundRender(cx, cy, z); GRD.chunks.set(k, ch); GRD.built++; }
     else { requestDraw(); continue; }   // il prossimo fotogramma
     ctx.drawImage(ch.cv, ox + cx * S, oy + cy * S);
-    seen.push(ch);
+    seen.push(ch); G[(cy - GRD.gy) * gw + cx - GRD.gx] = ch;
   }
   ctx.restore();
   groundWaterAnim(seen);   // l'acqua dei blocchi che si muove, sopra i blocchi e sotto tutto il resto
@@ -229,14 +261,25 @@ function groundBlit(z) {
 // nel giro del pittore: questo tile è già nei blocchi copiati?
 function groundSkip(x, y) {
   if (!GRD.active) return false;
-  const t = game.map[y][x];
-  if (!groundPlain(t)) return false;
-  const B = groundBox(x, y), z = GRD.z, S = GRD.size, i = y * game.size + x;
-  const cx0 = Math.floor(B[0] * z / S), cx1 = Math.floor(B[2] * z / S), cy0 = Math.floor(B[1] * z / S), cy1 = Math.floor(B[3] * z / S);
+  const t = game.map[y][x], code = groundCode(t);
+  if (code < 0) return false;
+  // il riquadro del tile (come groundBox) e i blocchi che tocca, senza creare oggetti
+  const N = game.size, e = t.elev, z = GRD.z, S = GRD.size, i = y * N + x;
+  let drop = 0;
+  if (x + 1 < N) { const d = e - game.map[y][x + 1].elev; if (d > drop) drop = d; }
+  if (y + 1 < N) { const d = e - game.map[y + 1][x].elev; if (d > drop) drop = d; }
+  const sx = (x - y) * TW / 2, sy = (x + y) * TH / 2 - e * STEP;
+  const cx0 = Math.floor((sx - TW / 2 - 1) * z / S), cx1 = Math.floor((sx + TW / 2 + 1) * z / S), cy0 = Math.floor((sy - 1) * z / S), cy1 = Math.floor((sy + TH + drop * STEP + 2) * z / S);
+  const G = GRD.grid, gx = GRD.gx, gy = GRD.gy, gw = GRD.gw, gh = GRD.gh;
   let ok = true;
   for (let cy = cy0; cy <= cy1 && ok; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-    const k = z + ',' + cx + ',' + cy, ch = GRD.chunks.get(k);
-    if (!ch || !ch.has.has(i)) { ok = false; if (ch && groundOkNow(x, y, t)) GRD.stale.set(k, (GRD.stale.get(k) || 0) + 1); break; }
+    const a = cx - gx, b = cy - gy;
+    const ch = a >= 0 && b >= 0 && a < gw && b < gh ? G[b * gw + a] : GRD.chunks.get(z + ',' + cx + ',' + cy);
+    if (!ch || ch.has.get(i) !== code) {
+      ok = false;
+      if (ch && groundOkNow(x, y, t)) { const k = z + ',' + cx + ',' + cy; GRD.stale.set(k, (GRD.stale.get(k) || 0) + 1); }
+      break;
+    }
   }
   if (!ok || !groundOkNow(x, y, t)) { GRD.live++; return false; }
   GRD.skip++;

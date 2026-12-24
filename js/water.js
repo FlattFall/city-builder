@@ -16,7 +16,7 @@ function groundwaterAt(x, y) {
 function pipePath(t) { return !!t.path && netOf(t.path) === 'road'; }
 function hasPipe(t) { return pipePath(t) || !!t.pipe; }   // strada (tubo sotto) o tubo messo a mano
 function isWaterUser(b) { const d = BUILDINGS[b.kind]; return !d.infra && !d.water && !POWER[b.kind] && b.kind !== 'waterWell' && b.kind !== 'waterPlant'; }
-function waterDemand(b) { return (isHome(b) ? (b.residents || 0) * WATER.perResident : WATER.perBusiness * (BUILDINGS[b.kind].useW || BUILDINGS[b.kind].use || 1)) * lawFx('water'); }   // risparmio idrico (laws.js)
+function waterDemand(b, law = lawFx('water')) { return (isHome(b) ? (b.residents || 0) * WATER.perResident : WATER.perBusiness * (BUILDINGS[b.kind].useW || BUILDINGS[b.kind].use || 1)) * law; }   // risparmio idrico (laws.js)
 function houseCap(h) { if (h.build) return 0;   // casa in costruzione: nessuno ci abita ancora
   const full = typeof houseLevelCap === 'function' ? houseLevelCap(h) : HOUSE_CAPACITY; return !WATER.required || (h.watered || 0) >= 0.5 ? full : Math.max(WATER.dryHouse, Math.floor(full / 2)); }   // intero: con 5 / 2 = 2,5 arrivavano mezze famiglie
 function waterFactor(b) { return WATER.required && isWaterUser(b) && (b.watered || 0) < 0.5 ? WATER.drySpeed : 1; }
@@ -54,13 +54,13 @@ function buildWaterNets() {
 }
 
 function updateWater(dt) {
-  if (!game.water || game.water.ver !== (game.elecVer || 0) || ((game.water.timer -= dt) <= 0 && heavyTurn())) { buildWaterNets(); game.waterAcc = null; }
+  if (!game.water || game.water.ver !== (game.elecVer || 0) || netDue(game.water, dt)) { buildWaterNets(); if (game.buildings.size >= HEAVY_MIN) game.water.stamp = netStamp(); game.waterAcc = null; }
   // come la corrente (13/12): il conto si rifà ogni GRID_EVERY secondi di gioco o subito se cambia qualcosa
   const A = game.waterAcc;
   if (A && A.n === game.buildings.size && A.fp === !!game.freePeople && A.map === game.map && (A.dt += dt) < GRID_EVERY) return;
   dt = A && A.map === game.map ? A.dt : dt;
-  game.waterAcc = { n: game.buildings.size, fp: !!game.freePeople, map: game.map, dt: 0 };
-  const W = game.water, nets = new Map();
+  game.waterAcc = { n: game.buildings.size, fp: !!game.freePeople, map: game.map, dt: A ? 0 : GRID_EVERY / 2 };   // sfasata di mezzo giro dalla corrente: mai tutte e due nello stesso passo
+  const W = game.water, nets = new Map(), lawW = lawFx('water');
   const net = k => { if (!nets.has(k)) nets.set(k, { supply: 0, demand: 0, sewer: 0, outlets: [], cover: 0 }); return nets.get(k); };
   for (const b of game.buildings.values()) {
     if (b.wnet == null) continue;
@@ -73,7 +73,7 @@ function updateWater(dt) {
       b.pumped = Math.round(WATER.plant * staffOf(b) * upBoost(b));
       n.supply += b.pumped;
     } else if (b.kind === 'sewage') { if (!b.build) { n.sewer += WATER.sewage; n.outlets.push(b); } }
-    else if (isWaterUser(b)) n.demand += waterDemand(b);
+    else if (isWaterUser(b)) n.demand += waterDemand(b, lawW);
   }
   let supply = 0, demand = 0, covered = 0;
   for (const n of nets.values()) {
@@ -317,7 +317,7 @@ function drawPipeView(c, x, y) {
 // ---------- Disegno ----------
 // Zone azzurre delle falde (con il pozzo in mano)
 function drawWaterSpot(c, x, y) {
-  const o = groundwaterAt(x, y);
+  const o = spotAt(groundwaterAt, x, y);
   if (!o) return;
   const P = surface(x, y);
   c.fillStyle = 'rgba(60,150,230,' + (0.12 + 0.4 * o).toFixed(2) + ')';

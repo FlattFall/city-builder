@@ -71,7 +71,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
     window.__reset = () => {
       game.dayT = (window.__HOUR ?? 12) / 24 * DAY.len;
       if (typeof SEASON !== 'undefined') { game.dayN = +window.__WX[0] * SEASON.days; game.wx = { kind: window.__WX[1], t: 100, dur: 1e9, strike: -1 }; }
-      if (game.underground) toggleUnderground(); if (game.trafficView) toggleTrafficView();
+      if (game.underground) toggleUnderground(); if (typeof setMapView === 'function') setMapView(null); else if (game.trafficView) toggleTrafficView();
       if (typeof closeStats === 'function') closeStats(); if (typeof closePanel === 'function') closePanel();
       game.selected = null; game.roadDrag = null; game.roadEnd = null; game.fieldMode = null; setTool('hand'); game.speed = 1; game.hover = null;
     };
@@ -93,6 +93,19 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
     ['vista traffico', () => { toggleTrafficView(); }, {}],
     ['edificio selezionato (pannello)', () => { const b = __first('supermarket') || __first('farm') || __first('factory'); if (b) { game.selected = b.id; if (typeof openPanel === 'function') openPanel(b); else if (typeof showPanel === 'function') showPanel(b); } }, {}],
     ['finestra Produzione', () => { openStats(); }, {}],
+    ['mappa Corrente', () => { setMapView('power'); }, {}],
+    ['mappa Segnale', () => { setMapView('net'); }, {}],
+    ['mappa Inquinamento', () => { setMapView('pollution'); }, {}],
+    ['mappa Felicità', () => { setMapView('happy'); }, {}],
+    ['mappa Servizi', () => { setMapView('services'); }, {}],
+    ['fabbrica in mano + mouse', () => { setTool('factory'); }, { mouse: 1 }],
+    ['antenna in mano + mouse', () => { setTool('radioMast'); }, { mouse: 1 }],
+    ['radiotelescopio in mano + mouse', () => { setTool('radioTelescope'); }, { mouse: 1 }],
+    ['geotermica in mano + mouse', () => { setTool('geoPlant'); }, { mouse: 1 }],
+    ['pozzo in mano + mouse', () => { setTool('waterWell'); }, { mouse: 1 }],
+    ['via pedonale in mano + mouse', () => { setTool('footpath'); }, { mouse: 1 }],
+    ['autostrada in mano + mouse', () => { setTool('motorway'); }, { mouse: 1 }],
+    ['palo della luce in mano + mouse', () => { setTool('pole'); }, { mouse: 1 }],
   ];
   const zs = (process.env.ZS || '1,2,3,4').split(',').map(Number), out = {};
   const only = process.env.ONLY, prof = process.env.PROF;
