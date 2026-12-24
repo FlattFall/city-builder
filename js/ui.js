@@ -19,6 +19,9 @@ const TOOL_INFO = {
   mwRamp:    { label: 'Uscita / entrata (per tile)', cost: CLOVER.tileCost, desc: "Solo per l'autostrada a carreggiate. Uscita: primo clic sull'autostrada (la rampa esce a destra), secondo clic dove arriva: un'altra autostrada, una strada o un prato (lì finisce con un tile di strada da continuare). Entrata: al contrario, prima la strada o il prato, poi l'autostrada. La curva la disegna il gioco; R: direzione d'arrivo sul prato. Tasto destro: annulla." },
   roadCurve: { label: 'Curva (per tile)', cost: CLOVER.roadTileCost, desc: "Solo per l'autostrada a carreggiate. Continua DRITTO dalla fine di una carreggiata e poi curva fino a dove clicchi. Primo clic sulla fine della carreggiata, secondo clic sull'arrivo: un prato (ci finisce con un tile d'autostrada, da cui riparti subito con un'altra curva) o un'altra strada. Dalla PUNTA di un'autostrada alzata (un ponte che finisce per aria) la curva resta per aria: ▲ ▼ scelgono il livello d'arrivo, \"A terra\" la fa scendere fino al suolo. R: direzione d'arrivo. Tasto destro: annulla." },
   dirt:      { label: 'Strada di terra', cost: PATHS.dirt.cost, desc: 'Costa poco, ma le auto vanno più piano.' },
+  footpath:  { label: 'Via pedonale', cost: PATHS.footpath.cost, desc: "Solo per chi va a piedi: le auto non ci passano. Collega case, parchi, negozi e fermate tagliando tra le strade; sopra l'acqua, i binari e le autostrade diventa da sola un ponte pedonale (con ▲ anche sopra le strade). Chi abita vicino va a piedi più lontano, usa meno l'auto ed è un po' più felice." },
+  roadDepot: { label: 'Deposito della manutenzione (2x2)', cost: BUILDINGS.roadDepot.cost, desc: "Con il tempo e con il traffico le strade si riempiono di crepe e poi di buche, e le auto ci vanno piano. Nella zona del deposito (22 tile) le strade si consumano la metà, i camion arancioni riparano le più rovinate e quando nevica escono con la lama: le strade restano pulite e le auto non rallentano." },
+  culdesac:  { label: 'Piazzola di fine strada', cost: COSTS.culdesac, desc: "Si mette sull'ultimo tile di una strada normale senza uscita: uno slargo tondo con l'aiuola in mezzo, per chiudere bene le vie delle case." },
   rail:      { label: 'Binari', cost: PATHS.rail.cost, desc: 'Binari per i treni a vapore e diesel. Si trascinano dritti: sopra l\'acqua e le strade il ponte si fa da solo (binari e strade non si incrociano). Passandoci sopra con la ferrovia elettrificata li elettrifichi.' },
   railEl:    { label: 'Ferrovia elettrificata', cost: PATHS.railEl.cost, desc: 'Binari con la linea aerea (pali e fili): ci vanno tutti i treni, e l\'alta velocità SOLO qui. Passandoci sopra trasformi i binari normali.' },
   tram:      { label: 'Via del tram', cost: PATHS.tram.cost, desc: 'Rotaie in mezzo all\'erba con i fili sopra: solo per il tram. Mettila tra le case con le fermate del tram; sopra le strade passa con il ponte.' },
@@ -134,7 +137,7 @@ const TOOL_INFO = {
 // Gruppi della barra: il tasto numerico sceglie il gruppo (premuto di nuovo passa al prossimo)
 const TOOL_GROUPS = [
   { key: '1', id: 'hand',     label: 'Mano',      tools: ['hand'] },
-  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'dirt'] },   // Curva e Uscita / entrata tolte dalla barra (14/12, richiesta dell'utente): restano nel codice per i salvataggi
+  { key: '2', id: 'paths',    label: 'Strade',    tools: ['road', 'oneway', 'avenue', 'motorway', 'tunnel', 'dirt', 'footpath', 'culdesac', 'roadDepot'] },   // Curva e Uscita / entrata tolte dalla barra (14/12, richiesta dell'utente): restano nel codice per i salvataggi
   // niente più Ponte: con le strade in mano si alzano con ▲ ▼ (richiesta dell'utente dell'11/12); niente autostrada a una carreggiata (richiesta dell'utente del 30/11)
   // case: piccola, media, condominio (l'aspetto si cambia con V, `cycleLook`), palazzi con la bottega sotto, bus
   // 09/12 (richiesta dell'utente): casa piccola, media, grande di lusso; condominio popolare (alta densità) e di lusso separati
@@ -582,6 +585,8 @@ function buildIcons() {
   });
   ICONS.railTunnel = tunnelIcon(true);
   ICONS.dirt = tileIcon((c, P) => { diamond(c, P, DIRT_COLORS[0]); drawDirt(c, P, straight, 3, 7, true); });
+  ICONS.footpath = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawFootTile(c, P, straight, 3, 6, true); drawPed(c, { kind: 'ped', pos: { mx: 0.55, my: 0.5, h: 0 }, pts: [[0.3, 0.5, 0], [0.7, 0.5, 0]], seg: 0, s: 0.2, step: 1.2, shirt: '#e0453a', pants: '#3a4a6a', skin: '#e8b58a', hair: '#4a3222' }); });   // via pedonale (footpath.js)
+  ICONS.culdesac = tileIcon((c, P) => { const lk = [false, false, false, true]; diamond(c, P, ROAD_COLOR); drawRoad(c, P, lk, 3, 7, true); drawCulDeSac(c, P, lk, 3, 7, true); });   // piazzola di fine strada
   ICONS.rail = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); });
   ICONS.railEl = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawRail(c, P, straight); drawWires(c, P, straight, 0, 0, true); }, 1.1);
   ICONS.tram = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawTramTile(c, P, straight, 0, 0, true); }, 1.1);
@@ -635,6 +640,7 @@ function buildIcons() {
   ICONS.busStop = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawBusStop(c, 0, 0, 0, 0); }, 1.1);
   ICONS.waterPlant = bigIcon(c => drawWaterPlant(c, 0, 0, 0, 0), '#9a9a92');
   ICONS.taxiDepot = bigIcon(c => drawTaxiDepot(c, 0, 0, 0, 0), '#73777e');
+  ICONS.roadDepot = bigIcon(c => drawRoadDepot(c, 0, 0, 0, 0), '#6d7178');   // roadcare.js
   ICONS.ferryTerminal = bigIcon(c => drawFerryTerminal(c, 0, 0, 0, 0), '#d8d2c4', 3, 2);
   ICONS.metroStation = bigIcon(c => drawMetroStation2(c, 0, 0, 0, 0), COLORS[T.GRASS][0], 2, 1);
   ICONS.metroDepot = bigIcon(c => drawMetroDepot(c, 0, 0, 0, 0), '#bdb9b0', 2);

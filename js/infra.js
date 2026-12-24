@@ -15,6 +15,7 @@ const BRG = {
 const brgPicking = c => c.canvas && c.canvas.width <= 2;
 
 function drawBridgeSpan(c, x, y, b, i, noFront) {
+  if (bridgePath(b) === 'footpath') { drawFootSpan(c, x, y, b, i, noFront); return; }   // ponte pedonale: passerella stretta (footpath.js)
   const h = deckCorners(b, i);
   const P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
   const Pd = (u, v, dz) => iso(x, y, u, v, heightIn(h, u, v) - dz);

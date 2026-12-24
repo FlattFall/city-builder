@@ -245,7 +245,7 @@ function routePoints(tiles, fromOutside, toOutside) {
     const t = game.map[y][x];
     if (L) { const b = game.bridges.get(t.bridge.id); return { L: 1, b, off: 0.18, speed: b.path ? PATHS[b.path].speed : BRIDGE.speed }; }
     const P = PATHS[t.path];
-    return { L: 0, off: P && P.pair ? 0.2 : P && P.oneway ? 0 : 0.18, speed: ((P && P.speed) || 1) * lawRoadSpeed(t.path), pair: P && P.pair };
+    return { L: 0, off: P && P.pair ? 0.2 : P && P.oneway ? 0 : 0.18, speed: ((P && P.speed) || 1) * lawRoadSpeed(t.path) * wearSpeed(x, y), pair: P && P.pair };   // wearSpeed: strade con le buche (roadcare.js)
   });
   // viale e autostrada a carreggiate: 2 corsie. Chi deve girare a sinistra va nella corsia interna
   // (verso lo spartitraffico), chi gira a destra in quella esterna; gli altri restano nella loro
@@ -469,7 +469,7 @@ function moveVehicle(v, dt) {
   while (left > 0 && v.seg < v.pts.length - 1) {
     const a = v.pts[v.seg], b = v.pts[v.seg + 1];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.0001;
-    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1) * (v.kind === 'ped' || v.kind === 'ship' ? 1 : WX_DRIVE);   // speedMul: il bus che frena e riparte alla fermata; WX_DRIVE: con la neve più piano (weather.js)
+    const sp = v.speed * ((a[3] || 1) + (b[3] || 1)) / 2 * (v.speedMul || 1) * (v.kind === 'ped' || v.kind === 'ship' || (WX_DRIVE < 1 && roadPlowed(a[0], a[1])) ? 1 : WX_DRIVE);   // speedMul: il bus che frena e riparte alla fermata; WX_DRIVE: con la neve più piano (weather.js)
     const need = (len - v.s) / sp;
     if (need <= left) { left -= need; v.seg++; v.s = 0; }
     else { v.s += sp * left; left = 0; }
@@ -664,6 +664,7 @@ function onBridgeRemoved(b) {
   const keys = [];
   for (let i = 1; i < b.n; i++) keys.push(nodeKey(...bridgeTile(b, i), 1));
   if (typeof trainsOnTrackRemoved === 'function') trainsOnTrackRemoved(keys);
+  if (typeof pedsOnBridgeRemoved === 'function') pedsOnBridgeRemoved(b);
   dropOrReroute(new Set(keys));
 }
 
@@ -765,7 +766,7 @@ function vehiclePos(v) {
 }
 
 // quota della strada lungo il percorso del veicolo, ds tile avanti (o indietro se negativo)
-const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, taxi: 0.13, hearse: 0.14 };
+const VEH_AXLE = { bus: 0.27, van: 0.17, fire: 0.17, ambulance: 0.17, garbage: 0.2, car: 0.13, police: 0.13, taxi: 0.13, roadwork: 0.14, hearse: 0.14 };
 function vehPathH(v, ds) {
   let seg = v.seg, s = v.s, P = v.pts;
   if (!P || P.length < 2) return null;
@@ -915,6 +916,7 @@ function drawVehicle(c, v) {
   if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else if (v.apw) drawApWalker(c, v); else if (c !== ctx || !drawPedSprite(c, v)) drawPed(c, v); return; }   // manifestanti (protest.js), visitatori del parco (amuse.js)
   if (v._tun || v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
   drawVehicle1(c, v);
+  if (v.work && v.hold > 0 && v.kind === 'roadwork') drawRoadWorks(c, v);   // fermo a riparare: i coni intorno (roadcare.js)
 }
 // Veicolo che entra o esce da un tunnel: si scurisce come se entrasse nel buio e intanto si dissolve. Si disegna su
 // una tela piccola, lì si scurisce (solo i suoi pixel) e poi si copia con la trasparenza
@@ -996,6 +998,7 @@ function vehSpriteKey(v, d) {
   if (k === 'police' || k === 'fire' || k === 'ambulance' || k === 'garbage') return k + lightPhase(v) + d;   // le luci che lampeggiano
   if (k === 'hearse' || k === 'bus') return k + (v.livery || '') + d;
   if (k === 'taxi') return 'tx' + (v.fare ? 1 : 0) + d;   // insegna accesa = libero (taxi.js)
+  if (k === 'roadwork') return 'rw' + (v.plow ? 1 : 0) + lightPhase(v) + d;   // camion della manutenzione, con o senza lama (roadcare.js)
   return null;
 }
 function drawVehicleSprite(c, v) {
@@ -1014,7 +1017,7 @@ function drawVehicleSprite(c, v) {
     let cut;
     VEH_POSE = null;
     try {
-      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, livery: v.livery, farm: v.farm, good: v.good, load: v.load, calm: v.calm, fare: v.fare,
+      drawVehicle0(g, { kind: v.kind, color: v.color, model: v.model, stripe: v.stripe, livery: v.livery, farm: v.farm, good: v.good, load: v.load, calm: v.calm, fare: v.fare, plow: v.plow,
         pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [F.dx, F.dy]], seg: 0 });
     } finally { cut = cacheCut(W, H, s, VSPR_SHEET); VEH_POSE = pose; animSeen = as; }
     e = cut ? { cv: cut.cv, dx: cut.L - B.ox * s, dy: cut.T - B.oy * s, w: cut.w, h: cut.h, px: cut.w * cut.h } : { cv: null, px: 1 };
@@ -1059,6 +1062,7 @@ function drawVehicle0(c, v) {
     }
     return;
   }
+  if (v.kind === 'roadwork') { drawRoadTruck(c, v, mx, my, h, d); return; }   // camion della manutenzione (sotto)
   if (v.kind === 'hearse') { drawCarPro(c, v, mx, my, h, d, HEARSE_PRO, '#232328'); return; }
   if (v.kind === 'garbage') { drawGarbagePro(c, v, mx, my, h, d); return; }
   if (v.kind === 'van' && v.farm) { drawFarmTruck(c, v, mx, my, h, d); return; }
@@ -1153,7 +1157,7 @@ const LB_COLS = {
 function lightPhase(v) {   // due lampi rapidi a sinistra, poi due a destra (come le sirene vere); spente quando non c'è fretta
   if (v.calm) return -1;
   animSeen = true;
-  if (v.kind === 'garbage') return Math.floor(animT * 2.5) % 2;   // lampeggiante arancione: alterna piano
+  if (v.kind === 'garbage' || v.kind === 'roadwork') return Math.floor(animT * 2.5) % 2;   // lampeggiante arancione: alterna piano
   const t = (animT % 0.8) / 0.8;
   if (t < 0.1 || (t > 0.16 && t < 0.26)) return 0;
   if ((t > 0.5 && t < 0.6) || (t > 0.66 && t < 0.76)) return 1;
@@ -1327,6 +1331,36 @@ function drawFarmTruck(c, v, mx, my, h, d) {
     }
   } : null });
   drawCarPro(c, v, mx, my, h, d, P, FARM_TRUCK);
+}
+
+// Camion della manutenzione delle strade (roadcare.js): pick-up arancione con la fascia bianca e rossa, il lampeggiante
+// arancione sulla cabina, nel cassone i coni (o il sale quando esce con la lama); v.plow = la lama gialla davanti
+function drawRoadTruck(c, v, mx, my, h, d) {
+  const K0 = vehKit(c, mx, my, h, d), B = CAR_PRO[3];
+  const blade = K => {   // lama dello spazzaneve: più larga del camion, inclinata in avanti in alto
+    const L = B.L, W = B.W;
+    K.part(L + 0.012, L + 0.03, L + 0.03, L + 0.05, W * 1.28, W * 1.28, 0.25, 3.3, n => K.lit(n) ? '#f2c21f' : '#c99a12', '#ffe066');
+    if (DETAIL) { const e = L + (K.front ? 0.052 : 0.01); K.eq(e, -W * 1.28, W * 1.28, 0.25, 0.75, '#3a3f47'); }
+  };
+  if (v.plow && !K0.front) blade(K0);
+  const P = Object.assign({}, B, { cargo: (K, a0, a1, z1, W) => {
+    if (v.plow) {   // sale nel cassone
+      K.part(a0 + 0.008, a1 - 0.008, a0 + 0.03, a1 - 0.03, W * 0.8, W * 0.45, z1, z1 + 2.0, n => K.lit(n) ? '#f4f6f8' : '#d5dade', '#ffffff');
+    } else if (DETAIL) {   // coni impilati e una transenna
+      const m = (a0 + a1) / 2;
+      for (const [a, s] of K.front ? [[a0 + 0.02, -0.4], [m, 0.35], [a1 - 0.02, -0.3]] : [[a1 - 0.02, -0.3], [m, 0.35], [a0 + 0.02, -0.4]]) {
+        const p = K.LP(a, s * W, z1), t = K.LP(a, s * W, z1 + 2.8);
+        c.fillStyle = '#f26a1b'; c.beginPath(); c.moveTo(p[0] - 0.75, p[1]); c.lineTo(p[0] + 0.75, p[1]); c.lineTo(t[0] + 0.15, t[1]); c.lineTo(t[0] - 0.15, t[1]); c.closePath(); c.fill();
+        c.fillStyle = '#f4f4f0'; c.fillRect(p[0] - 0.42, (p[1] + t[1]) / 2 - 0.25, 0.84, 0.5);
+      }
+    }
+  } });
+  const K = drawCarPro(c, v, mx, my, h, d, P, ROADWORK_COL);
+  // fascia bianca e rossa sul fianco, lampeggiante arancione sulla cabina
+  const n = 8, a0 = -B.L + 0.015, da = (2 * B.L - 0.03) / n;
+  for (let k = 0; k < n; k++) K.sq(a0 + k * da, a0 + (k + 1) * da, K.nearSide * B.W * 1.004, 1.45, 2.0, k % 2 ? '#f4f4f0' : '#d8402f');
+  drawLightBar(K, (B.cab.t0 + B.cab.t1) / 2 * B.L, B.cab.z1, B.cab.wt * B.W * 0.8, ['amber', 'amber'], lightPhase(v));
+  if (v.plow && K.front) blade(K);
 }
 
 // furgoni, pompieri, ambulanza, camion della spazzatura: cassone dietro, cabina con il parabrezza inclinato davanti

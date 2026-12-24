@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; window.__noRoadWear = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -3774,6 +3774,105 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(tx61).every(v => v === true), 'taxi: deposito da sbloccare, posti di chiamata, corse con incasso, al massimo 3 taxi in giro, hotel con più ospiti, salvataggio, senza stazione niente corse: ' + JSON.stringify(tx61));
+
+  // ---- strade (0.62.0): via pedonale e ponte pedonale, piazzola di fine strada, strade che si rovinano, deposito della manutenzione, spazzaneve ----
+  const rd62 = await page.evaluate(() => {
+    const r = {};
+    window.__noRoadWear = false;
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu();
+    r.start = ['footpath', 'culdesac', 'roadDepot'].every(t => START_TOOLS.includes(t));
+    unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - 34 && X0 < 0; y += 4) for (let x = 6; x < N - 34; x += 4) {
+      let ok = true;
+      for (let j = 0; j < 30 && ok; j++) for (let i = 0; i < 30; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    for (let j = 0; j < 30; j++) for (let i = 0; i < 30; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = 1; delete t.tree; t.field = null; }
+    for (let j = 0; j < 30; j++) for (let i = 20; i <= 22; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.WATER; t.elev = 0; }   // un canale
+    game.terrVer = (game.terrVer || 0) + 1;
+    const TL = (x, y) => game.map[Y0 + y][X0 + x], K = (x, y) => (Y0 + y) * N + X0 + x;
+    const L = (tool, a, b) => { const p = planRoadLine(tool, { x: X0 + a[0], y: Y0 + a[1] }, { x: X0 + b[0], y: Y0 + b[1] }); return buildRoadLine(p).ok; };
+    L('road', [2, 12], [18, 12]); L('road', [26, 4], [26, 22]);
+    // via pedonale: dalla strada al canale, ponte pedonale da solo, fino alla strada dall'altra parte
+    r.foot = L('footpath', [16, 13], [16, 15]) && L('footpath', [12, 15], [25, 15]) && TL(14, 15).path === 'footpath';
+    const fb = [...game.bridges.values()].find(b => bridgePath(b) === 'footpath');
+    r.bridge = !!fb && fb.n === 4 && pedBridge(fb) && bridgeTileCost('footpath') === BRIDGE.footCostPerTile;
+    // una strada normale si attraversa a piedi allo stesso livello (resta strada), le auto sulla via non passano
+    r.atGrade = L('footpath', [4, 10], [4, 14]) && TL(4, 12).path === 'road' && TL(4, 11).path === 'footpath' && pedLinked(X0 + 4, Y0 + 11, 2) && !roadLinked(X0 + 4, Y0 + 11, 2);
+    r.noCars = !findRoute([[X0 + 16, Y0 + 12, 0]], [[X0 + 26, Y0 + 15, 0]]);
+    r.msg = !!(checkTool('tram', X0 + 14, Y0 + 15) || {}).msg && (checkTool('footpath', X0 + 10, Y0 + 12) || {}).silent === true;
+    // a piedi dal quartiere al parco dall'altra parte del canale: sul ponte pedonale, alla quota dell'impalcato
+    useTool('houseTown', X0 + 15, Y0 + 13); useTool('park', X0 + 27, Y0 + 14);
+    const h = [...game.buildings.values()].find(b => b.kind === 'houseTown'); h.residents = 4;
+    { const o = { b: h, doors: pedDoors(h) }, R0 = PEDS.range; PEDS.range = 40; let deck = 0, w1 = null;
+      for (let i = 0; i < 200; i++) { const w = planWalk(o); if (w && w.tiles.some(q => q[2])) { deck++; w1 = w; } }
+      PEDS.range = R0;
+      const pts = w1 ? pedPoints(w1) : [];
+      r.walk = deck > 10 && pts.filter(q => q[4] === 1).length >= 5 && pts.every(q => isFinite(q[0]) && isFinite(q[1]) && isFinite(q[2])); }
+    // chi abita vicino va a piedi più lontano ed è un po' più felice
+    r.near = footNear(h) && footMul(h) === FOOT.walkMul;
+    updateHappiness(); r.happy = !!h.happyWhy && h.happyWhy.foot === FOOT.happy;
+    // piazzola: solo in fondo a una strada senza uscita
+    r.cds = useTool('culdesac', X0 + 18, Y0 + 12).ok === true && TL(18, 12).cds === true && !!useTool('culdesac', X0 + 10, Y0 + 12).msg && checkTool('culdesac', X0 + 18, Y0 + 12).silent === true;
+    // una strada nuova che incrocia la via pedonale prende il suo posto; i contatori restano giusti
+    r.replace = L('road', [13, 13], [13, 17]) && TL(13, 15).path === 'road';
+    { const a = [game.roads, game.rails]; recount(); r.count = a[0] === game.roads && a[1] === game.rails; }
+    // disegno: tile di via pedonale, piazzola, ponte pedonale (da vicino e da lontano)
+    { let ok = true; try { for (const zi of [0, 2, 4]) { cam.zi = zi; const z = zoomLevel(); cam.x = Math.round(view.w / 2 - ((X0 + 18) - (Y0 + 14)) * TW / 2 * z); cam.y = Math.round(view.h / 2 - ((X0 + 18 + Y0 + 14) * TH / 2 - STEP) * z); drawFrame(); drawFrame(); } } catch (e) { ok = String(e); } r.draw = ok; }
+    // ---- strade che si rovinano ----
+    const W = wearState(); game.population = 400;
+    W.a[K(5, 12)] = 0.9; W.a[K(6, 12)] = 0.5; W.ver++;
+    r.levels = wearLevel(X0 + 5, Y0 + 12) === 2 && wearLevel(X0 + 6, Y0 + 12) === 1 && wearSpeed(X0 + 5, Y0 + 12) < 0.85 && wearSpeed(X0 + 7, Y0 + 12) === 1 && roadTileSig(X0 + 5, Y0 + 12, TL(5, 12)) === 'W2';
+    { const rt = routePoints([[X0 + 4, Y0 + 12, 0], [X0 + 5, Y0 + 12, 0], [X0 + 6, Y0 + 12, 0], [X0 + 7, Y0 + 12, 0], [X0 + 8, Y0 + 12, 0]], false); r.slow = Math.min(...rt.map(q => q[3])) < 0.9 && Math.max(...rt.map(q => q[3])) === 1; }
+    { const v0 = W.a[K(9, 12)]; for (let i = 0; i < 200; i++) simUpdate(0.1); r.grows = W.a[K(9, 12)] > v0;
+      const mk = [...game.pathKeys].find(k => { const x = k % N; return game.map[(k - x) / N][x].main; }); r.mainNo = mk === undefined || W.a[mk] === 0; }
+    game.population = 400; updateHappiness(); useTool('house', X0 + 5, Y0 + 11); const h2 = TL(5, 11).building; if (h2) h2.residents = 2;
+    updateHappiness(); r.sad = !!h2 && !!h2.happyWhy && h2.happyWhy.roads === ROADCARE.happy && !(h.happyWhy.roads);
+    // neve: senza deposito le strade si coprono
+    const wOff = window.__noWeather; window.__noWeather = false; const wx0 = game.wx, dn0 = game.dayN;
+    game.dayN = 9; game.wx = { kind: 'snow', t: 60, dur: 600, strike: -1 };
+    for (let i = 0; i < 80; i++) { game.wx.t = 60; simUpdate(0.1); }
+    r.snow = W.snow === true && roadTileSig(X0 + 9, Y0 + 12, TL(9, 12)).includes('N') && !roadPlowed(X0 + 9.5, Y0 + 12.5);
+    // deposito: zona, spazzaneve con la lama, strade pulite
+    game.rotation = 0; useTool('roadDepot', X0 + 8, Y0 + 10);
+    const D = [...game.buildings.values()].find(b => b.kind === 'roadDepot');
+    if (!D) return Object.assign(r, { depot: false });
+    const uj = updateJobs; updateJobs = function () { uj.apply(this, arguments); D.workers = jobsBase(D); };   // il deposito sempre con i suoi lavoratori (qui le case sono due)
+    let plowSeen = 0;
+    for (let i = 0; i < 300; i++) { D.workers = jobsBase(D); game.wx.t = 60; simUpdate(0.1); if (vehicles.some(v => v.kind === 'roadwork' && v.plow)) plowSeen++; }
+    r.plow = plowSeen > 10 && (D.plows || 0) >= 1 && W.cover[K(9, 12)] === 1 && roadPlowed(X0 + 9.5, Y0 + 12.5) && !roadTileSig(X0 + 9, Y0 + 12, TL(9, 12)).includes('N') && WX_DRIVE < 1;
+    if (!r.plow) r.plowDbg = [plowSeen, D.plows || 0, W.cover[K(9, 12)], roadPlowed(X0 + 9.5, Y0 + 12.5), roadTileSig(X0 + 9, Y0 + 12, TL(9, 12)), WX_DRIVE, roadDepotWorks(D), accessTiles(D).length, W.snow, roadTrucksOut(D)];
+    // finita la neve: i camion riparano la strada più rovinata (coni intorno), al massimo ROADCARE.trucks fuori
+    game.wx = { kind: 'clear', t: 60, dur: 9000, strike: -1 };
+    let maxOut = 0, work = 0;
+    for (let i = 0; i < 2400 && !((D.jobsDone || 0) >= 1 && W.a[K(5, 12)] < 0.1); i++) { D.workers = jobsBase(D); game.wx.t = 60; simUpdate(0.1); const n = roadTrucksOut(D); if (n > maxOut) maxOut = n; if (vehicles.some(v => v.kind === 'roadwork' && v.work && v.hold > 0)) { work++; if (work === 5) drawFrame(); } }
+    r.repair = (D.jobsDone || 0) >= 1 && (D.fixed || 0) >= 1 && W.a[K(5, 12)] < 0.1 && W.snow === false;
+    r.trucks = maxOut >= 1 && maxOut <= ROADCARE.trucks && work >= 5;
+    r.money = (stats().cur.money.roadcare || 0) + (stats().last ? stats().last.money.roadcare || 0 : 0) < 0;
+    window.__noWeather = wOff; game.wx = wx0; game.dayN = dn0; updateJobs = uj;
+    // disegno del camion (arancione) e del deposito
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 60; const g = cv.getContext('2d'); g.setTransform(3, 0, 0, 3, 30, 30); const o = iso(0, 0, 0, 0, 0); g.translate(-o[0], -o[1]);
+      const sd = DETAIL; DETAIL = true; drawVehicle(g, { kind: 'roadwork', plow: true, pos: { mx: 0, my: 0, h: 0 }, pts: [[0, 0], [1, 0]], seg: 0 }); DETAIL = sd;
+      const px = g.getImageData(0, 0, 60, 60).data; let org = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] > 100 && px[i + 1] < 190 && px[i + 2] < 90) org++; r.truckDraw = org > 40; }
+    // salvataggio: via pedonale, ponte, piazzola e usura restano
+    W.a[K(3, 12)] = 0.9; W.ver++;
+    { const list = readSaves(); list.push({ id: 'rd62', name: 'rd', time: Date.now(), data: JSON.parse(JSON.stringify(serializeGame())) }); writeSaves(list); r.loaded = loadGame('rd62') !== false; deleteSave('rd62'); } game.started = true; closeMenu();
+    r.saved = TL(14, 15).path === 'footpath' && TL(18, 12).cds === true && [...game.bridges.values()].filter(b => bridgePath(b) === 'footpath').length === 1 && wearLevel(X0 + 3, Y0 + 12) === 2 && wearLevel(X0 + 9, Y0 + 12) === 0;
+    // strada tolta: l'usura si azzera e la piazzola sparisce; ponte pedonale tolto con la ruspa
+    useTool('demolish', X0 + 3, Y0 + 12); useTool('demolish', X0 + 18, Y0 + 12);
+    r.reset = wearState().a[K(3, 12)] === 0 && !TL(18, 12).cds;
+    { const b2 = [...game.bridges.values()].find(b => bridgePath(b) === 'footpath'), nb = game.bridges.size; removeBridge(b2); r.rmBridge = game.bridges.size === nb - 1; }
+    // spento (Opzioni o prove): niente usura, niente rallentamento della strada contato dalle case
+    window.__noRoadWear = true;
+    { const W2 = wearState(), v0 = W2.a[K(9, 12)]; for (let i = 0; i < 120; i++) simUpdate(0.1); const h3 = [...game.buildings.values()].find(b => b.kind === 'house'); r.off = W2.a[K(9, 12)] === v0 && W2.snow === false && (!h3 || !roadsBad(h3)); }
+    // testi tradotti
+    const keep = LANG; r.tr = ['en', 'es'].every(l => { setLanguage(l); return TOOL_INFO.footpath.label !== 'Via pedonale' && TOOL_INFO.culdesac.label !== 'Piazzola di fine strada' && BUILDINGS.roadDepot.name !== 'Deposito della manutenzione' && PATHS.footpath.name !== 'Via pedonale'; }); setLanguage(keep);
+    game.freePeople = false; unlockAll();
+    return r;
+  });
+  check(Object.values(rd62).every(v => v === true), 'strade: via pedonale e ponte pedonale, piazzola, strade che si rovinano, deposito della manutenzione che ripara, spazzaneve, salvataggio: ' + JSON.stringify(rd62));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

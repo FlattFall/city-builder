@@ -347,7 +347,7 @@ function nightComposite(c) {
       let dx = b[0] - a[0], dy = b[1] - a[1]; const n = Math.hypot(dx, dy); if (n < 1e-6) continue;
       const sg = a[5] === 2 ? -1 : 1; dx = dx / n * sg; dy = dy / n * sg;
       if (nightHidden(...iso(p.mx, p.my, 0, 0, p.h), Math.floor(p.mx) + Math.floor(p.my))) continue;   // auto dietro una casa
-      const L2 = halfLen(v), W2 = v.kind === 'bus' ? 0.12 : v.kind === 'car' || v.kind === 'police' || v.kind === 'taxi' ? 0.085 : 0.1;
+      const L2 = halfLen(v), W2 = v.kind === 'bus' ? 0.12 : v.kind === 'car' || v.kind === 'police' || v.kind === 'taxi' || v.kind === 'roadwork' ? 0.085 : 0.1;
       const P = (f, l, s) => { const q = iso(p.mx + dx * f - dy * l, p.my + dy * f + dx * l, 0, 0, p.h); return [q[0] * z + T.e, q[1] * z + T.f - s * z]; };
       const f = P(L2, 0, 2), cone = P(L2 + 0.55, 0, 0);
       if (f[0] < -40 || f[0] > W + 40 || f[1] < -40 || f[1] > H + 40) continue;

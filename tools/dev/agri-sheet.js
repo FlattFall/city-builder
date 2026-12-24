@@ -40,7 +40,7 @@ const K = +(process.argv[4] || 3.2);
     D.busStop = (c, r) => drawBusStop(c, 0, 0, 0, r); D.busDepot = (c, r) => drawBusDepotBig(c, 0, 0, 0, r); D.trainStation = (c, r) => drawTrainStation(c, 0, 0, 0, r);
     D.tramStop = (c, r) => drawTramStop(c, 0, 0, 0, r); D.trainDepot = (c, r) => drawTrainDepot(c, 0, 0, 0, r, null);
     D.metroStation = (c, r) => drawMetroStation2(c, 0, 0, 0, r); D.metroStation1 = (c, r) => drawMetroStation(c, 0, 0, 0, r); D.metroDepot = (c, r) => drawMetroDepot(c, 0, 0, 0, r);
-    D.hydroPlant = (c, r) => { animT = 1.3; drawHydroPlant(c, 0, 0, 0, r); }; D.ferryTerminal = (c, r) => drawFerryTerminal(c, 0, 0, 0, r); D.taxiDepot = (c, r) => drawTaxiDepot(c, 0, 0, 0, r); D.nuclearPlant = (c, r) => { animT = 1.3; drawNuclearPlant(c, 0, 0, 0, r); };
+    D.hydroPlant = (c, r) => { animT = 1.3; drawHydroPlant(c, 0, 0, 0, r); }; D.ferryTerminal = (c, r) => drawFerryTerminal(c, 0, 0, 0, r); D.taxiDepot = (c, r) => drawTaxiDepot(c, 0, 0, 0, r); D.roadDepot = (c, r) => drawRoadDepot(c, 0, 0, 0, r); D.nuclearPlant = (c, r) => { animT = 1.3; drawNuclearPlant(c, 0, 0, 0, r); };
     D.exportHub = (c, r) => { animT = 1.3; drawExportHub(c, 0, 0, 0, r); };
     D.fishery = (c, r) => { animT = 1.3; drawFishery(c, 0, 0, 0, r); };
     D.winery = (c, r) => { animT = 1.3; drawWinery(c, 0, 0, 0, r); };

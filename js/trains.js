@@ -589,6 +589,7 @@ function railDeckRailing(c, P, alongU, front) {
 // la ringhiera davanti di un ponte dei binari o del tram, dopo i vagoni che ci passano sopra
 function drawRailDeckFront(c, x, y, b, i, cars) {
   const bp = bridgePath(b);
+  if (bp === 'footpath') { drawFootSpanFront(c, x, y, b, i); return; }   // passerella pedonale (footpath.js)
   if (!PATHS[bp] || PATHS[bp].net === 'road') { if (cars) drawRoadDeckFront(c, x, y, b, i); return; }
   const h = deckCorners(b, i), P = (u, v) => iso(x, y, u, v, heightIn(h, u, v));
   railDeckRailing(c, P, DIRS[b.d].dx !== 0, true);

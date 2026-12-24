@@ -33,10 +33,10 @@ function farRange(wx0, wy0, wx1, wy1) {
 }
 
 // Firma di un tile: cambia quando cambia il suo aspetto da lontano
-const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9 };
+const FAR_PATH = { road: 1, oneway: 2, highway: 3, dirt: 4, rail: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9, footpath: 10 };
 function strCode(s) { let h = 0; if (s) for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; }
 function tileSig(t, x, y) {
-  let h = t.type + t.elev * 8 + SEASON_LOOK * 1e7 + (FAR_PATH[t.path] || 0) * 4096 + ((t.dir || 0) + 1) * 65536;
+  let h = t.type + t.elev * 8 + SEASON_LOOK * 1e7 + (FAR_PATH[t.path] || 0) * 4096 + ((t.dir || 0) + 1) * 65536 + (t.cds ? 524288 : 0);
   if (t.field) {
     const f = t.farm && game.buildings.get(t.farm);
     h = Math.imul(h ^ 0x51ed, 31) + (f ? strCode(f.crop) + Math.min(3, Math.floor(f.growth * 4)) * 7 + f.id * 131 : 1) | 0;

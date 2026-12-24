@@ -538,7 +538,7 @@ function tripsTick(dt) {
     const dest = pickTripDest(h, C);
     if (!dest || !game.buildings.has(dest.id)) continue;
     const d = distHome(dest, h);
-    if (d <= TRIPS.walk * walkMul() * lawFx('walkTrips')) { noteTrip('walk'); continue; }   // domeniche a piedi (laws.js)   // con la pioggia si cammina meno (weather.js)
+    if (d <= TRIPS.walk * walkMul() * lawFx('walkTrips') * footMul(h)) { noteTrip('walk'); continue; }   // con una via pedonale vicino a casa si va a piedi più lontano (footpath.js)   // domeniche a piedi (laws.js)   // con la pioggia si cammina meno (weather.js)
     if (typeof metroLinked === 'function' && metroLinked(h, dest)) { noteTrip('metro'); metroRide(h, dest); continue; }   // in metro (metro.js)
     if (typeof ferryLinked === 'function' && ferryLinked(h, dest)) { noteTrip('ferry'); ferryRide(h, dest); continue; }   // in traghetto (ferry.js)
     if (typeof busLinked === 'function' && busLinked(h, dest)) { noteTrip('bus'); continue; }

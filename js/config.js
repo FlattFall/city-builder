@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.61.0';
+const GAME_VERSION = '0.62.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -45,11 +45,13 @@ const PATHS = {
   // treni (richiesta dell'utente del 05/12, trains.js): ferrovia con la linea aerea (serve all'alta velocità) e via del tram
   railEl: { name: 'Ferrovia elettrificata', net: 'rail', cost: 35, wire: true },
   tram: { name: 'Via del tram', net: 'tram', cost: 25, wire: true },
+  // via pedonale (0.62.0, footpath.js): rete a parte, solo per i passanti; sopra acqua, binari e autostrade diventa un ponte pedonale
+  footpath: { name: 'Via pedonale', net: 'foot', cost: 6 },
 };
 // Ponti: si trascinano da una sponda all'altra (dritti, lunghi quanto si vuole).
 // Salgono di un livello per tile dalle teste del ponte; sotto devono restare almeno
 // clear livelli liberi (clearPath se sotto c'è una strada o un binario).
-const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, railCostPerTile: 55, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
+const BRIDGE = { costPerTile: 40, hwCostPerTile: 70, railCostPerTile: 55, footCostPerTile: 20, clearPath: 2, speed: 1 };   // ponte autostrada: più caro, velocità dell'autostrada
 // Tunnel: dritti, dentro colline e montagne; l'uscita si vede in anteprima prima di costruire
 const TUNNEL = { costPerTile: 80 };
 
@@ -167,6 +169,7 @@ const BUILDINGS = {
   // traghetti (ferry.js, 0.55.0): terminal in riva all'acqua, il retro sull'acqua
   ferryTerminal: { name: 'Terminal dei traghetti', w: 3, h: 2, cost: 6000, height: 20, group: 'bus', coast: true },
   taxiDepot: { name: 'Deposito dei taxi', w: 2, h: 2, cost: 3500, height: 30, group: 'bus' },   // taxi.js (0.61.0)
+  roadDepot: { name: 'Deposito della manutenzione', w: 2, h: 2, cost: 3500, height: 24, group: 'bus' },   // roadcare.js (0.62.0): ripara le strade e passa lo spazzaneve
   // treni (trains.js): stazione lungo un binario, fermata lungo la via del tram, deposito da dove escono i treni
   trainStation: { name: 'Stazione', w: 4, h: 2, cost: 5000, height: 32, group: 'trains', anySide: true },   // binario davanti (fuori), strada su un lato qualsiasi
   tramStop:   { name: 'Fermata del tram', w: 1, h: 1, cost: 300, height: 14, group: 'trains', infra: true },
@@ -548,7 +551,7 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
+const JOBS = { roadDepot: 4, taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
@@ -580,6 +583,7 @@ const COSTS = {
   clearForest: 2,
   terrain: 15,        // per ogni livello alzato o abbassato
   tree: 10,           // un albero piantato (pollution.js: gli alberi puliscono l'aria)
+  culdesac: 60,       // piazzola di fine strada (footpath.js)
 };
 
 // abitazione: casa (piccola o media, kind 'house') o condominio 2x2 (kind 'apartments')

@@ -23,7 +23,7 @@ function clearPeds() { peds = []; pedTimer = 0; pedOrigins = null; }
 function pedWalkable(x, y) {
   if (!inMap(x, y)) return false;
   const t = game.map[y][x];
-  return !!t.path && netOf(t.path) === 'road' && t.path !== 'highway' && t.path !== 'motorway';   // niente pedoni in autostrada
+  return !!t.path && (t.path === 'footpath' || (netOf(t.path) === 'road' && t.path !== 'highway' && t.path !== 'motorway'));   // niente pedoni in autostrada; le vie pedonali sì (footpath.js)
 }
 // tile di strada su un lato dell'edificio (con il tile dell'edificio da cui si esce)
 function pedDoors(b) {
@@ -68,9 +68,15 @@ function planWalk(o, weight = pedTarget, minDist = 2) {
   const out = typeof homeWalkOut === 'function' && isHome(o.b) ? homeWalkOut(o.b) : null;
   const N = game.size, start = out ? out.road : o.doors[Math.floor(Math.random() * o.doors.length)];
   const k0 = start.y * N + start.x, par = new Map([[k0, -1]]), dist = new Map([[k0, 0]]);
-  const queue = [k0], goals = [];
+  const queue = [k0], goals = [], via = new Map();   // via: tile raggiunto attraversando un ponte a piedi -> il ponte (footpath.js)
   while (queue.length) {
     const k = queue.shift(), x = k % N, y = (k - x) / N, dd = dist.get(k);
+    if (dd < PEDS.range) for (const hb of bridgesAtHead(x, y)) {   // ponti pedonali e ponti delle strade normali: dalla testa all'altra testa
+      const b = hb.b; if (!pedBridge(b)) continue;
+      const [fx, fy] = b.x0 === x && b.y0 === y ? bridgeTile(b, b.n) : [b.x0, b.y0], fk = fy * N + fx;
+      if (par.has(fk) || !pedWalkable(fx, fy)) continue;
+      par.set(fk, k); dist.set(fk, dd + b.n); via.set(fk, b); queue.push(fk);
+    }
     for (let d = 0; d < 4; d++) {
       const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy;
       if (!inMap(nx, ny)) continue;
@@ -80,7 +86,7 @@ function planWalk(o, weight = pedTarget, minDist = 2) {
         if (w) goals.push({ k, nb, bx: nx, by: ny, w });
       }
       const nk = ny * N + nx;
-      if (dd >= PEDS.range || par.has(nk) || !pedWalkable(nx, ny) || !roadLinked(x, y, d)) continue;
+      if (dd >= PEDS.range || par.has(nk) || !pedWalkable(nx, ny) || !pedLinked(x, y, d)) continue;
       par.set(nk, k); dist.set(nk, dd + 1); queue.push(nk);
     }
   }
@@ -90,7 +96,14 @@ function planWalk(o, weight = pedTarget, minDist = 2) {
   let r = Math.random() * tot, goal = goals[0];
   for (const g of goals) { r -= g.w; if (r <= 0) { goal = g; break; } }
   const tiles = [];
-  for (let k = goal.k; k !== -1; k = par.get(k)) { const x = k % N; tiles.push([x, (k - x) / N]); }
+  for (let k = goal.k; k !== -1; k = par.get(k)) {
+    const x = k % N, y = (k - x) / N; tiles.push([x, y]);
+    const b = via.get(k);
+    if (b) {   // i tile dell'impalcato, da questa testa indietro fino all'altra (terzo valore = il ponte)
+      const end = b.x0 === x && b.y0 === y ? 0 : b.n;
+      for (let j = 1; j < b.n; j++) { const q = bridgeTile(b, end ? b.n - j : j); tiles.push([q[0], q[1], b]); }
+    }
+  }
   tiles.reverse();
   return { tiles, from: [start.bx, start.by], to: [goal.bx, goal.by], dest: goal.nb, src: o.b, out };
 }
@@ -101,7 +114,11 @@ function pedPoints(walk) {
   const dirOf = (a, b) => DIRS.findIndex(D => D.dx === b[0] - a[0] && D.dy === b[1] - a[1]);
   const right = d => [-DIRS[d].dy, DIRS[d].dx];
   const n = tiles.length, pts = [], oa = PEDS.side, o = oa * (walk.side || 1);   // side -1 = sul marciapiede di sinistra (dall'auto di casa alla porta senza attraversare, parking.js)
-  const P = (mx, my) => pts.push([mx, my, surfaceHeight(mx, my), 1, 0]);
+  // br = ponte attraversato a piedi (footpath.js): quota dell'impalcato e livello 1, come i veicoli sui ponti
+  const P = (mx, my, br) => pts.push([mx, my, br ? deckHeight(br, mx, my) : surfaceHeight(mx, my), 1, br ? 1 : 0]);
+  // sulle vie pedonali (e sui ponti pedonali) si cammina quasi al centro, sulle strade sul marciapiede
+  const footAt = q => q[2] ? bridgePath(q[2]) === 'footpath' : game.map[q[1]][q[0]].path === 'footpath';
+  const offs = tiles.map(q => footAt(q) ? FOOT.side * (walk.side || 1) : o), oaS = footAt(tiles[0]) ? FOOT.side : oa, oaE = footAt(tiles[n - 1]) ? FOOT.side : oa;
   const dStart = dirOf(from, tiles[0]), dEnd = dirOf(tiles[n - 1], to);
   const S = DIRS[dStart], E = DIRS[dEnd];
   const shopS = walk.src && shopDoorWalk(walk.src, tiles[0]);
@@ -113,16 +130,16 @@ function pedPoints(walk) {
     pts.lotOut = { b: walk.src.id, n: shopS.length - 1, door: -1, shop: true };
   } else {
     P(from[0] + 0.5 + S.dx * 0.25, from[1] + 0.5 + S.dy * 0.25);                  // porta (poco dentro l'edificio)
-    P(tiles[0][0] + 0.5 - S.dx * oa, tiles[0][1] + 0.5 - S.dy * oa);                // marciapiede dal lato della porta
+    P(tiles[0][0] + 0.5 - S.dx * oaS, tiles[0][1] + 0.5 - S.dy * oaS);              // marciapiede dal lato della porta
   }
   for (let i = 0; i < n; i++) {
     const [x, y] = tiles[i];
     const dIn = i > 0 ? dirOf(tiles[i - 1], tiles[i]) : dStart;
     const dOut = i < n - 1 ? dirOf(tiles[i], tiles[i + 1]) : dEnd;
-    const ri = right(dIn), ro = right(dOut);
-    if (dIn === dOut) P(x + 0.5 + ro[0] * o, y + 0.5 + ro[1] * o);
+    const ri = right(dIn), ro = right(dOut), o = offs[i], br = tiles[i][2];
+    if (dIn === dOut) P(x + 0.5 + ro[0] * o, y + 0.5 + ro[1] * o, br);
     else if (dIn !== (dOut + 2) % 4) P(x + 0.5 + (ri[0] + ro[0]) * o, y + 0.5 + (ri[1] + ro[1]) * o);   // angolo
-    if (i < n - 1) { const m = MID_UV[dOut]; P(x + m[0] + ro[0] * o, y + m[1] + ro[1] * o); }
+    if (i < n - 1) { const m = MID_UV[dOut], oe = Math.abs(offs[i + 1]) < Math.abs(o) ? offs[i + 1] : o; P(x + m[0] + ro[0] * oe, y + m[1] + ro[1] * oe, br || tiles[i + 1][2]); }
   }
   if (shopS) {   // uscendo dal supermercato: niente angolo del marciapiede oltre le strisce (si tornava indietro)
     const k = shopS.length;
@@ -143,7 +160,7 @@ function pedPoints(walk) {
     for (const q of shopE) P(q[0], q[1]);
     return pts;
   }
-  P(lx + 0.5 + E.dx * oa, ly + 0.5 + E.dy * oa);                                  // marciapiede dal lato dell'arrivo
+  P(lx + 0.5 + E.dx * oaE, ly + 0.5 + E.dy * oaE);                                // marciapiede dal lato dell'arrivo
   P(to[0] + 0.5 - E.dx * 0.25, to[1] + 0.5 - E.dy * 0.25);                         // dentro la porta
   return pts;
 }
@@ -206,6 +223,11 @@ function pedsUpdate(dt) {
 // strada tolta sotto i piedi: chi ci passava entra nel primo edificio (sparisce piano, non si vede)
 function pedsOnRoadRemoved(x, y) {
   peds = peds.filter(p => !p.pts.some(q => Math.floor(q[0]) === x && Math.floor(q[1]) === y));
+}
+// un ponte tolto: via chi lo stava attraversando a piedi o doveva passarci (footpath.js)
+function pedsOnBridgeRemoved(b) {
+  const ks = new Set(); for (let i = 1; i < b.n; i++) { const q = bridgeTile(b, i); ks.add(q[1] * game.size + q[0]); }
+  peds = peds.filter(p => !p.pts.some(q => q[4] === 1 && ks.has(Math.floor(q[1]) * game.size + Math.floor(q[0]))));
 }
 
 // Passante (08/12, richiesta dell'utente "modifica i passanti"): più alto e proporzionato, con le scarpe, le

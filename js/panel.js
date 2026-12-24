@@ -685,6 +685,7 @@ function waterBusSection(box, b) {
   if (typeof metroSection === 'function') metroSection(box, b);   // metropolitana (metro.js)
   if (typeof ferrySection === 'function') ferrySection(box, b);   // traghetti (ferry.js)
   if (typeof taxiSection === 'function') taxiSection(box, b);   // taxi (taxi.js)
+  if (typeof roadCareSection === 'function') roadCareSection(box, b);   // manutenzione delle strade (roadcare.js)
   if (!isHome(b) && game.bus && game.bus.near.has(b.id) && !BUILDINGS[b.kind].infra && b.kind !== 'busDepot')
     box.appendChild(el('div', 'pnote', TR('🚌 Fermata del bus vicina: lavoratori anche da lontano e +{n}% di velocità.', { n: Math.round(BUS.boost * 100) })));
 }

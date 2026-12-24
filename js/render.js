@@ -1768,6 +1768,7 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'metroDepot') drawMetroDepot(c, b.ax, b.ay, base, b.rot || 0);   // metro.js
   else if (b.kind === 'ferryTerminal') drawFerryTerminal(c, b.ax, b.ay, base, b.rot || 0);   // ferry.js
   else if (b.kind === 'taxiDepot') drawTaxiDepot(c, b.ax, b.ay, base, b.rot || 0);   // taxi.js
+  else if (b.kind === 'roadDepot') drawRoadDepot(c, b.ax, b.ay, base, b.rot || 0);   // roadcare.js
   else if (b.kind === 'townHall') drawTownHall(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'police') drawPolice(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'fireStation') { if (b.small) drawFireStation(c, b.ax, b.ay, base, b.rot || 0); else drawFireStationBig(c, b.ax, b.ay, base, b.rot || 0); }   // small = caserma 2x2 dei salvataggi di prima
@@ -1971,7 +1972,7 @@ function tileCacheSig(x, y) {
       let v = -1, w = 0;
       if (row && X >= 0 && X < N) {
         const t = row[X];
-        v = (t.path ? TILE_PATH_NUM[t.path] | 0 : 0) | (((t.dir ?? 7) & 7) << 5) | ((t.elev & 255) << 8) | ((t.type & 31) << 16) | (t.building ? 1 << 21 : 0) | (t.rb ? 1 << 22 : 0) | (t.main ? 1 << 23 : 0) | (t.ramp ? 1 << 24 : 0) | (t.ap ? 1 << 25 : 0);
+        v = (t.path ? TILE_PATH_NUM[t.path] | 0 : 0) | (((t.dir ?? 7) & 7) << 5) | ((t.elev & 255) << 8) | ((t.type & 31) << 16) | (t.building ? 1 << 21 : 0) | (t.rb ? 1 << 22 : 0) | (t.main ? 1 << 23 : 0) | (t.ramp ? 1 << 24 : 0) | (t.ap ? 1 << 25 : 0) | (t.cds ? 1 << 26 : 0);
         w = (t.bridge ? t.bridge.id + 1 : 0) + (t.ap ? (t.ap + 1) * 65536 : 0);
       }
       h1 = Math.imul(h1 ^ v, 16777619); h1 = Math.imul(h1 ^ w, 16777619);
@@ -2032,6 +2033,7 @@ function tileCacheContent(x, y, t) {
   else if (!t.path && !t.ap && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
   if (typeof treeCutState === 'function' && treeCutState(x, y)) return null;   // albero che cade: animato
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
+  if (t.path) extra += roadTileSig(x, y, t);   // strada con le crepe, le buche o la neve (roadcare.js)
   // (0.60.0) la firma dei 25 tile intorno si ricorda (TMEMO); il resto (campo, edificio, alberi) si guarda ogni volta
   const M = TMEMO, i = y * game.size + x;
   if (!tmemoOk(i)) return tileCacheSig(x, y) + extra;
@@ -2172,13 +2174,18 @@ function drawTile(c, x, y, detail, onlyTop) {
     // collegato anche verso un ponte che parte da qui
     const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d) || !!bridgeFromHead(x, y, d) || rampArm(x, y, d));   // anche verso una rampa fatta a mano (ramps.js)
     if (t.rb) drawRoundabout(c, x, y, P);
-    else if (t.path === 'road') drawRoad(c, P, links, x, y, detail);
+    else if (t.path === 'road') { drawRoad(c, P, links, x, y, detail); if (t.cds && cdsLinks(x, y) === 1) drawCulDeSac(c, P, links, x, y, detail); }   // piazzola di fine strada (footpath.js)
     else if (t.path === 'oneway') drawOneway(c, P, links, t.dir, x, y, detail);
     else if (t.path === 'highway') drawHighway(c, P, links, x, y, detail);
     else if (t.path === 'avenue' || t.path === 'motorway') drawPairRoad(c, P, links, t, x, y, detail);
     else if (t.path === 'dirt') drawDirt(c, P, links, x, y, detail);
     else if (t.path === 'tram') drawTramTile(c, P, links, x, y, detail);
+    else if (t.path === 'footpath') {   // via pedonale (footpath.js): il prato resta, sopra la striscia di lastre fino ai tile dove si passa a piedi
+      if (detail && FINE && !onlyTop) terrainDetail(c, x, y, SEASON_LOOK === 3 && (t.type === T.GRASS || t.type === T.FOREST) ? WINTER_T : t, P, col);
+      drawFootTile(c, P, [0, 1, 2, 3].map(d => links[d] || pedLinked(x, y, d)), x, y, detail);
+    }
     else { drawRail(c, P, links); if (t.path === 'railEl') drawWires(c, P, links, x, y, detail); }
+    if (detail && netOf(t.path) === 'road' && !t.rb) roadTileFx(c, P, x, y, t);   // crepe, buche e neve sulla strada (roadcare.js)
     if (detail && netOf(t.path) === 'road' && !TILE_NOPROPS) drawJunctionProps(c, x, y, P);   // semafori e stop (traffic.js)
     if (t.ramp) drawRampTile(c, x, y, detail);   // rampa dello svincolo che esce o entra (interchange.js)
     return;
@@ -2612,6 +2619,8 @@ function drawFrameInner(linePlan) {
     // vigili del fuoco e ospedale: la zona che coprono (services.js), in azzurro come la polizia
     const tx = game.tool === 'taxiDepot' && game.hover ? { kind: 'taxiDepot', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'taxiDepot' ? sel : null;   // zona dei taxi (taxi.js)
     if (tx) { const R = TAXI.radius, D = dimsOf(tx); return { x0: tx.ax - R, y0: tx.ay - R, x1: tx.ax + D.w - 1 + R, y1: tx.ay + D.h - 1 + R, elec: true }; }
+    const rd = game.tool === 'roadDepot' && game.hover ? { kind: 'roadDepot', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'roadDepot' ? sel : null;   // zona della manutenzione delle strade (roadcare.js)
+    if (rd) { const R = ROADCARE.radius, D = dimsOf(rd); return { x0: rd.ax - R, y0: rd.ay - R, x1: rd.ax + D.w - 1 + R, y1: rd.ay + D.h - 1 + R, elec: true }; }
     const sv = SVC[game.tool] && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation }
       : sel && SVC[sel.kind] ? sel : null;
     if (sv) { const R = svcRadius(sv), D = dimsOf(sv); return { x0: sv.ax - R, y0: sv.ay - R, x1: sv.ax + D.w - 1 + R, y1: sv.ay + D.h - 1 + R, elec: true }; }

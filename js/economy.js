@@ -917,6 +917,7 @@ function economyUpdate(dt) {
   if (typeof metroUpdate === 'function') metroUpdate(dt);   // metropolitana (metro.js)
   if (typeof ferryUpdate === 'function') ferryUpdate(dt);   // traghetti (ferry.js)
   if (typeof taxiTick === 'function') taxiTick(dt);   // taxi (taxi.js)
+  if (typeof roadCareTick === 'function') roadCareTick(dt);   // usura delle strade, camion della manutenzione e spazzaneve (roadcare.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
   if (typeof protestTick === 'function') protestTick(dt);   // malcontento, manifestazioni e scioperi (protest.js)

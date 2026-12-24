@@ -52,7 +52,8 @@ function setPath(x, y, p) {
   if (typeof elecChanged === 'function') elecChanged();   // i cavi della corrente sono sotto le strade
   if (p) { t.main = false; game.pathKeys.add(y * game.size + x); } // "principale" lo segna solo il generatore
   else {
-    game.pathKeys.delete(y * game.size + x); t.rb = null; t.main = false; delete t.dir;
+    game.pathKeys.delete(y * game.size + x); t.rb = null; t.main = false; delete t.dir; delete t.cds;
+    if (typeof roadWearReset === 'function') roadWearReset(x, y);   // la strada nuova che verrà parte da nuova (roadcare.js)
     if (typeof onRoadRemoved === 'function') onRoadRemoved(x, y);
     // una testa di ponte senza strada: il ponte non serve più
     if (typeof bridgesAtHead === 'function') for (const h of bridgesAtHead(x, y)) removeBridge(h.b);
@@ -846,7 +847,10 @@ function checkTool(tool, x, y) {
       // una strada si può trasformare in un'altra (es. strada -> autostrada), ma non in binario
       // binario normale -> elettrificato (o al contrario) passandoci sopra
       if (netOf(t.path) === 'rail' && PATHS[tool].net === 'rail') return game.convertRoads === false ? { silent: true } : null;
-      if (netOf(t.path) !== 'road' || PATHS[tool].net !== 'road') return { msg: netOf(t.path) === 'road' ? TR("C'è già una strada") : netOf(t.path) === 'tram' ? TR("C'è già la via del tram") : TR("C'è già un binario") };
+      // via pedonale (footpath.js): su una strada si passa a piedi e basta (la strada resta); una strada nuova prende il posto della via
+      if (tool === 'footpath' && netOf(t.path) === 'road') return { silent: true };
+      if (t.path === 'footpath' && PATHS[tool].net === 'road') return null;
+      if (netOf(t.path) !== 'road' || PATHS[tool].net !== 'road') return { msg: netOf(t.path) === 'road' ? TR("C'è già una strada") : netOf(t.path) === 'tram' ? TR("C'è già la via del tram") : t.path === 'footpath' ? TR("C'è già una via pedonale") : TR("C'è già un binario") };
       if (game.convertRoads === false) return { silent: true };   // si passa sopra senza cambiarle
       if (t.main && (t.path === 'highway' || t.path === 'motorway')) return { msg: TR("La strada principale resta un'autostrada") };   // non si cambia (neanche il senso delle carreggiate)
       if (t.main && (PATHS[tool].oneway || tool === 'dirt')) return { msg: TR('La strada principale resta a doppio senso e asfaltata') };
@@ -859,6 +863,7 @@ function checkTool(tool, x, y) {
     if (!isBuildable(t)) return { msg: TR('Qui non si può costruire') };
     return null;
   }
+  if (tool === 'culdesac') return cdsCheck(x, y, t);   // piazzola di fine strada (footpath.js)
   if (tool === 'plantTree') {   // pianta alberi (pollution.js: puliscono l'aria)
     if (t.type === T.FOREST || t.tree) return { silent: true };
     if (t.building || t.path || t.field) return { msg: TR('Gli alberi vanno sul prato libero') };
@@ -990,6 +995,7 @@ function toolCost(tool, x, y) {
   if (tool === 'metroTunnel') return METRO.tunnelCost;
   if (tool === 'raise' || tool === 'lower') return COSTS.terrain;
   if (tool === 'plantTree') return COSTS.tree;
+  if (tool === 'culdesac') return COSTS.culdesac;
   if (tool === 'level') return COSTS.terrain * Math.abs((game.levelTarget ?? t.elev) - t.elev);
   if (BUILDINGS[tool]) return BUILDINGS[tool].cost;
   if (tool === 'demolish') {
@@ -1016,6 +1022,8 @@ function useTool(tool, x, y) {
   if (PATHS[tool]) {
     if (t.path === tool) { t.dir = game.pathDir; game.pathVer = (game.pathVer || 0) + 1; return { ok: true }; }   // senso unico girato
     const replacing = !!t.path, main = t.main;
+    if (replacing && netOf(t.path) !== PATHS[tool].net) { game.rails--; game.roads++; }   // una strada al posto di una via pedonale (contata con i binari)
+    if (replacing && t.cds && tool !== 'road') delete t.cds;   // la piazzola è solo per la strada normale
     if (t.type === T.FOREST) t.type = T.GRASS; // gli alberi vengono rimossi
     setPath(x, y, tool);
     t.main = main;                              // la strada principale resta principale
@@ -1027,6 +1035,8 @@ function useTool(tool, x, y) {
       matchJunction(x, y);   // arriva su una strada un livello più in alto o più in basso: si adatta
     }
     updateRoundabouts();
+  } else if (tool === 'culdesac') {   // piazzola di fine strada (footpath.js)
+    t.cds = true; game.pathVer = (game.pathVer || 0) + 1;
   } else if (tool === 'pipe') {
     t.pipe = true; game.pipes.add(y * game.size + x);
     if (typeof elecChanged === 'function') elecChanged();

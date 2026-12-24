@@ -33,6 +33,7 @@ function loadSettings() {
     if (s.dayNight === false) settings.dayNight = false;   // giorno e notte spento (daynight.js)
     if (s.weather === false) settings.weather = false;     // meteo e stagioni spenti (weather.js)
     if (s.seasonFilter === false) settings.seasonFilter = false;
+    if (s.roadWear === false) settings.roadWear = false;   // strade che si rovinano spente (roadcare.js)
     if (s.events === false) settings.events = false;   // eventi brutti spenti (events.js)   // filtro dei colori delle stagioni spento (weather.js)
     if (typeof s.autosave === 'number') settings.autosave = s.autosave;   // minuti tra un salvataggio automatico e l'altro (0 = spento, save.js)
   } catch (e) { /* niente memoria: valori di base */ }
@@ -111,6 +112,12 @@ function renderSettings() {
     const cb5 = document.createElement('input'); cb5.type = 'checkbox'; cb5.id = 'set-events'; cb5.checked = settings.events !== false;
     cb5.addEventListener('change', () => { settings.events = cb5.checked; saveSettings(); });
     row5.append(name5, cb5); vol.appendChild(row5);
+    // strade che si rovinano (roadcare.js): crepe, buche, neve sulle strade
+    const row6 = document.createElement('label'); row6.className = 'set-row';
+    const name6 = document.createElement('span'); name6.textContent = TR('Strade che si rovinano (buche, neve)');
+    const cb6 = document.createElement('input'); cb6.type = 'checkbox'; cb6.id = 'set-roadwear'; cb6.checked = settings.roadWear !== false;
+    cb6.addEventListener('change', () => { settings.roadWear = cb6.checked; saveSettings(); requestDraw(); });
+    row6.append(name6, cb6); vol.appendChild(row6);
     // salvataggio automatico (save.js): ogni quanti minuti
     const row4 = document.createElement('label'); row4.className = 'set-row';
     const name4 = document.createElement('span'); name4.textContent = TR('Salvataggio automatico');

@@ -2126,3 +2126,33 @@ Object.assign(DICT.en, {
 Object.assign(TOOL_TEXT.en, {
   taxiDepot: { label: 'Taxi depot (2x2)', desc: `Taxis carry people who arrive at the airport or the train station to hotels and homes, and those who leave back there. It needs an airport or a station within ${TAXI.radius} tiles. Every ride pays, and the hotels it serves get more guests.` },
 });
+
+// vie pedonali, piazzole, manutenzione delle strade (0.62.0, footpath.js e roadcare.js)
+Object.assign(DICT.en, {
+  "La piazzola si mette in fondo a una strada normale": "The turnaround goes at the end of a normal road",
+  "La piazzola va sull'ultimo tile di una strada senza uscita": "The turnaround goes on the last tile of a dead-end road",
+  "La piazzola vuole un tile in piano": "The turnaround needs a flat tile",
+  "C'è già una via pedonale": "There is already a footpath",
+  "Il ponte pedonale parte e arriva su una via pedonale o sul prato": "A footbridge starts and ends on a footpath or on grass",
+  "Via pedonale vicina": "Footpath nearby",
+  "Strade piene di buche": "Roads full of potholes",
+  "Via pedonale": "Footpath",
+  "Deposito della manutenzione": "Road maintenance depot",
+  "Le strade più vecchie hanno le buche: le auto ci vanno piano. Un Deposito della manutenzione (Strade) le ripara.": "The oldest roads have potholes: cars drive slowly on them. A Road maintenance depot (Roads) repairs them.",
+  "Manutenzione delle strade": "Road maintenance",
+  "Le strade che si rovinano sono spente nelle Opzioni: il deposito non ha niente da fare.": "Road wear is switched off in the Options: the depot has nothing to do.",
+  "Strade nella zona: {n} · con le crepe {c} · con le buche {h}": "Roads in the area: {n} · cracked {c} · with potholes {h}",
+  "Camion in giro: {a}/{b}": "Trucks out: {a}/{b}",
+  "Interventi fatti: {n} · tratti rimessi a nuovo {t} · uscite con la lama {p}": "Jobs done: {n} · stretches made new {t} · snowplow runs {p}",
+  "Nella zona le strade si consumano la metà, i camion riparano le più rovinate e quando nevica gli spazzaneve le tengono pulite (le auto non rallentano). Manutenzione {m} al minuto.": "In the area roads wear half as fast, the trucks repair the worst ones and when it snows the snowplows keep them clear (cars do not slow down). Upkeep {m} per minute.",
+  "I depositi che riparano le strade e passano lo spazzaneve": "The depots that repair the roads and run the snowplows",
+  "Strade che si rovinano (buche, neve)": "Road wear (potholes, snow)",
+  "Strade che si rovinano": "Road wear",
+  "La <b>via pedonale</b> è solo per chi va a piedi: collega case, parchi, negozi e fermate tagliando tra le strade. Dove incontra una strada normale si attraversa a piedi; sopra l'acqua, i binari e le autostrade diventa da sola un <b>ponte pedonale</b> (con ▲ anche sopra le strade). Chi abita entro {n} tile da una via pedonale va a piedi più lontano (meno auto in giro) ed è un po' più felice. La <b>piazzola di fine strada</b> chiude con uno slargo tondo una strada senza uscita.": "The <b>footpath</b> is only for people on foot: it links homes, parks, shops and stops by cutting between the roads. Where it meets a normal road people simply walk across; over water, tracks and highways it becomes a <b>footbridge</b> by itself (with ▲ also over roads). People who live within {n} tiles of a footpath walk farther (fewer cars around) and are a little happier. The <b>turnaround</b> closes a dead-end road with a round bulb.",
+  "Da {p} abitanti in su le strade asfaltate si consumano, piano da sole e più in fretta dove passa tanto traffico: prima le <b>crepe</b>, poi le <b>buche</b>. Sulle strade con le buche le auto vanno fino al {s}% più piano e le case accanto sono un po' meno felici. Il <b>Deposito della manutenzione</b> le tiene a posto: nella sua zona ({r} tile) le strade si consumano la metà e i camion arancioni vanno a riparare le più rovinate. Quando <b>nevica</b> le strade fuori dalla zona si coprono di neve; dentro, gli spazzaneve le tengono pulite e le auto non rallentano. La strada principale non si rovina. Si spegne nelle Opzioni.": "From {p} residents up, paved roads wear out, slowly by themselves and faster where traffic is heavy: first <b>cracks</b>, then <b>potholes</b>. On roads with potholes cars drive up to {s}% slower and the homes next to them are a little less happy. The <b>Road maintenance depot</b> keeps them in shape: in its area ({r} tiles) roads wear half as fast and the orange trucks go and repair the worst ones. When it <b>snows</b> the roads outside the area get covered in snow; inside, the snowplows keep them clear and cars do not slow down. The main road never wears out. It can be switched off in the Options.",
+});
+Object.assign(TOOL_TEXT.en, {
+  footpath: { label: "Footpath", desc: "Only for people on foot: cars cannot use it. It links homes, parks, shops and stops by cutting between the roads; over water, tracks and highways it becomes a footbridge by itself (with ▲ also over roads). People who live nearby walk farther, use the car less and are a little happier." },
+  culdesac: { label: "Turnaround (dead end)", desc: "Goes on the last tile of a normal dead-end road: a round bulb with a planter in the middle, to close the streets of the homes nicely." },
+  roadDepot: { label: "Road maintenance depot (2x2)", desc: "With time and traffic the roads fill with cracks and then potholes, and cars drive slowly on them. In the depot's area (22 tiles) roads wear half as fast, the orange trucks repair the worst ones and when it snows they go out with the plow: roads stay clear and cars do not slow down." },
+});

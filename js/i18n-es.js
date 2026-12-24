@@ -2124,3 +2124,33 @@ Object.assign(DICT.es, {
 Object.assign(TOOL_TEXT.es, {
   taxiDepot: { label: 'Parada de taxis (2x2)', desc: `Los taxis llevan a quien llega al aeropuerto o a la estación de trenes hasta los hoteles y las casas, y a quien se va hasta allí. Hace falta un aeropuerto o una estación a menos de ${TAXI.radius} casillas. Cada carrera paga, y los hoteles con servicio tienen más huéspedes.` },
 });
+
+// vie pedonali, piazzole, manutenzione delle strade (0.62.0, footpath.js e roadcare.js)
+Object.assign(DICT.es, {
+  "La piazzola si mette in fondo a una strada normale": "La glorieta de fin de calle va al final de una calle normal",
+  "La piazzola va sull'ultimo tile di una strada senza uscita": "La glorieta va en la última casilla de una calle sin salida",
+  "La piazzola vuole un tile in piano": "La glorieta necesita una casilla llana",
+  "C'è già una via pedonale": "Ya hay una vía peatonal",
+  "Il ponte pedonale parte e arriva su una via pedonale o sul prato": "El puente peatonal empieza y acaba en una vía peatonal o en el césped",
+  "Via pedonale vicina": "Vía peatonal cerca",
+  "Strade piene di buche": "Calles llenas de baches",
+  "Via pedonale": "Vía peatonal",
+  "Deposito della manutenzione": "Depósito de mantenimiento",
+  "Le strade più vecchie hanno le buche: le auto ci vanno piano. Un Deposito della manutenzione (Strade) le ripara.": "Las calles más viejas tienen baches: los coches van despacio. Un Depósito de mantenimiento (Calles) las repara.",
+  "Manutenzione delle strade": "Mantenimiento de las calles",
+  "Le strade che si rovinano sono spente nelle Opzioni: il deposito non ha niente da fare.": "El desgaste de las calles está apagado en las Opciones: el depósito no tiene nada que hacer.",
+  "Strade nella zona: {n} · con le crepe {c} · con le buche {h}": "Calles en la zona: {n} · con grietas {c} · con baches {h}",
+  "Camion in giro: {a}/{b}": "Camiones fuera: {a}/{b}",
+  "Interventi fatti: {n} · tratti rimessi a nuovo {t} · uscite con la lama {p}": "Trabajos hechos: {n} · tramos renovados {t} · salidas con la pala {p}",
+  "Nella zona le strade si consumano la metà, i camion riparano le più rovinate e quando nevica gli spazzaneve le tengono pulite (le auto non rallentano). Manutenzione {m} al minuto.": "En la zona las calles se desgastan la mitad, los camiones reparan las peores y cuando nieva los quitanieves las mantienen limpias (los coches no frenan). Mantenimiento {m} por minuto.",
+  "I depositi che riparano le strade e passano lo spazzaneve": "Los depósitos que reparan las calles y pasan el quitanieves",
+  "Strade che si rovinano (buche, neve)": "Calles que se estropean (baches, nieve)",
+  "Strade che si rovinano": "Calles que se estropean",
+  "La <b>via pedonale</b> è solo per chi va a piedi: collega case, parchi, negozi e fermate tagliando tra le strade. Dove incontra una strada normale si attraversa a piedi; sopra l'acqua, i binari e le autostrade diventa da sola un <b>ponte pedonale</b> (con ▲ anche sopra le strade). Chi abita entro {n} tile da una via pedonale va a piedi più lontano (meno auto in giro) ed è un po' più felice. La <b>piazzola di fine strada</b> chiude con uno slargo tondo una strada senza uscita.": "La <b>vía peatonal</b> es solo para quien va a pie: une casas, parques, tiendas y paradas atajando entre las calles. Donde encuentra una calle normal se cruza a pie; sobre el agua, las vías y las autopistas se convierte sola en un <b>puente peatonal</b> (con ▲ también sobre las calles). Quien vive a {n} casillas o menos de una vía peatonal va a pie más lejos (menos coches) y está un poco más feliz. La <b>glorieta de fin de calle</b> cierra con un ensanche redondo una calle sin salida.",
+  "Da {p} abitanti in su le strade asfaltate si consumano, piano da sole e più in fretta dove passa tanto traffico: prima le <b>crepe</b>, poi le <b>buche</b>. Sulle strade con le buche le auto vanno fino al {s}% più piano e le case accanto sono un po' meno felici. Il <b>Deposito della manutenzione</b> le tiene a posto: nella sua zona ({r} tile) le strade si consumano la metà e i camion arancioni vanno a riparare le più rovinate. Quando <b>nevica</b> le strade fuori dalla zona si coprono di neve; dentro, gli spazzaneve le tengono pulite e le auto non rallentano. La strada principale non si rovina. Si spegne nelle Opzioni.": "A partir de {p} habitantes las calles asfaltadas se desgastan, despacio por sí solas y más rápido donde hay mucho tráfico: primero las <b>grietas</b>, luego los <b>baches</b>. En las calles con baches los coches van hasta un {s}% más despacio y las casas de al lado están un poco menos felices. El <b>Depósito de mantenimiento</b> las mantiene bien: en su zona ({r} casillas) las calles se desgastan la mitad y los camiones naranjas van a reparar las peores. Cuando <b>nieva</b> las calles fuera de la zona se cubren de nieve; dentro, los quitanieves las mantienen limpias y los coches no frenan. La carretera principal no se estropea. Se apaga en las Opciones.",
+});
+Object.assign(TOOL_TEXT.es, {
+  footpath: { label: "Vía peatonal", desc: "Solo para quien va a pie: los coches no pasan. Une casas, parques, tiendas y paradas atajando entre las calles; sobre el agua, las vías y las autopistas se convierte sola en un puente peatonal (con ▲ también sobre las calles). Quien vive cerca va a pie más lejos, usa menos el coche y está un poco más feliz." },
+  culdesac: { label: "Glorieta de fin de calle", desc: "Se pone en la última casilla de una calle normal sin salida: un ensanche redondo con un parterre en medio, para cerrar bien las calles de las casas." },
+  roadDepot: { label: "Depósito de mantenimiento (2x2)", desc: "Con el tiempo y el tráfico las calles se llenan de grietas y luego de baches, y los coches van despacio. En la zona del depósito (22 casillas) las calles se desgastan la mitad, los camiones naranjas reparan las peores y cuando nieva salen con la pala: las calles quedan limpias y los coches no frenan." },
+});

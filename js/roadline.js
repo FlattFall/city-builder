@@ -41,6 +41,10 @@ function lineNeedsBridge(tool, x, y, convert, d) {
   if (t.bridge) return false;   // sotto un ponte che c'è già: il tile resta com'è
   if (t.type === T.WATER && !t.path) return true;
   if (!t.path) return false;
+  // via pedonale (footpath.js): le strade normali si attraversano a piedi allo stesso livello (sopra autostrade, binari e
+  // tram il ponte pedonale); una strada nuova che incrocia una via pedonale prende il suo posto
+  if (tool === 'footpath' && netOf(t.path) === 'road') return t.path === 'highway' || t.path === 'motorway';
+  if (t.path === 'footpath' && PATHS[tool].net === 'road') return false;
   if (netOf(t.path) !== PATHS[tool].net) return true;   // binari, tram e strade non si incrociano allo stesso livello: si passa sopra
   if (PATHS[tool].net !== 'road') return false;
   if (tool === 'motorway' && t.path === 'motorway' && d != null && t.dir % 2 !== d % 2) return true;   // un'autostrada a carreggiate che ne attraversa un'altra: sopra

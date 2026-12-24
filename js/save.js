@@ -16,8 +16,8 @@ function writeSaves(list) {
 // (formato 2) "aaaab" -> [["a",4],["b",1]]
 function unrle(runs) { return runs.map(([ch, n]) => ch.repeat(n)).join(''); }
 
-const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9 };
-const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway', 6: 'avenue', 7: 'motorway', 8: 'railEl', 9: 'tram' };
+const PATH_CODES = { road: 1, dirt: 2, rail: 3, oneway: 4, highway: 5, avenue: 6, motorway: 7, railEl: 8, tram: 9, footpath: 10 };
+const PATH_FROM_CODE = { 1: 'road', 2: 'dirt', 3: 'rail', 4: 'oneway', 5: 'highway', 6: 'avenue', 7: 'motorway', 8: 'railEl', 9: 'tram', 10: 'footpath' };
 
 // dati da salvare di un edificio (senza quelli che valgono solo mentre si gioca)
 function buildingData(b) {
@@ -28,7 +28,7 @@ function buildingData(b) {
 
 function serializeGame() {
   const N = game.size, base = game.base;
-  const diffs = [], paths = [], fields = [], pipes = [], apaths = [], metro = [];
+  const diffs = [], paths = [], fields = [], pipes = [], apaths = [], metro = [], cds = [];
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = game.map[y][x], i = y * N + x;
@@ -36,12 +36,13 @@ function serializeGame() {
       if (t.path) paths.push(PATHS[t.path].oneway ? [x, y, PATH_CODES[t.path], t.main ? 1 : 0, t.dir ?? 1] : [x, y, PATH_CODES[t.path], t.main ? 1 : 0]);
       if (t.field) fields.push([x, y, t.farm || 0]);
       if (t.pipe) pipes.push(i);
+      if (t.cds && t.path === 'road') cds.push(i);   // piazzole di fine strada (footpath.js)
       if (t.metro) metro.push(i);   // gallerie della metro (metro.js)
       if (t.ap) apaths.push(i, t.ap);   // vialetti del parco divertimenti (amuse.js)
     }
   return {
     v: 3, seed: game.seed, size: N, tg: game.terrainGen || 1, money: game.money, nextId: game.nextId,
-    entries: game.entries, diffs, paths, fields, pipes, apaths: apaths.length ? apaths : undefined, metro: metro.length ? metro : undefined,
+    entries: game.entries, diffs, paths, fields, pipes, apaths: apaths.length ? apaths : undefined, metro: metro.length ? metro : undefined, cds: cds.length ? cds : undefined,
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,
     fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
@@ -53,6 +54,7 @@ function serializeGame() {
     laws: typeof lawsSave === 'function' ? lawsSave() : undefined,   // ordinanze del municipio (laws.js)
     protest: typeof protestSave === 'function' ? protestSave() : undefined,   // malcontento e manifestazioni (protest.js)
     ev: typeof eventsSave === 'function' ? eventsSave() : undefined,   // eventi brutti (events.js)
+    wear: typeof wearSave === 'function' ? wearSave() : undefined,   // usura delle strade (roadcare.js)
     day: Math.round(game.dayT || 0), dayN: game.dayN || 0,   // giorno (stagioni, weather.js)
     wx: game.wx ? { k: game.wx.kind, t: Math.round(game.wx.t), d: Math.round(game.wx.dur), s: game.wx.strike > 0 ? Math.round(game.wx.strike) : -1 } : null,   // meteo   // ora del giorno (daynight.js)   // ordini dalle altre città (orders.js)
     bridges: [...game.bridges.values()].map(b => ({ id: b.id, kind: b.kind || 'bridge', x0: b.x0, y0: b.y0, d: b.d, n: b.n, e: b.e, main: b.main || undefined, path: b.path || undefined, open: b.open || undefined, from: b.from || undefined })),
@@ -202,6 +204,7 @@ function loadGame(id) {
     for (const [x, y, farm] of d.fields) { game.map[y][x].field = true; game.map[y][x].farm = farm || null; }
     for (const i of d.pipes || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].pipe = true; }
     for (const i of d.metro || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].metro = true; }
+    for (const i of d.cds || []) { const x = i % d.size, y = (i - x) / d.size; if (inMap(x, y) && game.map[y][x].path === 'road') game.map[y][x].cds = true; }   // piazzole (footpath.js)
     const ap = d.apaths || [];   // vialetti del parco divertimenti (amuse.js)
     for (let k = 0; k + 1 < ap.length; k += 2) { const i = ap[k], x = i % d.size, y = (i - x) / d.size; if (inMap(x, y)) game.map[y][x].ap = ap[k + 1]; }
     for (const bd of d.buildings) {
@@ -236,6 +239,7 @@ function loadGame(id) {
     game.freePeople = !!d.fp;
     if (typeof lawsLoad === 'function') lawsLoad(d.laws);   // ordinanze del municipio (laws.js)
     game.protest = null; if (typeof protestLoad === 'function') protestLoad(d.protest);
+    if (typeof wearLoad === 'function') wearLoad(d.wear);   // usura delle strade (roadcare.js)
     if (typeof eventsLoad === 'function') eventsLoad(d.ev);   // eventi brutti (events.js)   // malcontento e manifestazioni (protest.js)
     game.trains = (d.trains || []).filter(t => LOCOS[t.loco]).map(t => Object.assign({}, t, { wagons: (t.wagons || []).filter(w => WAGONS[w]), stops: t.stops || [] }));   // ripartono dal deposito
     game.nextTrainId = game.trains.reduce((m, t) => Math.max(m, t.id + 1), 1);   // salvataggi di prima: tutto sbloccato

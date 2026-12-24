@@ -77,7 +77,7 @@ function deckCorners(b, i) {
 
 // Livelli liberi che servono sotto un ponte per un edificio (le case basse ci stanno)
 // costo di un tile di ponte secondo quello che ci passa sopra
-function bridgeTileCost(path) { return path === 'highway' || path === 'motorway' || path === 'avenue' ? BRIDGE.hwCostPerTile : PATHS[path] && PATHS[path].net !== 'road' ? BRIDGE.railCostPerTile : BRIDGE.costPerTile; }
+function bridgeTileCost(path) { return path === 'footpath' ? BRIDGE.footCostPerTile : path === 'highway' || path === 'motorway' || path === 'avenue' ? BRIDGE.hwCostPerTile : PATHS[path] && PATHS[path].net !== 'road' ? BRIDGE.railCostPerTile : BRIDGE.costPerTile; }
 function buildingClear(kind) { return Math.ceil((BUILDINGS[kind].height + 3) / STEP); }
 
 // Problemi di una testa (null se va bene). d = direzione verso il ponte/tunnel.
@@ -87,7 +87,7 @@ function headInfo(p, d, net = 'road') {
   if (t.building) return { msg: TR("Sulla testa c'è un edificio") };
   if (t.bridge) return { msg: TR("La testa è sopra un altro ponte o tunnel") };
   if (!isBuildable(t)) return { msg: TR("Le teste vanno sulla terraferma, non nell'acqua") };
-  if (t.path && netOf(t.path) !== net) return { msg: net === 'road' ? TR('Le teste vanno su una strada, non sui binari') : TR('Le teste vanno sui binari, non su una strada') };
+  if (t.path && netOf(t.path) !== net) return { msg: net === 'road' ? TR('Le teste vanno su una strada, non sui binari') : net === 'foot' ? TR('Il ponte pedonale parte e arriva su una via pedonale o sul prato') : TR('Le teste vanno sui binari, non su una strada') };
   if (t.rb) return { msg: TR('Le teste non possono stare su una rotonda') };
   const h = cornerHeights(p.x, p.y), [k1, k2] = EDGES[d];
   if (t.path && h[k1] !== h[k2]) return { msg: TR('La strada della testa è inclinata di lato') };
