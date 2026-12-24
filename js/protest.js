@@ -119,7 +119,7 @@ function protestTick(dt) {
   if (P.mood && (P.mood.t -= dt) <= 0) P.mood = null;
   if (P.cool > 0) P.cool -= dt;
   P.acc += dt;
-  if (P.acc < PROTEST.every) return;
+  if (P.acc < PROTEST.every || !heavyTurn()) return;
   const step = P.acc; P.acc = 0;
   const E = P.eval = protestEval();
   for (const k in PROTEST_CAUSES) {

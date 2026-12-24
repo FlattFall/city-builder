@@ -440,6 +440,37 @@ function distHome(b, h) {
   return Math.max(dx, dy);
 }
 
+// ---- elenco delle case con una griglia (0.60.0) ----
+// Negozi, palazzi con bottega e altri chiedono "le case entro N tile": prima ognuno guardava tutti gli edifici della
+// città (e lo rifacevano tutti insieme ogni 5 secondi: uno scatto di 25-35 ms nelle città grandi). L'elenco delle case
+// si controlla una volta per passo di simulazione (somma di controllo: id, posto, rotazione); `ver` cambia solo quando
+// le case cambiano davvero, e chi ricorda le case vicine le rifà solo allora.
+const HOMES_IX = { map: null, t: -1, size: -1, stamp: 0, ver: 0, list: [], grid: [], cell: 16, gw: 1 };
+function homesIndex() {
+  const H = HOMES_IX, t = game.simT || 0;
+  if (H.map === game.map && H.t === t && H.size === game.buildings.size) return H;
+  let sum = 0; const list = [];
+  for (const h of game.buildings.values()) if (isHome(h)) { list.push(h); sum = (Math.imul(sum, 0x9E3779B1) + h.id * 73 + h.ax * 8191 + h.ay * 131 + (h.rot || 0)) | 0; }
+  H.t = t; H.size = game.buildings.size;
+  if (H.map === game.map && H.stamp === sum && H.list.length === list.length) return H;
+  H.map = game.map; H.stamp = sum; H.list = list; H.ver++;
+  const C = H.cell, gw = H.gw = Math.max(1, Math.ceil(game.size / C)), grid = H.grid = new Array(gw * gw);
+  for (const h of list) { const k = Math.min(gw - 1, (h.ay / C) | 0) * gw + Math.min(gw - 1, (h.ax / C) | 0); (grid[k] || (grid[k] = [])).push(h); }
+  return H;
+}
+// le case entro `radius` tile da b (distanza tra i tile più vicini, distHome)
+function homesWithin(b, radius) {
+  const H = homesIndex(), C = H.cell, gw = H.gw, d = dimsOf(b), M = 4;   // M: una casa è ancorata al suo tile dietro e arriva fino a 3 tile più avanti
+  const cx0 = Math.max(0, Math.floor((b.ax - radius - M) / C)), cx1 = Math.min(gw - 1, Math.floor((b.ax + d.w - 1 + radius) / C));
+  const cy0 = Math.max(0, Math.floor((b.ay - radius - M) / C)), cy1 = Math.min(gw - 1, Math.floor((b.ay + d.h - 1 + radius) / C));
+  const out = [];
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+    const L = H.grid[cy * gw + cx];
+    if (L) for (let i = 0; i < L.length; i++) if (distHome(b, L[i]) <= radius) out.push(L[i]);
+  }
+  return out;
+}
+
 // Fattoria a cui assegnare un campo in (x, y): quella in modalità campi, altrimenti la più vicina
 function farmForField(x, y) {
   const fm = game.fieldMode && game.buildings.get(game.fieldMode);
@@ -547,7 +578,8 @@ function dimsWH(w, h) { const k = w * 32 + h; return DIMS_MEMO[k] || (DIMS_MEMO[
 function dimsOf(kind, r) {
   if (typeof kind === 'object') { if (kind.small) { const s = smallDim(kind); return dimsWH(s, s); } r = kind.rot || 0; kind = kind.kind; }   // small = deposito dei bus 2x2 di prima
   const d = BUILDINGS[kind];
-  return (r & 1) && d.w !== d.h ? dimsWH(d.h, d.w) : dimsWH(d.w, d.h);
+  if ((r & 1) && d.w !== d.h) return d._dmR || (d._dmR = dimsWH(d.h, d.w));
+  return d._dm || (d._dm = dimsWH(d.w, d.h));   // (0.60.0) l'oggetto pronto sta nella definizione: si chiede milioni di volte
 }
 
 // Fattoria e magazzino hanno una sola entrata: il tile dell'impronta da cui si entra e il tile
@@ -692,9 +724,28 @@ function updateJobs() {
   for (const b of all) if (isHome(b)) { b.employed = 0; houses.push(b); }
   const n = houses.length, X0 = new Int16Array(n), Y0 = new Int16Array(n), X1 = new Int16Array(n), Y1 = new Int16Array(n), free = new Int32Array(n), EL = new Int8Array(n);
   const edu = typeof officeEdu === 'function';   // uffici (offices.js): ci lavora solo chi ha studiato
-  for (let i = 0; i < n; i++) { const h = houses[i], e = dimsOf(h); X0[i] = h.ax; Y0[i] = h.ay; X1[i] = h.ax + e.w - 1; Y1[i] = h.ay + e.h - 1; free[i] = h.residents || 0; if (edu) EL[i] = homeEduLevel(h); }
+  // 0.60.0: (1) per ogni attività le case entro il raggio si ricordano (JOBS_NEAR: numeri delle case in ordine) finché
+  // case e attività restano dove sono (somma di controllo `hsum` + posizione dell'attività): prima ogni secondo ogni
+  // attività riguardava tutte le case della città, ed era uno scatto di 10-20 ms nelle città grandi; (2) busLinked si
+  // chiede solo se l'attività E la casa stanno vicino a una fermata di qualcosa (transitNets): è falso per forza se no.
+  // Stesso risultato e stesso ordine di prima (le case si guardano sempre dal numero più basso).
+  let hsum = n | 0, freeLeft = 0;
+  for (let i = 0; i < n; i++) { const h = houses[i], e = dimsOf(h); X0[i] = h.ax; Y0[i] = h.ay; X1[i] = h.ax + e.w - 1; Y1[i] = h.ay + e.h - 1; free[i] = h.residents || 0; if (free[i] > 0) freeLeft += free[i]; if (edu) EL[i] = homeEduLevel(h);
+    hsum = (Math.imul(hsum, 0x9E3779B1) + h.id * 73 + h.ax * 8191 + h.ay * 131 + e.w * 5 + e.h) | 0; }
   const linked = typeof busLinked === 'function';
-  let total = 0, first = 0;   // first = prima casa con qualcuno ancora senza lavoro
+  const nets = linked ? transitNets() : null;
+  let TH = null;   // case vicine a una fermata (numeri in ordine): solo quelle possono lavorare lontano
+  if (nets && nets.length) { const th = []; for (let i = 0; i < n; i++) { const id = houses[i].id; for (const N of nets) if (N.has(id)) { th.push(i); break; } } if (th.length) TH = th; }
+  if (JOBS_NEAR.map !== game.map || JOBS_NEAR.sum !== hsum) { JOBS_NEAR.map = game.map; JOBS_NEAR.sum = hsum; JOBS_NEAR.by = new Map(); }
+  const nearOf = (b, bx0, by0, bx1, by1, R) => {
+    let m = JOBS_NEAR.by.get(b.id);
+    if (m && m.x0 === bx0 && m.y0 === by0 && m.x1 === bx1 && m.y1 === by1 && m.R === R) return m.list;
+    const L = [];
+    for (let i = 0; i < n; i++) { const dx = Math.max(bx0 - X1[i], 0, X0[i] - bx1), dy = Math.max(by0 - Y1[i], 0, Y0[i] - by1); if ((dx > dy ? dx : dy) <= R) L.push(i); }
+    JOBS_NEAR.by.set(b.id, { x0: bx0, y0: by0, x1: bx1, y1: by1, R, list: Int32Array.from(L) });
+    return JOBS_NEAR.by.get(b.id).list;
+  };
+  let total = 0;
   let order = all.sort((a, c) => a.id - c.id);
   // 0.45.0: con almeno un ufficio prima le scuole (gli insegnanti: senza, niente posti e niente istruzione), poi gli uffici
   // dal grattacielo in giù (vogliono chi ha studiato), poi tutti gli altri come sempre. Senza uffici l'ordine è quello di prima.
@@ -708,19 +759,36 @@ function updateJobs() {
   for (let pass = 0; pass < 2; pass++) for (const b of order) {
     const need = pass ? jobsOf(b) : jobsBase(b);
     if (!need || b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
-    if (pass && first >= n) break;
+    if (pass && freeLeft <= 0) break;   // nessuno senza lavoro in tutta la città
+    if (b.workers >= need) continue;
     const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind), req = edu ? officeEdu(b.kind) : 0;
-    while (first < n && free[first] <= 0) first++;
-    for (let i = first; i < n; i++) {
+    const near = nearOf(b, bx0, by0, bx1, by1, R), nn = near.length;
+    let far = null;   // case lontane che ci arrivano con bus, treno, metro o traghetto (solo se l'attività è vicina a una fermata)
+    if (TH) for (const N of nets) if (N.has(b.id)) { far = TH; break; }
+    const fn = far ? far.length : 0;
+    let p = 0, q = 0;
+    while (p < nn || q < fn) {
       if (b.workers >= need) break;
+      let i, isNear;
+      if (q >= fn || (p < nn && near[p] <= far[q])) { i = near[p++]; isNear = true; if (q < fn && far[q] === i) q++; }
+      else { i = far[q++]; isNear = false; }
       if (free[i] <= 0 || (req && EL[i] < req)) continue;
-      const dx = Math.max(bx0 - X1[i], 0, X0[i] - bx1), dy = Math.max(by0 - Y1[i], 0, Y0[i] - by1);
-      if ((dx > dy ? dx : dy) > R && !(linked && busLinked(houses[i], b))) continue;   // vicino, o con il bus
+      if (!isNear && !busLinked(houses[i], b)) continue;   // vicino, o con il bus
       const take = Math.min(free[i], need - b.workers);
-      free[i] -= take; houses[i].employed += take; b.workers += take; total += take;
+      free[i] -= take; freeLeft -= take; houses[i].employed += take; b.workers += take; total += take;
     }
   }
   game.employed = total;
+}
+const JOBS_NEAR = { map: null, sum: 0, by: new Map() };
+// le reti dei trasporti di adesso (edificio -> fermate vicine): chi non sta in nessuna non è collegato a niente (busLinked)
+function transitNets() {
+  const L = [];
+  if (game.bus && game.bus.near) L.push(game.bus.near);
+  if (game.trainNet && game.trainNet.near) L.push(game.trainNet.near);
+  if (game.metroNet && game.metroNet.map === game.map && game.metroNet.near) L.push(game.metroNet.near);
+  if (game.ferryNet && game.ferryNet.map === game.map && game.ferryNet.near) L.push(game.ferryNet.near);
+  return L;
 }
 
 // Lavoratori che un'attività troverebbe qui (15/12, richiesta dell'utente: si deve capire perché un'attività è senza

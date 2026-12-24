@@ -103,7 +103,7 @@ function spawnFerry(owner, a, b, hold) {
 function ferryUpdate(dt) {
   if (!game.buildings) return;
   const N0 = game.ferryNet;
-  if (!N0 || N0.map !== game.map || N0.ver !== game.ferryVer || (N0.timer -= dt) <= 0) buildFerryNet();
+  if (!N0 || N0.map !== game.map || N0.ver !== game.ferryVer || ((N0.timer -= dt) <= 0 && heavyTurn())) buildFerryNet();
   let n = 0;
   for (const t of game.buildings.values()) {
     if (t.kind !== 'ferryTerminal') continue;

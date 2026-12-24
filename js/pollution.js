@@ -66,9 +66,29 @@ function pollBlur(a, G, r, tmp) {
     }
   }
 }
-function pollUpdate() {
-  const S = pollState(), N = game.size, C = S.C, G = S.G;
-  const src = new Float32Array(G * G), green = new Float32Array(G * G), tmp = new Float32Array(G * G);
+// (0.60.0) il calcolo è a tappe (raccolta, una passata di media alla volta, risultato): pollUpdate le fa tutte insieme
+// come prima; nelle città grandi pollTick ne fa una per passo di simulazione (erano 15-20 ms in un passo solo ogni 5 s)
+function pollUpdate() { const R = pollBegin(); while (pollStage(R)); }
+function pollBegin() {
+  const S = pollState(), G = S.G;
+  return { map: game.map, S, k: 0, src: new Float32Array(G * G), green: new Float32Array(G * G), tmp: new Float32Array(G * G) };
+}
+// una tappa; false quando ha finito
+function pollStage(R) {
+  const S = R.S, N = game.size, C = S.C, G = S.G, src = R.src, green = R.green, tmp = R.tmp, k = R.k++;
+  if (k > 0 && k <= POLL.passes) { const r = Math.max(1, Math.round(POLL.blur / C)); pollBlur(src, G, r, tmp); pollBlur(green, G, r, tmp); return true; }
+  if (k > POLL.passes) {
+    const area = C * C, keep = S.first ? 0 : POLL.keep;
+    for (let i = 0; i < G * G; i++) {
+      const g = Math.min(1, green[i] / area * POLL.greenMul);
+      const v = src[i] / area * POLL.k * (1 - POLL.treeCut * g);
+      S.P[i] = S.P[i] * keep + v * (1 - keep);
+      S.green[i] = g;
+    }
+    S.first = false; S.ver++;
+    if (game.mapView === 'pollution') requestDraw();
+    return false;
+  }
   const cell = (x, y) => ((y / C) | 0) * G + ((x / C) | 0);
   for (const b of game.buildings.values()) {
     const e = pollEmission(b), gr = POLL_GREEN[b.kind] && !b.build ? POLL_GREEN[b.kind] : 0;
@@ -97,23 +117,15 @@ function pollUpdate() {
     const row = game.map[y];
     for (let x = 0; x < N; x++) { const t = row[x]; if (t.type === T.FOREST || t.tree) green[cell(x, y)] += 1; }
   }
-  const r = Math.max(1, Math.round(POLL.blur / C));
-  for (let p = 0; p < POLL.passes; p++) { pollBlur(src, G, r, tmp); pollBlur(green, G, r, tmp); }
-  const area = C * C, keep = S.first ? 0 : POLL.keep;
-  for (let i = 0; i < G * G; i++) {
-    const g = Math.min(1, green[i] / area * POLL.greenMul);
-    const v = src[i] / area * POLL.k * (1 - POLL.treeCut * g);
-    S.P[i] = S.P[i] * keep + v * (1 - keep);
-    S.green[i] = g;
-  }
-  S.first = false; S.ver++;
-  if (game.mapView === 'pollution') requestDraw();
+  return true;
 }
 function pollTick(dt) {
   const S = pollState();
-  if ((S.t -= dt) > 0) return;
+  if (S.run) { if (S.run.map !== game.map) S.run = null; else if (heavyTurn() && !pollStage(S.run)) S.run = null; return; }   // una tappa per passo, e non insieme a un altro lavoro pesante
+  if ((S.t -= dt) > 0 || !heavyTurn()) return;
   S.t = POLL.every;
-  pollUpdate();
+  if (game.buildings.size < HEAVY_MIN || window.__noHeavyTurn) pollUpdate();
+  else { S.run = pollBegin(); pollStage(S.run); }
 }
 function pollAt(x, y) { const S = pollState(); return S.P[((y / S.C) | 0) * S.G + ((x / S.C) | 0)] || 0; }
 function greenAt(x, y) { const S = pollState(); return S.green[((y / S.C) | 0) * S.G + ((x / S.C) | 0)] || 0; }

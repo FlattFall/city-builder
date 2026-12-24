@@ -57,7 +57,7 @@ function busLinked(h, b) {
 }
 function busBoost(b) { return game.bus && game.bus.near.has(b.id) && !isHome(b) ? 1 + BUS.boost : 1; }
 function busTick(dt) {
-  if (!game.bus || (game.bus.timer -= dt) <= 0) buildBusNet();
+  if (!game.bus || ((game.bus.timer -= dt) <= 0 && heavyTurn())) buildBusNet();
   if (typeof busLinesOpen === 'function' && busLinesOpen() && (game.busWinT = (game.busWinT || 0) - dt) <= 0) { game.busWinT = 2; renderBusLines(); }   // bus in giro aggiornati
   for (const d of game.buildings.values()) {
     if (d.kind !== 'busDepot' || !(d.workers > 0)) continue;

@@ -941,7 +941,8 @@ function trainBlocked(t, r) {
 let trainNetTimer = 0, trainUpkeepTimer = 0;
 function trainsUpdate(dt) {
   if (!game.trains || !game.trains.length) return;
-  if ((trainNetTimer -= dt) <= 0) { trainNetTimer = 5; buildTrainNet(); }
+  trainNetTimer -= dt;
+  if (trainNetTimer <= 0 && heavyTurn()) { trainNetTimer = 5; buildTrainNet(); }
   if ((trainUpkeepTimer += dt) >= TRAIN.upkeepEvery) {   // manutenzione dei treni
     trainUpkeepTimer = 0;
     const cost = game.trains.reduce((s, t) => s + (TRAIN.upkeep[t.loco] || 0), 0);

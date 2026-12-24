@@ -136,13 +136,37 @@ function lotPath(hd, door, road, target) {   // target = punto d'arrivo dentro i
 function homeWalks(b) {
   const hd = homeDoors(b);
   if (hd.walks && hd.pv === (game.pathVer || 0)) return hd.walks;
-  hd.pv = game.pathVer || 0; hd.walks = [];
-  if (!hd.doors.length) return hd.walks;
-  for (const road of pedDoors(b)) for (let i = 0; i < hd.doors.length; i++) {
-    const w = lotPath(hd, hd.doors[i], road);
-    if (w) hd.walks.push({ door: i, road, pts: w.pts, len: w.len });
+  hd.pv = game.pathVer || 0;
+  if (!hd.doors.length) return hd.walks = [];
+  // (0.60.0) una strada cambiata chissà dove non tocca questi giri: si rifanno solo se cambiano le strade ACCANTO alla
+  // casa (prima, dopo ogni strada nuova, tutte le case della città li rifacevano: qualche ms l'una, uno scatto alla volta)
+  const roads = pedDoors(b); let rk = '';
+  for (const r of roads) rk += r.x + ',' + r.y + ',' + r.d + ';';
+  if (hd.walks && hd.rk === rk) return hd.walks;
+  hd.rk = rk; hd.walks = [];
+  // (0.60.0) due case uguali (stessa pianta: muri, porte, cose del giardino) hanno gli stessi giri, solo spostati: il
+  // giro si calcola una volta per pianta, porta e strada (per un condominio erano 10-20 ms a casa, la prima volta)
+  const ax = b.ax, ay = b.ay, key = homeShape(hd, b);
+  let M = LOT_PATHS.get(key);
+  if (!M) { if (LOT_PATHS.size > 400) LOT_PATHS.clear(); LOT_PATHS.set(key, M = new Map()); }
+  for (const road of roads) for (let i = 0; i < hd.doors.length; i++) {
+    const k2 = i + '|' + (road.x - ax) + '|' + (road.y - ay) + '|' + road.d;
+    let w = M.get(k2);
+    if (w === undefined) { const r = lotPath(hd, hd.doors[i], road); w = r ? { pts: r.pts.map(q => [q[0] - ax, q[1] - ay]), len: r.len } : null; M.set(k2, w); }
+    if (w) hd.walks.push({ door: i, road, pts: w.pts.map(q => [q[0] + ax, q[1] + ay]), len: w.len });
   }
   return hd.walks;
+}
+const LOT_PATHS = new Map();
+// la pianta della casa rispetto al suo tile dietro (arrotondata): case con la stessa chiave hanno gli stessi giri
+function homeShape(hd, b) {
+  if (hd.shape) return hd.shape;
+  const ax = b.ax, ay = b.ay, r = v => Math.round(v * 1e4);
+  let s = (hd.lot[2] - hd.lot[0]) + 'x' + (hd.lot[3] - hd.lot[1]);
+  if (hd.obst) s += '|O' + r(hd.obst[0] - ax) + ',' + r(hd.obst[1] - ay) + ',' + r(hd.obst[2] - ax) + ',' + r(hd.obst[3] - ay);
+  for (const R of hd.soft || []) s += '|' + r(R[0] - ax) + ',' + r(R[1] - ay) + ',' + r(R[2] - ax) + ',' + r(R[3] - ay);
+  for (const d of hd.doors) s += '|D' + r(d.cx - ax) + ',' + r(d.cy - ay) + ',' + r(d.hw) + ',' + d.n[0] + ',' + d.n[1] + (d.vis ? 'v' : '');
+  return hd.shape = s;
 }
 // uscita: uno dei giri più corti (se la casa ha più porte, quella più comoda per la strada)
 function homeWalkOut(b) {
@@ -276,6 +300,11 @@ function pedLotOf(v, p) {
 // ---------- disegno ----------
 // Chiamata da drawBuildingOn per ogni tile di edificio: c'è qualcosa da animare qui? (solo sul tile dove si disegna)
 function lotBegin(x, y, b) {
+  // (0.60.0) da lontano (zoom 1: un passante è alto 6 pixel, una porta 2) niente gente nel giardino né porte che si
+  // aprono: la casa resta l'immagine in memoria e chi esce compare al bordo del lotto, sul marciapiede. Ogni casa con
+  // qualcuno nel giardino si ridisegnava a pezzi (250-600 comandi l'una): a zoom 1 in un quartiere erano metà di tutti
+  // i poligoni del fotogramma e 5 ms di JavaScript. Da zoom 2 in su tutto come prima.
+  if (!FINE) return null;
   const peds = LOT_PEDS.size ? LOT_PEDS.get(b.id) : null;
   if (!peds && !b._doorsOpen) return null;
   const D = dimsOf(b);

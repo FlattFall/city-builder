@@ -503,6 +503,12 @@ function noteTrip(mode, n = 1) { const S = tripsState(); S.cur[mode] += n; }
 function tripsTick(dt) {
   const S = tripsState();
   S.cacheT -= dt;
+  // (0.60.0) auto messe in coda dal giro di prima: ogni partenza cerca un percorso in tutta la città (1-3 ms nelle
+  // città grandi) e prima ne partivano fino a 12 nello stesso passo; ora una subito e le altre nei passi dopo
+  if (S.queue && S.queue.length) for (let k = Math.max(1, Math.ceil(S.queue.length / 4)); k > 0 && S.queue.length; k--) {
+    const q = S.queue.shift(), h = game.buildings.get(q.h), dest = game.buildings.get(q.d);
+    if (h && dest) spawnCommute(h, dest, h, false, q.p);
+  }
   if ((S.minT -= dt) <= 0) { S.minT = 60; S.last = S.cur; S.cur = { car: 0, bus: 0, walk: 0, metro: 0, ferry: 0 }; }
   // ritorni a casa
   for (let i = S.back.length - 1; i >= 0; i--) {
@@ -523,6 +529,7 @@ function tripsTick(dt) {
   if (!C.homes.length) return;
   let n = game.population / TRIPS.cycle * step * (S.waveOn > 0 ? 1 + (TRIPS.waveMul - 1) * lawFx('commute') : 1) * tripHourMul();   // di notte si esce poco (daynight.js); lavoro da casa = ora di punta più leggera (laws.js)
   n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+  let cars = 0;
   for (let i = 0; i < Math.min(n, 12); i++) {
     // una casa a caso, pesata sugli abitanti
     let r = Math.random() * C.homes.reduce((s, b) => s + b.residents, 0), h = C.homes[0];
@@ -539,6 +546,7 @@ function tripsTick(dt) {
     const p = Math.max(1, Math.min(TRIPS.carMax, h.residents, n - i, 1 + Math.floor(Math.random() * TRIPS.carMax)));
     noteTrip('car', p); i += p - 1;
     if (typeof homeCarTrip === 'function' && homeCarTrip(h, dest, p)) continue;   // con l'auto di casa parcheggiata: prima ci si va a piedi (parking.js)
+    if (++cars > 1) { (S.queue || (S.queue = [])).push({ h: h.id, d: dest.id, p }); continue; }   // le altre nei prossimi passi
     spawnCommute(h, dest, h, false, p);
   }
 }
@@ -593,23 +601,40 @@ function drawTrafficOverlay(c) {
 let JUNC_DEFER = null;
 // lampioni lungo le strade (08/12, strade più curate): nei tratti dritti di strada, senso unico e viale, uno ogni
 // tre tile sul marciapiede, con il braccio sopra la strada; messi da parte come i cartelli (in ordine con le auto)
-function drawStreetLamps(c, x, y, P) {
-  const t = game.map[y][x];
-  if (t.air) return;   // sotto una strada alzata in curva (elevated.js) i lampioni bucherebbero l'impalcato
-  if (t.path === 'motorway' && !t.bridge) return drawMotorwayLamp(c, x, y, P, t);
-  if (!['road', 'oneway', 'avenue'].includes(t.path) || t.bridge || t.rb) return;
+// C'è un lampione su questo tile? null, o { m: 0, d } (strada: lato d) / { m: 1, e } (autostrada: sul muretto del lato e).
+// (0.60.0) Si ricorda tra un fotogramma e l'altro (tmemoLamp, render.js): prima per ogni tile di strada sullo schermo si
+// rifacevano a ogni fotogramma i collegamenti dei 4 lati (quasi 4 ms di JavaScript a zoom 1 in città) per poi scoprire,
+// due volte su tre, che lì il lampione non c'è.
+function lampSpot0(x, y, t) {
+  if (t.air) return null;   // sotto una strada alzata in curva (elevated.js) i lampioni bucherebbero l'impalcato
+  if (t.path === 'motorway' && !t.bridge) {
+    const dv = pairDividers(x, y, t), e = dv[0] ? 0 : dv[3] ? 3 : -1;
+    if (e < 0 || junctionAt(x, y)) return null;
+    if (((e === 0) ? x : y) % 4 !== 0) return null;
+    const d = t.dir ?? 1;
+    if (!roadLinked(x, y, d) || !roadLinked(x, y, (d + 2) % 4)) return null;
+    return { m: 1, e };
+  }
+  if (!(t.path === 'road' || t.path === 'oneway' || t.path === 'avenue') || t.bridge || t.rb) return null;
   const links = [0, 1, 2, 3].map(d => roadLinked(x, y, d));
   const av = t.path === 'avenue', dv = av ? pairDividers(x, y, t) : null;
-  if (av) { const dd = t.dir ?? 1; if (!links[dd] || !links[(dd + 2) % 4] || junctionAt(x, y)) return; }
-  else if (links.filter(Boolean).length !== 2 || links[0] !== links[2]) return;
+  if (av) { const dd = t.dir ?? 1; if (!links[dd] || !links[(dd + 2) % 4] || junctionAt(x, y)) return null; }
+  else if (links.filter(Boolean).length !== 2 || links[0] !== links[2]) return null;
   const alongU = av ? (t.dir ?? 1) % 2 === 1 : links[1];
-  if ((alongU ? x : y) % 3 !== 0) return;
+  if ((alongU ? x : y) % 3 !== 0) return null;
   let sides = alongU ? [0, 2] : [1, 3];
   sides = sides.filter(d => !links[d] && !(av && dv[d]));
   // niente lampione davanti al parcheggio del supermercato: le auto ci entrano e ci passerebbero attraverso (anim.js)
   if (typeof parkOf === 'function') sides = sides.filter(d => { const nx = x + DIRS[d].dx, ny = y + DIRS[d].dy, nb = inMap(nx, ny) && game.map[ny][nx].building; return !(nb && parkOf(nb) && lotFrontTiles(nb).some(e => e[0] === x && e[1] === y)); });
-  if (!sides.length) return;
-  const d = sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0];
+  if (!sides.length) return null;
+  return { m: 0, d: sides.length === 2 ? sides[(x + y) % 2 ? 0 : 1] : sides[0] };
+}
+function lampSpot(x, y, t) { return typeof tmemoLamp === 'function' ? tmemoLamp(x, y, t) : lampSpot0(x, y, t); }
+function drawStreetLamps(c, x, y, P) {
+  const t = game.map[y][x], L = lampSpot(x, y, t);
+  if (!L) return;
+  if (L.m) return drawMotorwayLamp(c, x, y, P, L.e);
+  const d = L.d;
   const inw = [-DIRS[d].dx, -DIRS[d].dy], M = MID_UV[d];
   const u = M[0] + inw[0] * SW * 0.5, v = M[1] + inw[1] * SW * 0.5;
   const base = P(u, v), tip = P(M[0] + inw[0] * 0.34, M[1] + inw[1] * 0.34);
@@ -627,13 +652,7 @@ function drawStreetLamps(c, x, y, P) {
 }
 // lampione a due bracci sul muretto dell'autostrada a carreggiate, uno ogni 4 tile nei tratti dritti
 // (lo disegna solo una delle due file: quella con lo spartitraffico sul lato 0 o 3)
-function drawMotorwayLamp(c, x, y, P, t) {
-  const dv = pairDividers(x, y, t), e = dv[0] ? 0 : dv[3] ? 3 : -1;
-  if (e < 0 || junctionAt(x, y)) return;
-  const along = (e === 0) ? x : y;
-  if (along % 4 !== 0) return;
-  const d = t.dir ?? 1;
-  if (!roadLinked(x, y, d) || !roadLinked(x, y, (d + 2) % 4)) return;
+function drawMotorwayLamp(c, x, y, P, e) {   // e = lato dello spartitraffico (lampSpot0)
   const M = MID_UV[e], n = [DIRS[e].dx, DIRS[e].dy];
   const base = P(...M), t1 = P(M[0] + n[0] * 0.3, M[1] + n[1] * 0.3), t2 = P(M[0] - n[0] * 0.3, M[1] - n[1] * 0.3);
   const draw = () => {

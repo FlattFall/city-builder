@@ -198,6 +198,13 @@ function updateSchools(all) {
   }
 }
 function updateHappiness() {
+  const run = happyPrep();
+  for (const h of run.homes) happyHouse(h, run);
+  happyEnd(run);
+}
+// (0.60.0) il calcolo è diviso in tre: preparazione (scuole, elenchi dei servizi), una casa alla volta, fine (media).
+// Così nelle città grandi cityUpdate lo fa un po' per passo (HAPPY_SLICE) invece che tutto in un passo solo.
+function happyPrep() {
   const all = [...game.buildings.values()];
   updateSchools(all);
   updatePitches(all);   // ragazzi che giocano nei campetti (pitch.js)
@@ -217,11 +224,14 @@ function updateHappiness() {
     svc: typeof servicesCtx === 'function' ? servicesCtx(all) : null,
     waste: typeof wasteCtx === 'function' ? wasteCtx(all) : null,
   };
-  let sum = 0, n = 0;
-  for (const h of all) if (isHome(h)) {
+  return { map: game.map, ctx, homes: all.filter(isHome), i: 0, sum: 0, n: 0 };
+}
+function happyHouse(h, run) {
+  const ctx = run.ctx;
+  {
     houseHappiness(h, ctx);
     houseLevelTick(h, HAPPY.every);
-    sum += h.happy * (h.residents || 0); n += h.residents || 0;
+    run.sum += h.happy * (h.residents || 0); run.n += h.residents || 0;
     // 21/12: casa rimasta senz'acqua con più gente di quella che ora ci sta (houseCap, water.js: metà): dopo
     // WATER.dryLeave secondi chi è in più se ne va (prima restava e il pannello diceva "Abitanti 6 / 3")
     const capNow = houseCap(h);
@@ -242,8 +252,22 @@ function updateHappiness() {
       updateHud();
     }
   }
-  game.happy = n ? sum / n : null;
+}
+function happyEnd(run) {
+  game.happy = run.n ? run.sum / run.n : null;
   updateHud();
+}
+// Nelle città grandi (da HAPPY_SLICE.min case) le case si fanno un po' per passo, in HAPPY_SLICE.time secondi di gioco:
+// con 700 case erano 15-25 ms in un passo solo ogni 2 secondi (uno scatto), così sono 1-3 ms per 15 passi.
+const HAPPY_SLICE = { min: 150, time: 1.5 };
+let happyRun = null;
+function happyStep(dt) {
+  const R = happyRun;
+  if (!R) return;
+  if (R.map !== game.map) { happyRun = null; return; }   // mappa nuova o partita caricata
+  const N = R.homes.length, end = Math.min(N, R.i + Math.max(1, Math.ceil(N * dt / HAPPY_SLICE.time)));
+  for (; R.i < end; R.i++) { const h = R.homes[R.i]; if (game.buildings.get(h.id) === h) happyHouse(h, R); }   // demolita nel frattempo: saltata
+  if (R.i >= N) { happyRun = null; happyEnd(R); }
 }
 // i negozi vendono di più quando la gente è felice (da 0.6 a 1.4 volte)
 function happyBuy() { return game.happy == null ? 1 : 0.6 + 0.8 * game.happy / 100; }
@@ -327,7 +351,15 @@ function spawnThief(t) {
 
 let happyTimer = 0;
 function cityUpdate(dt) {
-  if ((happyTimer -= dt) <= 0) { happyTimer = HAPPY.every; updateHappiness(); }
+  if (happyRun) happyStep(dt);
+  happyTimer -= dt;
+  if (happyTimer <= 0 && heavyTurn()) {   // heavyTurn (vehicles.js): nelle città grandi un lavoro pesante per passo
+    happyTimer = HAPPY.every;
+    while (happyRun) happyStep(1e9);   // il giro di prima non è finito (passi molto lunghi): si chiude adesso
+    const run = happyPrep();
+    if (run.homes.length < HAPPY_SLICE.min || window.__noHappySlice) { for (const h of run.homes) happyHouse(h, run); happyEnd(run); }
+    else happyRun = run;   // le case dal passo dopo
+  }
   crimeTick(dt);
   if (typeof servicesTick === 'function') servicesTick(dt);
   if (typeof wasteTick === 'function') wasteTick(dt);   // rifiuti e camion della spazzatura (waste.js)   // incendi, ambulanze, carri funebri (services.js)

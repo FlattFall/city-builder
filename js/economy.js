@@ -610,13 +610,11 @@ function updateShop(b, dt) {
 // non cambia il numero degli edifici) e si rilegge solo quanti ci abitano.
 const CUST_KEEP = 5;
 function customersNear(b, radius) {
+  // 0.60.0: le case vicine si rifanno solo quando le case della città cambiano davvero (homesIndex, game.js), e
+  // cercandole nella griglia: prima ogni 5 secondi tutti i negozi insieme riguardavano tutti gli edifici (uno scatto)
   let m = b._cust;
-  const t = game.simT || 0;
-  if (!m || m.r !== radius || m.n !== game.buildings.size || t - m.t > CUST_KEEP || t < m.t) {
-    const homes = [];
-    for (const h of game.buildings.values()) if (isHome(h) && distHome(b, h) <= radius) homes.push(h);
-    m = b._cust = { r: radius, n: game.buildings.size, t, homes };
-  }
+  const H = homesIndex();
+  if (!m || m.r !== radius || m.v !== H.ver || m.map !== game.map) m = b._cust = { r: radius, v: H.ver, map: game.map, homes: homesWithin(b, radius) };
   let c = 0;
   for (const h of m.homes) c += (h.residents || 0) * luxBuy(h);
   return c;
@@ -813,7 +811,7 @@ function systemOf(b) {
 }
 const GRID_EVERY = 0.3;
 function updateGrid(gen, dt) {
-  if (!game.elec || game.elec.ver !== (game.elecVer || 0) || (game.elec.timer -= dt) <= 0) {   // ogni 2 s (case e strade nuove) o se cambia la rete
+  if (!game.elec || game.elec.ver !== (game.elecVer || 0) || ((game.elec.timer -= dt) <= 0 && heavyTurn())) {   // ogni 2 s (case e strade nuove) o se cambia la rete
     buildElecNets(); game.elec.timer = 2; game.gridAcc = null;
   }
   // 13/12: il conto di chi ha la corrente (tutti gli edifici, a ogni passo) si rifà ogni GRID_EVERY secondi di gioco, o

@@ -1398,7 +1398,42 @@ let bcachePx = 0;
 let CACHE_FRAME = 0, cacheNewMs = 0, cacheBehind = false;
 const CACHE_MS = 8, CACHE_COLD_MS = 250;
 const CACHE_STAT = { hit: 0, made: 0, alt: 0, live: 0 };   // per le prove: copie giuste, tele nuove, copie di un altro zoom, dal vivo
-function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } }
+function cacheFrameStart() { CACHE_FRAME++; cacheNewMs = 0; if (cacheBehind) { cacheBehind = false; requestDraw(); } tmemoFrame(); }
+// ---- Cose ricordate per tile tra un fotogramma e l'altro (0.60.0) ----
+// La firma dell'immagine di un tile (tileCacheSig: i 25 tile intorno) e il lampione del tile (lampSpot0, traffic.js) si
+// rifacevano per OGNI tile a OGNI fotogramma: a zoom 1 in città 3 + 4 ms di solo JavaScript. Ora si ricordano finché
+// la chiave TMEMO.key (strade, terreno, alberi, edifici, ponti, svincoli, vialetti del parco, stagione) resta uguale.
+// Sicurezze: (1) ogni voce scade comunque da sola dopo 40-70 fotogrammi (ognuna a un momento suo, così non si rifanno
+// tutte insieme): un cambio che la chiave non vede si sistema in un secondo; (2) le anteprime, che cambiano la mappa
+// solo per un fotogramma senza toccare la chiave, non leggono e non scrivono qui: withPreview spegne tutto (off),
+// withLinePreview solo i tile vicini alla linea (skip); (3) con un'altra mappa (tutorial, icone) niente memoria.
+const TMEMO = { map: null, key: '', n: 0, minF: 0, off: 0, skip: null, sig: null, sigF: null, ex: null, full: null, lamp: null, lampF: null };
+function tmemoFrame() {
+  const M = TMEMO, N = game.size, n = N * N;
+  if (!game.map || window.TMEMO_OFF) { M.map = null; return; }
+  const key = (game.pathVer || 0) + '|' + (game.terrVer || 0) + '|' + (game.natVer || 0) + '|' + game.buildings.size + '|' + (game.bridges ? game.bridges.size : 0) + '|' + (game.nextBridgeId || 0)
+    + '|' + (typeof RAMP !== 'undefined' ? RAMP.ver : 0) + '|' + (game.interchanges || []).length + '|' + SEASON_LOOK + '|' + (typeof AP_STATE !== 'undefined' ? AP_STATE.ver : 0) + '|' + (game.junc ? game.junc.ver || 0 : -1);
+  if (M.map === game.map && M.n === n) { if (M.key !== key) { M.key = key; M.minF = CACHE_FRAME - 1; } return; }
+  M.map = game.map; M.n = n; M.key = key; M.minF = CACHE_FRAME - 1;
+  M.sig = new Array(n); M.ex = new Array(n); M.full = new Array(n); M.lamp = new Array(n);
+  M.sigF = new Int32Array(n); M.lampF = new Int32Array(n);
+}
+function tmemoOk(i) { const M = TMEMO; return M.map === game.map && !M.off && !(M.skip !== null && M.skip.has(i)); }
+function tmemoLamp(x, y, t) {
+  const M = TMEMO, i = y * game.size + x, ok = tmemoOk(i);
+  if (ok) { const f = M.lampF[i]; if (f > M.minF && CACHE_FRAME - f < 40 + (i & 31)) return M.lamp[i]; }
+  const L = lampSpot0(x, y, t);
+  if (ok) { M.lamp[i] = L; M.lampF[i] = CACHE_FRAME; }
+  return L;
+}
+// c'è qualcosa da disegnare con le auto su questo tile di strada (lampione, semaforo, stop)?
+function tilePropsHere(x, y, t) { return lampSpot(x, y, t) !== null || (game.junc ? junctionAt(x, y) !== null : false); }
+// tile vicini a quelli che un'anteprima sta cambiando (raggio r): lì la memoria non vale per questo fotogramma
+function tmemoSkipAround(keys, r) {
+  const N = game.size, S = new Set();
+  for (const k of keys) { const x0 = k % N, y0 = (k - x0) / N; for (let y = Math.max(0, y0 - r); y <= Math.min(N - 1, y0 + r); y++) for (let x = Math.max(0, x0 - r); x <= Math.min(N - 1, x0 + r); x++) S.add(y * N + x); }
+  return S;
+}
 // posto per una tela nuova di px pixel? toglie le più vecchie non usate in questo fotogramma
 function cacheRoom(map, used, max, px) {
   let tot = used;
@@ -1985,17 +2020,25 @@ function tileCacheBuild(x, y, t, s, detail, sig, key, ref) {
   TCACHE.set(key, e);
   return e;
 }
+const TSIG_B = {};
 // si può tenere in memoria il disegno di questo tile? La firma del disegno (senza lo zoom), null se no
 function tileCacheContent(x, y, t) {
   if (t.type === T.WATER || t.ramp) return null;
   // anche prato, bosco e campi (alberi, ciuffi, muri): nella firma anche il campo (coltura e crescita) e i tagli degli alberi
   let extra = '';
   if (t.field) { const [crop, stage] = fieldLook(t); extra += crop + stage; }
-  if (t.building) extra += 'B' + (t.building.kind === 'livestock' ? t.building.animal : t.building.kind);   // il suolo sotto l'edificio (colore secondo il tipo)
+  if (t.building) { const gk = t.building.kind === 'livestock' ? t.building.animal : t.building.kind; extra += TSIG_B[gk] || (TSIG_B[gk] = 'B' + gk); }   // il suolo sotto l'edificio (colore secondo il tipo)
   else if (!t.path && !t.ap && !FINE && !t.tree && t.type !== T.FOREST) return null;   // da lontano un prato è un poligono: copiarlo costa di più (provato di nuovo il 12/12 con le tele tagliate: uguale o peggio)
   if (typeof treeCutState === 'function' && treeCutState(x, y)) return null;   // albero che cade: animato
   if (t.tree || t.type === T.FOREST) extra += 'T' + (typeof treeCutSig === 'function' ? treeCutSig(x, y) : '') + (t.tree ? 1 : 0);
-  return tileCacheSig(x, y) + extra;
+  // (0.60.0) la firma dei 25 tile intorno si ricorda (TMEMO); il resto (campo, edificio, alberi) si guarda ogni volta
+  const M = TMEMO, i = y * game.size + x;
+  if (!tmemoOk(i)) return tileCacheSig(x, y) + extra;
+  const f = M.sigF[i];
+  if (!(f > M.minF && CACHE_FRAME - f < 40 + (i & 31))) { M.sig[i] = tileCacheSig(x, y); M.sigF[i] = CACHE_FRAME; M.ex[i] = null; }
+  if (M.ex[i] === extra) return M.full[i];
+  M.ex[i] = extra;
+  return M.full[i] = extra ? M.sig[i] + extra : M.sig[i];
 }
 // l'immagine di questo tile allo zoom s è già in memoria? (true anche per i tile che in memoria non ci vanno: non c'è da aspettare)
 function tileCacheReady(x, y, s) {
@@ -2047,7 +2090,7 @@ function drawTileCached(c, x, y, detail) {
   if (!(CACHE_FRAME - e.r < 30)) { e.r = CACHE_FRAME; TCACHE.delete(e.k); TCACHE.set(e.k, e); }   // in fondo = usata da poco (basta ogni tanto: le tele in uso non si buttano comunque)
   c.drawImage(e.cv, e.x0, e.y0, e.w / e.s, e.h / e.s);
   if (t.building) drawBuildingOn(BLD_LAYER && c === ctx ? BLD_LAYER : c, x, y, t.building);   // nella tela c'è solo il suolo sotto
-  else if (netOf(t.path) === 'road') { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }
+  else if (t.path && netOf(t.path) === 'road' && tilePropsHere(x, y, t)) { const h = cornerHeights(x, y); drawJunctionProps(c, x, y, (u, v) => iso(x, y, u, v, heightIn(h, u, v))); }   // (0.60.0) solo dove c'è un lampione o un incrocio
   return true;
 }
 function drawTile(c, x, y, detail, onlyTop) {
@@ -2300,7 +2343,9 @@ function withPreview(p, draw) {
       q.path = 'rail'; game.pathKeys.add(y * game.size + x); railPrev.push([x, y]);   // senza setPath: niente ricalcolo delle reti a ogni fotogramma
     }
   }
+  TMEMO.off++;   // la mappa è cambiata per finta: niente cose ricordate per tile
   try { draw(); } finally {
+    TMEMO.off--;
     for (const [x, y] of railPrev) { const q = game.map[y][x]; q.path = null; delete q.dir; game.pathKeys.delete(y * game.size + x); }
     if (PATHS[tool]) {
       if (old.path) Object.assign(t, old); else setPath(p.x, p.y, null);

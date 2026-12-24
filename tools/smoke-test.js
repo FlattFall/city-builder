@@ -3626,6 +3626,94 @@ function check(cond, msg) {
   });
   check(Object.values(mr59).every(v => v === true), 'strada principale armoniosa: collegata, senza dossi né zig-zag, banchine in piano, isolotto e ponte sul mare, salvataggio, ritorno al generatore di prima: ' + JSON.stringify(mr59));
 
+  // ---- gioco più fluido (0.60.0): cose ricordate (lavoro, clienti, firme dei tile, lampioni), passanti da immagine, lavori a pezzi ----
+  const fl60 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu(); unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - 34 && X0 < 0; y += 4) for (let x = 6; x < N - 34; x += 4) {
+      let ok = true;
+      for (let j = 0; j < 28 && ok; j++) for (let i = 0; i < 28; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building || t.type === T.WATER) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    const E = Math.max(1, game.map[Y0 + 14][X0 + 14].elev);
+    for (let j = 0; j < 28; j++) for (let i = 0; i < 28; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = E; delete t.tree; t.field = null; }
+    game.terrVer = (game.terrVer || 0) + 1;
+    let built = 0;
+    for (let x = X0 + 2; x <= X0 + 24; x++) if (useTool('road', x, Y0 + 10).ok) built++;
+    for (let x = X0 + 3; x <= X0 + 12; x++) if (useTool('house', x, Y0 + 9).ok) built++;
+    for (let x = X0 + 3; x <= X0 + 6; x++) if (useTool('house', x, Y0 + 11).ok) built++;
+    if (useTool('supermarket', X0 + 14, Y0 + 8).ok) built++;
+    if (useTool('warehouse', X0 + 17, Y0 + 8).ok) built++;
+    r.built = built === 23 + 14 + 2;
+    const homes = () => [...game.buildings.values()].filter(isHome);
+    const fill = () => { let n = 0; for (const h of homes()) { h.residents = 3; n += 3; } game.population = n; };
+    fill();
+    // lavoro: con le case vicine ricordate il risultato è quello del conto fatto da capo, anche dopo una casa nuova
+    const snapJ = () => [...game.buildings.values()].map(b => b.id + ':' + (b.workers || 0) + ':' + (b.employed || 0)).join(',');
+    updateJobs(); const j1 = snapJ(); updateJobs(); r.jobsSame = snapJ() === j1;
+    JOBS_NEAR.map = null; updateJobs(); r.jobsFresh = snapJ() === j1;
+    r.jobsWork = [...game.buildings.values()].some(b => b.kind === 'supermarket' && b.workers > 0) && game.employed > 0;
+    r.houseNew = useTool('house', X0 + 8, Y0 + 11).ok; fill();
+    updateJobs(); const j2 = snapJ(); JOBS_NEAR.map = null; updateJobs(); r.jobsAfterBuild = snapJ() === j2 && j2 !== j1;
+    // clienti dei negozi: dalla griglia delle case = contando tutte le case una per una, anche dopo case nuove e demolite
+    const sm = [...game.buildings.values()].find(b => b.kind === 'supermarket'), R = SHOPS.supermarket.radius;
+    const brute = b => { let c = 0; for (const h of game.buildings.values()) if (isHome(h) && distHome(b, h) <= R) c += (h.residents || 0) * luxBuy(h); return c; };
+    r.cust = customersNear(sm, R) === brute(sm) && brute(sm) > 0;
+    const v0 = homesIndex().ver; customersNear(sm, R); r.custKeep = homesIndex().ver === v0;
+    useTool('house', X0 + 9, Y0 + 11); fill(); r.custNew = customersNear(sm, R) === brute(sm) && homesIndex().ver !== v0;
+    const far = useTool('house', X0 + 24, Y0 + 9).ok; fill(); r.custFar = far && customersNear(sm, 3) === (() => { let c = 0; for (const h of game.buildings.values()) if (isHome(h) && distHome(sm, h) <= 3) c += (h.residents || 0) * luxBuy(h); return c; })();
+    useTool('demolish', X0 + 9, Y0 + 11); r.custGone = customersNear(sm, R) === brute(sm);
+    // firme dei tile e lampioni ricordati = rifatti da capo, anche dopo una strada nuova e con un'anteprima
+    setTool('hand'); cam.zi = 3; { const z = zoomLevel(), cx = X0 + 12, cy = Y0 + 10; cam.x = Math.round(view.w / 2 - (cx - cy) * TW / 2 * z); cam.y = Math.round(view.h / 2 - ((cx + cy) * TH / 2 - E * STEP) * z); }
+    const same = () => {
+      let bad = 0, lamps = 0, n = 0;
+      for (let y = Y0 + 4; y < Y0 + 18; y++) for (let x = X0; x < X0 + 28; x++) {
+        const t = game.map[y][x], a = tileCacheContent(x, y, t);
+        TMEMO.off++; const b = tileCacheContent(x, y, t); TMEMO.off--;
+        if (a !== b) bad++; n++;
+        if (t.path) { const L = lampSpot(x, y, t), L0 = lampSpot0(x, y, t); if (JSON.stringify(L) !== JSON.stringify(L0)) bad++; if (L) lamps++; }
+      }
+      return { bad, lamps, n };
+    };
+    drawFrame(); drawFrame(); const s1 = same(); r.memo = s1.bad === 0 && s1.lamps >= 3 && TMEMO.map === game.map;
+    const f0 = TMEMO.sigF[(Y0 + 10) * N + X0 + 5]; drawFrame(); r.memoKept = f0 > 0 && TMEMO.sigF[(Y0 + 10) * N + X0 + 5] === f0;   // non rifatta a ogni fotogramma
+    for (let y = Y0 + 11; y <= Y0 + 16; y++) useTool('road', X0 + 15, y);
+    drawFrame(); const s2 = same(); r.memoRoad = s2.bad === 0 && game.map[Y0 + 13][X0 + 15].path === 'road' && TMEMO.sigF[(Y0 + 10) * N + X0 + 5] !== f0;
+    setTool('road'); game.hover = { x: X0 + 20, y: Y0 + 13 }; drawFrame(); drawFrame(); r.memoPrev = !game.map[Y0 + 13][X0 + 20].path && same().bad === 0; game.hover = null; setTool('hand'); drawFrame();
+    // passanti copiati da immagine: una sola immagine per passo e direzione, con qualcosa dentro
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 80; const g = cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 40, 50);
+      const sd = DETAIL; DETAIL = true; const p = newPed([[0, 0], [1, 0]]); p.pos = { mx: 0, my: 0, h: 0 }; const [fx, fy] = iso(0, 0, 0, 0, 0); g.translate(-fx, -fy);
+      const n0 = PSPR.map.size, a = drawPedSprite(g, p), n1 = PSPR.map.size, b2 = drawPedSprite(g, p);
+      const px = g.getImageData(0, 0, 80, 80).data; let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 100) ink++;
+      p.prot = { item: 'sign' }; const c2 = drawPedSprite(g, p); DETAIL = sd;
+      r.ped = a === true && b2 === true && n1 === n0 + 1 && PSPR.map.size === n1 && ink > 30 && c2 === false; }
+    // da lontano (zoom 1) niente gente nel giardino: la casa resta l'immagine in memoria
+    { const h = homes()[0], D = dimsOf(h), kf = FINE; LOT_PEDS.set(h.id, []); FINE = false; const a = lotBegin(h.ax + D.w - 1, h.ay + D.h - 1, h); FINE = true; const b2 = lotBegin(h.ax + D.w - 1, h.ay + D.h - 1, h); FINE = kf; LOT_PEDS.clear(); r.lod = a === null && b2 !== null; }
+    // felicità a pezzi = tutta insieme
+    game.freePeople = true;
+    updateHappiness(); const hp = () => homes().map(h => Math.round(h.happy * 100)).join(','), h1 = hp(), g1 = game.happy;
+    for (const h of homes()) h.happy = -1;
+    happyRun = happyPrep(); let steps = 0; while (happyRun && steps < 200) { happyStep(0.1); steps++; }
+    r.slice = steps >= 5 && hp() === h1 && Math.abs(game.happy - g1) < 1e-9 && happyRun === null;
+    game.freePeople = false;
+    // inquinamento a tappe = tutto insieme
+    { const sum = () => { let s = 0; const P = pollState().P; for (let i = 0; i < P.length; i++) s += P[i] * (1 + (i % 7)); return s; };
+      game.poll = null; pollUpdate(); const A = sum(); game.poll = null; const Rn = pollBegin(); let k = 0; while (pollStage(Rn)) k++; r.poll = k === POLL.passes + 1 && Math.abs(sum() - A) < 1e-6; }
+    // città piccola: i lavori pesanti non aspettano; la coda delle partenze si svuota
+    r.heavy = heavyTurn() && heavyTurn() && game.buildings.size < HEAVY_MIN;
+    { const S = tripsState(); S.queue = [{ h: -1, d: -1, p: 1 }, { h: homes()[0].id, d: sm.id, p: 1 }]; tripsTick(0.1); tripsTick(0.1); r.queue = S.queue.length === 0; }
+    // i giri a piedi nel giardino: due case uguali, stessa pianta, giri calcolati una volta sola
+    { const hs = homes().filter(h => h.kind === 'house' && h.ay === Y0 + 9); const n0 = LOT_PATHS.size; const w1 = homeWalks(hs[0]), n1 = LOT_PATHS.size, w2 = homeWalks(hs[1]);
+      r.walks = w1.length > 0 && w2.length === w1.length && LOT_PATHS.size === n1 && n1 >= n0 && Math.abs((w2[0].pts[0][0] - hs[1].ax) - (w1[0].pts[0][0] - hs[0].ax)) < 1e-6; }
+    for (let i = 0; i < 30; i++) simUpdate(0.1);
+    drawFrame();
+    unlockAll();
+    return r;
+  });
+  check(Object.values(fl60).every(v => v === true), 'gioco più fluido: lavoro e clienti ricordati uguali al conto da capo, firme dei tile e lampioni ricordati, passanti da immagine, felicità e inquinamento a pezzi, giri nel giardino condivisi: ' + JSON.stringify(fl60));
+
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

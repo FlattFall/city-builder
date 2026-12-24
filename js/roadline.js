@@ -389,7 +389,10 @@ function withLinePreview(plan, draw) {
   if (plan) for (const row of plan.rows) for (const p of row) if (!(p.bridge || p.bad || p.skip)) put(p.x, p.y, p.dir);
   if (plan) for (const f of plan.fix || []) put(f.x, f.y, f.dir);
   LINE_GHOST = ghost.size ? ghost : null;
+  const skip0 = TMEMO.skip;
+  if (ghost.size) TMEMO.skip = tmemoSkipAround(ghost.keys(), 3);   // vicino alla linea in anteprima niente cose ricordate per tile (render.js)
   try { draw(); } finally {
+    TMEMO.skip = skip0;
     LINE_GHOST = null;
     for (let i = saved.length - 1; i >= 0; i--) { const [t, path, dir, had] = saved[i]; t.path = path; if (had) t.dir = dir; else delete t.dir; }
   }

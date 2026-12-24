@@ -541,11 +541,24 @@ function halfLen(v) { return v.kind === 'march' ? 0.07 : v.kind === 'ship' ? (v.
 // Collegamenti tra strade e vicini di ogni nodo: si ricordano finché strade, terreno, ponti e svincoli restano gli stessi
 // (13/12; prima solo dentro un passo). Per sicurezza si rifanno comunque ogni SIM_MEMO_STEPS passi. Valgono solo dentro
 // la simulazione: il disegno (anteprime che costruiscono per finta) non li usa.
-const SIM_MEMO = { key: '', map: null, links: null, nbs: null, n: 0 }, SIM_MEMO_STEPS = 30;
+// (0.60.0) da 30 a 300 passi: a ogni giro rifatto la prima ricerca di un percorso ricostruiva i collegamenti di tutta la
+// città (10-13 ms in un passo solo, ogni 3 secondi); la chiave qui sotto copre già strade, terreno, ponti e svincoli
+const SIM_MEMO = { key: '', map: null, links: null, nbs: null, n: 0 }, SIM_MEMO_STEPS = 300;
+// Lavori pesanti che tornano ogni tanto (lavoro, felicità, reti di corrente, acqua e trasporti, inquinamento, proteste):
+// nelle città grandi (da HEAVY_MIN edifici) al massimo UNO per passo di simulazione, gli altri al passo dopo. Prima
+// capitavano tutti nello stesso passo (i timer partono insieme) ed erano scatti di 25-50 ms ogni 2 secondi.
+const HEAVY_MIN = 300;
+let SIM_STEP = 0, HEAVY_STEP = -1;
+function heavyTurn() {
+  if (game.buildings.size < HEAVY_MIN || window.__noHeavyTurn) return true;
+  if (HEAVY_STEP === SIM_STEP) return false;
+  HEAVY_STEP = SIM_STEP; return true;
+}
 function simMemoKey() { return (game.pathVer || 0) + ':' + (game.terrVer || 0) + ':' + game.bridges.size + ':' + (game.nextBridgeId || 0) + ':' + RAMP.ver + ':' + (game.interchanges || []).length + ':' + game.size; }
 function simUpdate(dt) {
   if (!game.started || menuIsOpen()) return;
   const key = simMemoKey();
+  SIM_STEP++;
   if (SIM_MEMO.map !== game.map || SIM_MEMO.key !== key || ++SIM_MEMO.n > SIM_MEMO_STEPS) { SIM_MEMO.map = game.map; SIM_MEMO.key = key; SIM_MEMO.links = new Map(); SIM_MEMO.nbs = new Map(); SIM_MEMO.n = 0; }
   LINK_MEMO = SIM_MEMO.links; NB_MEMO = SIM_MEMO.nbs;
   try { simUpdate0(dt); } finally { LINK_MEMO = null; NB_MEMO = null; if (simMemoKey() !== key) SIM_MEMO.map = null; }   // la simulazione ha cambiato le strade (raro): da capo
@@ -594,7 +607,7 @@ function simUpdate0(dt) {
   }
   accidentTick(dt);
   jobsTimer -= dt;
-  if (jobsTimer <= 0) { jobsTimer = 1; updateJobs(); updateHud(); }
+  if (jobsTimer <= 0 && heavyTurn()) { jobsTimer = 1; updateJobs(); updateHud(); }
   moveInTimer -= dt;
   if (moveInTimer <= 0) { moveInTimer = MOVE_IN_EVERY; spawnResident(); }
   economyUpdate(dt);
@@ -899,7 +912,7 @@ function vehicleDir(v) {
 function drawVehicle(c, v) {
   if (v.kind === 'railcar') { drawRailcar(c, v.pos.mx, v.pos.my, v.pos.h, v.rdir, v.type, v.opt); return; }   // vagoni dei treni (trains.js)
   if (v.kind === 'ship') { if (v.shipType === 'fishing') drawFishBoat(c, v); else drawShip(c, v); return; }
-  if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else if (v.apw) drawApWalker(c, v); else drawPed(c, v); return; }   // manifestanti (protest.js), visitatori del parco (amuse.js)
+  if (v.kind === 'ped') { if (v.march) drawMarcher(c, v); else if (v.apw) drawApWalker(c, v); else if (c !== ctx || !drawPedSprite(c, v)) drawPed(c, v); return; }   // manifestanti (protest.js), visitatori del parco (amuse.js)
   if (v._tun || v._fade < 1) { drawVehicleFading(c, v); return; }   // sulla bocca di un tunnel (vehiclesByTile)
   drawVehicle1(c, v);
 }

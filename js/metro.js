@@ -238,7 +238,7 @@ function metroUpdate(dt) {
   if (MR.map !== game.map) { MR.map = game.map; MR.trains = []; MR.spawn = new Map(); MR.cost = 0; }
   if (!game.metros || !game.metros.size) { MR.trains.length = 0; return; }
   const N0 = game.metroNet;
-  if (!N0 || N0.map !== game.map || N0.ver !== game.metroVer || (N0.timer -= dt) <= 0) buildMetroNet();
+  if (!N0 || N0.map !== game.map || N0.ver !== game.metroVer || ((N0.timer -= dt) <= 0 && heavyTurn())) buildMetroNet();
   const net = game.metroNet;
   MR.trains = MR.trains.filter(t => { const L = net.lines.get(t.key); return L && L.ok; });
   for (const [key, L] of net.lines) {

@@ -34,8 +34,8 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '../..'), OUT = process
     out.ships = ships.length;
     for (let s = 0; s < 500; s++) {
       window.__VT += 100;
-      if (s % 20 === 0 && routes.length) { const r = routes[n % routes.length], k = kinds[n % kinds.length]; n++; spawnVehicle({ kind: k, tiles: r, pts: routePoints(r, true, true), speed: CAR_SPEED }); }
-      if (s === 0) ships.forEach((r, i) => spawnVehicle({ kind: 'ship', shipType: ['cargo', 'tanker', 'ferry', 'fishing'][i % 4], tiles: r, pts: shipPoints(r), speed: SHIP_SPEED, load: 10 }));
+      if (s % 20 === 0 && routes.length) { const r = routes[n % routes.length], k = kinds[n % kinds.length]; n++; spawnVehicle({ kind: k, tiles: r, pts: routePoints(r, true, true), speed: CAR_SPEED, arrive() {} }); }
+      if (s === 0) ships.forEach((r, i) => spawnVehicle({ kind: 'ship', shipType: ['cargo', 'tanker', 'ferry', 'fishing'][i % 4], tiles: r, pts: shipPoints(r), speed: SHIP_SPEED, load: 10, arrive() {} }));
       simUpdate(0.1);
     }
     if (hour != null) game.dayT = hour / 24 * DAY.len;

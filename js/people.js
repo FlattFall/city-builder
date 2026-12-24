@@ -235,6 +235,42 @@ function drawPedDark(c, v, k, alpha = 1) {
   c.drawImage(cv, 0, 0, W, H, ox, oy, W, H);
   c.restore();
 }
+// ---- Passanti copiati da immagini già pronte (0.60.0) ----
+// Un passante sono 25-30 comandi del canvas, a ogni fotogramma: con 80 passanti sullo schermo erano 2000 comandi a zoom 1
+// e 700 a zoom 2. Il disegno dipende solo da com'è fatto il passante, da dove guarda e dal momento del passo: l'immagine
+// si fa una volta per passante, direzione (16), momento del passo (PSPR.Q) e zoom e poi si copia sui pixel interi dello
+// schermo (come i veicoli). Solo i passanti della strada: quelli nei giardini e chi porta cartelli, casse o palloncini
+// si disegnano come prima. window.PSPR_OFF = true: come prima.
+const PSPR = { map: new Map(), px: 0, max: 2.5e6, Q: 8, seq: 0, W: 18, H: 20, ox: 9, oy: 16 };
+function drawPedSprite(c, v) {
+  if (window.PSPR_OFF || window.BCACHE_OFF || !DETAIL || v.prot || v.balloon || v.crate) return false;
+  const T = c.getTransform(), s = T.a;
+  if (T.b || T.c || s !== T.d || s < 1 || s > 6 || s !== Math.round(s)) return false;
+  const a = v.pts[v.seg], b = v.pts[Math.min(v.seg + 1, v.pts.length - 1)];
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const dq = dx || dy ? (Math.round(Math.atan2(dy, dx) / (Math.PI / 8)) + 16) & 15 : 16;
+  const TAU = Math.PI * 2, st = ((v.step % TAU) + TAU) % TAU, q = Math.min(PSPR.Q - 1, Math.floor(st / TAU * PSPR.Q));
+  const umb = WX_UMB && v.umb ? 1 : 0, id = v._pid || (v._pid = ++PSPR.seq);
+  const key = (((id * 17 + dq) * 8 + q) * 4 + umb + (v.bag ? 2 : 0)) * 8 + s;
+  const W = PSPR.W * s, H = PSPR.H * s;
+  let cv = PSPR.map.get(key);
+  if (!cv) {
+    if (PSPR.px + W * H > PSPR.max) for (const [k, e] of PSPR.map) { PSPR.map.delete(k); PSPR.px -= e.width * e.height; if (PSPR.px + W * H <= PSPR.max * 0.8) break; }   // via le più vecchie
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), ang = dq * Math.PI / 8;
+    const f = Object.assign({}, v, { pos: { mx: 0, my: 0, h: 0 }, pts: dq === 16 ? [[0, 0], [0, 0]] : [[0, 0], [Math.cos(ang), Math.sin(ang)]], seg: 0, step: (q + 0.5) / PSPR.Q * TAU });
+    const [fx, fy] = iso(0, 0, 0, 0, 0), as = animSeen;
+    g.setTransform(s, 0, 0, s, (PSPR.ox - fx) * s, (PSPR.oy - fy) * s);
+    drawPed(g, f);
+    animSeen = as;
+    PSPR.map.set(key, cv); PSPR.px += W * H;
+  } else if (!(CACHE_FRAME - cv._f < 20)) { PSPR.map.delete(key); PSPR.map.set(key, cv); }   // usata da poco: in fondo alla fila (basta ogni tanto)
+  cv._f = CACHE_FRAME;
+  const [x0, y0] = iso(0, 0, v.pos.mx, v.pos.my, v.pos.h);
+  c.drawImage(cv, (Math.round(x0 * s + T.e) - T.e) / s - PSPR.ox, (Math.round(y0 * s + T.f) - T.f) / s - PSPR.oy, PSPR.W, PSPR.H);
+  animSeen = true;
+  return true;
+}
 function drawPed(c, v) {
   if (!DETAIL) return;
   const { mx, my, h } = v.pos;

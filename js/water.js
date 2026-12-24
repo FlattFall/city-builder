@@ -54,7 +54,7 @@ function buildWaterNets() {
 }
 
 function updateWater(dt) {
-  if (!game.water || game.water.ver !== (game.elecVer || 0) || (game.water.timer -= dt) <= 0) { buildWaterNets(); game.waterAcc = null; }
+  if (!game.water || game.water.ver !== (game.elecVer || 0) || ((game.water.timer -= dt) <= 0 && heavyTurn())) { buildWaterNets(); game.waterAcc = null; }
   // come la corrente (13/12): il conto si rifà ogni GRID_EVERY secondi di gioco o subito se cambia qualcosa
   const A = game.waterAcc;
   if (A && A.n === game.buildings.size && A.fp === !!game.freePeople && A.map === game.map && (A.dt += dt) < GRID_EVERY) return;
