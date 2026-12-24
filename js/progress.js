@@ -3,7 +3,7 @@
 // il resto si sblocca pagando, nella finestra Progressi (tasto P). Alcune cose ne vogliono
 // prima un'altra (needs). I salvataggi di prima (senza "unlocked") hanno tutto sbloccato.
 const START_TOOLS = ['hand', 'road', 'dirt', 'footpath', 'culdesac', 'roadDepot', 'house', 'houseTown', 'houseMid', 'condoPop', 'condoLux', 'shopHouse', 'shopCorner', 'parking', 'parkingMid', 'farm', 'warehouse', 'supermarket', 'exportHub', 'field', 'demolish', 'raise', 'lower', 'level', 'plantTree',
-  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill', 'library', 'pharmacy', 'officeSmall'];   // palazzina di uffici da subito (offices.js)   // farmacia da subito (civic.js)   // biblioteca da subito (leisure.js)   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
+  'pylon', 'pole', 'substation', 'waterWell', 'sewage', 'pipe', 'townHall', 'policeSmall', 'fireSmall', 'clinic', 'school', 'garden', 'park', 'pitch', 'landfill', 'library', 'pharmacy', 'officeSmall', 'radioMast'];   // antenna radio da subito (telecom.js)   // palazzina di uffici da subito (offices.js)   // farmacia da subito (civic.js)   // biblioteca da subito (leisure.js)   // campetto da calcio da subito (pitch.js)   // discarica da subito (waste.js)   // giardino e parco da subito   // scuola elementare da subito   // municipio e polizia da subito (city.js)   // anche l'acqua: pozzo e scarico da subito   // corrente: tralicci, pali e sottostazione sbloccati da subito (richiesta dell'utente)
 const START_CROPS = ['wheat', 'carrot', 'potato'];
 
 const UNLOCKS = [
@@ -88,6 +88,9 @@ const UNLOCKS = [
   { id: 'postOffice', sector: 'Servizi', tools: ['postOffice'], cost: 2000 },
   { id: 'prison', sector: 'Servizi', tools: ['prison'], cost: 9000, needs: ['policeBig'] },
   { id: 'court', sector: 'Servizi', tools: ['court'], cost: 8000, needs: ['prison'] },
+  // (prima della banca: nella mappa dei Progressi la torre, con il nome lungo, resta in fondo al settore dove c'è posto)
+  { id: 'telecomTower', sector: 'Commercio', tools: ['telecomTower'], cost: 9000, desc: 'Torre delle telecomunicazioni: segnale in una zona grande, radio e TV per gli uffici dei media.' },   // telecom.js (0.67.0)
+  { id: 'serverFarm', sector: 'Commercio', tools: ['serverFarm'], cost: 25000, needs: ['telecomTower'], desc: 'Server farm: internet veloce per chi ha il segnale e uffici che producono software.' },
   { id: 'bank', sector: 'Commercio', tools: ['bank'], cost: 6000 },
   { id: 'mall', sector: 'Commercio', tools: ['mall'], cost: 20000, needs: ['bank'] },
   { id: 'officeMid', sector: 'Commercio', tools: ['officeMid'], cost: 10000, needs: ['highSchool'], desc: 'Palazzo di uffici: ci lavora chi ha fatto la scuola superiore e rende più della palazzina.' },

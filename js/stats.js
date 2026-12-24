@@ -56,6 +56,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   repairs: ['Riparazioni', 'Edifici danneggiati dagli eventi riparati subito'],
   taxi: ['Taxi (corse e manutenzione)', 'Le corse dei taxi, meno la manutenzione dei depositi'],
   research: ['Fondi alla ricerca', "I fondi dell'istituto di ricerca sanitaria e dei centri di ricerca"],
+  telecom: ['Rete delle telecomunicazioni', 'La manutenzione di antenne radio, torri e server farm'],
   grants: ['Premi di ricerca', 'I premi per le scoperte di radiotelescopio, centro geologico e acceleratore'],
   roadcare: ['Manutenzione delle strade', 'I depositi che riparano le strade e passano lo spazzaneve'],
   ferry: ['Traghetti (biglietti e manutenzione)', 'Biglietti dei traghetti, meno la manutenzione'],
@@ -154,6 +155,12 @@ function renderStats() {
   if (en.short > 0.5 && !en.subsOver && !en.linesOver) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);
   if (game.waterSum && game.waterSum.demand > 0 && game.waterSum.cover < 0.95) tips.push(['warn', TR('L\'acqua non basta per tutti: costruisci altri pozzi o un depuratore e uno scarico.')]);
   if ((MM.thefts || 0) < 0) tips.push(['warn', TR('Ti rubano dei soldi: costruisci la polizia vicino alle case.')]);
+  if (typeof netOn === 'function' && netOn()) {   // telefono e internet (telecom.js)
+    const NS = netState();
+    if (NS.pop >= EXPECT.net && NS.covPop / NS.pop < 0.7) tips.push(['warn', TR('{n} abitanti sono senza telefono e internet: metti un\'antenna radio o una torre vicino alle loro case (Servizi pubblici, Telecomunicazioni). La mappa Segnale ti fa vedere dove manca.', { n: Math.round(NS.pop - NS.covPop) })]);
+    const offP = OFFICE_PROD_KEYS.filter(k => NS.prod[k].off > 0);
+    if (offP.length) tips.push(['info', TR('Uffici a cui manca qualcosa per il loro prodotto ({list}): apri il pannello dell\'ufficio per vedere cosa serve.', { list: offP.map(k => opName(k)).join(', ') })]);
+  }
   const stock = {};
   for (const b of game.buildings.values()) { for (const [g, q] of Object.entries(b.store || {})) addTo(stock, g, q); for (const [g, q] of Object.entries(b.input || {})) addTo(stock, g, q); }
   const piling = Object.keys(GOODS).filter(g => perMinute('made', g) > 0.5 && perMinute('used', g) + perMinute('sold', g) < perMinute('made', g) * 0.3 && (stock[g] || 0) > 40);
@@ -202,6 +209,7 @@ function renderStats() {
   card(TR('Strade intasate'), String(red), red ? 'neg' : '', TR('vista del traffico: tasto {k}', { k: keyName(keyOf('traffic')) }));
   { const P = pollCity(); if (P.n) { const lv = pollLevel(P.avg), pc = Math.round(P.bad / P.n * 100);   // inquinamento (pollution.js)
     card(TR('Aria'), TR(POLL_WORDS[lv]), pc >= 25 ? 'neg' : pc ? '' : 'pos', TR('{p}% degli abitanti respira aria inquinata', { p: pc })); } }
+  { const nc = typeof netCityCard === 'function' ? netCityCard() : null; if (nc) card(TR('Segnale'), nc[0], nc[1], nc[2]); }   // telefono e internet (telecom.js)
   box.appendChild(cards);
 
   // ---------- cosa produci ----------
@@ -238,6 +246,7 @@ function renderStats() {
     sec.appendChild(t);
     box.appendChild(sec);
   }
+  if (typeof officeStatsSection === 'function' && officeStatsSection(box)) any = true;   // prodotti degli uffici (telecom.js)
   if (!any) box.appendChild(el('div', 'pnote', TR('Ancora nessuna produzione: costruisci fattorie e attività.')));
   else box.appendChild(el('div', 'pnote', TR('Numeri al minuto. Guadagno = quello che entra nella città dalle vendite di quella merce (tasse al {p}%).', { p: Math.round(tax * 100) })));
 

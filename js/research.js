@@ -49,7 +49,7 @@ function rsNoise(b) {
     if (o === b || (b.id && o.id === b.id)) continue;
     const D = BUILDINGS[o.kind];
     if (!D || D.green || o.kind === 'pole' || o.kind === 'pylon') continue;
-    if (distHome(b, o) <= RESEARCH.quiet) n++;
+    if (distHome(b, o) <= RESEARCH.quiet) n += (o.kind === 'radioMast' || o.kind === 'telecomTower') && typeof TELECOM !== 'undefined' ? TELECOM.noise : 1;   // un'antenna vale come tanti edifici (telecom.js)
   }
   return n;
 }

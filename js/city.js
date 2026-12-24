@@ -164,6 +164,7 @@ function houseHappiness(h, ctx) {
   if (typeof leisureHappy === 'function') leisureHappy(h, why, ctx.leisure);
   if (typeof apHappy === 'function') apHappy(h, why);   // parco divertimenti (amuse.js)   // cinema, teatro, biblioteca, piscina (leisure.js)
   if (typeof civicHappy === 'function') civicHappy(h, why, ctx.civic);   // carcere, tribunale, posta, farmacia (justice.js, civic.js)
+  if (typeof netHappy === 'function') netHappy(h, why, pop);   // segnale, internet veloce, radio e TV (telecom.js)
   if (ctx.locali && ctx.locali.some(s => distHome(s, h) <= SHOP_CFG.near)) why.locali = SHOP_CFG.happy;   // bar, pizzerie... sotto i palazzi (shops.js)
   if (h.kind === 'houseMid' || (h.kind === 'house' && h.hlevel === 2)) why.comfort = HOUSE_COMFORT;
   if (h.kind === 'condoLux') why.lux = park ? LUX.park : LUX.noPark;   // i ricchi vogliono un parco vicino

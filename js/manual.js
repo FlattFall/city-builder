@@ -429,8 +429,26 @@ const MANUAL = [
     b.appendChild(item('officeMid', TR('Si sblocca nei Progressi (Commercio). {n} lavoratori che hanno fatto almeno la scuola superiore; ognuno rende {m} al minuto.', { n: JOBS.officeMid, m: euro(OFFICE.officeMid.rate) })));
     b.appendChild(item('officeTower', TR('Il più alto della città, si sblocca dopo il palazzo di uffici e l\'università. {n} lavoratori che hanno fatto l\'università; ognuno rende {m} al minuto.', { n: JOBS.officeTower, m: euro(OFFICE.officeTower.rate) })));
     b.appendChild(mEl('p', null, TR('Una casa ha <b>studiato</b> quando la sua gente va a una scuola: c\'è posto ed è abbastanza vicina (o ci si arriva con il bus). Conta la scuola più alta: chi va all\'università può lavorare in tutti gli uffici, chi fa la superiore nel palazzo e nella palazzina, chi fa l\'elementare solo nella palazzina. Lo vedi nel pannello della casa ("Istruzione").')));
+    b.appendChild(mEl('h3', null, TR('Cosa producono')));
+    b.appendChild(mEl('p', null, TR('Nel pannello di ogni ufficio scegli <b>cosa produce</b>. Con <b>Servizi</b> rende come sempre. Con un prodotto rende di più, ma solo se in città c\'è quello che gli serve; se manca rende come un ufficio normale, mai meno. Il colore e il marchio dell\'ufficio cambiano con il prodotto.')));
+    { const ul = mEl('ul', 'man-list'), M = p => Math.round((OFFICE_PRODS[p].mult - 1) * 100);
+      ul.appendChild(mEl('li', null, TR('<b>Software</b> (fino a +{n}%): vuole una server farm al lavoro e il segnale sull\'ufficio.', { n: M('software') })));
+      ul.appendChild(mEl('li', null, TR('<b>Telecomunicazioni</b> (fino a +{n}%): vuole il segnale sull\'ufficio (un\'antenna radio o una torre).', { n: M('telecom') })));
+      ul.appendChild(mEl('li', null, TR('<b>Banche e finanza</b> (fino a +{n}%): vuole una banca con gli impiegati in città.', { n: M('finance') })));
+      ul.appendChild(mEl('li', null, TR('<b>Media</b> (fino a +{n}%): vuole una torre delle telecomunicazioni che copra l\'ufficio; con un ufficio dei media al lavoro le case coperte dalla torre sono più felici (+{h}).', { n: M('media'), h: TELECOM.tvHappy })));
+      b.appendChild(ul); }
+    b.appendChild(mEl('div', 'man-tip', TR('Ogni prodotto ha un <b>mercato</b>: quanti lavoratori la città riesce ad assorbire. Se troppi uffici fanno la stessa cosa il premio scende: conviene farne fare di diverse. Il mercato del software cresce con le server farm, quello delle telecomunicazioni e dei media con gli abitanti coperti dal segnale, quello delle banche con gli abitanti e con le banche. Lo vedi nel pannello dell\'ufficio e nella finestra Produzione.')));
     b.appendChild(mEl('div', 'man-tip', TR('Senza corrente un ufficio rende la metà, e consuma più corrente e acqua di una fabbrica. Con l\'ufficio in mano vedi quanti lavoratori che hanno studiato ci sono intorno.')));
     b.appendChild(mEl('div', 'man-tip', TR('Nel municipio ci sono due ordinanze per gli uffici: le <b>borse di studio</b> (un quarto di posti in più nelle scuole) e il <b>lavoro da casa</b> (meno auto nell\'ora di punta, ma gli uffici rendono un po\' meno).')));
+  } },
+
+  { id: 'telecom', title: 'Telecomunicazioni', icon: 'telecomTower', build(b) {   // telecom.js (0.67.0)
+    b.appendChild(mEl('p', null, TR('Case e uffici vogliono <b>telefono e internet</b>: con il <b>segnale</b> le case sono più felici (+{a}), e da {n} abitanti chi resta senza è scontento ({b}). Il segnale lo portano le antenne radio e le torri, nella scheda <b>Telecomunicazioni</b> di Servizi pubblici. Nel pulsante Mappe c\'è la mappa <b>Segnale</b> con le zone coperte.', { a: TELECOM.happy, n: EXPECT.net, b: TELECOM.none })));
+    b.appendChild(item('radioMast'));
+    b.appendChild(item('telecomTower'));
+    b.appendChild(item('serverFarm'));
+    b.appendChild(mEl('div', 'man-tip', TR('Antenne e torri <b>disturbano il radiotelescopio</b>: nella sua zona di silenzio ognuna vale come {n} edifici. E senza corrente si spengono: durante un blackout il segnale sparisce.', { n: TELECOM.noise })));
+    b.appendChild(mEl('div', 'man-tip', TR('Con il segnale e una server farm gli <b>uffici</b> possono produrre software, telecomunicazioni e media: guarda il capitolo Uffici e grattacieli.')));
   } },
 
   { id: 'waste', title: 'Rifiuti e riciclaggio', icon: 'landfill', build(b) {

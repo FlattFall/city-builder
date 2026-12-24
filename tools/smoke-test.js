@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; window.__noRoadWear = true; window.__noElecCap = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; window.__noRoadWear = true; window.__noElecCap = true; window.__noNet = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -4275,6 +4275,118 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(rs66).every(v => v === true), 'ricerca: tre centri (solo laureati, metà dei ricercatori e corrente), silenzio radio del radiotelescopio, scoperte con premio, fondi, più turisti, miniere, uffici, pozzi nella siccità, meno danni dei terremoti, salvataggio, traduzioni: ' + JSON.stringify(rs66));
+
+  // --- telecomunicazioni e prodotti degli uffici (telecom.js, 0.67.0) ---
+  const tc67 = await page.evaluate(() => {
+    const r = {};
+    window.__noNet = false;
+    MAIN_GRADE.on = false; newGame(11, 128); MAIN_GRADE.on = true; game.started = true; closeMenu();
+    const NEW = ['radioMast', 'telecomTower', 'serverFarm'];
+    const need = id => (UNLOCKS.find(u => u.id === id).needs || []).join();
+    r.locked = START_TOOLS.includes('radioMast') && ['telecomTower', 'serverFarm'].every(t => !START_TOOLS.includes(t) && UNLOCKS.some(u => u.id === t && u.tools.includes(t))) && need('serverFarm') === 'telecomTower';   // (qui newGame sblocca tutto: niente toolLocked)
+    r.bar = NEW.every(t => groupOf(t) && groupOf(t).id === 'telecom') && TOOL_GROUPS.find(g => g.id === 'telecom').parent === 'public';
+    unlockAll(); game.money = 1e7; game.rotation = 0;
+    const N = game.size, SZ = 60; let X0 = -1, Y0 = -1;
+    for (let y = 6; y < N - SZ - 4 && X0 < 0; y += 4) for (let x = 6; x < N - SZ - 4; x += 4) {
+      let ok = true;
+      for (let j = 0; j < 24 && ok; j++) for (let i = 0; i < SZ; i++) { const t = game.map[y + j][x + i]; if (t.path || t.bridge || t.building) { ok = false; break; } }
+      if (ok) { X0 = x; Y0 = y; break; }
+    }
+    if (X0 < 0) return { posto: false };
+    for (let j = 0; j < 24; j++) for (let i = 0; i < SZ; i++) { const t = game.map[Y0 + j][X0 + i]; t.type = T.GRASS; t.elev = 2; delete t.tree; t.field = null; }
+    game.terrVer = (game.terrVer || 0) + 1;
+    for (let x = X0 + 1; x <= X0 + 58; x++) useTool('road', x, Y0 + 15);
+    const put = (k, i, j, rot = 0) => { game.rotation = rot; const u = useTool(k, X0 + i, Y0 + j); game.rotation = 0; return u.ok ? game.map[Y0 + j][X0 + i].building : null; };
+    // antenna a sinistra, torre in mezzo, case a tre distanze, uffici e banca
+    const MAST = put('radioMast', 2, 14), H1 = put('houseTown', 6, 14), H2 = put('houseTown', 16, 14), TOW = put('telecomTower', 21, 13), FARM = put('serverFarm', 27, 12);
+    const OS = put('officeSmall', 8, 13), OG = put('officeSmall', 11, 13), OM = put('officeSmall', 18, 13), OF = put('officeSmall', 24, 13), BANK = put('bank', 32, 12), H3 = put('houseTown', 57, 14);
+    r.built = [MAST, H1, H2, TOW, FARM, OS, OG, OM, OF, BANK, H3].every(b => !!b);
+    if (!r.built) return r;
+    r.dims = dimsOf(FARM).w === 4 && dimsOf(FARM).h === 3 && entrancesOf(FARM).length === 2 && dimsOf(TOW).w === 2 && dimsOf(MAST).w === 1;
+    r.jobs = !jobsBase(MAST) && jobsBase(TOW) === 4 && jobsBase(FARM) === 6 && officeEdu('serverFarm') === 2 && !officeEdu('telecomTower');
+    r.use = isConsumer(MAST) && consumerDemand(FARM) === GRID.perBusiness * 16 * lawFx('power') && waterDemand(FARM) === WATER.perBusiness * 4 * lawFx('water') && consumerDemand(TOW) === GRID.perBusiness * 2 * lawFx('power');
+    for (const h of [H1, H2, H3]) h.residents = 4;
+    for (const o of [OS, OG, OM, OF]) { o.workers = 10; o.powered = 1; o.watered = 1; }
+    const S = netState(), all = () => { for (const b of game.buildings.values()) delete b._nv; netRefresh(); };
+    // --- quando lavorano ---
+    MAST.powered = 0; TOW.workers = 0; TOW.powered = 1; FARM.workers = 0; FARM.powered = 1; BANK.workers = 0;
+    r.whyOff = netWhy(MAST) === 'power' && netWhy(TOW) === 'staff' && netWhy(FARM) === 'staff' && !netLive(MAST);
+    all();
+    r.none = S.st.length === 0 && sigOf(H1) === 0 && S.pop === 12 && S.covPop === 0;
+    { const w = {}; netHappy(H1, w, 100); const w2 = {}; netHappy(H1, w2, EXPECT.net); r.happyNone = w.net === undefined && w2.net === TELECOM.none && EXPECT.net === 300; }
+    // --- solo l'antenna: copre 12 tile ---
+    MAST.powered = 1; all();
+    r.mast = netWhy(MAST) === null && S.st.length === 1 && sigOf(H1) === 1 && sigOf(H2) === 0 && sigOf(OS) === 1 && sigOf(OM) === 0 && S.covPop === 4 && netAt(MAST.ax + 12, MAST.ay) === 1 && netAt(MAST.ax + 13, MAST.ay) === 0;
+    { const w = {}; netHappy(H1, w, 500); const w2 = {}; netHappy(H2, w2, 500); r.happyMast = w.net === TELECOM.happy && w.tv === undefined && w2.net === TELECOM.none; }
+    // --- la torre: 30 tile, radio e TV ---
+    TOW.workers = 2; all();
+    r.tower = netWhy(TOW) === null && sigOf(H2) === 3 && sigOf(H1) === 3 && sigOf(H3) === 0 && sigOf(OM) === 3 && S.covPop === 8 && S.tvPop === 8;
+    TOW.workers = 1; r.towerStaff = netWhy(TOW) === 'staff'; TOW.workers = 2;
+    // --- la server farm: internet veloce ---
+    FARM.workers = 3; all();
+    { const w = {}; netHappy(H2, w, 500); r.fast = S.srv === 1 && w.net === TELECOM.happy + TELECOM.fast; }
+    FARM.powered = 0.2; r.farmPower = netWhy(FARM) === 'power'; FARM.powered = 1;
+    // --- prodotti degli uffici ---
+    const base = officeRate(OG);
+    OS.prod = 'software'; OM.prod = 'media'; OF.prod = 'finance'; all();
+    r.soft = opWhy(OS) === null && S.prod.software.M === OFFICE_MARKET.base + OFFICE_MARKET.server && Math.abs(opMul(OS) - OFFICE_PRODS.software.mult) < 1e-9 && Math.abs(officeRate(OS) - base * 1.3) < 1e-6 && opMul(OG) === 1;
+    r.media = opWhy(OM) === null && S.media === 1 && opMul(OM) > 1;
+    { const w = {}; netHappy(H2, w, 500); r.tv = w.tv === TELECOM.tvHappy; }
+    r.finNo = opWhy(OF) === 'bank' && opMul(OF) === 1 && Math.abs(officeRate(OF) - base) < 1e-6;
+    BANK.workers = 2; all();
+    r.fin = opWhy(OF) === null && Math.abs(opMul(OF) - 1.2) < 1e-9 && S.prod.finance.M === OFFICE_MARKET.base + OFFICE_MARKET.pop * 12 + OFFICE_MARKET.bank;
+    FARM.workers = 0; all();
+    r.softNo = opWhy(OS) === 'server' && opMul(OS) === 1 && S.prod.software.off === 1;
+    FARM.workers = 3; TOW.workers = 0; all();   // senza la torre: l'ufficio dei media lontano dall'antenna resta senza
+    r.mediaNo = opWhy(OM) === 'tower' && S.media === 0;
+    OM.prod = 'telecom'; all(); r.telNo = opWhy(OM) === 'signal';
+    OG.prod = 'media'; all(); r.mediaMast = opWhy(OG) === 'tower';   // l'antenna da sola non basta ai media
+    OG.prod = 'telecom'; TOW.workers = 2; all(); r.tel = opWhy(OG) === null && opWhy(OM) === null && S.prod.telecom.n === 2 && S.prod.telecom.S === 20;
+    // mercato pieno: tanti lavoratori sullo stesso prodotto, il premio scende ma non va mai sotto un ufficio normale
+    OS.workers = 20; OG.prod = 'software'; OG.workers = 20; OM.prod = 'software'; OM.workers = 20; OF.prod = 'software'; OF.workers = 20;
+    const OX = []; for (let i = 0; i < 3; i++) { const o = put('officeSmall', 36 + i * 3, 13); if (o) { o.prod = 'software'; o.workers = 20; o.powered = 1; OX.push(o); } }
+    all();
+    { const P = S.prod.software; r.market = OX.length === 3 && P.S === 140 && P.M === 112 && Math.abs(P.f - 0.8) < 1e-9 && Math.abs(opMul(OS) - 1.24) < 1e-9; }
+    OG.prod = ''; OG.workers = 10; OS.workers = 10; all();
+    r.generic = officeProd(OG) === null && opMul(OG) === 1 && S.gen === 1;
+    // --- la manutenzione si paga ogni 20 secondi ---
+    { const m0 = game.money, k0 = (stats().cur.money.telecom || 0); S.bill = 0.05; S.t = 5; netTick(0.1);
+      const up = TELECOM.radioMast.upkeep + TELECOM.telecomTower.upkeep + TELECOM.serverFarm.upkeep, cost = Math.round(up * TELECOM.bill / 60);
+      r.bill = m0 - game.money === cost && (stats().cur.money.telecom || 0) - k0 === -cost && !!STATS_MONEY.telecom; }
+    // --- l'antenna disturba il radiotelescopio ---
+    { const fake = { kind: 'radioTelescope', ax: MAST.ax, ay: MAST.ay - 6, rot: 0 }, n1 = rsNoise(fake); const hide = MAST.kind; MAST.kind = 'garden'; const n0 = rsNoise(fake); MAST.kind = hide; r.noise = n1 - n0 === TELECOM.noise - 0 && TELECOM.noise === 5; }
+    // --- pannelli ---
+    { const box = document.createElement('div'); officeProdSection(box, OS); const bt = [...box.querySelectorAll('[data-prod]')];
+      r.panel = bt.length === 5 && bt.filter(b => b.classList.contains('active')).length === 1 && bt.find(b => b.classList.contains('active')).dataset.prod === 'software';
+      const tb = bt.find(b => b.dataset.prod === 'telecom'); if (tb) tb.click(); r.click = OS.prod === 'telecom'; OS.prod = 'software';
+      const b2 = document.createElement('div'); telecomSection(b2, MAST); telecomSection(b2, TOW); telecomSection(b2, FARM); r.panel2 = b2.textContent.length > 200 && !/undefined|NaN/.test(b2.textContent + box.textContent);
+      all(); const b3 = document.createElement('div'); officeStatsSection(b3); r.statsTab = b3.querySelectorAll('tr').length === 3 && !/undefined|NaN/.test(b3.textContent); }
+    // --- mappa Segnale ---
+    r.view = (() => { try { if (!MAP_VIEWS.some(v => v.id === 'net')) return false; setMapView('net'); drawFrame(); const ok = game.mapView === 'net' && netMapColor(H3) === MV_COL.worst && netMapColor(H2) === MV_COL.good && netMapColor(MAST) === MV_COL.svc && netMapStat().length > 5; setMapView(null); drawFrame(); return ok; } catch (e) { return 'ERR ' + e.message; } })();
+    // --- disegni ---
+    r.draw = (() => { try { const cv = document.createElement('canvas'); cv.width = 500; cv.height = 400; const c = cv.getContext('2d'); c.translate(250, 240);
+      for (let rot = 0; rot < 4; rot++) { for (const on of [0, 1]) { drawRadioMast(c, 0, 0, 0, rot, on); drawTelecomTower(c, 0, 0, 0, rot, on); drawServerFarm(c, 0, 0, 0, rot, on); }
+        for (const p of ['', ...OFFICE_PROD_KEYS]) { drawOfficeSmall(c, 0, 0, 0, rot, p); drawOfficeMid(c, 0, 0, 0, rot, p); drawOfficeTower(c, 0, 0, 0, rot, p); } }
+      telecomNightGlow(c, { e: 0, f: 0 }, 2, 0.8, 400, 300); return true; } catch (e) { return 'ERR ' + e.message; } })();
+    r.sig = bcacheSig(OS) !== (() => { const k = OS.prod; OS.prod = 'media'; const s2 = bcacheSig(OS); OS.prod = k; return s2; })();
+    // --- salvataggio ---
+    { const list = readSaves(); list.push({ id: 'tc67', name: 'tc', time: Date.now(), data: JSON.parse(JSON.stringify(serializeGame())) }); writeSaves(list); r.loaded = loadGame('tc67') !== false; deleteSave('tc67'); } game.started = true; closeMenu();
+    const B = k => [...game.buildings.values()].filter(b => b.kind === k);
+    r.saved = B('radioMast').length === 1 && B('telecomTower').length === 1 && B('serverFarm').length === 1 && dimsOf(B('serverFarm')[0]).w === 4 && B('officeSmall').filter(o => o.prod === 'software').length === 6 && B('officeSmall').filter(o => !o.prod).length === 1 && B('officeSmall').every(o => !o._nv);
+    const IT = { radioMast: 'Antenna radio', telecomTower: 'Torre delle telecomunicazioni', serverFarm: 'Server farm' };
+    const keep = LANG; missingText.clear();
+    r.tr = ['en', 'es'].every(l => { setLanguage(l); netRefresh(); const box = document.createElement('div');
+      for (const b of [...B('radioMast'), ...B('telecomTower'), ...B('serverFarm')]) { b.powered = 1; b.workers = jobsBase(b); telecomSection(box, b); b.powered = 0; b.workers = 0; telecomSection(box, b); }
+      for (const o of B('officeSmall').slice(0, 2)) for (const p of ['', ...OFFICE_PROD_KEYS]) { o.prod = p; officeProdSection(box, o); } officeStatsSection(box); netCityCard(); netMapStat(); setMapView('net'); setMapView(null);
+      openManual('telecom'); closeManual(); openManual('offices'); closeManual();
+      { const NS = netState(); NS.pop = 400; NS.covPop = 0; NS.prod.software.off = 1; openStats(); r.tips = /400/.test(document.getElementById('stats').textContent); closeStats(); netRefresh(); }
+      return NEW.every(t => (BUILDINGS[t].name !== IT[t] || (l === 'en' && t === 'serverFarm')) && TOOL_INFO[t].desc !== TOOL_INFO[t]._it_desc) && TR('Telecomunicazioni') !== 'Telecomunicazioni' && TR('Segnale') !== 'Segnale' && TR(HAPPY_LABELS.net) !== 'Telefono e internet' && opName('finance') !== 'Banche e finanza' && TR(STATS_MONEY.telecom[0]) !== 'Rete delle telecomunicazioni'; });
+    r.noMissing = missingText.size === 0 || [...missingText].join(' | ');
+    setLanguage(keep);
+    window.__noNet = true; unlockAll();
+    return r;
+  });
+  check(Object.values(tc67).every(v => v === true), 'telecomunicazioni: antenna (12 tile), torre (30 tile, radio e TV), server farm (internet veloce), felicità con e senza segnale, manutenzione, disturbo al radiotelescopio, prodotti degli uffici (cosa serve, mercato, premio), pannelli, mappa Segnale, disegni, salvataggio, traduzioni: ' + JSON.stringify(tc67));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

@@ -68,6 +68,9 @@ const TOOL_INFO = {
   healthLab: { label: 'Istituto di ricerca sanitaria (3x2)', cost: BUILDINGS.healthLab.cost, desc: 'Uno solo per città. Mentre lavora, in tutta la città ci si ammala il ' + Math.round((1 - HEDU.labSick) * 100) + '% in meno e un\'epidemia fa la metà dei malati in più. Ci lavorano 12 ricercatori che hanno fatto l\'università; vuole la corrente e costa ' + HEDU.labUpkeep + ' € al minuto di fondi per la ricerca.' },
   techUni: { label: 'Università tecnica (4x3)', cost: BUILDINGS.techUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.techUni.seats + ' posti, case entro ' + SCHOOLS.techUni.radius + ' tile o con il bus). In più, con professori e studenti, le fabbriche e gli uffici di tutta la città rendono il ' + Math.round((HEDU.techBoost - 1) * 100) + '% in più. 16 professori.' },
   medUni: { label: 'Università di medicina (3x3)', cost: BUILDINGS.medUni.cost, desc: 'Vale come un\'università (' + SCHOOLS.medUni.seats + ' posti, case entro ' + SCHOOLS.medUni.radius + ' tile o con il bus). In più, con professori e studenti, ogni ospedale e clinica ha un\'ambulanza in più e in ospedale muore la metà dei malati. 16 professori.' },
+  radioMast: { label: 'Antenna radio (1x1)', cost: BUILDINGS.radioMast.cost, desc: 'Porta telefono e internet alle case e agli uffici entro ' + TELECOM.radioMast.radius + ' tile: le case sono più felici (+' + TELECOM.happy + ') e da ' + EXPECT.net + ' abitanti chi resta senza segnale è scontento (' + TELECOM.none + '). Non ha lavoratori ma vuole la corrente: mettila accanto a una strada o a un palo della luce. Costa ' + TELECOM.radioMast.upkeep + ' € al minuto. Tienila lontana dal radiotelescopio.' },
+  telecomTower: { label: 'Torre delle telecomunicazioni (2x2)', cost: BUILDINGS.telecomTower.cost, desc: 'Come un\'antenna radio, ma copre ' + TELECOM.telecomTower.radius + ' tile intorno e in più trasmette radio e TV: gli uffici dei media vogliono una torre che li copra. Vuole i tecnici e la corrente. Costa ' + TELECOM.telecomTower.upkeep + ' € al minuto.' },
+  serverFarm: { label: 'Server farm (4x3)', cost: BUILDINGS.serverFarm.cost, desc: 'Le sale dei server della città. Con una server farm al lavoro chi ha il segnale ha l\'internet veloce (felicità +' + (TELECOM.happy + TELECOM.fast) + ' invece di +' + TELECOM.happy + ') e gli uffici possono produrre software; ogni server farm in più allarga il mercato del software. Consuma tanta corrente e acqua per il raffreddamento; ci lavora chi ha fatto almeno la scuola superiore. Costa ' + TELECOM.serverFarm.upkeep + ' € al minuto.' },
   radioTelescope: { label: 'Radiotelescopio (3x3)', cost: BUILDINGS.radioTelescope.cost, desc: 'Uno solo per città. Vuole silenzio radio: ogni edificio entro ' + RESEARCH.quiet + ' tile toglie il ' + Math.round(RESEARCH.perBld * 100) + '% di segnale (parchi, pali e tralicci no), quindi mettilo lontano dalle case. Mentre lavora fa scoperte che pagano un premio (' + RESEARCH.radioTelescope.prize + ' € l\'una) e in città arriva il ' + Math.round((RESEARCH.radioTelescope.tourists - 1) * 100) + '% di turisti in più. Costa ' + RESEARCH.radioTelescope.upkeep + ' € al minuto.' },
   geoCenter: { label: 'Centro di ricerca geologica (3x2)', cost: BUILDINGS.geoCenter.cost, desc: 'Uno solo per città. Mentre lavora: miniere, pozzi di petrolio e centrali geotermiche rendono il ' + Math.round((RESEARCH.geoCenter.mine - 1) * 100) + '% in più, un terremoto danneggia meno edifici e nella siccità i pozzi dell\'acqua perdono la metà. Fa scoperte che pagano un premio (' + RESEARCH.geoCenter.prize + ' € l\'una). Costa ' + RESEARCH.geoCenter.upkeep + ' € al minuto.' },
   collider: { label: 'Acceleratore di particelle (6x6)', cost: BUILDINGS.collider.cost, desc: 'Uno solo per città: il grande anello dove si scontrano le particelle. Consuma tantissima corrente. Mentre lavora fa le scoperte più importanti (premio ' + RESEARCH.collider.prize + ' € l\'una), gli uffici di tutta la città rendono il ' + Math.round((RESEARCH.collider.offices - 1) * 100) + '% in più e gli altri centri di ricerca vanno il ' + Math.round((RESEARCH.collider.speed - 1) * 100) + '% più in fretta. Costa ' + RESEARCH.collider.upkeep + ' € al minuto.' },
@@ -96,9 +99,9 @@ const TOOL_INFO = {
   pharmacy:  { label: 'Farmacia (1x1)', cost: BUILDINGS.pharmacy.cost, desc: 'Piccola e conveniente: le case vicine si ammalano la metà delle volte e sono più felici.' },
   bank:      { label: 'Banca (2x3)', cost: BUILDINGS.bank.cost, desc: 'Ti presta i soldi (da restituire con gli interessi) e ti dà ogni minuto un piccolo interesse sui fondi.' },
   mall:      { label: 'Centro commerciale (6x4)', cost: BUILDINGS.mall.cost, desc: 'Un negozio enorme con il parcheggio: vende cibo, vestiti e mobili a chi abita fino a 40 tile. Le merci arrivano con i furgoni.' },
-  officeSmall: { label: 'Palazzina di uffici (2x2)', cost: BUILDINGS.officeSmall.cost, desc: 'Ci lavora solo chi ha fatto almeno la scuola elementare. Non fa merce: le aziende pagano ogni minuto secondo quanti ci lavorano.' },
-  officeMid: { label: 'Palazzo di uffici (3x2)', cost: BUILDINGS.officeMid.cost, desc: 'Nove piani di vetro: ci lavora solo chi ha fatto almeno la scuola superiore, e rende più della palazzina.' },
-  officeTower: { label: 'Grattacielo (3x3)', cost: BUILDINGS.officeTower.cost, desc: 'La torre più alta della città: ci lavora solo chi ha fatto l\'università, e rende tantissimo.' },
+  officeSmall: { label: 'Palazzina di uffici (2x2)', cost: BUILDINGS.officeSmall.cost, desc: 'Ci lavora solo chi ha fatto almeno la scuola elementare. Non fa merce: le aziende pagano ogni minuto secondo quanti ci lavorano. Nel pannello scegli cosa produce (software, telecomunicazioni, banche, media): se c\'è quello che serve rende di più.' },
+  officeMid: { label: 'Palazzo di uffici (3x2)', cost: BUILDINGS.officeMid.cost, desc: 'Nove piani di vetro: ci lavora solo chi ha fatto almeno la scuola superiore, e rende più della palazzina. Nel pannello scegli cosa produce (software, telecomunicazioni, banche, media): se c\'è quello che serve rende di più.' },
+  officeTower: { label: 'Grattacielo (3x3)', cost: BUILDINGS.officeTower.cost, desc: 'La torre più alta della città: ci lavora solo chi ha fatto l\'università, e rende tantissimo. Nel pannello scegli cosa produce (software, telecomunicazioni, banche, media): se c\'è quello che serve rende di più.' },
   mine:      { label: 'Miniera (2x2)', cost: BUILDINGS.mine.cost, desc: 'Estrae minerale di ferro e un po\' di carbone da un giacimento (con lo strumento in mano vedi le zone rossicce: in montagna ce n\'è di più).' },
   steelMill: { label: 'Acciaieria (3x3)', cost: BUILDINGS.steelMill.cost, desc: 'Fonde il minerale di ferro con il carbone e fa l\'acciaio.' },
   carFactory: { label: 'Fabbrica di automobili (3x3)', cost: BUILDINGS.carFactory.cost, desc: 'Con l\'acciaio e il tessuto per i sedili fa automobili e biciclette.' },
@@ -159,6 +162,8 @@ const TOOL_GROUPS = [
   { id: 'healthEdu', parent: 'public', label: 'Salute e istruzione', tools: ['clinic', 'hospital', 'cemetery', 'crematorium', 'school', 'highSchool', 'university', 'techUni', 'medUni'] },
   // 0.66.0 (research.js): i centri di ricerca in una scheda loro, con l'istituto di ricerca sanitaria (prima in Salute e istruzione)
   { id: 'research', parent: 'public', label: 'Ricerca', tools: ['healthLab', 'geoCenter', 'radioTelescope', 'collider'] },
+  // 0.67.0 (telecom.js): antenna radio, torre e server farm
+  { id: 'telecom', parent: 'public', label: 'Telecomunicazioni', tools: ['radioMast', 'telecomTower', 'serverFarm'] },
   // industrie (richiesta dell'utente del 03/12): un pulsante solo "Industrie" che apre le sezioni (schede in cima al sottomenu)
   { key: '5', id: 'industry', parent: 'factories', label: 'Agroalimentare', tools: ['farm', 'livestock',
     'warehouse', 'factory', 'dairy', 'slaughterhouse', 'bakery', 'winery', 'supermarket', 'hypermarket', 'exportHub'] },
@@ -693,6 +698,16 @@ function buildIcons() {
   ICONS.healthLab = bigIcon(c => drawHealthLab(c, 0, 0, 0, 0), '#cfcabd', 3, 2);
   ICONS.techUni = bigIcon(c => drawTechUni(c, 0, 0, 0, 0), '#cfcabd', 4, 3);
   ICONS.medUni = bigIcon(c => drawMedUni(c, 0, 0, 0, 0), '#6bb35a', 3);
+  ICONS.radioMast = makeIcon(c => {   // telecom-bld.js: alta e stretta, più piccola del solito così si vede fino alla luce rossa
+    const s = 0.6; c.setTransform(s, 0, 0, s, 32, 46 - (TH + 4) * s);
+    const P = (u, v) => iso(0, 0, u, v, 0); diamond(c, P, COLORS[T.GRASS][0]); drawRadioMast(c, 0, 0, 0, 0, 1);
+  });
+  ICONS.telecomTower = makeIcon(c => {
+    const s = 0.27; c.setTransform(s, 0, 0, s, 32, 47 - 2 * TH * s);
+    for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) { const P = (a, b) => iso(0, 0, u + a, v + b, 0); poly(c, [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], '#cfcabd'); }
+    drawTelecomTower(c, 0, 0, 0, 0, 1);
+  });
+  ICONS.serverFarm = bigIcon(c => drawServerFarm(c, 0, 0, 0, 0, 0), '#c9c6bd', 4, 3);
   ICONS.radioTelescope = bigIcon(c => drawRadioTelescope(c, 0, 0, 0, 0, 0), '#6bb35a', 3);   // research-bld.js
   ICONS.geoCenter = bigIcon(c => drawGeoCenter(c, 0, 0, 0, 0, 0), '#cfcabd', 3, 2);
   ICONS.collider = bigIcon(c => drawCollider(c, 0, 0, 0, 0, 0), '#6bb35a', 6);
@@ -865,7 +880,8 @@ function buildToolbar() {
 // Parole troppo lunghe per il pulsante del telefono (Radiotelescopio): un trattino morbido dopo il prefisso, così vanno a capo
 // lì invece di uscire dal pulsante sopra quello accanto. Dove la parola ci sta non si vede niente.
 function softLabel(s) {
-  return String(s).replace(/(Radio)(?=[a-zà-ú]{8,})/g, '$1\u00AD');
+  return String(s).replace(/(Radio)(?=[a-zà-ú]{8,})/g, '$1\u00AD')
+    .replace(/(tele)(comuni)(ca[a-z]{5,})/g, '$1\u00AD$2\u00AD$3');   // telecomunicazioni / telecomunicaciones
 }
 
 function openSubmenu(g) {

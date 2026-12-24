@@ -58,7 +58,7 @@ function panelShapeOf(b) {
   return [b.id, !!b.dmg, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() + (typeof protestShape === 'function' ? protestShape() : '') : '', b.variant | 0, b.look | 0, b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() + (typeof protestShape === 'function' ? protestShape() : '') : '', b.variant | 0, b.look | 0, b.prod || '', b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
     b.fire ? 'fire' : '', b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
 }
 
@@ -539,6 +539,7 @@ function renderPanel() {
   if (SVC[b.kind] || b.kind === 'cemetery') servicesSection(box, b);
   if (typeof heSection === 'function' && (HEDU_KINDS[b.kind] || SVC[b.kind])) heSection(box, b);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
   if (typeof rsSection === 'function') rsSection(box, b);   // centri di ricerca, e chi riceve il loro aiuto (research.js)
+  telecomSection(box, b);   // antenna radio, torre, server farm (telecom.js)
   if (isWasteSite(b)) wasteSection(box, b);   // discarica, inceneritore, riciclaggio (waste.js)
   if (b.kind === 'trainDepot' || isTrainStop(b)) trainSection(box, b);   // treni e tram (trains.js)
   if (b.kind === 'airport') airportSection(box, b);   // aerei (airport.js)
@@ -550,7 +551,7 @@ function renderPanel() {
   if (b.kind === 'museum') museumSection(box, b);
   if (typeof isLeisure === 'function' && isLeisure(b)) leisureSection(box, b);
   if (typeof CIVIC_KINDS !== 'undefined' && CIVIC_KINDS.includes(b.kind)) civicSection(box, b);
-  if (typeof isOffice === 'function' && isOffice(b)) officeSection(box, b);   // uffici (offices.js)
+  if (typeof isOffice === 'function' && isOffice(b)) { if (typeof officeProdSection === 'function' && !b.build) officeProdSection(box, b); officeSection(box, b); }   // uffici (offices.js) e cosa producono (telecom.js)
   if (b.kind === 'amusePark' && typeof amuseSection === 'function') amuseSection(box, b);   // parco divertimenti (amuse.js)
   else if (typeof isApItem === 'function' && isApItem(b)) apItemSection(box, b);
   if (LOT_KINDS.has(b.kind)) parkingSection(box, b);   // parking.js

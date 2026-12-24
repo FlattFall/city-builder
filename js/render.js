@@ -1509,7 +1509,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', b.kind === 'crematorium' ? (cremBurning(b) ? 1 : 0) : '', typeof RS_KINDS !== 'undefined' && RS_KINDS[b.kind] ? rsLive(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', b.kind === 'crematorium' ? (cremBurning(b) ? 1 : 0) : '', typeof RS_KINDS !== 'undefined' && RS_KINDS[b.kind] ? rsLive(b) : '', b.prod || '', typeof NET_KINDS !== 'undefined' && NET_KINDS[b.kind] ? netLive(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1561,6 +1561,7 @@ function bcacheAnimState(b) {
     case 'landfill': return b.closed ? 'c' : '';
     case 'crematorium': return cremBurning(b) ? 'b' : '';   // il camino fuma solo dopo un arrivo (healthedu.js)
     case 'radioTelescope': case 'geoCenter': case 'collider': return rsLive(b);   // fermo o al lavoro (research-bld.js)
+    case 'radioMast': case 'telecomTower': case 'serverFarm': return netLive(b);   // spenta o al lavoro (telecom-bld.js)
   }
   if (BUILDINGS[b.kind] && BUILDINGS[b.kind].apark) return b.apRun ? 'r' : '';   // giostre del parco: si muovono solo quando lavorano (amuse.js)
   return '';
@@ -1808,6 +1809,9 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'healthLab') drawHealthLab(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'techUni') drawTechUni(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'medUni') drawMedUni(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'radioMast') drawRadioMast(c, b.ax, b.ay, base, b.rot || 0, netLive(b));   // telecom-bld.js
+  else if (b.kind === 'telecomTower') drawTelecomTower(c, b.ax, b.ay, base, b.rot || 0, netLive(b));
+  else if (b.kind === 'serverFarm') drawServerFarm(c, b.ax, b.ay, base, b.rot || 0, netLive(b));
   else if (b.kind === 'radioTelescope') drawRadioTelescope(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));   // research-bld.js
   else if (b.kind === 'geoCenter') drawGeoCenter(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));
   else if (b.kind === 'collider') drawCollider(c, b.ax, b.ay, base, b.rot || 0, rsLive(b));
@@ -1828,9 +1832,9 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'pharmacy') drawPharmacy(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'bank') drawBank(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'mall') drawMall(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'officeSmall') drawOfficeSmall(c, b.ax, b.ay, base, b.rot || 0);   // offices.js
-  else if (b.kind === 'officeMid') drawOfficeMid(c, b.ax, b.ay, base, b.rot || 0);
-  else if (b.kind === 'officeTower') drawOfficeTower(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'officeSmall') drawOfficeSmall(c, b.ax, b.ay, base, b.rot || 0, b.prod);   // offices.js (prod: colore e marchio del prodotto, telecom.js)
+  else if (b.kind === 'officeMid') drawOfficeMid(c, b.ax, b.ay, base, b.rot || 0, b.prod);
+  else if (b.kind === 'officeTower') drawOfficeTower(c, b.ax, b.ay, base, b.rot || 0, b.prod);
   else if (b.kind === 'stadium') drawStadium(c, b.ax, b.ay, base, b.rot || 0, b.match > 0, b.fans, b.score);
   else if (b.kind === 'stadiumPro') drawStadiumPro(c, b.ax, b.ay, base, b.rot || 0, b.match > 0, b.fans, b.score, b);
   else if (b.kind === 'library') drawLibrary(c, b.ax, b.ay, base, b.rot || 0);
@@ -2661,6 +2665,9 @@ function drawFrameInner(linePlan) {
     if (mt) { const R = Math.round(METRO.walk * lawFx('walk')), D = dimsOf(mt); return { x0: mt.ax - R, y0: mt.ay - R, x1: mt.ax + D.w - 1 + R, y1: mt.ay + D.h - 1 + R, elec: true }; }
     const fo = game.tool === 'forestry' && game.hover ? { ax: game.hover.x, ay: game.hover.y } : sel && sel.kind === 'forestry' ? sel : null;
     if (fo) { const R = FORESTRY.forestry.radius; return { x0: fo.ax - R, y0: fo.ay - R, x1: fo.ax + 1 + R, y1: fo.ay + 1 + R, forest: true }; }
+    // antenna radio e torre: la zona del segnale (telecom.js)
+    const nt = (game.tool === 'radioMast' || game.tool === 'telecomTower') && game.hover ? { kind: game.tool, ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && (sel.kind === 'radioMast' || sel.kind === 'telecomTower') ? sel : null;
+    if (nt) { const R = TELECOM[nt.kind].radius, D = dimsOf(nt); return { x0: nt.ax - R, y0: nt.ay - R, x1: nt.ax + D.w - 1 + R, y1: nt.ay + D.h - 1 + R, elec: true }; }
     // radiotelescopio: la zona di silenzio radio, dove ogni edificio toglie segnale (research.js)
     const rt = game.tool === 'radioTelescope' && game.hover ? { kind: 'radioTelescope', ax: game.hover.x, ay: game.hover.y, rot: game.rotation } : sel && sel.kind === 'radioTelescope' ? sel : null;
     if (rt) { const R = RESEARCH.quiet, D = dimsOf(rt); return { x0: rt.ax - R, y0: rt.ay - R, x1: rt.ax + D.w - 1 + R, y1: rt.ay + D.h - 1 + R, elec: true }; }
@@ -2692,6 +2699,7 @@ function drawFrameInner(linePlan) {
     JUNC_DEFER = null;
     if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
     if (game.mapView === 'pollution' && !game.map[y][x].building) drawPollTile(ctx, x, y);   // mappa dell'inquinamento (mapviews.js)
+    else if (game.mapView === 'net' && !game.map[y][x].building) drawNetTile(ctx, x, y);   // mappa del segnale (telecom.js)
     if (EVS.fl && !game.map[y][x].building) drawFloodTile(ctx, x, y);   // alluvione (events.js): l'acqua sopra il tile; sotto gli edifici ci pensa la loro immagine
     if (EVS.cr && !game.map[y][x].building) drawQuakeTile(ctx, x, y);   // terremoto: la crepa nel terreno
     if (oilView) drawOilSpot(ctx, x, y);
@@ -2750,6 +2758,7 @@ function drawFrameInner(linePlan) {
       if (!visible(x, y)) continue;
       if (inArea(x, y) && !game.map[y][x].building) drawAreaTile(x, y);
       if (game.mapView === 'pollution') drawPollTile(ctx, x, y);   // da lontano anche sotto gli edifici (sono già nelle immagini)
+      else if (game.mapView === 'net') drawNetTile(ctx, x, y);
       if (EVS.fl) drawFloodTile(ctx, x, y, true);   // alluvione (events.js)
       if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);

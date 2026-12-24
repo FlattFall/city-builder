@@ -9,6 +9,7 @@
 const MAP_VIEWS = [
   { id: 'traffic', name: 'Traffico' },
   { id: 'power', name: 'Corrente' },
+  { id: 'net', name: 'Segnale' },
   { id: 'pollution', name: 'Inquinamento' },
   { id: 'happy', name: 'Felicità' },
   { id: 'crime', name: 'Criminalità' },
@@ -35,6 +36,7 @@ const MV_LEGEND = {
   power: () => typeof elecCapOn === 'function' && elecCapOn()
     ? [[CAB_COL[0], 'Cavo scarico · edificio con la corrente'], [CAB_COL[1], 'Cavo oltre il 60% · edificio con poca corrente'], [CAB_COL[2], 'Cavo oltre il 90%'], [CAB_COL[3], 'Cavo al limite · edificio senza corrente'], [MV_COL.svc, 'Centrali, sottostazioni e batterie']]
     : [[CAB_COL[0], 'Strada con il cavo · edificio con la corrente'], [MV_COL.mid, 'Edificio con poca corrente'], [MV_COL.worst, 'Edificio senza corrente'], [MV_COL.svc, 'Centrali, sottostazioni e batterie']],   // (stessi colori per cavi ed edifici: legenda corta, sul telefono non ci sta di più)
+  net: () => [['rgb(86,206,255)', 'Zona con il segnale'], ['rgb(160,134,255)', 'Segnale e radio e TV (torre)'], [MV_COL.good, 'Case e uffici con il segnale'], [MV_COL.worst, 'Senza segnale'], [MV_COL.svc, 'Antenne, torri e server farm']],   // telecom.js
   happy: () => [[MV_COL.good, 'Molto felici (75 e più)'], [MV_COL.ok, 'Felici (60-74)'], [MV_COL.mid, 'Così così (45-59)'], [MV_COL.bad, 'Scontenti (30-44)'], [MV_COL.worst, 'Molto scontenti (sotto 30)'], [MV_COL.none, 'Case vuote']],
   crime: () => [[MV_COL.good, 'Protette dalla polizia'], [MV_COL.ok, 'Ancora niente ladri'], [MV_COL.bad, 'Senza polizia vicina'], [MV_COL.worst, 'Furto da poco'], [MV_COL.svc, 'Polizia']],
   services: () => [[MV_COL.good, 'Tutti i servizi'], [MV_COL.ok, 'Ne manca 1'], [MV_COL.mid, 'Ne mancano 2'], [MV_COL.bad, 'Ne mancano 3'], [MV_COL.worst, 'Ne mancano 4 o 5'], [MV_COL.svc, 'Edifici dei servizi']],
@@ -43,6 +45,7 @@ const MV_TIPS = {
   traffic: 'Le strade rosse sono intasate: aggiungi fermate del bus, viali o strade in più.',
   pollution: 'Fabbriche, centrali, discariche e traffico sporcano l\'aria; alberi e parchi la puliscono. Pianta un bosco (Demolisci, Pianta alberi) e tieni le case lontane.',
   power: 'La corrente va dalle sottostazioni alle case per le strade più corte, e si divide tra due strade solo se sono lunghe uguali. Se un cavo è rosso metti una sottostazione più vicina alle case, costruisci una centrale lì o fai una seconda strada altrettanto corta. Clicca una strada per vedere quanta corrente passa.',
+  net: 'Le case e gli uffici vogliono telefono e internet: un\'antenna radio copre poco, una torre molto di più. Con una server farm chi ha il segnale ha l\'internet veloce. Tieni le antenne lontane dal radiotelescopio.',
   happy: 'Clicca una casa con la Mano per vedere cosa la rende felice o scontenta.',
   crime: 'Metti un posto o una stazione di polizia vicino alle case scoperte.',
   services: 'Servizi: polizia, pompieri, clinica o ospedale, scuola elementare e parco. Clicca una casa per vedere cosa manca.',
@@ -54,6 +57,7 @@ function setMapView(id) {
   game.mapView = id && id !== 'traffic' ? id : null;
   if (id) MV.last = id;
   if (game.mapView === 'pollution') pollUpdate();   // dati freschi, senza aspettare 5 secondi
+  if (game.mapView === 'net' && typeof netRefresh === 'function') netRefresh();
   mapViewUi();
   requestDraw();
 }
@@ -62,7 +66,7 @@ function toggleTrafficView() { if (!game.started) return; setMapView(currentMapV
 function mapViewsUpdate(dt) {   // felicità, ladri e servizi cambiano ogni 2 secondi; l'inquinamento ogni 5 (pollUpdate ridisegna)
   if (!game.mapView || (MV.t -= dt) > 0) return;
   MV.t = 1;
-  if (game.mapView === 'pollution') mvStat(); else { if (game.mapView === 'power') mvStat(); requestDraw(); }
+  if (game.mapView === 'pollution') mvStat(); else { if (game.mapView === 'power' || game.mapView === 'net') mvStat(); requestDraw(); }
 }
 function mvStat() {
   if (!MV.stat) return;
@@ -71,6 +75,7 @@ function mvStat() {
     MV.stat.textContent = !on ? TR('In questa partita la rete non ha limiti di capacità.') : bn[0] + bn[1] + bn[2] ? TR('Colli di bottiglia: cavi {c} · sottostazioni {s} · linee verso fuori {l}', { c: bn[2], s: bn[0], l: bn[1] }) : TR('Nessun collo di bottiglia.');
     return;
   }
+  if (game.mapView === 'net') { MV.stat.textContent = typeof netMapStat === 'function' ? netMapStat() : ''; return; }
   const P = pollCity();
   MV.stat.textContent = P.n ? TR('Respira aria inquinata il {p}% degli abitanti.', { p: Math.round(P.bad / P.n * 100) }) : '';
 }
@@ -104,14 +109,14 @@ function mapViewUi() {
     leg.appendChild(r);
   }
   box.append(head, tabs, leg);
-  if (cur === 'pollution' || cur === 'power') { MV.stat = el('div', 'mv-stat'); box.appendChild(MV.stat); mvStat(); } else MV.stat = null;
+  if (cur === 'pollution' || cur === 'power' || cur === 'net') { MV.stat = el('div', 'mv-stat'); box.appendChild(MV.stat); mvStat(); } else MV.stat = null;
   if (MV_TIPS[cur]) box.appendChild(el('div', 'mv-tip', TR(MV_TIPS[cur])));
 }
 
 // ---- disegno ----
 function drawMapView(c) {
   const v = game.mapView;
-  if (v !== 'pollution') {   // inquinamento: i colori stanno a terra sotto gli edifici (drawPollTile da drawNode), niente velo scuro
+  if (v !== 'pollution' && v !== 'net') {   // inquinamento e segnale: i colori stanno a terra sotto gli edifici (drawPollTile da drawNode), niente velo scuro
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = 'rgba(14,18,26,0.55)'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.restore();
@@ -127,7 +132,7 @@ function drawMapView(c) {
     list.push([b.ax + b.ay + D.w + D.h, b, col]);
   }
   list.sort((a, b) => a[0] - b[0]);
-  for (const [, b, col] of list) mvBlock(c, b, col, v === 'pollution' ? 0.42 : v === 'power' ? 0.5 : 0.62);
+  for (const [, b, col] of list) mvBlock(c, b, col, v === 'pollution' ? 0.42 : v === 'power' ? 0.5 : v === 'net' ? 0.55 : 0.62);
   // corrente: i cavi si disegnano dopo gli edifici, sopra a tutto come le strade della mappa del traffico (quelli dietro i palazzi si devono vedere)
   if (v === 'power') { drawPowerMap(c); drawCablePins(c); }
 }
@@ -139,6 +144,7 @@ function mvColorOf(v, b) {
     const p = game.freePeople ? 1 : b.lv == null ? 0 : b.powered || 0;
     return p >= 0.97 ? MV_COL.good : p >= 0.5 ? MV_COL.mid : MV_COL.worst;
   }
+  if (v === 'net') return typeof netMapColor === 'function' ? netMapColor(b) : null;
   if (v === 'crime') {
     if (isPoliceSt(b)) return MV_COL.svc;
     if (!isHome(b)) return null;

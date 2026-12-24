@@ -323,6 +323,7 @@ function nightComposite(c) {
   if (typeof stadiumNightGlow === 'function') stadiumNightGlow(c, T, z, k, W, H);   // fari dello stadio durante la partita (mall.js)
   if (typeof arenaNightGlow === 'function') arenaNightGlow(c, T, z, k, W, H);   // stadio professionale: strisce LED, fari, campo illuminato (arena.js)
   if (typeof officeNightGlow === 'function') officeNightGlow(c, T, z, k, W, H, gl);   // lanterna e luce rossa del grattacielo (offices.js)
+  if (typeof telecomNightGlow === 'function') telecomNightGlow(c, T, z, k, W, H);   // luci rosse di antenne e torri, led della server farm (telecom-bld.js)
   if (typeof researchNightGlow === 'function') researchNightGlow(c, T, z, k, W, H);   // anello dell'acceleratore e luce del radiotelescopio (research-bld.js)
   if (typeof apNightGlow === 'function') apNightGlow(c, T, z, k, W, H, gl);   // lampioni, archi e lampadine del parco divertimenti (amuse-night.js)
   // da lontano (niente finestre): un puntino di luce calda sugli edifici abitati o al lavoro

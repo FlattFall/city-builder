@@ -34,7 +34,7 @@ function officeRate(b) {
   if (!O || b.build) return 0;
   const w = staffOf(b) * (jobsBase(b) || 0);   // posti in più (0.49.0): fino a +20%, non il doppio
   if (!(w > 0)) return 0;
-  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1) * (typeof techBoost === 'function' ? techBoost() : 1) * (typeof rsOfficeMul === 'function' ? rsOfficeMul() : 1);   // acceleratore di particelle (research.js)   // università tecnica (healthedu.js)   // sciopero (protest.js)
+  return O.rate * w * (0.5 + 0.5 * Math.min(1, b.powered || 0)) * waterFactor(b) * lawFx('offices') * taxRate() / TAX_RATE * (typeof strikeMul === 'function' ? strikeMul() : 1) * (typeof techBoost === 'function' ? techBoost() : 1) * (typeof rsOfficeMul === 'function' ? rsOfficeMul() : 1) * (typeof opMul === 'function' ? opMul(b) : 1);   // prodotto dell'ufficio (telecom.js)   // acceleratore di particelle (research.js)   // università tecnica (healthedu.js)   // sciopero (protest.js)
 }
 function officesState() {
   if (!game.offices || game.offices.map !== game.map) game.offices = { map: game.map, acc: 0, t: OFFICE_PAY, rate: 0 };
@@ -150,10 +150,23 @@ function ofPiers(B, z0, z1, wd, lit, shade) {
 // si guardi salgono sempre verso destra sullo schermo (mai specchiate). zc = centro (px), s = grandezza
 function ofLogoOn(f, B, tc, zc, s, col) {
   const [a, b] = agFaceSpan(f, B), dir = agFacePt(f, B, b, zc)[0] > agFacePt(f, B, a, zc)[0] ? 1 : -1;
-  const w = 0.04 * s, g = 0.02 * s, z0 = zc - 1.7 * s;
-  for (let i = 0; i < 3; i++) {
-    const t0 = tc + dir * (-1.5 * w - g + i * (w + g)), t1 = t0 + dir * w;
-    lsQuad(f, B, Math.min(t0, t1), Math.max(t0, t1), z0, z0 + (1.3 + i * 1.05) * s, col);
+  const w = 0.04 * s, g = 0.02 * s, z0 = zc - 1.7 * s, W = 3 * w + 2 * g;
+  const Q = (x0, x1, y0, y1) => { const t0 = tc + dir * (x0 - 0.5) * W, t1 = tc + dir * (x1 - 0.5) * W; lsQuad(f, B, Math.min(t0, t1), Math.max(t0, t1), z0 + y0 * s, z0 + y1 * s, col); };   // x 0..1 da sinistra a destra sullo schermo, y in unità s dal basso (0..3.4)
+  const p = OF_BR.p;
+  if (p === 'software') {   // parentesi quadre: [ ]
+    Q(0, 0.16, 0, 3.4); Q(0.16, 0.38, 0, 0.55); Q(0.16, 0.38, 2.85, 3.4);
+    Q(0.84, 1, 0, 3.4); Q(0.62, 0.84, 0, 0.55); Q(0.62, 0.84, 2.85, 3.4);
+  } else if (p === 'telecom') {   // antenna: il palo e due traverse
+    Q(0.42, 0.58, 0, 3.4); Q(0, 1, 2.75, 3.3); Q(0.2, 0.8, 1.75, 2.25);
+  } else if (p === 'finance') {   // banca: architrave, tre colonne, gradino
+    Q(0, 1, 2.8, 3.4); Q(0.06, 0.26, 0.6, 2.8); Q(0.4, 0.6, 0.6, 2.8); Q(0.74, 0.94, 0.6, 2.8); Q(0, 1, 0, 0.45);
+  } else if (p === 'media') {   // tasto play: un triangolo a gradini con la punta a destra
+    Q(0.05, 0.36, 0, 3.4); Q(0.36, 0.66, 0.6, 2.8); Q(0.66, 0.95, 1.25, 2.15);
+  } else {
+    for (let i = 0; i < 3; i++) {
+      const t0 = tc + dir * (-1.5 * w - g + i * (w + g)), t1 = t0 + dir * w;
+      lsQuad(f, B, Math.min(t0, t1), Math.max(t0, t1), z0, z0 + (1.3 + i * 1.05) * s, col);
+    }
   }
 }
 // marchio sulle facce che si vedono, al centro della faccia e alla quota z (px)
@@ -201,12 +214,20 @@ function ofSculpture(u, v) {
 }
 const OF_WHITE = hflat('#f1f3f4', '#cfd5da', '#e4e8eb');
 const OF_TEAL = '#1f8a8a';
+// colore e marchio secondo quello che l'ufficio produce (OFFICE_PRODS in telecom.js); senza prodotto il verde acqua di sempre.
+// Lo mette ofBrand all'inizio di ogni disegno (prod = b.prod, dal sesto parametro delle tre funzioni).
+let OF_BR = { c: OF_TEAL, d: '#176b6b', p: null };
+function ofBrand(prod) {
+  const P = typeof OFFICE_PRODS !== 'undefined' && OFFICE_PRODS[prod];
+  OF_BR = P ? { c: P.col, d: P.colD, p: prod } : { c: OF_TEAL, d: '#176b6b', p: null };
+}
 
 // ---- Palazzina di uffici 2x2 ----
 // piano terra bianco con l'atrio vetrato (porta scorrevole davanti a u 0.5), tre piani a nastro di vetro, fascia color
 // verde acqua in cima con la scritta, sul tetto vano scala, condizionatore, pannelli solari e antenna; davanti la
 // piazzetta con le bici, il lampione e due posti auto.
-function drawOfficeSmall(c, ax, ay, base, r) {
+function drawOfficeSmall(c, ax, ay, base, r, prod) {
+  ofBrand(prod);
   agSet(c, ax, ay, base, r);
   const G = { l: '#86bfd2', r: '#5c8faa', hl: '#a2d0e0', hr: '#749fb9' };
   groundRect(c, ax, ay, base, [0.03, 0.03, 1.97, 1.97], r, '#cdc9bf');
@@ -222,7 +243,7 @@ function drawOfficeSmall(c, ax, ay, base, r) {
     { group: [
       // piano terra
       { box: B, h: HP, col: OF_WHITE, doors: [
-        { face: '+v', a: 0.3, b: 0.98, z0: 0.6, z1: 8.6, color: '#2c3a42', paint: ofLobby(OF_TEAL) },
+        { face: '+v', a: 0.3, b: 0.98, z0: 0.6, z1: 8.6, color: '#2c3a42', paint: ofLobby(OF_BR.c) },
         { face: '+v', a: 0.39, b: 0.61, z0: 0, z1: 7.2, color: '#a9d6ec', slide: true, over: true },   // porta scorrevole davanti all'atrio (over: sta sopra il vetro apposta)
         gwin('+v', 1.08, 1.72), gwin('+u', 0.3, 1.34), gwin('-u', 0.3, 1.34),
         gwin('-v', 0.28, 1.0), { face: '-v', a: 1.12, b: 1.3, z1: 7.2, color: '#5d6670', door: true, lamp: false }, gwin('-v', 1.4, 1.72)],
@@ -230,7 +251,7 @@ function drawOfficeSmall(c, ax, ay, base, r) {
       // tre piani di vetro con i marcapiani bianchi e la fascia del marchio in cima
       { box: B, z: HP, h: HG, col: { l: G.l, r: G.r, t: '#8f979e', plain: true }, doors: ribs, after(bx, top) {
         ofBands(B, ofGaps([1.6, 10.1, 18.6], 5.4, 24, HP), '#f1f3f4', '#cfd5da');
-        ofBands(B, [[HP + 24, TOP]], OF_TEAL, '#176b6b');
+        ofBands(B, [[HP + 24, TOP]], OF_BR.c, OF_BR.d);
         ofPiers(B, HP, HP + 24, 0.05, '#f1f3f4', '#cfd5da');
         ofMullions(B, HP + 1.6, HP + 24, 0.2);
         if (DETAIL) for (const f of ['+v', '-v']) lsLetters(f, B, 1.0 - word.length * 0.05, 1.0 + word.length * 0.05, TOP - 2, 2.2, word, '#ffffff');
@@ -243,7 +264,7 @@ function drawOfficeSmall(c, ax, ay, base, r) {
       ofHvac([1.18, 0.42, 1.62, 0.7], TOP),
       { box: [1.64, 0.32, 1.66, 0.34], z: TOP, h: 9, col: AGC.dark },   // antenna
     ] },
-    ofCanopy(0.3, 1.4, 0.7, 1.6, 8.8, OF_TEAL),
+    ofCanopy(0.3, 1.4, 0.7, 1.6, 8.8, OF_BR.c),
     svBush(0.14, 1.62, 0.07), svBush(0.16, 1.88, 0.06), svBush(0.12, 0.6, 0.06), svBush(1.88, 0.62, 0.06),
     pbBikes(0.72, 1.0, 1.84),
     svLamp(1.04, 1.56, 13),
@@ -255,7 +276,7 @@ function drawOfficeSmall(c, ax, ay, base, r) {
 // ---- Palazzo di uffici 3x2 ----
 // lastra di vetro di nove piani sopra l'atrio vetrato rientrato (porta a u 1.5), torre delle scale di pietra sul lato
 // destro, più alta, con il marchio in cima; davanti la piazza con la fontana, le bandiere, gli alberi e un'auto.
-function drawOfficeMid(c, ax, ay, base, r) { withRotRect(3, 2, () => drawOfficeMid32(c, ax, ay, base, r)); }
+function drawOfficeMid(c, ax, ay, base, r, prod) { ofBrand(prod); withRotRect(3, 2, () => drawOfficeMid32(c, ax, ay, base, r)); }
 function drawOfficeMid32(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const G = { l: '#7fb4cf', r: '#557f9e', hl: '#9ccbe0', hr: '#6b94b0' };
@@ -280,14 +301,14 @@ function drawOfficeMid32(c, ax, ay, base, r) {
     { group: [
       // atrio vetrato rientrato sotto la lastra
       { box: LB, h: Z0, col: hflat('#3a4c56', '#2c3a42', '#8f979e'), doors: [
-        { face: '+v', a: 0.52, b: 2.06, z0: 0.5, z1: 10.5, color: '#2c3a42', paint: ofLobby(OF_TEAL) },
+        { face: '+v', a: 0.52, b: 2.06, z0: 0.5, z1: 10.5, color: '#2c3a42', paint: ofLobby(OF_BR.c) },
         { face: '+v', a: 1.38, b: 1.62, z0: 0, z1: 8, color: '#a9d6ec', slide: true, over: true },
         { face: '-v', a: 0.52, b: 2.06, z0: 0.5, z1: 10.5, color: '#2c3a42', paint: ofLobby('#5d6670') },
         { face: '-u', a: 0.44, b: 1.08, z0: 0.5, z1: 10.5, color: '#2c3a42', paint: ofLobby('#5d6670') }] },
       // lastra di vetro con i marcapiani e la fascia del marchio in cima
       { box: SL, z: Z0, h: HS, col: { l: G.l, r: G.r, t: '#8f979e', plain: true }, doors: ribs, after(bx, top) {
         ofBands(SL, ofGaps(FL, 5, 57.5, Z0), '#eef1f3', '#c9d0d6');
-        ofBands(SL, [[Z0 + 57.5, TOPS]], OF_TEAL, '#176b6b');
+        ofBands(SL, [[Z0 + 57.5, TOPS]], OF_BR.c, OF_BR.d);
         ofPiers(SL, Z0, Z0 + 57.5, 0.04, '#eef1f3', '#c9d0d6');
         ofMullions(SL, Z0, Z0 + 57.5, 0.19);
         ofLogoOnFaces(SL, Z0 + 60.5, 0.6, '#ffffff', ['+u', '-u']);
@@ -306,8 +327,8 @@ function drawOfficeMid32(c, ax, ay, base, r) {
       { box: CO, h: HC, col: STONE, doors: [
         ...slits,
         { face: '-v', a: 2.3, b: 2.62, z1: 9, color: '#6a6f77', paint(c2, P, q) { sbFill(c2, q, '#6a6f77'); if (DETAIL) for (let k = 1; k < 7; k++) aline(c2, P(0, k / 7), P(1, k / 7), '#4f545b', 1, 0.5); } },   // portone di carico
-        ...['+v', '-v'].map(f => ({ face: f, a: CO[0], b: CO[2], z0: 79, z1: 86, color: OF_TEAL })),
-        ...['+u', '-u'].map(f => ({ face: f, a: CO[1], b: CO[3], z0: 79, z1: 86, color: OF_TEAL }))],
+        ...['+v', '-v'].map(f => ({ face: f, a: CO[0], b: CO[2], z0: 79, z1: 86, color: OF_BR.c })),
+        ...['+u', '-u'].map(f => ({ face: f, a: CO[1], b: CO[3], z0: 79, z1: 86, color: OF_BR.c }))],
         after(bx, top) {
           ofLogoOnFaces(CO, 82.5, 0.75, '#ffffff');
           if (DETAIL) for (const f of OF_ALL) if (sbSeen(f)) { const [a, b] = agFaceSpan(f, CO); for (let z = 7; z < 78; z += 7) enLn(agFacePt(f, CO, a, z), agFacePt(f, CO, b, z), 'rgba(120,100,70,0.25)', 0.45); }
@@ -315,7 +336,7 @@ function drawOfficeMid32(c, ax, ay, base, r) {
         } },
       { box: [2.32, 0.5, 2.62, 0.8], z: HC, h: 4, col: STONE },   // locale macchine dell'ascensore
     ] },
-    ofCanopy(1.16, 1.26, 1.84, 1.5, 10, OF_TEAL),
+    ofCanopy(1.16, 1.26, 1.84, 1.5, 10, OF_BR.c),
     fountainPart(c, ax, ay, base, 0.74, 1.64, 0.19, 1),
     bench(0.42, 1.34, true), bench(1.06, 1.88, true),
     partTree(c, ax, ay, base, 0.2, 1.8, ax), partTree(c, ax, ay, base, 2.8, 1.8, ay),
@@ -331,7 +352,7 @@ function drawOfficeMid32(c, ax, ay, base, r) {
 // (porta girevole a u 1.5), torre di vetro blu con le lesene d'acciaio agli angoli, un rientro, la lanterna in cima
 // con la fascia di luce e il marchio, la guglia con la luce rossa. Piazza con la fontana, la scultura, gli alberi negli
 // angoli e le siepi sui lati.
-function drawOfficeTower(c, ax, ay, base, r) { withRotSize(3, () => drawOfficeTower3(c, ax, ay, base, r)); }
+function drawOfficeTower(c, ax, ay, base, r, prod) { ofBrand(prod); withRotSize(3, () => drawOfficeTower3(c, ax, ay, base, r)); }
 function drawOfficeTower3(c, ax, ay, base, r) {
   agSet(c, ax, ay, base, r);
   const G = { l: '#6fa3cc', r: '#466f99', hl: '#8cbde0', hr: '#5a85ad' };
@@ -353,7 +374,7 @@ function drawOfficeTower3(c, ax, ay, base, r) {
     { group: [
       // zoccolo: due piani di vetro alti tra pilastri di pietra, atrio con la porta girevole davanti
       { box: PD, h: HP, col: STONE, doors: [
-        { face: '+v', a: 0.98, b: 2.02, z0: 0.6, z1: 13, color: '#2c3a42', paint: ofLobby(OF_TEAL) },
+        { face: '+v', a: 0.98, b: 2.02, z0: 0.6, z1: 13, color: '#2c3a42', paint: ofLobby(OF_BR.c) },
         { face: '+v', a: 1.36, b: 1.64, z0: 0, z1: 8.5, color: '#a9d6ec', slide: true, over: true },
         pgl('+v', 0.5, 0.9), pgl('+v', 2.1, 2.5),
         pgl('-v', 0.5, 1.2), { face: '-v', a: 1.38, b: 1.62, z1: 8.5, color: '#5d6670', door: true, lamp: false }, pgl('-v', 1.8, 2.5),
@@ -378,10 +399,10 @@ function drawOfficeTower3(c, ax, ay, base, r) {
         agFlatRoof(T2, top, '#7d8790', '#e9eef2');
       } },
       // lanterna in cima: vetro chiaro con le alette, la fascia di luce e il marchio su ogni lato
-      { box: T3, z: Z3, h: H3, col: hflat('#a9cde6', '#7fa6c6', '#c9d6df'), doors: OF_ALL.map(f => { const [a, b] = agFaceSpan(f, T3); return { face: f, a, b, z0: 10.6, z1: 12.8, color: '#5fe0e0', paint(c2, P, q) { sbFill(c2, q, '#4fd2d4'); winGlow(c2, q, true); } }; }),
+      { box: T3, z: Z3, h: H3, col: hflat('#a9cde6', '#7fa6c6', '#c9d6df'), doors: OF_ALL.map(f => { const [a, b] = agFaceSpan(f, T3); return { face: f, a, b, z0: 10.6, z1: 12.8, color: '#5fe0e0', paint(c2, P, q) { sbFill(c2, q, (OF_BR.p && OF_NIGHT[OF_BR.p]) || '#4fd2d4'); winGlow(c2, q, true); } }; }),
         after(bx, top) {
           if (DETAIL) for (const f of OF_ALL) if (sbSeen(f)) { const [a, b] = agFaceSpan(f, T3); for (let t = a + 0.09; t < b - 0.04; t += 0.09) enLn(agFacePt(f, T3, t, Z3), agFacePt(f, T3, t, Z3 + 10.6), 'rgba(250,252,255,0.75)', 0.5); }
-          ofLogoOnFaces(T3, Z3 + 5.6, 1.5, OF_TEAL);
+          ofLogoOnFaces(T3, Z3 + 5.6, 1.5, OF_BR.c);
           agFlatRoof(T3, top, '#6f7a84', '#e9eef2');
         } },
       // cornice che sporge sopra la lanterna, poi la guglia con la luce rossa in punta
@@ -391,7 +412,7 @@ function drawOfficeTower3(c, ax, ay, base, r) {
         if (!DETAIL) return; const p = agP(1.5, 1.43, Z4 + 32); R_C.fillStyle = '#ff3a2a'; R_C.beginPath(); R_C.arc(p[0], p[1], 1.1, 0, Math.PI * 2); R_C.fill();
       } },
     ] },
-    ofCanopy(1.06, 2.48, 1.94, 2.74, 12.5, OF_TEAL),
+    ofCanopy(1.06, 2.48, 1.94, 2.74, 12.5, OF_BR.c),
     // piazza: fontana, scultura, alberi negli angoli, siepi sui lati, panchine e lampioni
     fountainPart(c, ax, ay, base, 0.62, 2.76, 0.15, 1),
     ofSculpture(2.14, 2.8),
@@ -406,6 +427,7 @@ function drawOfficeTower3(c, ax, ay, base, r) {
 
 // di notte (daynight.js, nightComposite): la fascia della lanterna del grattacielo si accende color verde acqua, con un
 // alone, e la luce rossa in cima alla guglia brilla (ferme: niente lampeggio, così di notte il gioco fermo non si ridisegna)
+const OF_NIGHT = { software: '#8f9bff', telecom: '#ffb15a', finance: '#ffd966', media: '#ff7ac0' };
 function officeNightGlow(c, T, z, k, W, H, gl) {
   if (z < 0.5) return;
   for (const b of game.buildings.values()) {
@@ -416,7 +438,7 @@ function officeNightGlow(c, T, z, k, W, H, gl) {
     const mw = iso(b.ax, b.ay, 1.5, 1.42, base + 148 / STEP);
     if (nightHidden(mw[0], mw[1], b.ax + b.ay + 4)) continue;
     const rb = withRotSize(3, () => rotBox([0.98, 0.92, 2.02, 1.94], b.rot || 0)), zb = base + 146.6 / STEP, zt = base + 148.8 / STEP;
-    c.globalAlpha = 0.9 * k; c.fillStyle = '#2fe6e8';
+    c.globalAlpha = 0.9 * k; c.fillStyle = OF_NIGHT[b.prod] || '#2fe6e8';   // del colore del prodotto (telecom.js)
     for (const [p0, p1] of [[[rb[0], rb[3]], [rb[2], rb[3]]], [[rb[2], rb[3]], [rb[2], rb[1]]]]) {
       const q = [P(p0[0], p0[1], zb), P(p1[0], p1[1], zb), P(p1[0], p1[1], zt), P(p0[0], p0[1], zt)];
       c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();

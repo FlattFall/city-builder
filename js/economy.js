@@ -688,7 +688,7 @@ function updatePower(b, dt) {
 // traliccio entro ELEC.linkRange: così si porta corrente da lontano e si compra/vende fuori mappa.
 // La forma delle reti si ricalcola quando cambia qualcosa (game.elecVer) e ogni 2 s;
 // i "sistemi" (bassa + alta unite dalle sottostazioni che lavorano) a ogni passo.
-function isConsumer(b) { const d = BUILDINGS[b.kind]; return !d.infra && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }
+function isConsumer(b) { const d = BUILDINGS[b.kind]; return (!d.infra || !!d.pwr) && !POWER[b.kind] && !d.water && b.kind !== 'substation'; }   // pwr: l'antenna radio non ha lavoratori ma consuma (telecom.js)
 function consumerDemand(b) { return (isHome(b) ? (b.residents || 0) * GRID.perResident * heatMul() : GRID.perBusiness * (BUILDINGS[b.kind].use || 1)) * lawFx('power'); }   // use: gli uffici consumano di più (offices.js)   // risparmio energetico (laws.js)   // d'inverno il riscaldamento (weather.js)
 function elecChanged() { if (typeof game !== 'undefined') game.elecVer = (game.elecVer || 0) + 1; }
 function lvTile(x, y) {   // il tile porta la bassa tensione: strade (non binari) e pali
@@ -943,6 +943,7 @@ function economyUpdate(dt) {
   if (typeof taxiTick === 'function') taxiTick(dt);   // taxi (taxi.js)
   if (typeof heTick === 'function') heTick(dt);   // crematorio, istituto di ricerca, università tecnica e di medicina (healthedu.js)
   if (typeof rsTick === 'function') rsTick(dt);   // centri di ricerca: scoperte e fondi (research.js)
+  if (typeof netTick === 'function') netTick(dt);   // antenne, torri, server farm e prodotti degli uffici (telecom.js)
   if (typeof roadCareTick === 'function') roadCareTick(dt);   // usura delle strade, camion della manutenzione e spazzaneve (roadcare.js)
   if (typeof lawsTick === 'function') lawsTick(dt);   // ordinanze del municipio (laws.js)
   if (typeof apTick === 'function') apTick(dt);   // parco divertimenti (amuse.js)
@@ -985,7 +986,7 @@ function buildingStatus(b) {
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (BUILDINGS[b.kind].apark) return typeof apStatus === 'function' ? apStatus(b) : null;   // strutture del parco divertimenti (amuse.js)
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
-  if (b.kind === 'substation' || b.kind === 'batteryBank') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
+  if (b.kind === 'substation' || b.kind === 'batteryBank' || b.kind === 'radioMast') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti (l'antenna radio: la corrente)
   if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)
   const need = jobsBase(b);   // i posti in più (0.49.0) non mancano: con quelli di base lavora a pieno ritmo
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';

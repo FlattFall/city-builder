@@ -49,6 +49,7 @@ function tileSig(t, x, y) {
     h = Math.imul(h ^ (t.bridge.id * 7919 + t.bridge.i), 37) + (br ? strCode(br.path) + (br.e[t.bridge.i] | 0) * 13 + (br.open ? 3 : 0) + (RAMP.tips.has(br.id) ? 5 : 0) + (bridgeKid(br) ? 11 + bridgeKid(br).d * 17 : 0) : 0) | 0;
   }
   if (b && b.dmg) h = Math.imul(h ^ 0xd4, 59) + 1 | 0;   // danneggiato (events.js)
+  if (b && b.prod) h = Math.imul(h ^ 0x9b, 61) + strCode(b.prod) | 0;   // prodotto dell'ufficio: cambia il colore (telecom.js)
   if (t.ramp) h = Math.imul(h ^ 0x7a3, 43) + t.ramp | 0;   // rampe dello svincolo
   if (t.ap) h = Math.imul(h ^ 0x5ad, 53) + t.ap | 0;   // vialetti del parco divertimenti (amuse.js)
   if (t.air) h = Math.imul(h ^ 0x51d, 47) + skyTileSig(x, y) | 0;   // strade alzate in curva (elevated.js)

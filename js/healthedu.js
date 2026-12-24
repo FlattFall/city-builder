@@ -21,7 +21,7 @@ const HEDU = {
   cremEvery: 25, cremBatch: 8, cremFrom: 0.6, cremSmoke: 40,
   bill: 20,
 };
-const EDU_WORK = { healthLab: 3, radioTelescope: 3, geoCenter: 3, collider: 3 };   // lavori (non uffici) per chi ha studiato: 3 = università (centri di ricerca: research.js)
+const EDU_WORK = { healthLab: 3, radioTelescope: 3, geoCenter: 3, collider: 3, serverFarm: 2 };   // lavori (non uffici) per chi ha studiato: 3 = università (centri di ricerca: research.js)
 const HEDU_KINDS = { crematorium: 1, healthLab: 1, techUni: 1, medUni: 1 };
 
 function heState() {

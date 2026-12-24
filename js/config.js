@@ -2,7 +2,7 @@
 // (anche "version" in package.json). Secondo numero = aggiornamento importante, terzo = correzioni.
 // GAME_STAGE: 'Alfa' finché si aggiungono sistemi nuovi, poi 'Beta'.
 const GAME_STAGE = 'Alfa';
-const GAME_VERSION = '0.66.0';
+const GAME_VERSION = '0.67.0';
 
 // ---------- Impostazioni generali del gioco ----------
 const TW = 32, TH = 16;   // dimensioni del rombo di un tile
@@ -210,6 +210,9 @@ const BUILDINGS = {
   medUni:      { name: 'Università di medicina', w: 3, h: 3, cost: 20000, height: 36, group: 'city' },
   // ricerca (0.66.0, research.js): uno per città, ci lavora solo chi ha fatto l'università. use = corrente (x GRID.perBusiness),
   // useW = acqua se diversa (l'acceleratore beve corrente, non acqua)
+  radioMast:      { name: 'Antenna radio', w: 1, h: 1, cost: 1200, height: 60, group: 'city', infra: true, anySide: true, pwr: true },   // telecom.js: niente lavoratori ma consuma corrente (pwr)
+  telecomTower:   { name: 'Torre delle telecomunicazioni', w: 2, h: 2, cost: 10000, height: 150, group: 'city', use: 2 },
+  serverFarm:     { name: 'Server farm', w: 4, h: 3, cost: 28000, height: 30, group: 'city', use: 16, useW: 4, ents: [1.5, 2.5] },
   radioTelescope: { name: 'Radiotelescopio', w: 3, h: 3, cost: 22000, height: 64, group: 'city', unique: true, use: 3 },
   geoCenter:      { name: 'Centro di ricerca geologica', w: 3, h: 2, cost: 16000, height: 40, group: 'city', unique: true, use: 2 },
   collider:       { name: 'Acceleratore di particelle', w: 6, h: 6, cost: 90000, height: 36, group: 'city', unique: true, use: 40, useW: 6, ents: [2.5, 3.5] },
@@ -570,7 +573,7 @@ function taxRate() { return typeof game !== 'undefined' && game.taxRate != null 
 // ---------- Lavoro ----------
 // Persone che servono per far funzionare un'attività; lavorano lì gli abitanti delle case
 // entro JOB_RADIUS tile
-const JOBS = { radioTelescope: 8, geoCenter: 10, collider: 30, crematorium: 3, healthLab: 12, techUni: 16, medUni: 16, geoPlant: 3, gasPlant: 6, roadDepot: 4, taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
+const JOBS = { telecomTower: 4, serverFarm: 6, radioTelescope: 8, geoCenter: 10, collider: 30, crematorium: 3, healthLab: 12, techUni: 16, medUni: 16, geoPlant: 3, gasPlant: 6, roadDepot: 4, taxiDepot: 4, ferryTerminal: 4, hydroPlant: 3, nuclearPlant: 14, metroDepot: 6, amusePark: 4, farm: 4, warehouse: 2, factory: 6, bakery: 2, supermarket: 3, hypermarket: 10,
   livestock: 3, dairy: 5, slaughterhouse: 5,
   forestry: 3, sawmill: 4, furnitureFactory: 5, furnitureStore: 3, goodsWarehouse: 2,
   textileMill: 5, clothingFactory: 5, clothingStore: 3,
