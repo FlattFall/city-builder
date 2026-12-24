@@ -13,7 +13,7 @@ const POLL = { every: 5, blur: 4, passes: 3, k: 90, keep: 0.55, traffic: 0.25, t
   happyFrom: 0.12, happyMul: 18, happyMax: 15, clean: 0.04, cleanGreen: 0.15, cleanHappy: 2, cleanPop: 100,
   sick: 0.8, crop: 0.4, tourism: 0.5 };
 // quanto sporca ogni tipo di edificio quando lavora a pieno (in proporzione ai lavoratori)
-const POLL_SRC = { coalPlant: 1.4, steelMill: 1.2, refinery: 1.1, airport: 1.0, incinerator: 0.7, carFactory: 0.6, mine: 0.6,
+const POLL_SRC = { coalPlant: 1.4, gasPlant: 0.6, steelMill: 1.2, refinery: 1.1, airport: 1.0, incinerator: 0.7, carFactory: 0.6, mine: 0.6,
   landfill: 0.5, port: 0.5, charcoalKiln: 0.4, textileMill: 0.4, factory: 0.35, sawmill: 0.3, cannery: 0.25, slaughterhouse: 0.25,
   furnitureFactory: 0.25, oilWell: 0.25, recycling: 0.2, trainDepot: 0.2, dairy: 0.15, clothingFactory: 0.15, busDepot: 0.15,
   livestock: 0.15, exportHub: 0.15, winery: 0.1, gasStation: 0.1, fishery: 0.1, farm: 0.05, forestry: 0.05, warehouse: 0.05, goodsWarehouse: 0.05 };
@@ -34,6 +34,7 @@ function pollEmission(b) {
   if (!e || b.build) return 0;
   let a;
   if (b.kind === 'coalPlant') a = ((b.power || 0) > 0 ? 1 : 0.15) * (b.small ? 0.7 : 1);
+  else if (b.kind === 'gasPlant') a = (b.power || 0) > 0 ? 1 : 0.15;
   else if (b.kind === 'incinerator') a = b.wasteBurn ? 1 : 0.15;
   else if (b.kind === 'landfill') a = b.closed ? 0.05 : 1;
   else if (b.kind === 'airport') a = (b.planes || []).some(p => p.active) ? 1 : 0.3;

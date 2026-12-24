@@ -42,6 +42,8 @@ const K = +(process.argv[4] || 3.2);
     D.metroStation = (c, r) => drawMetroStation2(c, 0, 0, 0, r); D.metroStation1 = (c, r) => drawMetroStation(c, 0, 0, 0, r); D.metroDepot = (c, r) => drawMetroDepot(c, 0, 0, 0, r);
     D.hydroPlant = (c, r) => { animT = 1.3; drawHydroPlant(c, 0, 0, 0, r); }; D.ferryTerminal = (c, r) => drawFerryTerminal(c, 0, 0, 0, r); D.taxiDepot = (c, r) => drawTaxiDepot(c, 0, 0, 0, r); D.roadDepot = (c, r) => drawRoadDepot(c, 0, 0, 0, r); D.nuclearPlant = (c, r) => { animT = 1.3; drawNuclearPlant(c, 0, 0, 0, r); };
     D.exportHub = (c, r) => { animT = 1.3; drawExportHub(c, 0, 0, 0, r); };
+    D.geoPlant = (c, r) => { animT = 1.3; drawGeoPlant(c, 0, 0, 0, r); }; D.gasPlant = (c, r) => { animT = 1.3; drawGasPlant(c, 0, 0, 0, r); };
+    for (let i = 0; i <= 5; i++) D['batteryBank' + (i === 4 ? '' : i)] = (c, r) => drawBatteryBank(c, 0, 0, 0, r, i);
     D.fishery = (c, r) => { animT = 1.3; drawFishery(c, 0, 0, 0, r); };
     D.winery = (c, r) => { animT = 1.3; drawWinery(c, 0, 0, 0, r); };
     D.cannery = (c, r) => { animT = 1.3; drawCannery(c, 0, 0, 0, r); };
@@ -63,9 +65,9 @@ const K = +(process.argv[4] || 3.2);
     const cv = document.createElement('canvas'); cv.width = cw * COLS + 10; cv.height = (ONE ? Math.ceil(keys.length / COLS) : keys.length) * ch + 10;
     const c = cv.getContext('2d'); c.fillStyle = '#1e2430'; c.fillRect(0, 0, cv.width, cv.height);
     keys.forEach((key, ri) => (ONE ? [one] : [0, 1, 2, 3]).forEach(r => {
-      const x0 = 5 + (ONE ? ri % COLS : r) * cw, y0 = 5 + (ONE ? Math.floor(ri / COLS) : ri) * ch, n = /^(house|town|garden|busStop|tramStop|metroStation1|shop)/.test(key) ? 1 : /^(trainStation|busDepot)/.test(key) ? 4 : key === 'trainDepot' ? 3 : /^(bigPark|pitch|exportHub|pool|theatre)/.test(key) ? 3 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'policeSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['hydroPlant', 'ferryTerminal', 'recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university', 'steelMill', 'carFactory'].includes(key) ? 3 : key === 'hospital' || key === 'nuclearPlant' ? 4 : 2;
+      const x0 = 5 + (ONE ? ri % COLS : r) * cw, y0 = 5 + (ONE ? Math.floor(ri / COLS) : ri) * ch, n = /^(house|town|garden|busStop|tramStop|metroStation1|shop)/.test(key) ? 1 : /^(trainStation|busDepot)/.test(key) ? 4 : key === 'trainDepot' ? 3 : /^(bigPark|pitch|exportHub|pool|theatre)/.test(key) ? 3 : /^(pop|lux)/.test(key) ? 3 : ['bakery', 'oilWell', 'gasStation', 'charcoalKiln', 'substation', 'waterWell', 'fireSmall', 'policeSmall', 'clinic'].includes(key) ? 1 : key.startsWith('landfill') || key === 'cemetery' ? 4 : ['hydroPlant', 'gasPlant', 'ferryTerminal', 'recycling', 'coalPlant', 'fireStation', 'hospitalOld', 'university', 'steelMill', 'carFactory'].includes(key) ? 3 : key === 'hospital' || key === 'nuclearPlant' ? 4 : 2;
       c.save(); c.fillStyle = '#2b3242'; c.fillRect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.beginPath(); c.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); c.clip();
-      const tall = ['nuclearPlant', 'coalPlant', 'windPlant', 'townHall', 'lux1', 'steelMill', 'hotel', 'theatre'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
+      const tall = ['nuclearPlant', 'gasPlant', 'coalPlant', 'windPlant', 'townHall', 'lux1', 'steelMill', 'hotel', 'theatre'].includes(key); c.translate(x0 + cw / 2, y0 + ch * (tall ? 0.82 : 0.62)); const sk = k * (n === 1 ? 1.6 : n === 4 ? 0.55 : n === 3 ? 0.7 : 1) * (tall ? 0.75 : 1); c.scale(sk, sk);
       const m = iso(0, 0, n / 2, n / 2, 0); c.translate(-m[0], -m[1]);
       poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, n, 0, 0), iso(0, 0, n, n, 0), iso(0, 0, 0, n, 0)], '#5fae4c');
       try { D[key](c, r); } catch (e) { console.error(key, r, e.message, e.stack.split('\n')[1]); }

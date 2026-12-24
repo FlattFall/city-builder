@@ -62,6 +62,9 @@ const UNLOCKS = [
   { id: 'solarPlant', sector: 'Energia', tools: ['solarPlant'], cost: 10000 },
   { id: 'windPlant', sector: 'Energia', tools: ['windPlant'], cost: 9000 },
   { id: 'hydroPlant', sector: 'Energia', tools: ['hydroPlant'], cost: 9000, desc: 'Centrale idroelettrica in riva a un fiume o a un lago: più corrente in primavera e quando piove.' },
+  { id: 'geoPlant', sector: 'Energia', tools: ['geoPlant'], cost: 10000, desc: 'Centrale geotermica: corrente sempre uguale dal calore del sottosuolo, senza combustibile e senza fumo. Solo sulle zone calde.' },
+  { id: 'gasPlant', sector: 'Energia', tools: ['gasPlant'], cost: 12000, desc: 'Centrale a gas: tanta corrente e meno fumo del carbone, ma il gas si paga ogni minuto.' },
+  { id: 'batteryBank', sector: 'Energia', tools: ['batteryBank'], cost: 5000, desc: 'Batterie d\'emergenza: si caricano quando la corrente basta e la ridanno quando manca.' },
   { id: 'nuclearPlant', sector: 'Energia', tools: ['nuclearPlant'], cost: 30000, needs: ['coalPlant'], desc: 'Centrale nucleare: tantissima corrente, ma costa, alle case vicine non piace e si può guastare.' },
   // turismo (tourism.js, 0.36.0)
   { id: 'hotel', sector: 'Turismo', tools: ['hotel'], cost: 8000, desc: 'Hotel: i turisti pagano la camera e spendono in città, se intorno ci sono cose belle da vedere.' },

@@ -15,7 +15,7 @@ function check(cond, msg) {
   // i test sono scritti con i testi italiani: senza una lingua scelta il gioco partirebbe in spagnolo
   // solo al primo caricamento della scheda (window.name resta dopo i riavvii): subito dopo un riavvio la memoria a
   // volte sembrava ancora vuota e questo rimetteva l'italiano sopra la lingua scelta (test della lingua instabile)
-  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; window.__noRoadWear = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
+  await page.addInitScript(() => { window.__noConstruct = true; window.__noDayNight = true; window.__noGoals = true; window.__noWeather = true; window.__noProtest = true; window.__noEvents = true; window.__noAutosave = true; window.__noRoadWear = true; window.__noElecCap = true; });   // niente cantieri, notte, manifestazioni né eventi brutti nelle prove vecchie (si provano a parte)
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => { window.__updateJobs0 = updateJobs; }); });   // updateJobs vero: alcune prove lo avvolgono (lavoratori pieni) e resta avvolto
   await page.addInitScript(() => { try { if (window.name !== 'lang-set') { window.name = 'lang-set'; if (!localStorage.getItem('citybuilder.lang')) localStorage.setItem('citybuilder.lang', 'it'); } } catch (e) {} });
   const errors = [];
@@ -3873,6 +3873,100 @@ function check(cond, msg) {
     return r;
   });
   check(Object.values(rd62).every(v => v === true), 'strade: via pedonale e ponte pedonale, piazzola, strade che si rovinano, deposito della manutenzione che ripara, spazzaneve, salvataggio: ' + JSON.stringify(rd62));
+
+  // energia (0.63.0, powergrid.js): capacità di sottostazioni e linee, batterie, centrale a gas e geotermica
+  const pg63 = await page.evaluate(() => {
+    const r = {};
+    MAIN_GRADE.on = false; newGame(7, 128); MAIN_GRADE.on = true; unlockAll(); game.money = 1e7;
+    window.__noElecCap = false;
+    const _bn = buildElecNets;
+    try {
+      r.capNew = game.elecCap === true && elecCapOn();
+      const W = 34, H = 16; let O = null;   // un rettangolo libero, spianato
+      for (let y = 4; y < 128 - H - 4 && !O; y++) for (let x = 4; x < 128 - W - 4 && !O; x++) {
+        let ok = true;
+        for (let j = -1; j <= H && ok; j++) for (let i = -1; i <= W && ok; i++) { const t = game.map[y + j][x + i]; if (t.path || t.building || t.type === T.WATER || t.bridge) ok = false; }
+        if (ok) O = [x, y];
+      }
+      if (!O) return { place: false };
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const t = game.map[O[1] + j][O[0] + i]; t.type = T.GRASS; t.elev = 3; t.tree = false; }
+      game.terrVer = (game.terrVer || 0) + 1;
+      const put = (k, i, j) => { game.rotation = 0; if (checkTool(k, O[0] + i, O[1] + j) || !useTool(k, O[0] + i, O[1] + j).ok) return null; return game.map[O[1] + j][O[0] + i].building; };
+      const road = (i0, i1, j) => { for (let i = i0; i <= i1; i++) useTool('road', O[0] + i, O[1] + j); };
+      road(0, 14, 6); road(18, 30, 6);   // due quartieri staccati: A e B
+      const HA = [], HB = [];
+      for (let i = 0; i < 8; i++) HA.push(put('houseTown', i, 5)); for (let i = 20; i < 26; i++) HB.push(put('houseTown', i, 5));
+      const PY = []; for (const i of [3, 9, 15, 21]) PY.push(put('pylon', i, 10));
+      const S1 = put('substation', 3, 7), SB = put('substation', 21, 7);
+      r.built = ![...HA, ...HB, ...PY, S1, SB].some(b => !b);
+      if (!r.built) return r;
+      window.__out = 1;   // la rete di prova esce dalla mappa con una linea (poi due)
+      buildElecNets = function () { _bn(); if (window.__out) for (const n of game.elec.hvNets.values()) if (n.pylons >= 4) { n.outside = true; n.lines = window.__out; } };
+      const setDemand = (hs, tot) => { for (const h of hs) h.residents = tot / hs.length; };
+      const step = (n = 1) => { for (let k = 0; k < n; k++) { game.elecVer = (game.elecVer || 0) + 1; game.gridAcc = null; updateGrid(0, 1); } };
+      const cov = hs => +(hs[0].powered || 0).toFixed(3);
+      setDemand(HA, 300); setDemand(HB, 120); step();
+      r.linked = S1.works === true && SB.works === true && S1.lv != null && S1.lv !== SB.lv;
+      r.enough = cov(HA) === 1 && cov(HB) === 1 && game.grid.imported === 420 && !S1._over && Math.abs(S1._load - 300 / ELEC.subCap) < 0.01;
+      setDemand(HA, 800); step();   // una sottostazione porta 500: collo di bottiglia
+      r.bottleneck = cov(HA) === +(ELEC.subCap / 800).toFixed(3) && cov(HB) === 1 && S1._over === true && buildingStatus(S1) === 'overload' && gridBottlenecks().join() === '1,0';
+      r.help = /al massimo/.test(statusHelp(S1, 'overload') || '') && !!STATUS_SYMBOLS.overload && !!STATUS_COLORS.overload;
+      const S2 = put('substation', 9, 7); step();
+      r.second = !!S2 && cov(HA) === 1 && !S1._over && game.grid.imported === 920;
+      setDemand(HA, 1000); setDemand(HB, 500); step();   // linea verso fuori: 1200
+      r.line = cov(HA) === 0.8 && cov(HB) === 0.8 && game.grid.imported === ELEC.lineCap && gridBottlenecks().join() === '0,1';
+      window.__out = 2; step();
+      r.twoLines = cov(HA) === 1 && cov(HB) === 1 && game.grid.imported === 1500;
+      window.__out = 1; window.__noElecCap = true; setDemand(HA, 3000); step();   // senza limiti: come prima
+      r.off = cov(HA) === 1 && cov(HB) === 1 && game.grid.imported === 3500;
+      window.__noElecCap = false;
+      setDemand(HA, 1400); setDemand(HB, 100);
+      const G = put('gasPlant', 10, 4);
+      if (!G) return Object.assign(r, { gasPlaced: false });
+      G.workers = jobsOf(G); const m0 = game.money; let gp = 0; for (let k = 0; k < 60; k++) gp = updatePower(G, 1);
+      r.gas = Math.round(gp) === POWER.gasPlant.out && Math.abs((m0 - game.money) - GASP.fuel) <= 20 && POLL_SRC.gasPlant < POLL_SRC.coalPlant / 2 && pollEmission(G) > 0;
+      step();
+      r.local = G.lv === S1.lv && cov(HA) === +((POWER.gasPlant.out + 2 * ELEC.subCap) / 1400).toFixed(3);
+      setDemand(HA, 300); setDemand(HB, 200);
+      const BT = put('batteryBank', 26, 5);
+      if (!BT) return Object.assign(r, { batPlaced: false });
+      step(1); step(10);
+      r.charge = BT.lv === SB.lv && Math.round(BT.charge) === 10 * BATTERY.rate && Math.round(BT._flow) === BATTERY.rate && cov(HB) === 1 && buildingStatus(BT) === null;
+      BT.charge = BATTERY.cap; step(2);
+      r.full = BT.charge === BATTERY.cap && Math.round(BT._flow) === 0 && batLevel(BT) === 5;
+      SB.dmg = { t: 100, c: 'power', e: 1 }; step(1); const chA = BT.charge; step(10);   // blackout: la sottostazione di B è guasta
+      r.blackout = SB.works === false && cov(HB) === +(BATTERY.rate / 200).toFixed(3) && Math.round(BT._flow) === -BATTERY.rate && Math.round(chA - BT.charge) === 10 * BATTERY.rate;
+      setDemand(HB, 100); step(2);
+      r.covers = cov(HB) === 1 && Math.round(BT._flow) === -100;
+      BT.charge = 0; step(2);
+      r.empty = cov(HB) === 0 && batLevel(BT) === 0;
+      delete SB.dmg; step(3);
+      r.recharge = cov(HB) === 1 && Math.round(BT._flow) === BATTERY.rate;
+      window.__out = 0; setDemand(HA, 880); S1.dmg = { t: 1 }; S2.dmg = { t: 1 }; step();   // rete chiusa: produzione / consumo, come prima
+      r.closed = cov(HA) === +(POWER.gasPlant.out / 880).toFixed(3);
+      delete S1.dmg; delete S2.dmg; window.__out = 1;
+      let hot = null, cold = null;   // geotermica: solo sulle zone calde
+      for (let y = 4; y < 120 && !(hot && cold); y++) for (let x = 4; x < 120 && !(hot && cold); x++) {
+        const e = checkTool('geoPlant', x, y);
+        if (!e && !hot && geoUnder('geoPlant', x, y) > 0.3) hot = [x, y];
+        if (e && /calda/.test(e.msg || '') && !cold) cold = [x, y];
+      }
+      r.geoSpots = !!hot && !!cold;
+      if (hot) { useTool('geoPlant', hot[0], hot[1]); const g = game.map[hot[1]][hot[0]].building; g.workers = jobsOf(g); updatePower(g, 1); r.geo = g.power === Math.round(POWER.geoPlant.out * depositMul(geoUnder('geoPlant', g.ax, g.ay))) && g.power > 30 && pollEmission(g) === 0; }
+      BT.charge = 12345; const d = JSON.parse(JSON.stringify(serializeGame()));
+      r.saved = d.ecap === 1 && d.buildings.some(b => b.kind === 'batteryBank' && b.charge === 12345) && !d.buildings.some(b => '_load' in b || '_over' in b || '_flow' in b);
+      const list = readSaves(); list.push({ id: 'pg63', name: 'pg', time: Date.now(), data: d }); writeSaves(list); loadGame('pg63');
+      r.loaded = game.elecCap === true && [...game.buildings.values()].some(b => b.kind === 'batteryBank' && b.charge === 12345);
+      const d2 = JSON.parse(JSON.stringify(d)); delete d2.ecap; const l2 = readSaves(); l2.find(s => s.id === 'pg63').data = d2; writeSaves(l2); loadGame('pg63'); deleteSave('pg63');
+      r.oldSave = game.elecCap === false && !elecCapOn();   // i salvataggi di prima restano senza limiti
+      r.tools = ['geoPlant', 'gasPlant', 'batteryBank'].every(t => UNLOCKS.some(u => (u.tools || []).includes(t)) && TOOL_INFO[t] && ICONS[t] && TOOL_GROUPS.some(g => g.tools.includes(t)));
+      setLanguage('en'); r.en = /Geothermal/.test(TOOL_INFO.geoPlant.label) && BUILDINGS.batteryBank.name === 'Emergency batteries' && TR('Colli di bottiglia') === 'Bottlenecks';
+      setLanguage('es'); r.es = /geotérmica/.test(TOOL_INFO.geoPlant.label) && BUILDINGS.gasPlant.name === 'Central de gas' && TR('Al limite') === 'Al límite';
+      setLanguage('it');
+      return r;
+    } finally { buildElecNets = _bn; window.__noElecCap = true; window.__out = 0; }
+  });
+  check(Object.values(pg63).every(v => v === true), 'energia: capacità di sottostazioni e linee (colli di bottiglia), seconda sottostazione, senza limiti come prima, centrale a gas, batterie che si caricano e coprono il blackout, geotermica sulle zone calde, salvataggio: ' + JSON.stringify(pg63));
 
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();

@@ -639,6 +639,7 @@ function newGame(seed, size) {
   game.grid = null; game.elec = null; game.water = null; game.waterSum = null; game.bus = null; game.stats = null; game.orders = null; game.bank = null; game.justice = null; game.post = null; game.goals = { level: 0, claimed: [] }; game.dayT = DAY.start / 24 * DAY.len; game.dayN = 0; game.wx = null; if (typeof WXS !== 'undefined') WXS.seen = -1;   // si comincia alle 8 (daynight.js)   // ordini dalle altre città (orders.js)
   game.taxRate = null; game.happy = null; game.crime = null; game.freePeople = false; game.protest = null; game.events = null;   // eventi brutti (events.js)   // manifestazioni (protest.js)   // tasse di partenza, felicità e furti (city.js)
   game.undoStack = []; game.undoStroke = null;   // niente da annullare in una mappa nuova
+  game.elecCap = true; game.capTip = null;   // mappe nuove: sottostazioni e linee hanno una capacità (powergrid.js); i salvataggi di prima no
   game.interchanges = []; if (typeof rampRebuild === 'function') rampRebuild();   // svincoli (interchange.js)
   game.speed = 1;   // velocità normale
   if (typeof refreshSpeed === 'function') refreshSpeed();
@@ -923,6 +924,7 @@ function checkTool(tool, x, y) {
     if (b.unique && [...game.buildings.values()].some(o => o.kind === tool)) return { msg: TR('Ne puoi costruire uno solo per città') };
     if (b.oil && !oilUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è petrolio (scegli una zona scura)') };
     if (b.ore && !oreUnder(tool, x, y)) return { msg: TR('Qui sotto non c\'è minerale (scegli una zona rossiccia, di più in montagna)') };
+    if (b.geo && !geoUnder(tool, x, y)) return { msg: TR('Qui sotto la terra non è calda (scegli una zona gialla con il vapore)') };
     if (b.groundwater && !groundwaterAt(x, y)) return { msg: TR("Qui sotto non c'è acqua (scegli una zona azzurra)") };
 
     for (const p of footprint(tool, x, y)) {

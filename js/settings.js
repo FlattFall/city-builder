@@ -34,6 +34,7 @@ function loadSettings() {
     if (s.weather === false) settings.weather = false;     // meteo e stagioni spenti (weather.js)
     if (s.seasonFilter === false) settings.seasonFilter = false;
     if (s.roadWear === false) settings.roadWear = false;   // strade che si rovinano spente (roadcare.js)
+    if (s.elecCap === false) settings.elecCap = false;     // capacità della rete elettrica spenta (powergrid.js)
     if (s.events === false) settings.events = false;   // eventi brutti spenti (events.js)   // filtro dei colori delle stagioni spento (weather.js)
     if (typeof s.autosave === 'number') settings.autosave = s.autosave;   // minuti tra un salvataggio automatico e l'altro (0 = spento, save.js)
   } catch (e) { /* niente memoria: valori di base */ }
@@ -118,6 +119,12 @@ function renderSettings() {
     const cb6 = document.createElement('input'); cb6.type = 'checkbox'; cb6.id = 'set-roadwear'; cb6.checked = settings.roadWear !== false;
     cb6.addEventListener('change', () => { settings.roadWear = cb6.checked; saveSettings(); requestDraw(); });
     row6.append(name6, cb6); vol.appendChild(row6);
+    // capacità della rete elettrica (powergrid.js): sottostazioni e linee al limite
+    const row7 = document.createElement('label'); row7.className = 'set-row';
+    const name7 = document.createElement('span'); name7.textContent = TR('Capacità della rete elettrica (partite nuove)');
+    const cb7 = document.createElement('input'); cb7.type = 'checkbox'; cb7.id = 'set-eleccap'; cb7.checked = settings.elecCap !== false;
+    cb7.addEventListener('change', () => { settings.elecCap = cb7.checked; saveSettings(); if (typeof game !== 'undefined') game.gridAcc = null; });
+    row7.append(name7, cb7); vol.appendChild(row7);
     // salvataggio automatico (save.js): ogni quanti minuti
     const row4 = document.createElement('label'); row4.className = 'set-row';
     const name4 = document.createElement('span'); name4.textContent = TR('Salvataggio automatico');

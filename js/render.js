@@ -1509,7 +1509,7 @@ function cacheDirect(ref, s, draw) {
   return { cv, x0: X - m / s, y0: Y - m / s, w: W, h: H, px: W * H };
 }
 function bcacheSig(b) {
-  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
+  return [b.kind, b.ax, b.ay, b.rot | 0, b.variant | 0, b.look | 0, b.level | 0, b.hlevel | 0, b.animal || '', b.armV ? 1 : 0, b.feed ? b.feed.join(',') : '', b.small ? 1 : 0, b.fillStep | 0, b.closed ? 1 : 0, b.kind === 'trainDepot' ? depotLoco(b) : '', b.kind === 'pitch' ? b.players | 0 : '', b.kind === 'pool' ? b.swimmers | 0 : '', b.kind === 'stadium' ? (b.match > 0 ? 'm' + Math.min(9, Math.ceil((b.fans || 0) / 250)) + (b.score || []).join('') : '') : '', b.kind === 'stadiumPro' ? (b.match > 0 ? 'm' + Math.min(12, Math.ceil((b.fans || 0) / 750)) : '') : '', b.kind === 'prison' ? Math.min(6, (b.inmates || []).length) : '', (LEISURE[b.kind] || LS_WORDS[b.kind]) ? LANG : '', b.kind === 'busStop' ? busBaySig(b) : '', b.kind === 'airport' ? airportSig(b) : '', b.kind === 'sewage' ? (b.flow > 0 ? 1 : 0) : '', b.kind === 'batteryBank' ? batLevel(b) : '', PARKED_KINDS.has(b.kind) ? parkEpoch() : '', b._lot ? lotSig(b) : '', BUILDINGS[b.kind] && BUILDINGS[b.kind].apark ? (b.apRun ? 'r' : '-') : '', SEASON_LOOK].join('|');
 }
 // riquadro (pixel del mondo) dove può disegnare l'edificio: impronta + margini, in alto l'altezza + 80 (fumo, antenne)
 function bcacheBox(b, base) {
@@ -1799,6 +1799,9 @@ function drawBuildingOn00(c, x, y, b) {
   else if (b.kind === 'hydroPlant') drawHydroPlant(c, b.ax, b.ay, base, b.rot || 0);   // energy.js
   else if (b.kind === 'metroStation') drawMetroStation2(c, b.ax, b.ay, base, b.rot || 0);   // 2x1 (metro.js)
   else if (b.kind === 'nuclearPlant') drawNuclearPlant(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'geoPlant') drawGeoPlant(c, b.ax, b.ay, base, b.rot || 0);   // powergrid-bld.js
+  else if (b.kind === 'gasPlant') drawGasPlant(c, b.ax, b.ay, base, b.rot || 0);
+  else if (b.kind === 'batteryBank') drawBatteryBank(c, b.ax, b.ay, base, b.rot || 0, batLevel(b));
   else if (b.kind === 'oilPlatform') drawOilPlatform(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'port') drawPort(c, b.ax, b.ay, base, b.rot || 0);
   else if (b.kind === 'refinery') drawRefinery(c, b.ax, b.ay, base, b.rot || 0);
@@ -2567,6 +2570,7 @@ function drawFrameInner(linePlan) {
   const planList = plan ? [plan] : linePlan ? linePlan.bridges.map(b => b.plan) : [];
   const oilView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].oil;   // con pozzo o piattaforma si vedono i giacimenti
   const oreView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].ore;   // con la miniera si vede il minerale (heavy.js)
+  const geoView = game.tool && BUILDINGS[game.tool] && BUILDINGS[game.tool].geo;   // con la centrale geotermica le zone calde (powergrid.js)
   let planKeys = null;   // tile dei ponti in anteprima -> [piano, indice]
   for (const pl of planList) for (let i = pl.skip0 ? 1 : 0; i < pl.tiles.length; i++) { const p = pl.tiles[i]; (planKeys || (planKeys = new Map())).set(p.y * game.size + p.x, [pl, i]); }
 
@@ -2680,6 +2684,7 @@ function drawFrameInner(linePlan) {
     if (EVS.cr && !game.map[y][x].building) drawQuakeTile(ctx, x, y);   // terremoto: la crepa nel terreno
     if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
+    if (geoView) drawGeoSpot(ctx, x, y);
     if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
     if (pv && inPreview(x, y)) {
       ctx.globalAlpha = 0.75;
@@ -2736,6 +2741,7 @@ function drawFrameInner(linePlan) {
       if (EVS.fl) drawFloodTile(ctx, x, y, true);   // alluvione (events.js)
       if (oilView) drawOilSpot(ctx, x, y);
     if (oreView) drawOreSpot(ctx, x, y);
+    if (geoView) drawGeoSpot(ctx, x, y);
       if (game.tool === 'waterWell') drawWaterSpot(ctx, x, y);
     }
     if (pv) { ctx.globalAlpha = 0.75; for (const p of pvList) if (inMap(p.x, p.y)) withPreview(pv, () => drawTile(ctx, p.x, p.y, false, true)); ctx.globalAlpha = 1; }
@@ -2760,7 +2766,7 @@ function drawFrameInner(linePlan) {
     // quando il gioco disegna qualcosa sopra i tile (anteprime, zone, mappe a colori, alluvione...): lì tutto come prima
     // Le piastrelle di natura (groundcache.js) solo con la Mano e niente disegnato sopra i tile: con uno strumento in
     // mano (anteprime, zone, terreno che cambia a ogni passata) tutto come prima
-    const natOff = !!(game.tool !== 'hand' || pv || linePlan || LINE_GHOST || planKeys || fArea || ghost || sel || game.mapView || game.trafficView || game.underground || EVS.fl || EVS.cr || oilView || oreView
+    const natOff = !!(game.tool !== 'hand' || pv || linePlan || LINE_GHOST || planKeys || fArea || ghost || sel || game.mapView || game.trafficView || game.underground || EVS.fl || EVS.cr || oilView || oreView || geoView
       || game.roadDrag || game.roadEnd || game.pipePlan || game.metroPlan || game.cloverPlan || game.rampStart || game.bridgePlan || game.fieldMode || game.parkEdit);
     natBegin(z, vmap, ha, natOff);
     const natClip = NAT.any;
@@ -2826,7 +2832,7 @@ function drawOwnVehicles(c, b) {
 
 // Con il traliccio (o il palo) in mano: linee tratteggiate verso quelli a cui si collegherebbe.
 // Traliccio vicino al bordo: freccia che esce dalla mappa = si compra e si vende la corrente fuori.
-const ELEC_TOOLS = ['pylon', 'pole', 'substation', 'coalPlant', 'solarPlant', 'windPlant', 'hydroPlant', 'nuclearPlant'];
+const ELEC_TOOLS = ['pylon', 'pole', 'substation', 'coalPlant', 'solarPlant', 'windPlant', 'hydroPlant', 'nuclearPlant', 'geoPlant', 'gasPlant', 'batteryBank'];
 function drawPylonPreview(c, h, lv) {
   if (!inMap(h.x, h.y)) return;
   const N = game.size, t = game.map[h.y][h.x];
@@ -2981,7 +2987,7 @@ function drawSelection(c, b) {
 //  cassa vuota blu = mancano materie prime, scaffale viola = supermercato senza merce
 // colori dei segnaposto (04/12, richiesta dell'utente: icone più belle; trash = spazzatura, waste.js)
 const STATUS_COLORS = { noWorkers: '#e04848', fewWorkers: '#f0a030', full: '#e8782f', noInput: '#3f76e0', empty: '#9560d8', noRoad: '#6c717e', noPower: '#e0920e',
-  noWater: '#2f8fe6', noSewage: '#8d5c32', fault: '#e8b020', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52', noDest: '#1f9e8f' };
+  noWater: '#2f8fe6', noSewage: '#8d5c32', fault: '#e8b020', overload: '#e2622a', theft: '#b8344a', unhappy: '#9560d8', fire: '#ee5a26', sick: '#f6f6f6', trash: '#3f9a52', noDest: '#1f9e8f' };
 function drawWorkerIcons(c) {
   if (window.__noIcons) return;   // solo per le foto delle prove
   // 13/12: prima per OGNI edificio della città, a ogni fotogramma, si calcolava lo stato (strade intorno, acqua,
@@ -3105,6 +3111,13 @@ const STATUS_SYMBOLS = {
     c.fillRect(x - 4.6, y - 3, 5.6, 2.6); c.fillRect(x + 0.6, y - 3.9, 2, 4.2);
     if (!sh) { c.fillStyle = '#d9a86a'; c.beginPath(); c.moveTo(x + 1.6, y + 1); c.quadraticCurveTo(x + 3.4, y + 3.4, x + 1.6, y + 4.4); c.quadraticCurveTo(x - 0.2, y + 3.4, x + 1.6, y + 1); c.fill(); }
     iconSlash(c, x, y, sh);
+  },
+  overload(c, x, y, k, sh) {   // fulmine dentro un imbuto stretto: sottostazione al limite (collo di bottiglia, powergrid.js)
+    c.fillStyle = k;
+    c.beginPath(); c.moveTo(x + 1.2, y - 4.2); c.lineTo(x - 2.4, y + 0.5); c.lineTo(x - 0.2, y + 0.5); c.lineTo(x - 1.1, y + 4.2); c.lineTo(x + 2.5, y - 0.8); c.lineTo(x + 0.3, y - 0.8); c.closePath(); c.fill();
+    c.strokeStyle = k; c.lineWidth = 1.1; c.lineCap = 'round';
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 5, y - 4.6); c.lineTo(x + s * 3.6, y - 1.2); c.lineTo(x + s * 3.6, y + 1.2); c.lineTo(x + s * 5, y + 4.6); c.stroke(); }
+    c.lineCap = 'butt';
   },
   fault(c, x, y, k, sh) {   // chiave inglese: guasto (centrale nucleare, energy.js)
     c.save(); c.translate(x, y); c.rotate(-0.75); c.fillStyle = k;

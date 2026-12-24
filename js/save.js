@@ -45,6 +45,7 @@ function serializeGame() {
     entries: game.entries, diffs, paths, fields, pipes, apaths: apaths.length ? apaths : undefined, metro: metro.length ? metro : undefined, cds: cds.length ? cds : undefined,
     buildings: [...game.buildings.values()].map(buildingData),
     unlocked: game.unlocked ? [...game.unlocked] : undefined,
+    ecap: game.elecCap ? 1 : undefined,   // capacità della rete elettrica (powergrid.js): solo le partite nate dalla 0.63.0
     fp: game.freePeople ? 1 : undefined,   // modalità prova accesa (progress.js)   // assente = tutto sbloccato
     taxRate: game.taxRate ?? undefined,   // tasse scelte nel municipio (city.js)
     orders: game.orders ? ordersSave() : undefined,
@@ -237,6 +238,7 @@ function loadGame(id) {
     game.dayT = typeof d.day === 'number' ? d.day : DAY.start / 24 * DAY.len;
     game.dayN = d.dayN | 0; game.wx = d.wx ? { kind: d.wx.k, t: d.wx.t, dur: d.wx.d, strike: d.wx.s } : null; WXS.seen = -1;   // stagione e meteo (weather.js)
     game.freePeople = !!d.fp;
+    game.elecCap = !!d.ecap; game.capTip = null;
     if (typeof lawsLoad === 'function') lawsLoad(d.laws);   // ordinanze del municipio (laws.js)
     game.protest = null; if (typeof protestLoad === 'function') protestLoad(d.protest);
     if (typeof wearLoad === 'function') wearLoad(d.wear);   // usura delle strade (roadcare.js)

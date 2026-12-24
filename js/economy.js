@@ -669,6 +669,8 @@ function updatePower(b, dt) {
       const lvl = P.perLevel ? Math.min(P.max, P.out + P.perLevel * game.map[b.ay][b.ax].elev) : P.out;   // eolica: in alto c'è più vento
       out = lvl * Math.min(1, staff) * (b.kind === 'solarPlant' ? solarMul() : b.kind === 'windPlant' ? windMul() : P.hydro ? hydroMul() : 1);   // sole, nuvole e vento (weather.js); acqua del fiume (energy.js)
       if (P.nuclear && !nuclearTick(b, dt)) out = 0;   // combustibile e guasti della centrale nucleare (energy.js)
+      if (P.geo) { if (b.geo === undefined) b.geo = geoUnder(b.kind, b.ax, b.ay); out *= depositMul(b.geo); }   // calore del sottosuolo (powergrid.js)
+      if (P.gas) gasTick(b, dt);   // il gas si paga mentre lavora
     }
   }
   b.power = Math.round(out);
@@ -787,9 +789,12 @@ function buildElecNets() {
   const hvNets = new Map();
   for (const p of pylons) {
     p.hv = hfind(p.id);
-    if (!hvNets.has(p.hv)) hvNets.set(p.hv, { pylons: 0, outside: false });
+    if (!hvNets.has(p.hv)) hvNets.set(p.hv, { pylons: 0, outside: false, lines: 0, edge: [] });
     const n = hvNets.get(p.hv); n.pylons++;
-    if (p.ax === 0 || p.ay === 0 || p.ax === N - 1 || p.ay === N - 1) n.outside = true;
+    if (p.ax === 0 || p.ay === 0 || p.ax === N - 1 || p.ay === N - 1) {   // lines = linee verso fuori (ognuna porta ELEC.lineCap, powergrid.js):
+      n.outside = true;                                                     // due tralicci sul bordo vicini tra loro sono la stessa linea
+      if (!n.edge.some(q => Math.max(Math.abs(q.ax - p.ax), Math.abs(q.ay - p.ay)) <= ELEC.pylonRange)) { n.edge.push(p); n.lines++; }
+    }
   }
   const links = [];   // traliccio -> sottostazione
   for (const s of all) {
@@ -830,30 +835,38 @@ function updateGrid(gen, dt) {
   }
   for (const k of E.hvNets.keys()) find('H' + k);
   const systems = new Map(), sysOf = new Map();
-  const sys = r => { if (!systems.has(r)) systems.set(r, { id: r, gen: 0, demand: 0, cover: 0, outside: false, imported: 0, exported: 0, plants: 0, subs: 0, pylons: 0, consumers: 0 }); return systems.get(r); };
+  const sys = r => { if (!systems.has(r)) systems.set(r, { id: r, gen: 0, demand: 0, cover: 0, outside: false, imported: 0, exported: 0, plants: 0, subs: 0, pylons: 0, consumers: 0, lines: 0, pieces: [], bats: 0 }); return systems.get(r); };
   for (const k of par.keys()) { const r = find(k); sysOf.set(k, r); sys(r); }
-  for (const [k, n] of E.hvNets) { const s = sys(sysOf.get('H' + k)); s.pylons += n.pylons; if (n.outside) s.outside = true; }
+  for (const [k, n] of E.hvNets) { const s = sys(sysOf.get('H' + k)); s.pylons += n.pylons; if (n.outside) s.outside = true; s.lines += n.lines || 0; }
   E.systems = systems; E.sysOf = sysOf;
+  // pezzi di bassa tensione (0.63.0, powergrid.js): ognuno con la sua produzione, il suo consumo, le sue sottostazioni e le
+  // sue batterie; gridSolve fa i conti di chi dà e chi riceve attraverso le sottostazioni e le linee verso fuori
+  const pieces = new Map();
+  const piece = (lv, s) => { let p = pieces.get(lv); if (!p) { pieces.set(lv, p = { lv, gen: 0, demand: 0, subs: 0, bats: [], cover: 0, short: 0, load: 0, over: false }); s.pieces.push(p); } return p; };
+  E.pieces = pieces;
   for (const b of all) {
     if (b.lv == null) continue;
-    const s = systems.get(sysOf.get('L' + b.lv));
-    if (POWER[b.kind]) { s.gen += b.power || 0; s.plants++; }
-    else if (b.kind === 'substation') { if (b.works) s.subs++; }
-    else if (isConsumer(b)) { s.demand += consumerDemand(b); s.consumers++; }
+    const s = systems.get(sysOf.get('L' + b.lv)), p = piece(b.lv, s);
+    if (POWER[b.kind]) { s.gen += b.power || 0; s.plants++; p.gen += b.power || 0; }
+    else if (b.kind === 'substation') { if (b.works) { s.subs++; p.subs++; } }
+    else if (b.kind === 'batteryBank') { if (!b.build && !b.fire && !b.dmg) { p.bats.push(b); s.bats++; } else b._flow = 0; }
+    else if (isConsumer(b)) { const d = consumerDemand(b); s.demand += d; s.consumers++; p.demand += d; }
   }
   let tg = 0, td = 0, covered = 0, imported = 0, exported = 0;
+  const capOn = elecCapOn();
   for (const s of systems.values()) {
-    s.cover = !s.demand ? 0 : s.outside ? 1 : Math.min(1, s.gen / s.demand);
-    s.imported = s.outside ? Math.max(0, s.demand - s.gen) : 0;
-    s.exported = s.outside ? Math.max(0, s.gen - s.demand) : 0;
+    gridSolve(s, dt, capOn);
     tg += s.gen; covered += s.demand * s.cover; imported += s.imported; exported += s.exported;
   }
   let allDemand = 0;
-  for (const b of all) if (isConsumer(b)) {
-    const s = b.lv != null ? systems.get(sysOf.get('L' + b.lv)) : null;
-    b.powered = game.freePeople ? 1 : s ? s.cover : 0;   // modalità prova: corrente ovunque
+  for (const b of all) {
+    if (b.kind === 'substation') { const p = b.works && b.lv != null ? pieces.get(b.lv) : null; b._load = p ? p.load : 0; b._over = !!(p && p.over); continue; }
+    if (!isConsumer(b)) continue;
+    const p = b.lv != null ? pieces.get(b.lv) : null;
+    b.powered = game.freePeople ? 1 : p ? p.cover : 0;   // modalità prova: corrente ovunque
     allDemand += consumerDemand(b);
   }
+  gridCapTip(systems);
   td = allDemand;
   const g = game.grid = game.grid || { billTimer: GRID.billEvery, bills: 0 };
   g.gen = Math.round(tg); g.demand = td; g.imported = Math.round(imported); g.exported = Math.round(exported);
@@ -938,7 +951,8 @@ function gridExists() { const E = game.elec; return !!E && (E.hvNets.size > 0 ||
 function powerStatus(b) {
   if (game.freePeople) return null;   // modalità prova: niente icone della corrente
   if (POWER[b.kind]) return b.lv == null ? 'noPower' : null;   // centrale non attaccata a strade o pali
-  if (b.kind === 'substation') return b.lv == null || b.hv == null ? 'noPower' : null;
+  if (b.kind === 'substation') return b.lv == null || b.hv == null ? 'noPower' : b._over ? 'overload' : null;   // overload: al limite (collo di bottiglia, powergrid.js)
+  if (b.kind === 'batteryBank') return b.lv == null ? 'noPower' : null;
   if (isConsumer(b)) return (b.powered || 0) < 0.5 ? 'noPower' : null;
   return null;
 }
@@ -958,7 +972,7 @@ function buildingStatus(b) {
   if (BUILDINGS[b.kind].water) return b.full ? 'full' : b.noInput ? 'noInput' : null;   // piattaforma: niente strada né lavoratori dalle case
   if (BUILDINGS[b.kind].apark) return typeof apStatus === 'function' ? apStatus(b) : null;   // strutture del parco divertimenti (amuse.js)
   if (b.kind === 'pylon' || b.kind === 'pole' || BUILDINGS[b.kind].green) return null;   // anche i parchi: vanno da soli   // tralicci e pali: niente strada né lavoratori
-  if (b.kind === 'substation') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
+  if (b.kind === 'substation' || b.kind === 'batteryBank') return powerStatus(b);   // niente strada né lavoratori: solo i collegamenti
   if (b.closed) return null;   // discarica chiusa: collina verde (waste.js)
   const need = jobsBase(b);   // i posti in più (0.49.0) non mancano: con quelli di base lavora a pieno ritmo
   if (need && (b.workers || 0) < need) return b.workers ? 'fewWorkers' : 'noWorkers';

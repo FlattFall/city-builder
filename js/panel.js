@@ -99,7 +99,7 @@ function destChoices(b) {
 // (solo le destinazioni scelte, le altre con "+ Aggiungi destinazione"). Le spiegazioni lunghe stanno nel Manuale.
 const panelTab = {};          // scheda aperta per tipo di edificio: 'prod' o 'ship'
 let destPickOpen = false;     // elenco "+ Aggiungi destinazione" aperto
-const STATUS_TITLE = { fault: 'Guasta', noDest: 'Nessuna destinazione', noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
+const STATUS_TITLE = { overload: 'Al limite', fault: 'Guasta', noDest: 'Nessuna destinazione', noWorkers: 'Senza lavoratori', fewWorkers: 'Pochi lavoratori', noRoad: 'Nessuna strada', full: 'Deposito pieno',
   noInput: 'Mancano materie prime', empty: 'Scaffali vuoti', noWater: 'Senza acqua', noSewage: 'Manca lo scarico', noPower: 'Senza corrente', theft: 'Furto!', unhappy: 'Abitanti scontenti', fire: 'Incendio!', sick: 'Qualcuno sta male', trash: 'Spazzatura da raccogliere' };
 const statusIconUrl = {};
 function statusIcon(st) {
@@ -128,6 +128,7 @@ function statusHelp(b, st) {
   if (st === 'full' && b.kind === 'recycling') return TR('Troppi scarti: serve una discarica o un inceneritore.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
   if (st === 'damaged') return TR('Danneggiato da un evento: non lavora finché non si ripara (da solo, o subito con il pulsante qui sotto).');
+  if (st === 'overload') return TR('Collo di bottiglia: questa sottostazione fa passare al massimo {n} di corrente e al quartiere ne serve di più (o le sue centrali ne fanno di più di quanta ne può uscire). Metti un\'altra sottostazione sullo stesso quartiere vicino a un traliccio, una centrale vicino alle case, oppure le batterie d\'emergenza.', { n: ELEC.subCap });
   if (st === 'fault') return TR('Guasto: la centrale è ferma per la riparazione. Con tutti i tecnici e una caserma dei pompieri vicina i guasti sono rari.');
   if (st === 'noInput') {
     if (b.kind === 'busStop') return TR('🚌 Nessun deposito dei bus raggiunge questa fermata per strada.');
@@ -629,9 +630,10 @@ function renderPanel() {
     prod.appendChild(liveText('div', 'prow', () => TR('Energia prodotta: {n}', { n: b.power || 0 }) + (P.perLevel ? ' ' + TR('(quota {n})', { n: game.map[b.ay][b.ax].elev }) : '')));
     if (P.fuel) prod.appendChild(barWithLabels(() => (b.input || {})[P.fuel] || 0, CAPS[b.kind].input, () => GOODS[P.fuel].name + ': ' + ((b.input || {})[P.fuel] || 0) + ' / ' + CAPS[b.kind].input, () => TR('(1 ogni {n} s)', { n: P.burn })));
     if (typeof energyPlantSection === 'function') energyPlantSection(prod, b);   // idroelettrica e nucleare (energy.js)
+    powerGridSection(prod, b);   // geotermica e gas (powergrid.js)
     netSection(prod, b);
   }
-  if (b.kind === 'pylon' || b.kind === 'pole' || b.kind === 'substation') netSection(box, b);
+  if (b.kind === 'pylon' || b.kind === 'pole' || b.kind === 'substation' || b.kind === 'batteryBank') { powerGridSection(box, b); if (b.kind !== 'batteryBank') netSection(box, b); }   // carico e batterie (powergrid.js)
 
   if (COUNTER[b.kind]) {   // panificio: vende anche al banco
     const C = COUNTER[b.kind];

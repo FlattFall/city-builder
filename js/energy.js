@@ -49,7 +49,7 @@ function enTransformer(B, h = 7, z = 0) {
   const body = hflat('#7d8a80', '#5f6b62', '#93a096');
   const ins = k => {   // isolatore passante: fusto marrone con i dischi
     const u = along ? u0 + (u1 - u0) * k : cu, v = along ? cv : v0 + (v1 - v0) * k;
-    return { box: [u - 0.014, v - 0.014, u + 0.014, v + 0.014], h: 4.5, z: z + h, cyl: true, col: { l: '#b5643a', r: '#8f4a2a', t: '#d6d9dc' }, after(bx, top) {
+    return { box: [u - 0.014, v - 0.014, u + 0.014, v + 0.014], h: 3.5, z: z + h + 1, cyl: true, col: { l: '#b5643a', r: '#8f4a2a', t: '#d6d9dc' }, after(bx, top) {   // stessa quota del conservatore: nel gruppo si ordinano per profondità
       if (!DETAIL) return; const p = agP(u, v, z + h), q = agP(u, v, z + h + 4.5);
       for (let f = 0.2; f < 0.95; f += 0.2) { const y = p[1] + (q[1] - p[1]) * f; R_C.fillStyle = '#c97a4e'; R_C.beginPath(); R_C.ellipse(p[0], y, 1.0, 0.5, 0, 0, Math.PI * 2); R_C.fill(); }
     } };

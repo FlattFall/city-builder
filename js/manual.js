@@ -118,7 +118,7 @@ const MANUAL = [
     b.appendChild(mEl('h4', null, TR('Le icone sopra gli edifici')));
     const names = { noRoad: 'Nessuna strada (o non collegata alla principale)', noWorkers: 'Nessun lavoratore', fewWorkers: 'Pochi lavoratori',
       full: 'Deposito pieno: scegli una destinazione', noDest: 'Nessuna destinazione: la merce non ha dove andare', noInput: 'Mancano le materie prime', empty: 'Negozio vuoto: niente da vendere', noPower: 'Senza corrente: non è collegato alla rete elettrica (strada o palo della luce)', noWater: "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade", noSewage: "Manca lo scarico: l'acqua c'è, ma serve uno scarico delle acque sporche collegato", unhappy: 'Abitanti scontenti: guarda nel pannello della casa cosa manca', theft: 'Furto: un ladro ha colpito qui (con la polizia vicina arriva la volante)',
-      fire: 'Incendio: servono i vigili del fuoco vicini', sick: 'Qualcuno sta male: serve una clinica o un ospedale vicino', trash: 'Spazzatura da raccogliere: serve una discarica (o un centro di riciclaggio) che mandi i camion', fault: 'Centrale nucleare guasta: ferma finché non è riparata' };
+      fire: 'Incendio: servono i vigili del fuoco vicini', sick: 'Qualcuno sta male: serve una clinica o un ospedale vicino', trash: 'Spazzatura da raccogliere: serve una discarica (o un centro di riciclaggio) che mandi i camion', fault: 'Centrale nucleare guasta: ferma finché non è riparata', overload: 'Sottostazione al limite: la corrente non passa tutta, mettine un\'altra sullo stesso quartiere' };
     for (const [st, txt] of Object.entries(names)) {
       const s = mEl('div', 'man-stat'); s.append(mImg(statusIcon(st)), document.createTextNode(TR(txt))); b.appendChild(s);
     }
@@ -235,8 +235,14 @@ const MANUAL = [
     b.appendChild(item('solarPlant', '⚡ ' + TR('{n} di energia.', { n: POWER.solarPlant.out })));
     b.appendChild(item('windPlant', '⚡ ' + TR('da {a} (in pianura) fino a {b} (in montagna).', { a: POWER.windPlant.out, b: POWER.windPlant.max })));
     b.appendChild(item('hydroPlant', '⚡ ' + TR('{n} di energia, di più in primavera e quando piove, di meno d\'estate.', { n: POWER.hydroPlant.out })));
+    b.appendChild(item('geoPlant', '⚡ ' + TR('fino a {n} di energia: più calda è la zona, più corrente fa (ai bordi della zona circa un terzo).', { n: POWER.geoPlant.out })));
+    b.appendChild(mEl('h4', null, TR('Gas')));
+    b.appendChild(item('gasPlant', '⚡ ' + TR('{n} di energia; il gas costa {m} al minuto.', { n: POWER.gasPlant.out, m: money(GASP.fuel) })));
     b.appendChild(mEl('h4', null, TR('Nucleare')));
     b.appendChild(item('nuclearPlant', '⚡ ' + TR('{n} di energia; combustibile {m} al minuto; guasto: ferma {s} s e riparazione da {r}.', { n: POWER.nuclearPlant.out, m: money(NUCLEAR.fuel), s: NUCLEAR.down, r: money(NUCLEAR.repair) })));
+    b.appendChild(mEl('h4', null, TR('Batterie e capacità della rete')));
+    b.appendChild(item('batteryBank', TR('Si caricano quando al quartiere la corrente non manca e la ridanno quando manca: fino a {r} di corrente per {m} minuti. Utili durante un blackout o quando una centrale si ferma.', { r: BATTERY.rate, m: Math.round(BATTERY.cap / BATTERY.rate / 60) })));
+    b.appendChild(mEl('p', null, TR('<b>Colli di bottiglia</b> (nelle partite nuove): una sottostazione fa passare al massimo <b>{a}</b> di corrente tra i tralicci e il suo quartiere, e ogni linea di tralicci che esce dalla mappa ne porta al massimo <b>{b}</b>. Quando la città cresce servono più sottostazioni sullo stesso quartiere, centrali vicino alle case o un\'altra linea fino al bordo. La sottostazione al limite ha un\'icona arancione e nel suo pannello si vede il carico. Si può spegnere nelle Opzioni.', { a: ELEC.subCap, b: ELEC.lineCap })));
     b.appendChild(mEl('h4', null, TR('Petrolio')));
     b.appendChild(mEl('p', null, TR("Il petrolio sta nei <b>giacimenti</b> sotto terra e sotto il mare: quando prendi in mano il pozzo o la piattaforma, le zone dove ce n'è diventano scure (più scure = più petrolio).")));
     b.appendChild(item('oilWell'));

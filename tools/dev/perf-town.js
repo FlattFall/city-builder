@@ -4,7 +4,7 @@
 module.exports = function buildTown() {
   newGame(12, 256); unlockAll(); game.started = true; game.money = 1e12; if (typeof closeMenu === 'function') closeMenu();
   ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0; if (typeof WASTE !== 'undefined') WASTE.minPop = 1e9;
-  groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1;
+  groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1; if (typeof geoAt === 'function') geoAt = () => 1;
   const X0 = 24, Y0 = 24, X1 = 215, Y1 = 215;
   for (let y = Y0 - 4; y < Y1; y++) for (let x = X0 - 4; x < X1; x++) {
     const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id);

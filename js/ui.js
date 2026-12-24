@@ -61,8 +61,11 @@ const TOOL_INFO = {
   coalPlant: { label: 'Centrale a carbone (3x3)', cost: BUILDINGS.coalPlant.cost, desc: 'Brucia il carbone della carbonaia e produce tanta energia per la rete elettrica.' },
   pylon: { label: 'Traliccio', cost: BUILDINGS.pylon.cost, desc: 'Alta tensione: si collega ai tralicci entro ' + ELEC.pylonRange + ' tile e alle sottostazioni entro ' + ELEC.linkRange + '. Anche sull\'acqua. Trascinando li metti in fila. Sul bordo della mappa compra e vende la corrente fuori.' },
   pole: { label: 'Palo della luce', cost: BUILDINGS.pole.cost, desc: 'Bassa tensione di legno: porta la corrente delle strade fino a ' + ELEC.poleRange + ' tile (fra un palo e l\'altro) e a chi è entro ' + ELEC.poleReach + ' tile. Trascinando li metti in fila.' },
-  substation: { label: 'Sottostazione elettrica', cost: BUILDINGS.substation.cost, desc: "Trasforma l'alta tensione in bassa (per case e attività) e al contrario. Si collega a un traliccio entro " + ELEC.linkRange + ' tile e alla bassa tensione: una strada accanto (cavi sotto le strade) o un palo della luce. Niente lavoratori.' },
+  substation: { label: 'Sottostazione elettrica', cost: BUILDINGS.substation.cost, desc: "Trasforma l'alta tensione in bassa (per case e attività) e al contrario. Si collega a un traliccio entro " + ELEC.linkRange + ' tile e alla bassa tensione: una strada accanto (cavi sotto le strade) o un palo della luce. Niente lavoratori. Nelle partite nuove porta fino a ' + ELEC.subCap + ' di corrente: quando non basta mettine un\'altra sullo stesso quartiere.' },
   hydroPlant: { label: 'Centrale idroelettrica (3x2)', cost: BUILDINGS.hydroPlant.cost, desc: 'In riva a un fiume o a un lago, con il retro sull\'acqua. Fa ' + POWER.hydroPlant.out + ' di energia senza materie prime: di più in primavera (la neve si scioglie) e quando piove, di meno d\'estate. 3 lavoratori.' },
+  geoPlant: { label: 'Centrale geotermica (2x2)', cost: BUILDINGS.geoPlant.cost, desc: 'Usa il calore del sottosuolo: va costruita su una zona calda (gialla, con il vapore, quando la prendi in mano). Fa fino a ' + POWER.geoPlant.out + ' di energia sempre uguale, di giorno e di notte e in ogni stagione, senza combustibile e senza fumo. 3 lavoratori.' },
+  gasPlant: { label: 'Centrale a gas (3x2)', cost: BUILDINGS.gasPlant.cost, desc: 'Tanta corrente (' + POWER.gasPlant.out + ') con meno della metà del fumo di una centrale a carbone, senza carbonaia né magazzini: il gas arriva nei tubi e costa ' + GASP.fuel + ' € al minuto mentre lavora. 6 lavoratori.' },
+  batteryBank: { label: 'Batterie d\'emergenza (2x1)', cost: BUILDINGS.batteryBank.cost, desc: 'Si caricano quando la corrente basta e la ridanno al quartiere quando manca (blackout, centrale ferma, sottostazione al limite): fino a ' + BATTERY.rate + ' di corrente per ' + Math.round(BATTERY.cap / BATTERY.rate / 60) + ' minuti. Vanno accanto a una strada o a un palo della luce. Niente lavoratori.' },
   nuclearPlant: { label: 'Centrale nucleare (4x4)', cost: BUILDINGS.nuclearPlant.cost, desc: 'Tantissima corrente (' + POWER.nuclearPlant.out + '), ma il combustibile costa ' + NUCLEAR.fuel + ' € al minuto e alle case entro ' + NUCLEAR.happyR + ' tile non piace. Ogni tanto si guasta: resta ferma e la riparazione costa cara. Con tutti i 14 tecnici e una caserma dei pompieri vicina i guasti sono rari.' },
   solarPlant: { label: 'Centrale solare (2x2)', cost: BUILDINGS.solarPlant.cost, desc: 'Pannelli solari: energia pulita senza materie prime, basta un lavoratore.' },
   windPlant: { label: 'Centrale eolica (2x2)', cost: BUILDINGS.windPlant.cost, desc: "Pale eoliche: energia senza materie prime. Più in alto la costruisci, più vento c'è e più energia fa. La strada si può collegare da qualsiasi lato." },
@@ -154,7 +157,7 @@ const TOOL_GROUPS = [
   { id: 'heavy',    parent: 'factories', label: 'Industria', tools: ['mine', 'steelMill', 'carFactory', 'carDealer', 'goodsWarehouse', 'exportHub'] },   // heavy.js (0.35.0)
   { id: 'oil',      parent: 'factories', label: 'Petrolio',  tools: ['oilWell', 'oilPlatform', 'port', 'refinery', 'gasStation', 'goodsWarehouse', 'exportHub'] },
   { id: 'water',    parent: 'public', label: 'Acqua',     tools: ['waterWell', 'waterPlant', 'sewage', 'pipe'] },
-  { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'solarPlant', 'windPlant', 'hydroPlant', 'coalPlant', 'nuclearPlant', 'charcoalKiln'] },
+  { id: 'energy',   parent: 'public', label: 'Energia',   tools: ['pylon', 'pole', 'substation', 'batteryBank', 'solarPlant', 'windPlant', 'hydroPlant', 'geoPlant', 'coalPlant', 'gasPlant', 'nuclearPlant', 'charcoalKiln'] },
   { id: 'justice',  parent: 'public', label: 'Sicurezza e giustizia', tools: ['policeSmall', 'police', 'prison', 'court'] },   // justice.js (0.41.0)
   { id: 'civic',    parent: 'public', label: 'Uffici e negozi', tools: ['pharmacy', 'postOffice', 'bank', 'mall', 'officeSmall', 'officeMid', 'officeTower'] },   // uffici: offices.js (0.45.0)   // civic.js, mall.js (0.41.0)
   { id: 'tourism',  parent: 'public', label: 'Turismo',   tools: ['hotel', 'museum', 'park', 'bigPark'] },   // tourism.js (0.36.0)
@@ -676,6 +679,13 @@ function buildIcons() {
   ICONS.university = bigIcon(c => drawUniversity(c, 0, 0, 0, 0), '#6bb35a', 3);
   ICONS.substation = tileIcon((c, P) => { diamond(c, P, COLORS[T.GRASS][0]); drawSubstation(c, 0, 0, 0, 0); }, 1.3);
   ICONS.hydroPlant = bigIcon(c => drawHydroPlant(c, 0, 0, 0, 0), '#aeaaa0', 3, 2);
+  ICONS.geoPlant = bigIcon(c => drawGeoPlant(c, 0, 0, 0, 0), '#b3aea2');   // powergrid-bld.js
+  ICONS.gasPlant = makeIcon(c => {   // più piccola: i camini sono alti
+    const k = 0.5; c.setTransform(k, 0, 0, k, 32 - TW * k / 4, 47 - 2.5 * TH * k);
+    poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, 3, 0, 0), iso(0, 0, 3, 2, 0), iso(0, 0, 0, 2, 0)], '#aba9a2');
+    drawGasPlant(c, 0, 0, 0, 0);
+  });
+  ICONS.batteryBank = bigIcon(c => drawBatteryBank(c, 0, 0, 0, 0, 4), '#a9aca8', 2, 1);
   ICONS.nuclearPlant = makeIcon(c => { c.setTransform(0.31, 0, 0, 0.31, 32, 46 - 4 * TH * 0.31); poly(c, [iso(0, 0, 0, 0, 0), iso(0, 0, 4, 0, 0), iso(0, 0, 4, 4, 0), iso(0, 0, 0, 4, 0)], '#b0ada5'); drawNuclearPlant(c, 0, 0, 0, 0); });
   ICONS.solarPlant = bigIcon(c => drawSolarPlant(c, 0, 0, 0, 0), GROUND.solarPlant);
   ICONS.windPlant = makeIcon(c => {   // più piccola: le torri sono alte

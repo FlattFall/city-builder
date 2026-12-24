@@ -20,7 +20,7 @@ const ROOT = process.env.ROOT || path.resolve(__dirname, '..', '..');
   const res = await page.evaluate(([only, zs, wantShot, fastMode]) => {
     newGame(12, 512); unlockAll(); game.started = true; game.money = 1e12; closeMenu(); game.speed = 0;
     ACCIDENT.maxChance = 0; CRIME.minPop = 1e9; FIRE.minPop = 1e9; HEALTH.minPop = 1e9; HEALTH.oldAge = 0;
-    groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1;
+    groundwaterAt = () => 1; if (typeof oilAt === 'function') oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1; if (typeof geoAt === 'function') geoAt = () => 1;
     for (let y = 10; y < 500; y++) for (let x = 10; x < 500; x++) { const t = game.map[y][x]; if (t.building) game.buildings.delete(t.building.id); t.building = null; if (t.path) setPath(x, y, null); t.field = null; t.tree = false; t.type = T.GRASS; t.elev = 3; t.main = false; t.bridge = null; }
     recount();
     for (const k in BUILDINGS) { const d = BUILDINGS[k]; d.unique = false; d.coast = false; d.water = false; d.grass = false; d.groundwater = false; d.oil = false; }

@@ -15,7 +15,7 @@ const LANG = process.env.LANG2 || 'it';
   const tools = await page.evaluate(() => {
     newGame(9, 128); unlockAll(); game.money = 1e9; game.started = true; closeMenu();
     FIRE.minPop = HEALTH.minPop = CRIME.minPop = 1e9; ACCIDENT.maxChance = 0;
-    groundwaterAt = () => 1; oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1;
+    groundwaterAt = () => 1; oilAt = () => 1; if (typeof oreAt === 'function') oreAt = () => 1; if (typeof geoAt === 'function') geoAt = () => 1;
     const c = 64, N = game.size;
     for (const b of [...game.buildings.values()]) { for (const p of footprint(b.kind, b.ax, b.ay, b.rot)) game.map[p.y][p.x].building = null; game.buildings.delete(b.id); }
     for (let y = 8; y < 120; y++) for (let x = 8; x < 120; x++) { const q = game.map[y][x]; if (q.path) setPath(x, y, null); Object.assign(q, { type: T.GRASS, elev: 2, building: null, bridge: null, field: false, main: false }); }

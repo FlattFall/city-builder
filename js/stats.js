@@ -34,8 +34,11 @@ function energySummary() {
   if (!E || !E.systems) return out;
   for (const s of E.systems.values()) {
     out.gen += s.gen; out.demand += s.demand; out.imported += s.imported; out.exported += s.exported;
-    if (!s.outside) { out.wasted += Math.max(0, s.gen - s.demand); out.short += Math.max(0, s.demand - s.gen); }
+    out.wasted += s.wasted || 0; out.short += s.short || 0;   // conti di gridSolve (powergrid.js): contano anche i colli di bottiglia
   }
+  const bn = typeof gridBottlenecks === 'function' ? gridBottlenecks() : [0, 0]; out.subsOver = bn[0]; out.linesOver = bn[1];
+  out.bats = 0; out.charge = 0;
+  for (const b of game.buildings.values()) if (b.kind === 'batteryBank' && !b.build) { out.bats++; out.charge += b.charge || 0; }
   return out;
 }
 
@@ -54,6 +57,7 @@ const STATS_MONEY = {   // voci di noteMoney: nome e spiegazione breve
   taxi: ['Taxi (corse e manutenzione)', 'Le corse dei taxi, meno la manutenzione dei depositi'],
   roadcare: ['Manutenzione delle strade', 'I depositi che riparano le strade e passano lo spazzaneve'],
   ferry: ['Traghetti (biglietti e manutenzione)', 'Biglietti dei traghetti, meno la manutenzione'],
+  gas: ['Gas delle centrali', 'Il gas che bruciano le centrali a gas'],
   nuclear: ['Centrale nucleare (combustibile e guasti)', 'Combustibile della centrale nucleare e riparazioni dei guasti'],
   metro: ['Metropolitana (biglietti e manutenzione)', 'Biglietti della metro, meno la manutenzione dei treni'],
   trains: ['Treni (biglietti, merci, manutenzione)', 'Biglietti e merci, meno la manutenzione dei treni'],
@@ -137,9 +141,13 @@ function renderStats() {
     if (noD) tips.push(['warn', TR('{n} attività hanno merce pronta ma nessuna destinazione: aprile e premi "+ Aggiungi destinazione".', { n: noD })]);
     if (noO) tips.push(['warn', TR('{n} uffici senza lavoratori: negli uffici lavora solo chi ha studiato. Costruisci scuole (elementare, superiore, università) vicino alle case.', { n: noO })]);
   }
+  if (en.subsOver === 1) tips.push(['warn', TR('Una sottostazione è al limite ({c} di corrente): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { c: ELEC.subCap })]);
+  else if (en.subsOver) tips.push(['warn', TR('{n} sottostazioni sono al limite ({c} di corrente l\'una): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { n: en.subsOver, c: ELEC.subCap })]);
+  if (en.linesOver) tips.push(['warn', TR('La linea dei tralicci verso fuori mappa è al limite ({c} di corrente per linea): porta un\'altra linea fino al bordo o costruisci centrali.', { c: ELEC.lineCap })]);
   if (en.imported > 0) tips.push(['warn', TR('Le tue centrali non bastano: la corrente che manca si compra fuori mappa e i soldi scendono.')]);
-  if (en.wasted > 0) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);
-  if (en.short > 0) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);
+  if (en.subsOver || en.linesOver) { /* i colli di bottiglia spiegano già la corrente che manca o che non esce */ } else
+  if (en.wasted > 0.5) tips.push(['warn', TR('{n} di corrente in più non si vende: collega quelle centrali (strada, sottostazione e tralicci) fino al bordo della mappa per venderla.', { n: Math.round(en.wasted) })]);
+  if (en.short > 0.5 && !en.subsOver && !en.linesOver) tips.push(['warn', TR('{n} di corrente mancano in reti senza collegamento fuori mappa: lì case e attività hanno poca corrente.', { n: Math.round(en.short) })]);
   if (game.waterSum && game.waterSum.demand > 0 && game.waterSum.cover < 0.95) tips.push(['warn', TR('L\'acqua non basta per tutti: costruisci altri pozzi o un depuratore e uno scarico.')]);
   if ((MM.thefts || 0) < 0) tips.push(['warn', TR('Ti rubano dei soldi: costruisci la polizia vicino alle case.')]);
   const stock = {};
@@ -240,6 +248,8 @@ function renderStats() {
   ecard(TR('Bilancio'), (bal > 0 ? '+' : bal < 0 ? '−' : '') + Math.abs(Math.round(bal)), bal < 0 ? 'neg' : bal > 0 ? 'pos' : '');
   if (en.imported > 0) ecard(TR('Comprata da fuori'), '−' + Math.round(en.imported), 'neg', TR('{m} al minuto', { m: '−' + money(Math.round(en.imported * ELEC.importPrice * perMin)) }));
   if (en.exported > 0) ecard(TR('Venduta fuori'), '+' + Math.round(en.exported), 'pos', TR('{m} al minuto', { m: '+' + money(Math.round(en.exported * ELEC.exportPrice * perMin)) }));
+  if (en.bats) ecard(TR('Batterie'), Math.round(en.charge / (en.bats * BATTERY.cap) * 100) + '%', '', TR('{n} stazioni di batterie', { n: en.bats }));
+  if (en.subsOver || en.linesOver) ecard(TR('Colli di bottiglia'), String(en.subsOver + en.linesOver), 'neg', TR('sottostazioni o linee al limite'));
   det.appendChild(ec);
   if (!en.gen && !en.demand) det.appendChild(el('div', 'pnote', TR('Ancora nessuna rete elettrica.')));
   const plants = {};
