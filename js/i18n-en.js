@@ -493,7 +493,7 @@ DICT.en = {
   "Acqua, bus, miglioramenti": "Water, buses, upgrades",
   "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade": "No water: needs a well (or a desalination plant) and an outlet connected by roads",
   "I tubi non vanno nell'acqua": "Pipes do not go in the water",
-  "Il tubo non ci passa": "The pipe can't get through",
+  "Il tubo non ci passa: c'è l'acqua in mezzo. Portalo a una strada dalla stessa parte (i tubi passano sotto i ponti delle strade)": "The pipe can't get through: there's water in the way. Bring it to a road on the same side (pipes run under road bridges)",
   "Lo scarico ha già un pezzo di tubo: trascina il tubo da lì fino a una strada (sotto ogni strada c'è un tubo dell'acqua)": "The outlet already has a piece of pipe: drag the pipe from there to a road (there is a water pipe under every road)",
   "{n} tubi · {m}": "{n} pipes · {m}",
   "Già collegato": "Already connected",
@@ -2423,3 +2423,13 @@ Object.assign(DICT.en, {
   "Uffici a cui manca qualcosa per il loro prodotto ({list}): apri il pannello dell'ufficio per vedere cosa serve.": "Offices that lack something for their product ({list}): open the office's panel to see what is needed."
 });
 Object.assign(DICT.en, { "Case e uffici con il segnale": "Houses and offices with signal" });
+// 0.68.1: magazzini che non si bloccano
+Object.assign(DICT.en, {
+  "Nessuna linea passa di qui": "No line stops here",
+  "Nessun cliente nella zona": "No customers in the area",
+  "Manca il binario": "Tracks missing",
+  'Costruisci 4 case collegate alla strada principale': "Build 4 homes connected to the main road",
+  "Una merce ha riempito la sua parte del magazzino: resta posto solo per le altre. Mandala a chi la usa, producine meno o costruisci un altro magazzino.": "One good has filled its share of the warehouse: there is only room for the others. Send it to whoever uses it, make less of it or build another warehouse.",
+  "Una merce sola occupa al massimo metà del magazzino, così resta posto per le altre. Per dedicarlo tutto a una merce, spegni le altre in \"Cosa accetta\".": "A single good takes up at most half of the warehouse, so there is room for the others. To use it all for one good, turn off the others in \"What it accepts\".",
+  "In un magazzino una merce sola occupa al massimo <b>metà</b> dello spazio e resta sempre posto per un carico delle altre: così troppo grano non blocca la farina e il pane. Un magazzino che accetta una merce sola si riempie tutto.": "In a warehouse a single good takes up at most <b>half</b> of the space and there is always room for a load of the others: this way too much wheat doesn't block flour and bread. A warehouse that accepts only one good fills up completely.",
+});

@@ -105,7 +105,7 @@ function freeFor(b, g) {
   const caps = CAPS[b.kind];
   if (!caps) return 0;
   if (b.kind === 'exportHub') return hubFree(b, g);   // solo quello che gli ordini chiedono ancora (orders.js)
-  if (isWarehouse(b)) return (!warehouseTakes(b.kind, g) || b.accept[g] === false) ? 0 : caps.store - sumOf(b.store) - sumOf(b.outbox);
+  if (isWarehouse(b)) return whRoom(b, g);
   if (isProcessor(b)) {
     if (!usesInput(b, g)) return 0;
     const share = Math.floor(caps.input / activeInputs(b).length);
@@ -116,8 +116,37 @@ function freeFor(b, g) {
   return 0;
 }
 
+// Quanto posto c'è per la merce g in un magazzino (25/12: con tante fattorie il grano riempiva tutto, la fabbrica non
+// poteva più portarci la farina, si fermava e non prendeva più grano: tutta la catena bloccata per sempre, negozi vuoti).
+// Una merce sola occupa al massimo WH.one dello spazio; le merci già abbondanti (da WH.keep pezzi in su) si fermano a
+// WH.big, così resta sempre posto per un carico delle altre. Un magazzino che accetta una merce sola si riempie tutto.
+// exp = merce già in viaggio verso il magazzino (roomFor), manca = solo quella che c'è.
+const WH = { one: 0.5, big: 0.8, keep: 40, small: 30 };
+const WH_KINDS = new Set(['warehouse', 'goodsWarehouse']);
+function whLimits(b) {
+  const cap = CAPS[b.kind].store;
+  if (!WH_KINDS.has(b.kind)) return { cap, one: cap, big: cap, keep: 0 };
+  let n = 0;
+  for (const g in GOODS) if (warehouseTakes(b.kind, g) && b.accept[g] !== false) n++;
+  return n <= 1 ? { cap, one: cap, big: cap, keep: 0 }
+    : { cap, one: Math.max(WH.one, 1 / n) * cap, big: Math.max(WH.big, 1 - WH.keep * (n - 1) / cap) * cap, keep: WH.keep };
+}
+function whRoom(b, g, exp) {
+  if (!warehouseTakes(b.kind, g) || b.accept[g] === false) return 0;
+  const L = whLimits(b), have = (b.store[g] || 0) + (exp ? exp[g] || 0 : 0), tot = sumOf(b.store) + sumOf(b.outbox) + (exp ? sumOf(exp) : 0);
+  return Math.max(0, L.keep - have, Math.min(L.one - have, L.big - tot));
+}
+// pieno = la merce più abbondante non ci sta più
+function whFull(b) {
+  const L = whLimits(b), tot = sumOf(b.store) + sumOf(b.outbox);
+  if (tot >= L.big) return true;
+  for (const g in b.store) if (b.store[g] >= L.one) return true;
+  return false;
+}
+
 // Spazio libero tolta la merce già in arrivo
 function roomFor(b, g) {
+  if (isWarehouse(b)) return whRoom(b, g, b.expect || {});
   const f = freeFor(b, g);
   if (f <= 0) return 0;
   const exp = b.expect || {};
@@ -274,7 +303,9 @@ function cleanSplit(b) {
 function pushGoods(b) {
   b.dests = b.dests.filter(id => game.buildings.has(id));
   if (vansBusy(b) || !b.dests.length || b.retry > 0) return;
-  if (isWarehouse(b) && vanCount(b) > 1 && (b.van || 0) >= vanCount(b) - 1) return;   // un furgone resta per le richieste (pullGoods)
+  // un furgone resta per le richieste (pullGoods); se l'ultimo viaggio è stato una richiesta tocca a una consegna (25/12: con
+  // tanti edifici che chiedono i furgoni non tornavano mai liberi in due e le altre destinazioni restavano senza niente)
+  if (isWarehouse(b) && vanCount(b) > 1 && (b.van || 0) >= vanCount(b) - 1 && !b._asked) return;
   if (sumOf(b.store) < VAN_MIN_LOAD) return;   // aspetta di avere un carico
   const loop = to => isWarehouse(b) && isWarehouse(to) && to.dests.includes(b.id);
   let why = '';
@@ -288,6 +319,12 @@ function pushGoods(b) {
     const load = id => { const w = game.buildings.get(id); return (sumOf(w.store) + sumOf(w.expect || {})) / ((CAPS[w.kind] || {}).store || 100); };
     const sorted = shopAt.map(i => order[i]).sort((p, q) => load(p) - load(q));
     order = [...order]; shopAt.forEach((i, k) => { order[i] = sorted[k]; });
+  }
+  // magazzino: le destinazioni a turno, si riparte da quella dopo l'ultima servita (25/12: chi stava per primo nella lista
+  // prendeva tutti i furgoni finché aveva posto e le ultime restavano senza); il centro spedizioni resta davanti
+  if (isWarehouse(b) && b.pushLast != null && order.length > 1) {
+    const hubs = order.filter(id => game.buildings.get(id).kind === 'exportHub'), rest = order.filter(id => !hubs.includes(id)), i = rest.indexOf(b.pushLast) + 1;
+    order = [...hubs, ...rest.slice(i), ...rest.slice(0, i)];
   }
   for (const id of order) {
     const to = game.buildings.get(id);
@@ -324,7 +361,13 @@ function pushGoods(b) {
       const n = Math.min(qq, left, roomFor(to, g));
       if (n > 0) { extra[g] = n; left -= n; }
     }
+    // magazzino: niente furgoni quasi vuoti (25/12: metà dei viaggi portava 1-4 pezzi e le altre destinazioni aspettavano);
+    // gli avanzi partono lo stesso, ma solo ogni WH.small s
+    const wh = isWarehouse(b), few = wh && q + sumOf(extra) < VAN_MIN_LOAD;
+    if (few && (game.simT || 0) - (b._few || 0) < WH.small && (game.simT || 0) >= (b._few || 0)) { why = why || ''; continue; }
     if (sendGoods(b, to, best, q, extra)) {
+      if (wh) { b.pushLast = to.id; b._asked = false; }
+      if (few) b._few = game.simT || 0;
       if (splitOf(b, best)) noteSent(b, best, to.id, q);
       for (const [g, n] of Object.entries(extra)) if (splitOf(b, g)) noteSent(b, g, to.id, n);
       return;
@@ -343,7 +386,7 @@ function pushGoods(b) {
 // - edificio nuovo che prende una merce che finora non andava da nessuna parte: diventa la destinazione delle
 //   attività vicine (es. fattoria costruita prima del magazzino); i magazzini aggiungono i tipi che non hanno ancora
 // Porto, stazione e aeroporto non si scelgono mai da soli (si usano per scelta). Tutto si cambia nel pannello.
-const AUTO_DEST = { range: 40, max: 4, skip: ['port', 'trainStation', 'airport', 'exportHub'] };
+const AUTO_DEST = { range: 40, max: 4, maxWh: 12, skip: ['port', 'trainStation', 'airport', 'exportHub'] };
 function autoDestRoute(a, b) {
   const A = accessTiles(a), B = accessTiles(b);
   if (!A.length || !B.length) return 1;   // strada non ancora fatta: va bene lo stesso (si vede nel pannello)
@@ -359,7 +402,7 @@ function autoDestsFor(b) {
     .sort((x, y) => (y.r === 2) - (x.r === 2) || x.d - y.d);
   const out = [];
   if (isWarehouse(b)) {   // il più vicino di ogni tipo (chi ci chiede la merce deve essere tra le destinazioni)
-    for (const c of cand) if (out.length < AUTO_DEST.max && !out.some(w => w.kind === c.w.kind)) out.push(c.w);
+    for (const c of cand) if (out.length < AUTO_DEST.maxWh && !out.some(w => w.kind === c.w.kind)) out.push(c.w);
     return out;
   }
   let left = goodsOut(b);
@@ -377,7 +420,7 @@ function autoDestsTo(B) {   // attività vicine che possono mandare la merce al 
   if (AUTO_DEST.skip.includes(B.kind)) return out;
   for (const p of game.buildings.values()) {
     if (p === B || !hasShipping(p) || AUTO_DEST.skip.includes(p.kind) || !destKindsOf(p).includes(B.kind)) continue;
-    if (distHome(p, B) > AUTO_DEST.range || p.dests.includes(B.id) || p.dests.length >= AUTO_DEST.max) continue;
+    if (distHome(p, B) > AUTO_DEST.range || p.dests.includes(B.id) || p.dests.length >= (isWarehouse(p) ? AUTO_DEST.maxWh : AUTO_DEST.max)) continue;
     if (isWarehouse(p)) {
       if (isWarehouse(B) || p.dests.some(id => { const w = game.buildings.get(id); return w && w.kind === B.kind; })) continue;
       if (!goodsOut(p).some(g => takesGood(B, g))) continue;
@@ -389,6 +432,18 @@ function autoDestsTo(B) {   // attività vicine che possono mandare la merce al 
       if (!goodsOut(p).some(g => takesGood(B, g) && !ws.some(w => takesGood(w, g) && !(proc && SHOPS[w.kind])))) continue;
     }
     if (autoDestRoute(p, B) > 0) out.push(p);
+  }
+  // un secondo supermercato (o una seconda fabbrica) che nessuno rifornisce: il magazzino più vicino, se non c'è chi fa
+  // la merce che prende (25/12, partite del bot: il magazzino ne aveva già uno e quello nuovo restava vuoto per sempre)
+  if (!out.length && !isWarehouse(B) && ![...game.buildings.values()].some(p => p.dests && p.dests.includes(B.id))) {
+    let best = null, bs = Infinity;
+    for (const p of game.buildings.values()) {
+      if (p === B || !hasShipping(p) || AUTO_DEST.skip.includes(p.kind) || !destKindsOf(p).includes(B.kind)) continue;
+      const d = distHome(p, B), sc = d + (isWarehouse(p) ? 0 : 1000);
+      if (d > AUTO_DEST.range || sc >= bs || !goodsOut(p).some(g => takesGood(B, g)) || autoDestRoute(p, B) <= 0) continue;
+      best = p; bs = sc;
+    }
+    if (best) out.push(best);
   }
   return out;
 }
@@ -449,9 +504,11 @@ function pullGoods(b) {
     // solo dai magazzini che hanno scelto questo edificio come destinazione (richiesta dell'utente:
     // prima il supermercato prendeva da qualsiasi magazzino anche se non era stato selezionato)
     if (vansBusy(w)) continue;
-    const g = wanted.find(x => (w.store[x] || 0) > 0 && !(splitOf(w, x) && !(w.split[x][b.id] > 0)));
+    const can = (x, n) => (w.store[x] || 0) >= n && !(splitOf(w, x) && !(w.split[x][b.id] > 0));
+    let g = wanted.find(x => can(x, VAN_MIN_LOAD));   // prima un carico vero, gli avanzi ogni tanto (WH.small)
+    const few = !g; if (few && !((game.simT || 0) - (w._few || 0) < WH.small && (game.simT || 0) >= (w._few || 0))) g = wanted.find(x => can(x, 1));
     if (!g) continue;
-    if (sendGoods(w, b, g, Math.min(w.store[g], VAN_CAPACITY, roomFor(b, g)))) return;
+    if (sendGoods(w, b, g, Math.min(w.store[g], VAN_CAPACITY, roomFor(b, g)))) { w._asked = true; if (few) w._few = game.simT || 0; return; }
   }
 }
 
@@ -550,25 +607,29 @@ function updateLivestock(b, dt) {
     staff *= forestRatio(b, L);
     b.noInput = !b.trees;
   }
-  b.full = sumOf(b.store) >= cap;
+  // ogni prodotto ha la sua parte del deposito e si lavora finché ce n'è uno che ci sta (25/12: i bovini che nessuno
+  // ritirava riempivano tutto e si fermava anche il latte)
+  const outs = Object.keys(L.out), part = Math.floor(cap / outs.length);
+  b.full = outs.every(g => (b.store[g] || 0) >= part) || sumOf(b.store) >= cap;
   if (L.trees) forestTick(b, L, dt, staff > 0 && !b.full);
   if (L.sea) fishingTick(b, dt, staff > 0 && !b.full && !stormy());   // il peschereccio esce a pescare (fishing.js)   // boscaioli che tagliano gli alberi (forest.js)
   if (staff > 0 && !b.full) {
     b.growth = (b.growth || 0) + dt / L.every * staff;
     if (b.growth >= 1) {
       b.growth = 0;
-      for (const [g, q] of Object.entries(L.out)) { const n = Math.min(q, cap - sumOf(b.store)); addTo(b.store, g, n); noteMade(g, n); }
+      for (const [g, q] of Object.entries(L.out)) { const n = Math.min(q, part - (b.store[g] || 0), cap - sumOf(b.store)); if (n > 0) { addTo(b.store, g, n); noteMade(g, n); } }
     }
   }
   pushGoods(b);
 }
 
 // Trasformatori: a ogni ciclo ogni ricetta attiva con le materie prime fa 1 prodotto
+const PROC_ONE = 0.6;
 function updateProducer(b, dt) {
   const staff = staffOf(b) * gridBoost(b) * upBoost(b) * waterFactor(b) * busBoost(b) * strikeMul() * (typeof techBoost === 'function' ? techBoost() : 1);   // università tecnica (healthedu.js)
-  const cap = CAPS[b.kind].store;
-  b.full = sumOf(b.store) >= cap;
-  if (staff > 0 && !b.full) {
+  const cap = CAPS[b.kind].store, noRoom = sumOf(b.store) >= cap;
+  b.full = noRoom || !!b._stuck;
+  if (staff > 0 && !noRoom) {
     b.work += dt * staff / PRODUCE_TICK[b.kind];
     if (b.work >= 1) {
       b.work -= 1;
@@ -577,16 +638,22 @@ function updateProducer(b, dt) {
       // (es. tavoli e sedie) userebbero sempre tutte le assi e letti e cucine non si farebbero mai
       const R = RECIPES[b.kind], start = (b.turn || 0) % R.length;
       b.turn = start + 1;
+      // con più ricette accese un prodotto solo occupa al massimo PROC_ONE del deposito: se nessuno lo ritira gli altri
+      // si fanno lo stesso (25/12)
+      const most = R.filter(r => b.recipes[r.out] !== false).length > 1 ? Math.ceil(cap * PROC_ONE) : cap;
+      let stuck = false;
       for (let k = 0; k < R.length; k++) {
         const r = R[(start + k) % R.length];
         if (b.recipes[r.out] === false || sumOf(b.store) >= cap) continue;
         if (!Object.entries(r.in).every(([g, n]) => (b.input[g] || 0) >= n)) continue;
+        if ((b.store[r.out] || 0) >= most) { stuck = true; continue; }
         for (const [g, n] of Object.entries(r.in)) { addTo(b.input, g, -n); noteUsed(g, n); }
         addTo(b.store, r.out, 1); noteMade(r.out, 1);
         made++;
       }
-      b.noInput = made === 0;
-      b.full = sumOf(b.store) >= cap;
+      b.noInput = made === 0 && !stuck;
+      b._stuck = made === 0 && stuck;
+      b.full = sumOf(b.store) >= cap || b._stuck;
     }
   }
   pushGoods(b);
@@ -957,7 +1024,7 @@ function economyUpdate(dt) {
     else if (isShopHome(b)) updateShopHome(b, dt);   // bar, pizzeria... sotto il palazzo (shops.js)
     else if (POWER[b.kind]) gen += updatePower(b, dt);
     else if (isWarehouse(b)) {
-      b.full = sumOf(b.store) + sumOf(b.outbox) >= CAPS[b.kind].store;
+      b.full = whFull(b);
       if (b.workers) pushGoods(b);   // uscita: manda le scorte alle destinazioni scelte
     }
   }

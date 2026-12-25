@@ -4428,6 +4428,47 @@ function check(cond, msg) {
     return out;
   });
   check(op68.happySame && op68.netKept && op68.netRedone && op68.groundOk, 'ottimizzazione 0.68.0: felicità uguale con i servizi per zona, reti rifatte solo se cambia qualcosa, suolo degli edifici nei blocchi e lampioni da immagine ' + JSON.stringify(op68));
+
+  // 0.68.1: magazzini che non si bloccano, prodotti con la loro parte del deposito, incendi che finiscono, tutorial
+  const qa681 = await page.evaluate(() => {
+    const out = {};
+    MAIN_GRADE.on = false; newGame(681, 128); MAIN_GRADE.on = true; unlockAll(); game.started = true; closeMenu(); game.money = 1e9; game.speed = 0;
+    for (let y = 20; y < 70; y++) for (let x = 20; x < 100; x++) { const t = game.map[y][x]; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, elev: 2, field: null, tree: false, main: false, bridge: null }); }
+    recount(); game.terrVer = (game.terrVer || 0) + 1;
+    const put = (k, x, y) => { game.rotation = 0; const r = useTool(k, x, y); return r.ok ? game.map[y][x].building : null; };
+    for (const y of [30, 44]) for (let x = 21; x < 99; x++) useTool('road', x, y);
+    for (let y = 30; y < 45; y++) useTool('road', 21, y);
+    const at = (k, x, y = 30) => put(k, x, y - dimsOf(k, 0).h);
+    // magazzino: il grano al massimo metà, resta posto per la farina; con una merce sola si riempie tutto
+    const w = at('warehouse', 24), cap = CAPS.warehouse.store;
+    w.store = { wheat: 0 }; out.half = roomFor(w, 'wheat') === cap / 2;
+    w.store = { wheat: cap / 2 }; out.others = roomFor(w, 'wheat') === 0 && roomFor(w, 'flour') > 0 && whFull(w);
+    w.store = { wheat: cap / 2, corn: cap / 2 }; out.always = roomFor(w, 'corn') === 0 && roomFor(w, 'bread') >= WH.keep;   // anche pieno, un carico delle altre ci sta
+    for (const g in GOODS) if (g !== 'wheat') w.accept[g] = false;
+    w.store = { wheat: cap / 2 }; out.single = roomFor(w, 'wheat') === cap / 2 && !whFull(w);
+    w.accept = {}; w.store = {};
+    // allevamento: i bovini che nessuno ritira non fermano il latte
+    const c = at('livestock', 34); setAnimal(c, 'cowFarm'); c.dests = []; c.store = { cattle: Math.floor(CAPS.livestock.store / 2) }; c.workers = jobsBase(c); c.growth = 0.999; c.powered = c.watered = 1; updateLivestock(c, 5);
+    out.milk = (c.store.milk || 0) > 0;
+    // secondo supermercato: lo rifornisce il magazzino anche se ne ha già uno
+    const s1 = at('supermarket', 42); w.dests = c.dests = [s1.id]; const s2 = at('supermarket', 48);
+    out.second = autoDestsTo(s2).includes(w);
+    const mac = at('slaughterhouse', 56); out.linked = autoDestsTo(mac).length > 0;
+    // incendi: chi è appena bruciato non riprende fuoco, il fuoco si indebolisce passando
+    const rnd = Math.random; const homes = []; for (let x = 24; x < 34; x++) { const h = put('house', x, 45); if (h) { h.residents = 3; homes.push(h); } }
+    game.population = 30; homes[1]._burnt = game.simT = 5000; Math.random = () => 0; svcState().fireT = 1e9; svcState().spreadT = 0; homes[0].fire = { t: 200, g: 2 }; fireTick(0.1); Math.random = rnd;
+    out.noBack = !homes[1].fire && burntLately(homes[1]);
+    homes[1]._burnt = null; Math.random = () => 0; svcState().spreadT = 0; fireTick(0.1); Math.random = rnd;
+    out.weaker = !!homes[1].fire && homes[1].fire.g === 3; for (const h of homes) h.fire = null;
+    // tutorial: quattro case su una strada non collegata non bastano
+    for (const h of homes) h.unreachable = true; const st = TUT_STEPS.find(s => s.tool === 'house'); out.tutNo = !st.done(); for (const h of homes) h.unreachable = false; out.tutYes = st.done();
+    out.titles = statusTitle({ kind: 'busStop' }, 'noInput') !== STATUS_TITLE.noInput;
+    // tubo: giro largo intorno all'acqua
+    for (let y = 40; y < 64; y++) game.map[y][60].type = T.WATER; for (let y = 48; y < 64; y++) { game.map[y][60].elev = 0; }
+    const pl = planPipe({ x: 58, y: 66 }, { x: 62, y: 50 }); out.pipe = !!pl && !pl.bad;
+    return out;
+  });
+  check(Object.values(qa681).every(v => v === true), 'prove 0.68.1: magazzino con posto per tutte le merci, latte anche con i bovini fermi, secondo supermercato rifornito, incendi che finiscono, tutorial con le case collegate ' + JSON.stringify(qa681));
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

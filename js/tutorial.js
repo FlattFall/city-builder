@@ -15,7 +15,7 @@ const TUT_STEPS = [
     text: 'In pochi passi costruisci una città che funziona: le prime <b>case</b>, l\'<b>acqua</b>, la <b>corrente</b> e la prima <b>fattoria</b>.<br><br>Puoi leggere il tutorial passo per passo mentre giochi, oppure chiuderlo e giocare subito.' },
   { title: 'Le prime case', icon: 'house', tool: 'house',
     text: 'Le famiglie arrivano in auto dalla <b>strada principale</b> (l\'autostrada che attraversa la mappa). Costruisci qualche <b>casa</b> (gruppo 3, Città) accanto alla strada principale o a strade collegate a lei.',
-    goal: 'Costruisci 4 case', done: () => countKind('house') >= 4 },
+    goal: 'Costruisci 4 case collegate alla strada principale', done: () => countKind('house', h => !h.unreachable && accessTiles(h).length > 0) >= 4 },   // 25/12: prima bastavano 4 case, anche su una strada che non arriva alla principale (città con 0 abitanti)
   { title: "L'acqua: il pozzo", icon: 'waterWell', tool: 'waterWell',
     text: 'Senza acqua ogni casa ospita solo metà famiglia e le aziende vanno piano. Prendi il <b>pozzo</b>: le zone azzurre sono le falde. Mettilo lì, accanto a una strada: sotto ogni strada passa un tubo dell\'acqua.',
     goal: 'Costruisci un pozzo collegato', done: () => countKind('waterWell', onHomeNet) >= 1 },
@@ -77,9 +77,16 @@ function openTutorial(step = 0) {
   clearInterval(tutTimer);
   tutTimer = setInterval(() => { if (tutorialIsOpen()) refreshTutorialStatus(); }, 1000);
 }
+let tutTool = 'hand';   // ultimo strumento visto
+let tutMini = false;   // telefono: scheda ridotta a una riga
+const tutSmall = () => document.body.classList.contains('touch') && Math.min(innerHeight, innerWidth) <= 560;
 function refreshTutorialStatus() {
   const s = TUT_STEPS[tutStep], st = document.getElementById('tut-status');
   if (s) tutHighlight(s.tool);
+  if (game.tool !== tutTool) {   // strumento appena preso dalla barra: sul telefono si lascia libera la mappa
+    tutTool = game.tool;
+    if (s && s.goal && tutTool !== 'hand' && !tutMini && tutSmall()) { tutMini = true; renderTutorial(); return; }
+  }
   if (!s || !s.done || !st) return;
   const ok = !!s.done();
   st.className = 'tut-status' + (ok ? ' ok' : '');
@@ -91,6 +98,22 @@ function renderTutorial() {
   const el = document.getElementById('tutorial'), s = TUT_STEPS[tutStep], last = tutStep === TUT_STEPS.length - 1;
   const kind = s.anim || s.tool || 'intro', caps = (typeof TA_SCENES !== 'undefined' && TA_SCENES[kind] && TA_SCENES[kind].caps) || [];
   const btn = (id, label, cls = '') => `<button id="${id}" class="${cls}">${label}</button>`;
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener('click', e => { e.stopPropagation(); f(); }); };
+  // telefono (25/12): la scheda copriva due terzi della mappa mentre si doveva costruire. Preso lo strumento (o con ▴)
+  // resta una riga con cosa fare e se è fatto; ▾ la riapre, Avanti passa al prossimo passo (aperto, da leggere)
+  const small = tutSmall() && tutStep > 0 && !!s.goal;
+  if (!small) tutMini = false;
+  el.classList.toggle('mini', tutMini);
+  if (tutMini) {
+    el.classList.remove('has-caps'); stopTutAnim();
+    el.innerHTML = `<img src="${ICONS[s.icon] || ''}" alt=""><div class="tut-mt"><b>${TR(s.title)}</b><div class="tut-status" id="tut-status"></div></div>` +
+      `<button id="tut-open" title="${TR('Leggi il tutorial')}">▾</button>` + btn('tut-next', last ? TR('Gioca!') : '<span>' + TR('Avanti') + ' </span>▶', 'main') + `<button id="tut-close" title="${TR('Chiudi')}">✕</button>`;
+    on('tut-open', () => { tutMini = false; tutTool = game.tool; renderTutorial(); });
+    on('tut-next', () => { tutMini = false; if (last) closeTutorial(); else { tutStep++; renderTutorial(); } });
+    on('tut-close', closeTutorial);
+    refreshTutorialStatus();
+    return;
+  }
   let foot;
   if (tutStep === 0) {
     foot = btn('tut-start', TR('Leggi il tutorial'), 'main') + btn('tut-skip', TR('Gioca subito')) +
@@ -100,7 +123,7 @@ function renderTutorial() {
       btn('tut-next', last ? TR('Gioca!') : TR('Avanti') + ' ▶', 'main');
   }
   el.innerHTML = `<div class="tut-head"><img src="${ICONS[s.icon] || ''}" alt=""><div><small>${tutStep ? TR('Tutorial {a}/{b}', { a: tutStep, b: TUT_STEPS.length - 1 }) : TR('Tutorial')}</small>
-    <b>${TR(s.title)}</b></div><button id="tut-close" class="tut-x" title="${TR('Chiudi')}">✕</button></div>
+    <b>${TR(s.title)}</b></div>${small ? '<button id="tut-mini" class="tut-x">▴</button>' : ''}<button id="tut-close" class="tut-x" title="${TR('Chiudi')}">✕</button></div>
     <div class="tut-vis"><canvas id="tut-anim" class="tut-anim"></canvas>${caps.length ? '<ol class="tut-caps">' + caps.map((k, i) => `<li data-i="${i}"><i>${i + 1}</i><span>${TR(k)}</span></li>`).join('') + '</ol>' : ''}</div><div class="tut-text">${TR(s.text, { r: ELEC.linkRange })}</div>${s.goal ? '<div id="tut-status" class="tut-status"></div>' : ''}<div class="tut-foot">${foot}</div>`;
   el.classList.toggle('has-caps', caps.length > 0);
   stopTutAnim();
@@ -108,13 +131,13 @@ function renderTutorial() {
   if (cv && typeof startTutAnim === 'function') tutStopAnim = startTutAnim(cv, kind, ph => {
     el.querySelectorAll('.tut-caps li').forEach(li => { const i = +li.dataset.i; li.className = i === ph ? 'on' : i < ph ? 'done' : ''; });
   });
-  const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener('click', e => { e.stopPropagation(); f(); }); };
   on('tut-close', closeTutorial);
+  on('tut-mini', () => { tutMini = true; renderTutorial(); });
   on('tut-start', () => { tutStep = 1; renderTutorial(); });
   on('tut-skip', closeTutorial);
   on('tut-prev', () => { tutStep--; renderTutorial(); });
   on('tut-next', () => { if (last) closeTutorial(); else { tutStep++; renderTutorial(); } });
-  on('tut-tool', () => { if (typeof toolLocked === 'function' && toolLocked(s.tool)) { openProgress(unlockFor(s.tool).id); return; } setTool(s.tool); });
+  on('tut-tool', () => { if (typeof toolLocked === 'function' && toolLocked(s.tool)) { openProgress(unlockFor(s.tool).id); return; } setTool(s.tool); if (small && !tutMini) { tutMini = true; renderTutorial(); } });
   const never = document.getElementById('tut-never');
   if (never) never.addEventListener('change', () => setTutorialEnabled(!never.checked));
   refreshTutorialStatus();

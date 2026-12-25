@@ -65,7 +65,7 @@ module.exports = function installInvariants() {
       // aerei
       if (b.planes) { const st = new Map(); for (const p of b.planes) { if (st.has(p.stand)) bad('stand' + b.id, `${tag}: due aerei sulla piazzola ${p.stand}`); st.set(p.stand, p); for (const id of p.route || []) if (id !== 'giro' && !game.buildings.has(id)) bad('aroute' + p.id, `aereo ${p.id}: destinazione #${id} che non c'è`); } }
       // linee dei bus
-      if (b.lines) for (const l of b.lines) for (const id of l.stops || []) { const s = game.buildings.get(id); if (!s || s.kind !== 'busStop') bad('line' + b.id + id, `${tag}: linea ${l.num} con la fermata #${id} che non c'è`); }
+      if (b.lines) for (const l of b.lines) for (const id of l.stops || []) { const s = game.buildings.get(id); if (!s || s.kind !== (b.kind === 'metroDepot' ? 'metroStation' : 'busStop')) bad('line' + b.id + id, `${tag}: linea ${l.num} con la fermata #${id} che non c'è`); }
       if (b.inmates != null && (!num(b.inmates) && !Array.isArray(b.inmates))) bad('inm' + b.id, `${tag}: detenuti ${b.inmates}`);
     }
     if (Math.abs(emp - wk) > 0) bad('empwk', `al lavoro nelle case ${emp}, lavoratori nelle attività ${wk}`);

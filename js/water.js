@@ -151,11 +151,11 @@ function toggleUnderground() {
 // pochi dislivelli; i tubi che ci sono già (anche sotto le strade) costano quasi niente, così si riusano.
 // Senza arrivo si va al tubo più vicino. Restituisce { path: tutti i tile, add: quelli dove serve un tubo nuovo }.
 const PIPE_ROUTE = { max: 70, turn: 0.35, climb: 0.6, have: 0.05, under: 0.3 };
-function pipeRoute(starts, goal) {
+function pipeRoute(starts, goal, wide) {   // wide = giro largo intorno all'acqua (seconda prova)
   const N = game.size, sk = new Set(starts.map(p => p.y * N + p.x));
   let x0 = N, y0 = N, x1 = 0, y1 = 0;
   for (const p of goal ? [...starts, goal] : starts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  const M = goal ? 12 : PIPE_ROUTE.max;
+  const top = wide ? PIPE_ROUTE.max * 3 : PIPE_ROUTE.max, M = goal ? (wide ? 50 : 12) : PIPE_ROUTE.max;
   x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(N - 1, x1 + M); y1 = Math.min(N - 1, y1 + M);
   const dist = new Map(), prev = new Map(), H = [];
   const push = (c, s) => { H.push([c, s]); let i = H.length - 1; while (i) { const j = (i - 1) >> 1; if (H[j][0] <= H[i][0]) break; [H[i], H[j]] = [H[j], H[i]]; i = j; } };
@@ -163,7 +163,7 @@ function pipeRoute(starts, goal) {
   for (const p of starts) { const st = (p.y * N + p.x) * 5 + 4; dist.set(st, 0); push(0, st); }
   while (H.length) {
     const [cost, st] = pop();
-    if (cost > (dist.get(st) ?? Infinity) || cost > PIPE_ROUTE.max) continue;
+    if (cost > (dist.get(st) ?? Infinity) || cost > top) continue;
     const k = Math.floor(st / 5), dir = st % 5, x = k % N, y = (k - x) / N, t = game.map[y][x];
     if (goal ? (x === goal.x && y === goal.y) : (hasPipe(t) && !sk.has(k))) {
       const path = []; let q = st;
@@ -191,7 +191,7 @@ function planPipe(a, b) {
   if (ta.type === T.WATER) return { path: [a], add: [], bad: TR("I tubi non vanno nell'acqua") };
   if (b && (b.x !== a.x || b.y !== a.y)) {
     if (game.map[b.y][b.x].type === T.WATER) return { path: [a, b], add: [], bad: TR("I tubi non vanno nell'acqua") };
-    return pipeRoute([a], b) || { path: [a, b], add: [], bad: TR('Il tubo non ci passa') };
+    return pipeRoute([a], b) || pipeRoute([a], b, true) || { path: [a, b], add: [], bad: TR("Il tubo non ci passa: c'è l'acqua in mezzo. Portalo a una strada dalla stessa parte (i tubi passano sotto i ponti delle strade)") };
   }
   return { path: [a], add: hasPipe(ta) ? [] : [a] };
 }

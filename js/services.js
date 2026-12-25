@@ -411,7 +411,9 @@ function drawCemetery34(c, ax, ay, base, r) {
 // funebre, che lo porta al cimitero (c.buried). Senza cimitero la città è meno felice.
 const FIRE = { minPop: 30, every: 45, perResident: 0.002, max: 0.5, stationCut: 0.5, radius: 22, fight: 7, spreadEvery: 30,
   spreadChance: 0.3, trucks: 2, truckSpeed: 2.0, happyNear: 2, happyNone: -6, happyOwn: -25, happyBurning: -8, burnRadius: 4, damage: 150,
-  burnOut: 300, repair: 0.25 };   // senza pompieri dopo burnOut s il fuoco si spegne da solo e si paga la riparazione (parte del costo)
+  burnOut: 300, repair: 0.25,
+  weaken: 0.8, safe: 900 };   // 0.68.1: il fuoco perde forza a ogni passaggio (spreadChance x weaken^passaggi) e un edificio appena bruciato non riprende fuoco per safe s (prima un incendio senza pompieri girava per il quartiere per sempre)
+    // senza pompieri dopo burnOut s il fuoco si spegne da solo e si paga la riparazione (parte del costo)
 const HEALTH = { minPop: 20, every: 30, perResident: 0.0035, max: 0.6, radius: 26, wait: 80, dieInHospital: 0.08,
   oldAge: 0.0008, ambSpeed: 2.0, happy: 3, noHospital: -8, pickup: 3, ambulances: 3 };
 const CEMETERY = { cap: 300, minPop: 120, noCemetery: -6, hearseSpeed: 1.1, pickup: 3 };
@@ -508,6 +510,8 @@ function svcRouteTime(go, speed) {
 
 // ---- incendi ----
 function canBurn(b) { return !BUILDINGS[b.kind].infra && !isFireSt(b) && !BUILDINGS[b.kind].water && b.kind !== 'cemetery' && b.kind !== 'waterWell'; }   // il pozzo non brucia (20/12: un pozzo in fiamme lasciava mezza città senz'acqua per 5 minuti)
+// bruciato da poco: per un po' non riprende fuoco
+function burntLately(b) { return b._burnt != null && (game.simT || 0) - b._burnt < FIRE.safe && (game.simT || 0) >= b._burnt; }
 function igniteBuilding(b, why) {
   if (b.fire || !canBurn(b)) return;
   b.fire = { t: 0 };
@@ -523,7 +527,7 @@ function fireTrip(st, b) {
   const go = svcTrip('fire', st, b, FIRE.truckSpeed, FIRE.fight, () => { b._fighting = FIRE.fight; if (b.fire) b.fire.eta = null; }, () => {
     b._truck = false; b._fighting = 0;
     if (!game.buildings.get(b.id) || !b.fire) return;
-    b.fire = null; svcState().put++;
+    b.fire = null; b._burnt = game.simT || 0; svcState().put++;
     toast(TR('I vigili del fuoco hanno spento l\'incendio a {name}.', { name: buildingLabel(b) }), null, 'ok');
     game.dirty = true; requestDraw();
   }, {}, () => { b._truck = false; b._fighting = 0; if (b.fire) b.fire.eta = null; });   // non arriva: l'incendio resta e si richiama un camion
@@ -617,7 +621,7 @@ function fireTick(dt) {
   // (0.18.0: prima bruciava per sempre e restava fermo se la caserma non aveva pompieri)
   for (const b of burning) if (!b._truck && b.fire.t >= FIRE.burnOut) {
     const cost = Math.min(Math.max(0, Math.floor(game.money)), Math.round(buildingCost(b) * FIRE.repair));
-    b.fire = null; svcState().put++;
+    b.fire = null; b._burnt = game.simT || 0; svcState().put++;
     if (cost) { game.money -= cost; noteMoney('fires', -cost); }
     toast(TR('L\'incendio a {name} si è spento da solo: la riparazione costa {m}. Con i vigili del fuoco vicini non succede.', { name: buildingLabel(b), m: money(cost) }));
     game.dirty = true; requestDraw(); updateHud();
@@ -629,15 +633,15 @@ function fireTick(dt) {
     S.spreadT = FIRE.spreadEvery * (0.7 + Math.random() * 0.6);
     for (const b of burning) {
       // con i pompieri in arrivo si ferma, ma se li si è chiamati da lontano il fuoco si allarga finché non arrivano
-      if (!b.fire || (b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance) continue;
-      const near = [...game.buildings.values()].filter(o => o !== b && !o.fire && canBurn(o) && distToBuilding(o, b.ax, b.ay) <= 1 && distToBuilding(b, o.ax, o.ay) <= 1);
-      if (near.length) igniteBuilding(near[Math.floor(Math.random() * near.length)]);
+      if (!b.fire || (b._truck && !(b.fire.far && !(b._fighting > 0))) || b.fire.t < FIRE.spreadEvery || Math.random() > FIRE.spreadChance * Math.pow(FIRE.weaken, b.fire.g || 0)) continue;
+      const near = [...game.buildings.values()].filter(o => o !== b && !o.fire && canBurn(o) && !burntLately(o) && distToBuilding(o, b.ax, b.ay) <= 1 && distToBuilding(b, o.ax, o.ay) <= 1);
+      if (near.length) { const o = near[Math.floor(Math.random() * near.length)]; igniteBuilding(o); if (o.fire) o.fire.g = (b.fire.g || 0) + 1; }
     }
   }
   if ((S.fireT -= dt) > 0) return;
   S.fireT = FIRE.every * (0.7 + Math.random() * 0.6);
   if (game.population < FIRE.minPop) return;
-  const all = [...game.buildings.values()].filter(b => canBurn(b) && !b.fire && ((isHome(b) && b.residents > 0) || b.workers > 0));
+  const all = [...game.buildings.values()].filter(b => canBurn(b) && !b.fire && !burntLately(b) && ((isHome(b) && b.residents > 0) || b.workers > 0));
   if (!all.length) return;
   const t = all[Math.floor(Math.random() * all.length)];
   const chance = Math.min(FIRE.max, game.population * FIRE.perResident) * (fireStationFor(t) ? FIRE.stationCut : 1) * lawFx('fire');   // rilevatori di fumo (laws.js)

@@ -102,7 +102,7 @@
       if (put('waterWell', 46, 50, [14, 6, 78, 63], gw)) { note('pozzo'); return; }
     }
     // servizi quando la città cresce (come chi legge i consigli)
-    const svc = [['clinic', 20], ['policeSmall', 25], ['fireSmall', 30], ['school', 40], ['garden', 30], ['landfill', 60], ['park', 90], ['townHall', 120], ['library', 150], ['pharmacy', 160], ['policeSmall', 200, 2], ['cemetery', 220], ['fireSmall', 260, 2], ['clinic', 300, 2], ['school', 320, 2], ['highSchool', 360], ['park', 400, 2]];
+    const svc = [['clinic', 20], ['policeSmall', 25], ['fireSmall', 30], ['school', 40], ['garden', 30], ['landfill', 60], ['park', 90], ['townHall', 120], ['library', 150], ['pharmacy', 160], ['policeSmall', 200, 2], ['cemetery', 220], ['roadDepot', 260], ['radioMast', 280], ['fireSmall', 260, 2], ['clinic', 300, 2], ['school', 320, 2], ['highSchool', 360], ['park', 400, 2]];
     for (const [k, p, n] of svc) if (pop >= p && has(k) < (n || 1) && can(BUILDINGS[k].cost + 1000)) {
       if (k === 'cemetery' && !E.unlock('cemetery')) continue;
       if (k === 'highSchool' && !E.unlock('highSchool')) continue;
@@ -111,7 +111,7 @@
     }
     // case vuote perché lì la gente non sta bene: come chi apre il pannello della casa, si mette il servizio che manca
     if (S.tick % 4 === 0) {
-      const FIX = { food: 'supermarket', school: 'school', health: 'clinic', fireSafety: 'fireSmall', safety: 'policeSmall', crime: 'policeSmall', parks: 'garden', cemetery: 'cemetery', hall: 'townHall', trash: 'landfill', culture: 'library' };
+      const FIX = { food: 'supermarket', school: 'school', health: 'clinic', fireSafety: 'fireSmall', safety: 'policeSmall', crime: 'policeSmall', parks: 'garden', cemetery: 'cemetery', hall: 'townHall', trash: 'landfill', culture: 'library', net: 'radioMast', roads: 'roadDepot' };
       const UNL = { cemetery: 'cemetery' };
       for (const h of homes.filter(happyBlocksArrival).slice(0, 3)) {
         const w = h.happyWhy || {}; const ks = Object.keys(w).filter(k => w[k] < 0 && FIX[k]).sort((p, q) => w[p] - w[q]);

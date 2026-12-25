@@ -967,6 +967,7 @@ function setTool(id, groupId) {
   if (id !== 'field' && game.fieldMode && typeof exitFieldMode === 'function') exitFieldMode(true);
   if (game.parkEdit && typeof apEditorTool === 'function' && !apEditorTool(id)) closeParkEditor(true);   // editor del parco divertimenti (amuse.js)
   game.tool = id;
+  if (typeof tutorialIsOpen === 'function' && tutorialIsOpen()) refreshTutorialStatus();   // telefono: la scheda del tutorial si riduce subito, non mentre si sta toccando la mappa
   game.cloverKey = null; game.cloverPlan = null;   // anteprima dello svincolo da rifare
   if (id !== game.tool) game.rampStart = null;    // uscita o curva a metà (ramps.js): si lascia perdere
   const g = groupOf(id, groupId);   // il campo non è in nessun gruppo: si usa solo dalla fattoria

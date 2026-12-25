@@ -493,7 +493,7 @@ DICT.es = {
   "Acqua, bus, miglioramenti": "Agua, autobuses, mejoras",
   "Senza acqua: serve un pozzo (o un depuratore) e uno scarico collegati con le strade": "Sin agua: necesita un pozo (o una depuradora) y un desagüe conectados por calles",
   "I tubi non vanno nell'acqua": "Las tuberías no van en el agua",
-  "Il tubo non ci passa": "La tubería no pasa por aquí",
+  "Il tubo non ci passa: c'è l'acqua in mezzo. Portalo a una strada dalla stessa parte (i tubi passano sotto i ponti delle strade)": "La tubería no puede pasar: hay agua en medio. Llévala a una calle del mismo lado (las tuberías pasan por debajo de los puentes)",
   "Lo scarico ha già un pezzo di tubo: trascina il tubo da lì fino a una strada (sotto ogni strada c'è un tubo dell'acqua)": "El desagüe ya tiene un trozo de tubería: arrastra la tubería desde ahí hasta una calle (bajo cada calle hay una tubería de agua)",
   "{n} tubi · {m}": "{n} tuberías · {m}",
   "Già collegato": "Ya conectado",
@@ -2421,3 +2421,13 @@ Object.assign(DICT.es, {
   "Uffici a cui manca qualcosa per il loro prodotto ({list}): apri il pannello dell'ufficio per vedere cosa serve.": "Oficinas a las que les falta algo para su producto ({list}): abre el panel de la oficina para ver qué hace falta."
 });
 Object.assign(DICT.es, { "Case e uffici con il segnale": "Casas y oficinas con señal" });
+// 0.68.1: magazzini che non si bloccano
+Object.assign(DICT.es, {
+  "Nessuna linea passa di qui": "Ninguna línea pasa por aquí",
+  "Nessun cliente nella zona": "No hay clientes en la zona",
+  "Manca il binario": "Falta la vía",
+  'Costruisci 4 case collegate alla strada principale': "Construye 4 casas conectadas a la carretera principal",
+  "Una merce ha riempito la sua parte del magazzino: resta posto solo per le altre. Mandala a chi la usa, producine meno o costruisci un altro magazzino.": "Una mercancía ha llenado su parte del almacén: solo queda sitio para las demás. Envíala a quien la use, produce menos o construye otro almacén.",
+  "Una merce sola occupa al massimo metà del magazzino, così resta posto per le altre. Per dedicarlo tutto a una merce, spegni le altre in \"Cosa accetta\".": "Una sola mercancía ocupa como máximo la mitad del almacén, así queda sitio para las demás. Para dedicarlo entero a una mercancía, apaga las otras en \"Qué acepta\".",
+  "In un magazzino una merce sola occupa al massimo <b>metà</b> dello spazio e resta sempre posto per un carico delle altre: così troppo grano non blocca la farina e il pane. Un magazzino che accetta una merce sola si riempie tutto.": "En un almacén una sola mercancía ocupa como máximo <b>la mitad</b> del espacio y siempre queda sitio para una carga de las demás: así, demasiado trigo no bloquea la harina y el pan. Un almacén que acepta una sola mercancía se llena entero.",
+});

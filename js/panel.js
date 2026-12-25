@@ -126,6 +126,7 @@ function statusHelp(b, st) {
   if (st === 'trash') return TR('La spazzatura si accumula e nessun camion passa a prenderla: costruisci una discarica (o un centro di riciclaggio) con la strada fin qui.');
   if (st === 'full' && b.kind === 'landfill') return TR('Discarica piena: chiudila (diventa una collina verde), demoliscila o costruiscine un\'altra. Un centro di riciclaggio vicino la svuota piano piano.');
   if (st === 'full' && b.kind === 'recycling') return TR('Troppi scarti: serve una discarica o un inceneritore.');
+  if (st === 'full' && WH_KINDS.has(b.kind)) return TR('Una merce ha riempito la sua parte del magazzino: resta posto solo per le altre. Mandala a chi la usa, producine meno o costruisci un altro magazzino.');
   if (st === 'full') return b.kind === 'farm' ? TR('Inventario pieno: la crescita è ferma.') : isProcessor(b) ? TR('Deposito prodotti pieno: scegli dove mandarli.') : TR('Deposito pieno: scegli dove mandare la merce.');
   if (st === 'damaged') return TR('Danneggiato da un evento: non lavora finché non si ripara (da solo, o subito con il pulsante qui sotto).');
   if (st === 'overload') return TR('Collo di bottiglia: questa sottostazione fa passare al massimo {n} di corrente e al quartiere ne serve di più (o le sue centrali ne fanno di più di quanta ne può uscire). Metti un\'altra sottostazione sullo stesso quartiere vicino a un traliccio, una centrale vicino alle case, oppure le batterie d\'emergenza.', { n: ELEC.subCap });
@@ -171,6 +172,16 @@ function statusHelp(b, st) {
   }
   return '';
 }
+// titolo dello stato: per fermate, stazioni e taxi "Mancano materie prime" e "Nessuna strada" non avevano senso (25/12)
+function statusTitle(b, st) {
+  if (st === 'noInput') {
+    if (['busStop', 'tramStop', 'metroStation', 'trainStation'].includes(b.kind)) return TR('Nessuna linea passa di qui');
+    if (b.kind === 'ferryTerminal') return TR(STATUS_TITLE.noDest);
+    if (b.kind === 'taxiDepot') return TR('Nessun cliente nella zona');
+  }
+  if (st === 'noRoad' && ['tramStop', 'trainStation', 'trainDepot'].includes(b.kind)) return TR('Manca il binario');
+  return TR(STATUS_TITLE[st]);
+}
 function statusSection(box, b) {
   const row = el('div', 'pstatus'), img = el('img', 'pstatus-ic'), txt = el('span', 'pstatus-txt'), fix = el('button', 'pfix', TR('Come fare?'));
   const help = el('div', 'pnote phelp');
@@ -185,7 +196,7 @@ function statusSection(box, b) {
     const st = buildingStatus(b);
     row.className = 'pstatus ' + (st ? 'warn' : 'ok');
     img.hidden = !st; if (st) img.src = statusIcon(st);
-    const t = st ? TR(STATUS_TITLE[st]) : isHome(b) || BUILDINGS[b.kind].infra ? '✓ ' + TR('Tutto a posto') : '✓ ' + TR('Al lavoro: tutto a posto');
+    const t = st ? statusTitle(b, st) : isHome(b) || BUILDINGS[b.kind].infra ? '✓ ' + TR('Tutto a posto') : '✓ ' + TR('Al lavoro: tutto a posto');
     if (txt.textContent !== t) txt.textContent = t;
     fix.hidden = !st;
     const h = st ? statusHelp(b, st) : '';
@@ -562,6 +573,7 @@ function renderPanel() {
     prod.appendChild(barWithLabels(() => sumOf(b.store), CAPS[b.kind].store, () => TR('Scorte: {a} / {b}', { a: sumOf(b.store), b: CAPS[b.kind].store })));
     const takes = Object.keys(GOODS).filter(g => warehouseTakes(b.kind, g));
     prod.appendChild(subButton('accept', TR('Cosa accetta ({a} di {b})', { a: takes.filter(g => b.accept[g] !== false).length, b: takes.length })));
+    if (WH_KINDS.has(b.kind) && takes.filter(g => b.accept[g] !== false).length > 1) prod.appendChild(el('div', 'pnote', TR('Una merce sola occupa al massimo metà del magazzino, così resta posto per le altre. Per dedicarlo tutto a una merce, spegni le altre in "Cosa accetta".')));
     if (b.kind === 'port' && !dockTiles(b).length) prod.appendChild(el('div', 'pwarn', TR("Dietro il porto non c'è acqua: le navi non possono attraccare.")));
   }
 
@@ -703,7 +715,7 @@ function netSection(box, b) {
   const net = () => systemOf(b);
   box.appendChild(el('div', 'plabel', TR('Rete elettrica')));
   box.appendChild(liveText('div', 'prow', () => {
-    if (b.kind === 'pylon') return b.hv == null ? '' : TR('Alta tensione - tralicci collegati: {n}', { n: game.elec.hvNets.get(b.hv).pylons });
+    if (b.kind === 'pylon') return b.hv == null || !game.elec || !game.elec.hvNets.has(b.hv) ? '' : TR('Alta tensione - tralicci collegati: {n}', { n: game.elec.hvNets.get(b.hv).pylons });
     if (b.kind === 'pole') return b.lv == null ? TR('Palo da solo: mettilo entro {n} tile da una strada o da un altro palo.', { n: ELEC.poleRange }) : TR('Bassa tensione: porta la corrente a chi è entro {n} tile.', { n: ELEC.poleReach });
     if (b.lv == null) return TR('Non collegata: serve una strada accanto o un palo della luce entro {n} tile.', { n: ELEC.poleReach });
     return '';
