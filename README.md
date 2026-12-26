@@ -25,9 +25,9 @@ Da quel momento fai doppio clic su **`avvia.bat`** nella cartella `city-builder`
 
 ## Creare l'eseguibile (.exe)
 
-Con GitHub: **Actions** > **Build Windows** > **Run workflow**, poi scarica l'.exe dalla sezione **Artifacts**.
+Con GitHub: **Actions** > **Build Windows** > **Run workflow**. GitHub costruisce il programma, lo prova su un Windows vero e mette i file nella pagina delle [Release](https://github.com/FlattFall/city-builder/releases): installatore, versione portatile e zip per Steam.
 
-Sul tuo PC: `npm install` e poi `npm run dist`; l'.exe compare nella cartella `dist/`.
+Sul tuo PC (Windows): `npm install` e poi `npm run dist`; i file compaiono nella cartella `dist/`. Per provarlo: `node tools/dev/desktop-test.js` (vedi le note in cima al file).
 
 ## Comandi nel gioco
 
@@ -44,9 +44,9 @@ Sul tuo PC: `npm install` e poi `npm run dist`; l'.exe compare nella cartella `d
 - Strade, binari, campi, case e demolizione si trascinano per fare più tile
 - Tasto destro o centrale + trascina, oppure WASD/frecce: muovi la mappa
 - Rotella: zoom
-- F11: schermo intero, F5: ricarica (nella versione programma)
+- F11: schermo intero / finestra (nella versione programma)
 
-Le partite salvate restano sul PC (versione programma) o nel browser usato (versione web).
+Le partite salvate restano sul PC (versione programma: un file per partita in `%APPDATA%\Supplyville\saves`) o nel browser usato (versione web).
 
 ## Città e fattorie
 

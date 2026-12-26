@@ -114,7 +114,7 @@ if (isTouch) {
 // orizzontale dove il browser lo permette (Android). Su iPhone nessun browser ha lo schermo intero
 // (Chrome compreso: su iPhone usano tutti il motore di Safari): il pulsante spiega come aggiungere il
 // gioco alla schermata Home, da dove si apre senza le barre del browser (manifest.json).
-function fullscreenOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function fullscreenOn() { return DISK ? DISK.isFullscreen() : !!(document.fullscreenElement || document.webkitFullscreenElement); }
 function fullscreenApi() { const el = document.documentElement; return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen)); }
 function isStandalone() { return navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; }
 function showHomeScreenHelp() {
@@ -131,6 +131,7 @@ function showHomeScreenHelp() {
   box.hidden = false;
 }
 function toggleFullscreen() {
+  if (DISK) { DISK.toggleFullscreen(); return; }   // programma: schermo intero della finestra (quello del browser si chiuderebbe con Esc, che nel gioco apre il menu)
   const el = document.documentElement;
   if (fullscreenOn()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   if (!fullscreenApi()) { showHomeScreenHelp(); return; }
@@ -143,9 +144,10 @@ function toggleFullscreen() {
   if (!btn) return;
   // si vede se lo schermo intero c'è, oppure sul telefono (iPhone: spiega la schermata Home); non serve se
   // il gioco è già aperto dalla schermata Home
-  btn.hidden = isStandalone() || !(fullscreenApi() || isTouch);
+  btn.hidden = !DISK && isStandalone() || !(fullscreenApi() || isTouch);
   btn.addEventListener('click', () => { toggleFullscreen(); btn.blur(); });
   const upd = () => { const img = btn.querySelector('img'); if (img) img.src = TOP_ICONS[fullscreenOn() ? 'exitFullscreen' : 'fullscreen']; btn.title = fullscreenOn() ? TR('Esci dallo schermo intero') : TR('Schermo intero'); setTimeout(resize, 50); };
   document.addEventListener('fullscreenchange', upd);
   document.addEventListener('webkitfullscreenchange', upd);
+  if (DISK) { DISK.onFullscreen(upd); addEventListener('load', upd); }   // dopo la traduzione (i18n.js) e le icone
 })();

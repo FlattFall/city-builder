@@ -4489,7 +4489,7 @@ function check(cond, msg) {
     const ok = H.filter(h => h.watered >= 0.5).length;
     out.some = ok > 5 && ok < H.length && H[0].watered === 1 && H[23].watered === 0 && waterStatus(H[23]) === 'noWater' && !waterStatus(H[0]);
     out.half = houseCap(H[0]) === 6 && houseCap(H[23]) === 3;
-    const run = { ...happyPrep() }; H[23]._overT = WATER.dryLeave; happyHouse(H[23], run); out.oneByOne = H[23].residents === 5 && H[23]._overT < WATER.dryLeave;
+    const run = { ...happyPrep() }; H[23]._overT = WATER.dryLeave; const rnd = Math.random; Math.random = () => 0.999; happyHouse(H[23], run); Math.random = rnd; /* senza il caso: a volte se ne andava anche una famiglia scontenta */ out.oneByOne = H[23].residents === 5 && H[23]._overT < WATER.dryLeave;
     // lavoratori: pochi abitanti e tanti posti = prima il pozzo che serve, i pompieri e il supermercato, poi la fabbrica (più vecchia)
     H.forEach((h, i) => { h.residents = i < 2 ? 6 : 0; }); const base = [well, fire, mk].reduce((a, b) => a + jobsBase(b), 0); H[2].residents = 1; game.waterAcc = null; updateWater(1); UJ();
     out.first = base < 13 && [well, fire, mk].every(b => b.workers >= jobsBase(b)) && fac.workers === Math.min(13 - base, jobsOf(fac)) && jobPriority(fire) === 1 && jobPriority(fac) === 2;

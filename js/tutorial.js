@@ -40,8 +40,8 @@ const TUT_STEPS = [
 ];
 
 let tutStep = 0, tutTimer = null;
-function tutorialEnabled() { try { return localStorage.getItem(TUT_KEY) !== 'off'; } catch (e) { return true; } }
-function setTutorialEnabled(on) { try { localStorage.setItem(TUT_KEY, on ? 'on' : 'off'); } catch (e) { /* niente */ } }
+function tutorialEnabled() { try { return gameStore().getItem(TUT_KEY) !== 'off'; } catch (e) { return true; } }
+function setTutorialEnabled(on) { try { gameStore().setItem(TUT_KEY, on ? 'on' : 'off'); } catch (e) { /* niente */ } }
 function tutorialIsOpen() { const el = document.getElementById('tutorial'); return !!el && !el.hidden; }
 let tutStopAnim = null;
 function stopTutAnim() { if (tutStopAnim) tutStopAnim(); tutStopAnim = null; tutHighlight(null); }

@@ -1,11 +1,17 @@
 name: Build Windows
 
-# Crea il programma da scaricare per Windows (installatore + versione portatile).
-# Si avvia da GitHub (Actions -> Build Windows -> Run workflow) o con un tag "v...": crea la Release
-# con il numero di versione di package.json (es. v0.2.0) e ci mette i file da scaricare:
-# https://github.com/FlattFall/city-builder/releases
+# Crea il programma per Windows: installatore, versione portatile e zip per Steam.
+# Si avvia da GitHub (Actions -> Build Windows -> Run workflow) o con un tag "v...". Prima di pubblicare lo apre davvero
+# su un Windows di GitHub (tools/dev/desktop-test.js: gioca, salva, chiude, riapre; anche quello installato); se la prova
+# non riesce la Release non si fa. Le foto della prova stanno negli Artifacts ("prova-windows").
+# La Release ha il numero di versione di package.json (es. v0.68.3): https://github.com/FlattFall/city-builder/releases
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Pubblica la Release (altrimenti solo la prova)
+        type: boolean
+        default: true
   push:
     tags: ['v*']
 
@@ -15,15 +21,55 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: 22
+      - run: npm install --no-audit --no-fund
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: File creati
+        shell: bash
+        run: ls -la dist dist/win-unpacked
+      - name: Schermo 1920x1080
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Prova del programma
+        shell: bash
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          EXE=dist/win-unpacked/Supplyville.exe node tools/dev/desktop-test.js prova/zip
+      - name: Prova dell'installatore e della versione portatile
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/Supplyville-Setup-*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/S', '/D=C:\sv' -Wait
+          if (!(Test-Path C:\sv\Supplyville.exe)) { throw "l'installatore non ha messo il gioco" }
+          $env:EXE = 'C:\sv\Supplyville.exe'; node tools/dev/desktop-test.js prova/installato
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process (Get-ChildItem dist/*-portable.exe)[0].FullName
+          $ok = $false
+          foreach ($i in 1..40) { Start-Sleep 1; if (Get-Process Supplyville -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Supplyville') { $ok = $true; break } }
+          if (!$ok) { throw 'la versione portatile non si apre' }
+          "OK   versione portatile aperta dopo $i s"
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("$pwd\prova\portatile-schermo.png")
+          Get-Process Supplyville | Stop-Process -Force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova-windows
+          path: |
+            prova/**/*.png
+            prova/*.png
       - name: Versione
         id: ver
         shell: bash
@@ -31,18 +77,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: supplyville-windows
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.zip
       - name: Release
+        if: github.event_name == 'push' || inputs.release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Supplyville ${{ steps.ver.outputs.tag }}
-          files: dist/*.exe
+          files: |
+            dist/*.exe
+            dist/*.zip
           body: |
-            **Supplyville** - city builder isometrico in stile retro.
+            **Supplyville** per Windows (10 e 11, 64 bit).
 
             - **Supplyville-Setup-….exe**: installatore (icona sul desktop e nel menu Start).
-            - **Supplyville-…-portable.exe**: si apre con un doppio clic, senza installare.
+            - **Supplyville-…-portable.exe**: si apre con un doppio clic, senza installare (la prima volta ci mette qualche secondo in più).
+            - **Supplyville-…-steam.zip**: la cartella del gioco da caricare su Steam.
 
             Windows può mostrare "Windows ha protetto il PC": clic su *Ulteriori informazioni* → *Esegui comunque*.
+            F11 = schermo intero / finestra. Le partite stanno in `%APPDATA%\Supplyville\saves`.

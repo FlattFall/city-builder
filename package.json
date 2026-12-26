@@ -1,36 +1,38 @@
 {
   "name": "supplyville",
-  "version": "0.68.2",
+  "version": "0.68.3",
   "description": "Supplyville - city builder isometrico retro",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable --publish never"
+    "prepare-desktop": "node tools/build-desktop.js",
+    "dist": "node tools/build-desktop.js && electron-builder --win nsis portable zip --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
   },
   "build": {
     "appId": "com.flattfall.supplyville",
     "productName": "Supplyville",
-    "files": [
-      "index.html",
-      "style.css",
-      "main.js",
-      "package.json",
-      "js/**/*",
-      "assets/**/*"
-    ],
+    "copyright": "© 2026 Supplyville",
     "directories": {
-      "buildResources": "build"
+      "app": "desktop-app",
+      "buildResources": "build",
+      "output": "dist"
     },
+    "files": [
+      "**/*"
+    ],
+    "electronLanguages": [
+      "it",
+      "es",
+      "en-US"
+    ],
     "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "Supplyville-${version}-steam.${ext}"
     },
     "nsis": {
       "oneClick": false,
