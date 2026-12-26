@@ -204,7 +204,7 @@ body.touch #lift-btns button { padding: 2px 12px; }
 
 /* ---------- Strumenti bloccati (progressi) ---------- */
 #toolbar .tool.locked img, #submenu .sub.locked img { filter: grayscale(1) brightness(.6); }
-#toolbar .tool.locked::after { content: '🔒'; position: absolute; right: 4px; bottom: 16px; font-size: 14px; }
+#toolbar .tool.locked::after { content: '🔒'; position: absolute; right: 4px; bottom: 24px; font-size: 14px; }
 #submenu .sub.locked span { color: #94b0c2; }
 #submenu .sub.locked small { color: #ff9b6b; }
 #panel .pchoice.locked, #subpanel .pchoice.locked { opacity: .55; }
@@ -498,6 +498,7 @@ body.touch #rotate-btn, body.touch #look-btn { font-size: 15px; padding: 6px 14p
   #toolbar img { width: 100%; max-width: 44px; height: auto; aspect-ratio: 4 / 3; }
   #toolbar .lbl, #toolbar .tool .lbl.long { font-size: 8px; letter-spacing: -0.3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #toolbar .num { font-size: 10px; }
+  #toolbar .tool.locked::after { bottom: 14px; }
   #submenu { left: 0 !important; right: 0; bottom: 58px; max-width: none; border-radius: 0; flex-wrap: wrap; gap: 4px;
     justify-content: center; max-height: 50vh; overflow-y: auto; scrollbar-width: none; }
   #submenu .sub { width: 76px; flex: none; }
@@ -1129,6 +1130,9 @@ body.touch #demand-pop .dmp-x { font-size: 18px; padding: 2px 10px; }
 #demand-pop .dmp-bar { height: 7px; background: #15172a; border: 1px solid #4a4f72; border-radius: 3px; margin: 4px 0; overflow: hidden; }
 #demand-pop .dmp-bar i { display: block; height: 100%; border-radius: 2px; transition: width .8s ease; }
 #demand-pop .dmp-why { color: #d6d9ea; line-height: 1.35; }
+#demand-pop .dmp-sad { border-top: 1px solid #3a3e5e; padding-top: 6px; margin-bottom: 6px; line-height: 1.7; }
+#demand-pop .dmp-sad span { display: inline-block; background: #3a2c3c; border-radius: 4px; padding: 0 6px; margin: 0 3px 2px 0; color: #ffd9c9; }
+#demand-pop .dmp-sad i { color: #ff8a70; font-style: normal; font-weight: bold; }
 #demand-pop .dmp-foot { color: #9a9fbf; font-size: 11px; border-top: 1px solid #3a3e5e; padding-top: 5px; }
 @media (max-width: 820px), (max-height: 520px) {
   #demand-btn { gap: 4px; padding: 1px 4px !important; }
@@ -1161,3 +1165,5 @@ body.touch #apark-ed .ape-tab { min-height: 28px; }
 body.touch #fieldbar button { min-height: 32px; padding: 4px 14px; }
 @media (max-width: 560px), (max-height: 560px) { body.touch #fieldbar { width: max-content; } body.touch #fieldbar:not([hidden]) ~ #tutorial.mini { display: none; } }
 @media (max-width: 560px) { #tutorial.mini { right: 6px; max-width: none; } #tutorial.mini button.main span { display: none; } }
+/* banca: prestiti che la città non può restituire (26/12) */
+.pbank .pbuy:disabled { opacity: .4; cursor: not-allowed; }

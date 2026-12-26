@@ -12,7 +12,7 @@
 const POST_STRIPE = '#f5c518';
 const POST = { radius: 16, every: 7, memory: 420, near: 3, happy: 2, vans: 2, speed: 1.5 };
 const PHARMACY = { radius: 8, happy: 2, cut: 0.5 };
-const BANK = { loans: [10000, 25000, 50000], rate: 0.15, minutes: 20, every: 60, interest: 0.001, interestMax: 150 };
+const BANK = { once: new Set(['goals', 'grants', 'loan']), loans: [10000, 25000, 50000], rate: 0.15, minutes: 20, every: 60, interest: 0.001, interestMax: 150 };
 
 // ---- tempo ----
 // Tutto quello che conta i secondi (posta, carcere, stadio) va una volta al secondo di gioco con il tempo accumulato:
@@ -77,9 +77,19 @@ function bankTick(dt) {
     if (i > 0) { game.money += i; noteMoney('bank', i); updateHud(); }
   }
 }
+// 26/12 (partita "debiti"): la banca prestava 50.000 € a una città che ne incassa 600 al minuto (rata 2875): fondi a -39.000 €
+// e nessun modo di uscirne. Ora presta quanto la città può restituire: la rata non supera le entrate dell'ultimo minuto (il
+// prestito più piccolo sempre, se i fondi non sono già molto sotto zero).
+function loanRate(amount) { return Math.ceil(Math.round(amount * (1 + BANK.rate)) / BANK.minutes); }
+function cityIncome() {
+  const S = stats(), M = S.last ? S.last.money : null; let t = 0;
+  if (M) for (const k in M) if (M[k] > 0 && !BANK.once.has(k)) t += M[k];
+  return Math.round(t);
+}
+function loanAllowed(amount) { return amount === BANK.loans[0] ? game.money > -amount : game.money >= 0 && loanRate(amount) <= cityIncome(); }
 function takeLoan(amount) {
   const B = bankState();
-  if (B.loan || !bankWorks()) return false;
+  if (B.loan || !bankWorks() || !loanAllowed(amount)) return false;
   const total = Math.round(amount * (1 + BANK.rate));
   B.loan = { left: total, per: Math.ceil(total / BANK.minutes), amount };
   game.money += amount; game.dirty = true; updateHud();
@@ -135,13 +145,16 @@ function civicSection(box, b) {
       const row = el('div', 'pbank');
       for (const a of BANK.loans) {
         const bt = el('button', 'pbuy', money(a));
-        bt.title = TR('Restituisci {t} in {n} minuti', { t: money(Math.round(a * (1 + BANK.rate))), n: BANK.minutes });
-        bt.disabled = !bankWorks();
+        const okL = loanAllowed(a);
+        bt.title = okL ? TR('Restituisci {t} in {n} minuti', { t: money(Math.round(a * (1 + BANK.rate))), n: BANK.minutes }) : TR('Rata di {p} al minuto: servono entrate almeno uguali', { p: money(loanRate(a)) });
+        bt.disabled = !bankWorks() || !okL;
         bt.addEventListener('click', () => { if (takeLoan(a)) renderPanel(); });
         row.appendChild(bt);
       }
       box.appendChild(row);
       box.appendChild(el('div', 'pnote', TR('Lo restituisci con il {p}% in più, una rata al minuto per {n} minuti. Serve una banca con gli impiegati.', { p: Math.round(BANK.rate * 100), n: BANK.minutes })));
+      const no = BANK.loans.find(a => !loanAllowed(a));
+      if (no) box.appendChild(el('div', 'pnote', TR('La banca presta quello che la città può restituire: per {m} la rata è di {p} al minuto, adesso ne incassi {i}.', { m: money(no), p: money(loanRate(no)), i: money(cityIncome()) })));
     }
     box.appendChild(el('div', 'pnote', TR('Con gli impiegati al lavoro la banca ti dà ogni minuto lo {p}% dei fondi (al massimo {m}).', { p: (BANK.interest * 100).toFixed(1), m: money(BANK.interestMax) })));
   }

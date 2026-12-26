@@ -755,14 +755,17 @@ function updateJobs() {
     const sch = order.filter(b => SCHOOLS[b.kind]), off = order.filter(b => officeEdu(b.kind)).sort((a, c) => officeEdu(c.kind) - officeEdu(a.kind) || a.id - c.id);
     order = [...sch, ...off, ...order.filter(b => !SCHOOLS[b.kind] && !officeEdu(b.kind))];
   }
+  // 26/12: nel primo giro (posti di base) prima l'acqua e la corrente che servono, poi i servizi e gli alimentari, poi le altre
+  // attività. Con più posti di lavoro che abitanti (tante fabbriche, poche case) i lavoratori andavano agli edifici più
+  // vecchi: pozzi, pompieri e supermercati nuovi restavano vuoti, la gente era scontenta, non arrivava più nessuno e non
+  // c'era modo di uscirne neanche con i soldi (partita "sandbox": 18 milioni in cassa e 50 abitanti per 100 minuti).
+  const order2 = order, wells = [];
+  { const L = [[], [], []]; for (const b of order) { if (b.kind === 'waterWell' || b.kind === 'waterPlant') wells.push(b); L[jobPriority(b)].push(b); } if (L[0].length || L[1].length) order = [...L[0], ...L[1], ...L[2]]; }
   // 0.49.0: due giri, prima i posti di base di tutti (così all'inizio ogni attività lavora a pieno ritmo),
   // poi i posti in più (JOB_EXTRA, config.js) a chi resta senza lavoro
   for (const b of order) if (jobsOf(b)) b.workers = 0;
-  for (let pass = 0; pass < 2; pass++) for (const b of order) {
-    const need = pass ? jobsOf(b) : jobsBase(b);
-    if (!need || b.build) continue;   // cantiere: nessuno ci lavora ancora (construction.js)
-    if (pass && freeLeft <= 0) break;   // nessuno senza lavoro in tutta la città
-    if (b.workers >= need) continue;
+  const hire = (b, need) => {
+    if (!need || b.build || b.workers >= need) return;   // cantiere: nessuno ci lavora ancora (construction.js)
     const d = dimsOf(b), bx0 = b.ax, by0 = b.ay, bx1 = b.ax + d.w - 1, by1 = b.ay + d.h - 1, R = jobRadiusOf(b.kind), req = edu ? officeEdu(b.kind) : 0;
     const near = nearOf(b, bx0, by0, bx1, by1, R), nn = near.length;
     let far = null;   // case lontane che ci arrivano con bus, treno, metro o traghetto (solo se l'attività è vicina a una fermata)
@@ -779,10 +782,32 @@ function updateJobs() {
       const take = Math.min(free[i], need - b.workers);
       free[i] -= take; freeLeft -= take; houses[i].employed += take; b.workers += take; total += take;
     }
+  };
+  // i pozzi (e i depuratori) che servono: finché l'acqua non è 1,3 volte il consumo della loro rete; gli altri aspettano il loro turno
+  if (wells.length) {
+    const wn = game.water && game.water.nets, acc = new Map();
+    const dry = typeof evWellMul === 'function' ? evWellMul() : 1, wm = b => b.dmg || b.fire ? 0 : b.kind === 'waterWell' ? dry : 1;   // danneggiato o siccità (events.js)
+    for (const b of wells) {
+      const n = wn && b.wnet != null ? wn.get(b.wnet) : null, a = n ? acc.get(b.wnet) || 0 : 0;
+      if (!n || a >= n.demand * 1.3 + 20) continue;
+      const need = jobsBase(b); hire(b, need);
+      acc.set(b.wnet, a + (b.kind === 'waterPlant' ? WATER.plant : WATER.well * (b.gw === undefined ? groundwaterAt(b.ax, b.ay) : b.gw)) * upBoost(b) * wm(b) * Math.min(1, b.workers / Math.max(1, need)));
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) for (const b of pass ? order2 : order) {
+    if (pass && freeLeft <= 0) break;   // nessuno senza lavoro in tutta la città
+    hire(b, pass ? jobsOf(b) : jobsBase(b));
   }
   game.employed = total;
 }
 const JOBS_NEAR = { map: null, sum: 0, by: new Map() };
+// chi prende per primo i lavoratori (dopo i pozzi che servono): 0 = centrali delle reti senza collegamento fuori mappa;
+// 1 = pompieri, salute, polizia, scuole, rifiuti, cimiteri, supermercati; 2 = tutto il resto (anche i pozzi in più)
+function jobPriority(b) {
+  const k = b.kind;
+  if (POWER[k]) { const s = systemOf(b); return s && !s.outside ? 0 : 2; }
+  return SVC[k] || SCHOOLS[k] || FOOD_SHOPS[k] || WASTE_KINDS[k] || k === 'cemetery' || k === 'crematorium' || isPoliceSt(b) ? 1 : 2;
+}
 // le reti dei trasporti di adesso (edificio -> fermate vicine): chi non sta in nessuna non è collegato a niente (busLinked)
 function transitNets() {
   const L = [];

@@ -86,6 +86,13 @@ function demandCompute() {
         : TR('Le case sono piene e quasi tutti lavorano: altra gente vuole venire a vivere qui.');
       if (blocked >= 6 && worstTxt) why.res += ' ' + TR('Alcune case restano vuote perché lì la gente non sta bene (pesa di più: {k}): costruisci vicino ai servizi.', { k: worstTxt });
     }
+    else if (fullHouses && pop > 0 && game.happy >= HAPPY.noArrive + 5) {
+      // 26/12 (partita del "tirchio": 48.000 € in cassa, felicità 42%, tutte e tre le barre vuote per mezz'ora e nessun
+      // consiglio): le case sono piene e qualcuno verrebbe ancora; si dice cosa sistemare per primo
+      out.res = Math.max(out.res, 0.25);
+      const bad = demandSad().slice(0, 2).map(([k]) => TR(HAPPY_LABELS[k]).toLowerCase()).join(', ');
+      why.res = bad ? TR('Le case sono piene, ma la città piace poco: qualcuno verrebbe ancora, molti di più se sistemi quello che pesa sulla felicità ({list}).', { list: bad }) : TR('Le case sono piene e quasi tutti lavorano: altra gente vuole venire a vivere qui.');
+    }
     else if (out.res >= 0.15) why.res = TR('Le attività prenderebbero altri {n} lavoratori (producono di più): servono case vicino alle attività.', { n: Math.round(ve) });
     else if (blocked > Math.max(4, free)) why.res = TR('Ci sono case libere, ma la gente non arriva: la città è poco felice (guarda il pannello delle case).') + (worst && HAPPY_LABELS[worst] ? ' ' + TR('Pesa di più: {k}.', { k: TR(HAPPY_LABELS[worst]).toLowerCase() }) : '');
     else if (free > 0) why.res = TR('Nelle case ci sono ancora {n} posti liberi: per ora bastano.', { n: Math.round(free) });
@@ -118,6 +125,12 @@ function demandCompute() {
     why.com = out.com >= 0.15 ? parts[0].t : TR('La gente trova da fare la spesa e da divertirsi.');
   }
   return { v: out, why };
+}
+
+// quello che pesa di più sulla felicità (media della città): [[chiave, valore negativo], ...] dal peggiore
+function demandSad() {
+  const w = cityHappyWhy() || {};
+  return Object.entries(w).filter(([k, v]) => v <= -1 && HAPPY_LABELS[k]).sort((a, b) => a[1] - b[1]);
 }
 
 function demandLevel(v) { return v < 0.2 ? TR('Non serve ora') : v < 0.5 ? TR("Serve un po'") : v < 0.8 ? TR('Serve') : TR('Serve subito!'); }
@@ -213,6 +226,8 @@ function demandRenderPop() {
       + '<div class="dmp-bar"><i style="width:' + Math.round(v * 100) + '%;background:' + DEMAND.color[k] + '"></i></div>'
       + '<div class="dmp-why">' + DM.why[k] + '</div></div></div>';
   }
+  const sad = demandSad().slice(0, 4);   // i servizi che mancano non stanno in nessuna delle tre barre: qui si vedono
+  if (sad.length) h += '<div class="dmp-sad"><b>' + TR('Cosa non va in città') + '</b> ' + sad.map(([k, v]) => '<span>' + TR(HAPPY_LABELS[k]) + ' <i>' + v + '</i></span>').join('') + '</div>';
   h += '<div class="dmp-foot">' + TR('Più la barra è piena, più la gente ne ha bisogno.') + '</div>';
   pop.innerHTML = h;
   pop.querySelector('.dmp-x').addEventListener('click', () => demandToggle(false));

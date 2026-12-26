@@ -78,6 +78,7 @@ function updateWater(dt) {
   let supply = 0, demand = 0, covered = 0;
   for (const n of nets.values()) {
     n.cover = n.demand ? Math.min(1, n.supply / n.demand, n.sewer / n.demand) : n.supply > 0 && n.sewer > 0 ? 1 : 0;   // nessuno ancora: basta che ci siano fonte e scarico
+    n.left = Math.min(n.supply, n.sewer);   // acqua ancora da distribuire (sotto)
     supply += n.supply; demand += n.demand; covered += n.demand * n.cover;
     // acque sporche: ogni scarico ne porta via una parte, l'acqua intorno diventa marrone
     const used = Math.min(n.demand * n.cover, n.sewer);
@@ -86,7 +87,14 @@ function updateWater(dt) {
   for (const b of game.buildings.values()) {
     if (!isWaterUser(b)) continue;
     const n = b.wnet != null ? nets.get(b.wnet) : null;
-    b.watered = game.freePeople ? 1 : n ? n.cover : 0;   // modalità prova: acqua ovunque
+    // 26/12 (partite con stili diversi): prima tutta la rete aveva la stessa percentuale e finché era sopra il 50% non si
+    // vedeva niente; al 49% restavano a secco TUTTE le case insieme e dopo 90 s se ne andava mezza città. Ora, se l'acqua
+    // (o lo scarico) non basta, si serve in ordine di costruzione: restano senza solo le ultime, e si vede subito.
+    if (game.freePeople) b.watered = 1;   // modalità prova: acqua ovunque
+    else if (!n) b.watered = 0;
+    else if (n.cover >= 1) b.watered = 1;
+    else if (n.left <= 0) b.watered = 0;
+    else { const need = waterDemand(b, lawW); b.watered = need > 0 ? Math.min(1, n.left / need) : 1; n.left -= need; }
   }
   W.nets = nets;
   game.waterSum = { supply, demand, cover: demand ? covered / demand : 0 };
@@ -118,7 +126,7 @@ function waterStatus(b) {
   if ((b.watered || 0) >= 0.5) return null;
   // l'acqua c'è ma manca lo scarico (o non basta): un'icona diversa, richiesta dell'utente
   const n = waterNetOf(b);
-  if (n && n.supply > 0 && n.supply >= n.demand * 0.5 && n.sewer < Math.min(n.supply, Math.max(1, n.demand))) return 'noSewage';
+  if (n && n.supply > 0 && n.sewer < Math.min(n.supply, Math.max(1, n.demand))) return 'noSewage';   // la cosa che manca di più tra le due
   return 'noWater';
 }
 

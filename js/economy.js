@@ -59,6 +59,9 @@ function noteMoney(k, m) { if (m) { const M = stats().cur.money; M[k] = (M[k] ||
 function statsTick(dt) {
   const S = stats();
   S.t += dt;
+  // 26/12: fondi sotto zero = non si costruisce più niente, e prima il gioco non diceva perché né cosa fare
+  if (game.money < 0 && !S.red) { S.red = true; toast(TR('Fondi sotto zero: finché non risali non puoi costruire. Apri Produzione (C) e guarda cosa costa di più: spegni le ordinanze, le giostre e gli aerei che non rendono, o demolisci qualcosa (ti ridanno il {p}%).', { p: Math.round(DEMOLISH_REFUND * 100) }), 8000); }
+  else if (game.money > 300) S.red = false;
   if (S.t >= STATS_WINDOW) {
     // quanto sono cambiati i fondi nel minuto: quello che non è segnato con noteMoney sono costruzioni, acquisti e rimborsi
     S.cur.delta = game.money - (S.m0 == null ? game.money : S.m0);

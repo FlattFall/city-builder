@@ -58,7 +58,7 @@ function panelShapeOf(b) {
   return [b.id, !!b.dmg, b.crop, b.animal, b.name, JSON.stringify(b.dests || []), b.fields, others, isHome(b) && b.residents >= houseCap(b), !!b.unreachable, accessTiles(b).length,
     !!b.incoming, Object.keys(b.store || {}).join(), Object.keys(b.input || {}).join(),
     JSON.stringify(b.accept || {}), JSON.stringify(b.recipes || {}), JSON.stringify(b.split || {}), b.vans || 0, b.level || 0,
-    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() + (typeof protestShape === 'function' ? protestShape() : '') : '', b.variant | 0, b.look | 0, b.prod || '', b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
+    isHome(b) ? JSON.stringify(b.happyWhy || {}) + (b.hlevel || 1) : '', b.kind === 'bank' ? BANK.loans.map(a => +loanAllowed(a)).join('') + +bankWorks() : '', b.kind === 'townHall' ? JSON.stringify(cityHappyWhy()) + taxRate() + (typeof protestShape === 'function' ? protestShape() : '') : '', b.variant | 0, b.look | 0, b.prod || '', b.kind === 'pitch' ? (b.players || 0) > 0 : '', b.closed ? 1 : 0, b.kind === 'trainDepot' || isTrainStop(b) ? (game.trains || []).map(t => t.id + t.loco + t.wagons.join() + t.stops.join()).join(';') : '',
     b.fire ? 'fire' : '', b.kind === 'airport' ? (b.planes || []).map(p => p.id + (p.active ? 1 : 0) + (p.dest || '')).join(';') + '|' + [...game.buildings.values()].filter(d => d.kind === 'airport').length : ''].join('|');
 }
 
@@ -160,7 +160,7 @@ function statusHelp(b, st) {
     const why = b.wnet == null ? TR('collegala a una strada (i tubi sono sotto le strade)')
       : !n || !n.supply ? TR("serve un pozzo dell'acqua o un depuratore collegato alle stesse strade")
       : !n.sewer ? TR('serve uno scarico delle acque sporche collegato alle stesse strade')
-      : TR("l'acqua non basta per tutti: costruisci altre fonti o scarichi");
+      : TR("l'acqua non basta per tutti e restano senza gli ultimi edifici costruiti: servono altri pozzi (o un depuratore) e scarichi");
     return TR('💧 Senza acqua: {why}.', { why }) + ' ' + (isHome(b) ? TR('La casa si riempie solo fino a {n} abitanti.', { n: houseCap(b) }) : TR('Lavora più piano ({n}%).', { n: Math.round(WATER.drySpeed * 100) }));
   }
   if (st === 'noPower') {

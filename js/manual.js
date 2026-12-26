@@ -258,7 +258,7 @@ const MANUAL = [
   } },
 
   { id: 'water', title: 'Acqua, bus, miglioramenti', icon: 'waterWell', build(b) {
-    b.appendChild(mEl('p', null, TR("Sotto tutte le strade ci sono i <b>tubi dell'acqua</b>. Case e attività hanno bisogno di acqua ({a} per abitante, {b} per attività) e di uno <b>scarico</b> per le acque sporche. Senza acqua le case si riempiono solo a metà (chi non ci sta più se ne va) e le attività lavorano al {d}%.", { a: WATER.perResident, b: WATER.perBusiness, d: Math.round(WATER.drySpeed * 100) })));
+    b.appendChild(mEl('p', null, TR("Sotto tutte le strade ci sono i <b>tubi dell'acqua</b>. Case e attività hanno bisogno di acqua ({a} per abitante, {b} per attività) e di uno <b>scarico</b> per le acque sporche. Senza acqua le case si riempiono solo a metà (chi non ci sta più se ne va) e le attività lavorano al {d}%. Se l'acqua non basta per tutti restano senza gli ultimi edifici costruiti: quando vedi le prime gocce sbarrate aggiungi un pozzo o uno scarico.", { a: WATER.perResident, b: WATER.perBusiness, d: Math.round(WATER.drySpeed * 100) })));
     b.appendChild(item('waterWell'));
     b.appendChild(item('waterPlant'));
     b.appendChild(item('sewage'));

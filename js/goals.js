@@ -31,7 +31,7 @@ const GOALS = [
   { id: 'bread', name: 'Pane in tavola', desc: 'Fai 40 tra pane, biscotti e torte: farina dalla fabbrica al panificio.', reward: 3000, prog: () => [goalMade(['bread', 'biscuits', 'cakes']), 40] },
   { id: 'school', name: 'Scuola e parco', desc: 'Una scuola elementare e un giardino o un parco.', reward: 2500, prog: () => [Math.min(1, goalCount(b => b.kind === 'school')) + Math.min(1, goalCount(b => !!PARKS[b.kind])), 2] },
   { id: 'order1', name: 'Il primo ordine', desc: 'Accetta un ordine di un\'altra città (tasto O) e consegnalo con il Centro spedizioni.', reward: 4000, prog: () => [orders().done, 1] },
-  { id: 'safe', name: 'Città sicura', desc: 'Due posti di polizia (o una stazione) e i pompieri.', reward: 3000, prog: () => [Math.min(2, goalCount(isPoliceSt)) + Math.min(1, goalCount(b => SVC[b.kind] && SVC[b.kind].type === 'fire')), 3] },
+  { id: 'safe', name: 'Città sicura', desc: 'Due posti di polizia (o una stazione) e i pompieri.', reward: 3000, prog: () => [Math.min(2, goalCount(isPoliceSt) + goalCount(b => b.kind === 'police')) + Math.min(1, goalCount(b => SVC[b.kind] && SVC[b.kind].type === 'fire')), 3] },
   { id: 'planks', name: 'Legname', desc: 'Azienda forestale e segheria: fai 50 assi.', reward: 4000, prog: () => [goalMade(['planks']), 50] },
   { id: 'furniture', name: 'Arredare la città', desc: 'Vendi 30 mobili al mercato dell\'arredamento.', reward: 6000, prog: () => [goalSold(goalCat(['furniture'])), 30] },
   { id: 'clothes', name: 'Moda', desc: 'Vendi 30 vestiti al negozio di abbigliamento.', reward: 6000, prog: () => [goalSold(goalCat(['clothing'])), 30] },

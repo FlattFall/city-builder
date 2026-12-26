@@ -190,7 +190,7 @@ const TOOL_GROUPS = [
   { key: '0', id: 'demolish', label: 'Demolisci', tools: ['demolish', 'raise', 'lower', 'level', 'plantTree'] },
 ];
 // pulsanti della barra che raccolgono più sezioni: si apre l'ultima sezione usata, le altre sono schede in cima
-const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' }, transport: { key: '6', label: 'Trasporti', section: 'bus' } };
+const TOOL_PARENTS = { public: { key: '4', label: 'Servizi pubblici', short: 'Servizi', section: 'services' }, factories: { key: '5', label: 'Industrie', section: 'industry' }, transport: { key: '6', label: 'Trasporti', section: 'bus' } };
 const sectionsOf = pid => TOOL_GROUPS.filter(g => g.parent === pid);
 // pulsante della barra di un gruppo (le sezioni delle industrie stanno tutte sotto "Industrie")
 const groupBtnId = g => 'group-' + (g.parent || g.id);
@@ -853,11 +853,11 @@ function buildToolbar() {
     groupChoice[g.id] = g.tools[0];
     const P = g.parent && TOOL_PARENTS[g.parent];
     if (P && made.has(g.parent)) continue;
-    const label = P ? P.label : g.label, key = P ? P.key : g.key, many = P || g.tools.length > 1;
+    const label = P ? (P.short ? TR(P.short) : P.label) : g.label, key = P ? P.key : g.key, many = P || g.tools.length > 1;
     const b = document.createElement('button');
     b.className = 'tool';
     b.id = P ? 'group-' + g.parent : 'group-' + g.id;
-    b.title = P ? sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
+    b.title = P ? (P.short ? P.label + '\n' : '') + sectionsOf(g.parent).map(s => s.label).join('\n') : g.tools.map(toolLabel).join('\n');
     b.innerHTML = '<span class="num">' + key + '</span><img alt=""><span class="lbl' + (label.length > 10 ? ' long' : '') + '">' + label + '</span>' +
       (many ? '<span class="more">▲</span>' : '');
     b.querySelector('img').src = groupIconOf(g);
@@ -1009,7 +1009,7 @@ function setTool(id, groupId) {
 // ---------- Contatori e informazioni ----------
 // Barra in alto: fondi, abitanti, case, industrie (al posto dei disoccupati le tre barre di cosa chiede la gente, demand.js)
 function updateHud() {
-  document.getElementById('money').textContent = money(game.money);
+  const mEl0 = document.getElementById('money'); mEl0.textContent = money(game.money); mEl0.style.color = game.money < 0 ? '#ff7a5c' : '';
   document.getElementById('population').textContent = game.population;
   document.getElementById('houses').textContent = game.houses;
   document.getElementById('industries').textContent = game.industries;

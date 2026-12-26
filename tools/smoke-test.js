@@ -1096,7 +1096,7 @@ function check(cond, msg) {
   check(rn.name === 'Filanda 1' && rn.title === 'Filanda 1' && rn.tool === 'hand', 'cambio nome dal pannello: ' + JSON.stringify(rn));
   await page.evaluate(() => closePanel());
   const bar = await page.evaluate(() => [...document.querySelectorAll('#toolbar .lbl')].map(e => e.textContent).join(','));
-  check(bar === 'Mano,Strade,Città,Servizi pubblici,Industrie,Trasporti,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia; 09/12: Trasporti (bus, treni, tram)
+  check(bar === 'Mano,Strade,Città,Servizi,Industrie,Trasporti,Demolisci', 'barra: ' + bar);   // 03/12: Industrie con le sezioni; 04/12: Servizi pubblici con le schede Servizi, Acqua, Energia; 09/12: Trasporti (bus, treni, tram)
   // aspetto delle case scelto prima di costruire: tasto V; 09/12: casa piccola con un solo aspetto, condominio popolare e di lusso separati
   await page.evaluate(() => { game.lookNext = {}; setTool('houseTown'); game.lookNext.houseTown = 3; setTool('houseTown'); });
   await page.keyboard.press('v');
@@ -3252,7 +3252,7 @@ function check(cond, msg) {
     // pochi abitanti: prima i posti di base di tutti, poi quelli in più
     for (const b of game.buildings.values()) if (isHome(b)) b.residents = 0;
     game.map[c + 1][c - 18].building.residents = 6; game.map[c + 1][c - 16].building.residents = 6; UJ();
-    r.baseFirst = f.workers <= JOBS.factory && w.workers === JOBS.warehouse;
+    r.baseFirst = [...game.buildings.values()].every(b => !jobsOf(b) || (b.workers || 0) <= jobsBase(b)) && s.workers === jobsBase(s) && f.workers + w.workers <= 6;   // 26/12: i servizi (scuola) prima delle fabbriche
     for (const b of game.buildings.values()) if (isHome(b)) b.residents = 6; UJ();
     s.workers = JOBS.school; r.seats = schoolSeats(s) === SCHOOLS.school.seats && canUpgrade(s);
     game.money = 1e6; buyUpgrade(s); r.upgrade = schoolSeats(s) === Math.floor(SCHOOLS.school.seats * UPGRADE.speed[1]);
@@ -4469,6 +4469,44 @@ function check(cond, msg) {
     return out;
   });
   check(Object.values(qa681).every(v => v === true), 'prove 0.68.1: magazzino con posto per tutte le merci, latte anche con i bovini fermi, secondo supermercato rifornito, incendi che finiscono, tutorial con le case collegate ' + JSON.stringify(qa681));
+  // ---- 0.68.2: partite con stili di gioco diversi (tools/dev/eco/styles.js) ----
+  const qa682 = await page.evaluate(() => {
+    const out = {}, UJ = window.__updateJobs0 || updateJobs, wr = WATER.required, uj0 = updateJobs;
+    MAIN_GRADE.on = false; newGame(682, 128); MAIN_GRADE.on = true; unlockAll(); game.started = true; closeMenu(); game.money = 1e6; game.speed = 0;
+    for (let y = 20; y < 70; y++) for (let x = 20; x < 100; x++) { const t = game.map[y][x]; if (t.building) removeBuilding(t.building); if (t.path) setPath(x, y, null); Object.assign(t, { type: T.GRASS, elev: 2, field: null, tree: false, main: false, bridge: null }); }
+    recount(); game.terrVer = (game.terrVer || 0) + 1; WATER.required = true;
+    const put = (k, x, y) => { game.rotation = 0; const r = useTool(k, x, y); return r.ok ? game.map[y][x].building : null; };
+    for (const y of [30, 40]) for (let x = 21; x < 99; x++) useTool('road', x, y);
+    for (let y = 30; y < 41; y++) useTool('road', 21, y);
+    const at = (k, x, y = 30) => put(k, x, y - dimsOf(k, 0).h);
+    // acqua: se non basta restano senza solo gli ultimi costruiti, e chi è in più se ne va un po' alla volta
+    const gw = groundwaterAt; groundwaterAt = () => 1;
+    const fac = at('factory', 24), well = put('waterWell', 28, 29), H = []; for (let i = 0; i < 24; i++) { const h = put('houseTown', 30 + i, 39); h.residents = 6; H.push(h); }
+    const fire = at('fireSmall', 34), mk = at('supermarket', 38); groundwaterAt = gw; well.gw = 1;
+    recount(); const bw = buildWaterNets, sew = { kind: 'sewage', id: 987654, ax: 90, ay: 60, rot: 0 };
+    buildWaterNets = () => { bw(); sew.wnet = well.wnet; }; game.buildings.set(sew.id, sew); elecChanged();
+    updateJobs = () => {}; well.workers = jobsBase(well); game.waterAcc = null; updateWater(1);
+    const ok = H.filter(h => h.watered >= 0.5).length;
+    out.some = ok > 5 && ok < H.length && H[0].watered === 1 && H[23].watered === 0 && waterStatus(H[23]) === 'noWater' && !waterStatus(H[0]);
+    out.half = houseCap(H[0]) === 6 && houseCap(H[23]) === 3;
+    const run = { ...happyPrep() }; H[23]._overT = WATER.dryLeave; happyHouse(H[23], run); out.oneByOne = H[23].residents === 5 && H[23]._overT < WATER.dryLeave;
+    // lavoratori: pochi abitanti e tanti posti = prima il pozzo che serve, i pompieri e il supermercato, poi la fabbrica (più vecchia)
+    H.forEach((h, i) => { h.residents = i < 2 ? 6 : 0; }); const base = [well, fire, mk].reduce((a, b) => a + jobsBase(b), 0); H[2].residents = 1; game.waterAcc = null; updateWater(1); UJ();
+    out.first = base < 13 && [well, fire, mk].every(b => b.workers >= jobsBase(b)) && fac.workers === Math.min(13 - base, jobsOf(fac)) && jobPriority(fire) === 1 && jobPriority(fac) === 2;
+    if (!out.first) out.firstDbg = [base, well.workers, fire.workers, mk.workers, fac.workers, fac.id, fire.id].join(',');
+    game.buildings.delete(sew.id); buildWaterNets = bw; updateJobs = uj0; WATER.required = wr; elecChanged();
+    // le barre: case piene e città che piace poco = si dice cosa non va
+    for (const h of H) { h.residents = 6; h.employed = 6; h.happy = 42; h.watered = 1; h.unreachable = false; h.happyWhy = { fireSafety: -6, safety: -5, jobs: 5 }; } game.population = 144; game.employed = 144; game.happy = 42; for (const b of [fac, fire, mk]) b.workers = jobsOf(b); well.workers = jobsOf(well);
+    const D = demandCompute(); out.bars = D.v.res >= 0.25 && D.why.res.includes(TR(HAPPY_LABELS.fireSafety).toLowerCase()) && demandSad()[0][0] === 'fireSafety';
+    // banca: niente prestiti che la città non può restituire
+    const bank = at('bank', 66); bank.workers = jobsBase(bank); game.bank = null; const S = stats(); S.last = newStatsBucket(); S.last.money = { income: 600, goals: 50000 }; game.money = 1000;
+    out.loan = !loanAllowed(50000) && !takeLoan(50000) && loanAllowed(10000); S.last.money.income = 3000; out.loanBig = loanAllowed(50000); game.money = -500; out.loanRed = !loanAllowed(50000) && loanAllowed(10000);
+    S.red = false; document.getElementById('toast').textContent = ''; statsTick(0.01); updateHud(); out.red = S.red === true && document.getElementById('money').style.color !== '' && document.getElementById('toast').textContent.length > 20; game.money = 1e6; updateHud(); out.redOff = document.getElementById('money').style.color === '';
+    // obiettivo "Città sicura": una stazione di polizia vale due posti (lo dice il testo)
+    at('police', 72); const [q, n] = GOALS.find(g => g.id === 'safe').prog(); out.safe = q === n;
+    return out;
+  });
+  check(Object.values(qa682).every(v => v === true), 'prove 0.68.2: acqua che manca solo agli ultimi, lavoratori prima ai servizi, barre con cosa non va, prestiti che si possono restituire, fondi sotto zero, città sicura ' + JSON.stringify(qa682));
   check(errors.length === 0, 'nessun errore in console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })();

@@ -144,6 +144,7 @@ function renderStats() {
     if (noD) tips.push(['warn', TR('{n} attività hanno merce pronta ma nessuna destinazione: aprile e premi "+ Aggiungi destinazione".', { n: noD })]);
     if (noO) tips.push(['warn', TR('{n} uffici senza lavoratori: negli uffici lavora solo chi ha studiato. Costruisci scuole (elementare, superiore, università) vicino alle case.', { n: noO })]);
   }
+  if (game.money < 0) tips.unshift(['warn', TR('Fondi sotto zero: guarda sotto le spese più grandi. Puoi spegnere ordinanze, giostre e aerei, abbassare i consumi o demolire (ti ridanno il {p}%).', { p: Math.round(DEMOLISH_REFUND * 100) })]);
   if (en.subsOver === 1) tips.push(['warn', TR('Una sottostazione è al limite ({c} di corrente): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { c: ELEC.subCap })]);
   else if (en.subsOver) tips.push(['warn', TR('{n} sottostazioni sono al limite ({c} di corrente l\'una): la corrente non passa tutta. Aggiungi una sottostazione sullo stesso quartiere, una centrale vicino alle case o le batterie.', { n: en.subsOver, c: ELEC.subCap })]);
   if (en.linesOver) tips.push(['warn', TR('La linea dei tralicci verso fuori mappa è al limite ({c} di corrente per linea): porta un\'altra linea fino al bordo o costruisci centrali.', { c: ELEC.lineCap })]);

@@ -270,12 +270,12 @@ function happyHouse(h, run) {
     houseLevelTick(h, HAPPY.every);
     run.sum += h.happy * (h.residents || 0); run.n += h.residents || 0;
     // 21/12: casa rimasta senz'acqua con più gente di quella che ora ci sta (houseCap, water.js: metà): dopo
-    // WATER.dryLeave secondi chi è in più se ne va (prima restava e il pannello diceva "Abitanti 6 / 3")
+    // WATER.dryLeave secondi chi è in più se ne va, una famiglia ogni WATER.dryStep secondi (26/12: prima tutti insieme)
     const capNow = houseCap(h);
     if (!game.freePeople && (h.residents || 0) > capNow) {
       h._overT = (h._overT || 0) + HAPPY.every;
       if (h._overT >= WATER.dryLeave) {
-        const extra = h.residents - capNow; h.residents -= extra; game.population -= extra; h._overT = 0;
+        const extra = Math.min(h.residents - capNow, Math.max(1, Math.ceil(houseLevelCap(h) * 0.1))); h.residents -= extra; game.population -= extra; h._overT = WATER.dryLeave - WATER.dryStep;
         const starts = accessTiles(h);
         if (starts.length) leaveMap({ kind: 'car', color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)] }, starts);
         updateHud();
