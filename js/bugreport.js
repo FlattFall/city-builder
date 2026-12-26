@@ -48,14 +48,14 @@ async function sendBugReport() {
   menuMessage(TR('Invio in corso...'));
   try {
     const who = document.getElementById('bug-name').value.trim();
-    const r = await fetch(BUG_FORM_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ _subject: 'Supplyville - ' + bugReportTitle(), _template: 'box', _captcha: 'false',
-        name: who || '-', message: bugReportBody().slice(0, 8000), version: GAME_VERSION, _honey: '' }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.success === false || j.success === 'false') throw new Error(j.message || r.status);
+    const body = JSON.stringify({ _subject: 'Supplyville - ' + bugReportTitle(), _template: 'box', _captcha: 'false',
+        name: who || '-', message: bugReportBody().slice(0, 8000), version: GAME_VERSION, _honey: '' });
+    if (DISK) { const r = await DISK.sendReport(body); if (!r.ok) throw new Error(r.error); }   // programma: la manda main.js
+    else {
+      const r = await fetch(BUG_FORM_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.success === false || j.success === 'false') throw new Error(j.message || r.status);
+    }
     document.getElementById('bug-text').value = '';
     menuMessage(TR('Segnalazione inviata. Grazie!'));
   } catch (e) {

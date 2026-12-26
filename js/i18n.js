@@ -71,7 +71,7 @@ function translateDom() {
 
 function initLanguage() {
   let l = null;
-  try { l = localStorage.getItem(LANG_KEY); } catch (e) { /* niente memoria: lingua predefinita */ }
+  try { l = gameStore().getItem(LANG_KEY); } catch (e) { /* niente memoria: lingua predefinita */ }
   LANG = LANGS[l] ? l : 'es';   // senza una scelta salvata si parte in spagnolo (richiesta dell'utente), su PC e telefono
   applyLanguage();
 }
@@ -80,7 +80,7 @@ function initLanguage() {
 function setLanguage(l) {
   if (!LANGS[l]) return;
   LANG = l;
-  try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* la scelta vale solo per questa volta */ }
+  try { gameStore().setItem(LANG_KEY, l); } catch (e) { /* la scelta vale solo per questa volta */ }
   applyLanguage();
   const tool = game.tool;
   document.getElementById('toolbar').textContent = '';

@@ -222,7 +222,7 @@ function renderSaveList() {
 
 function exitGame() {
   if (!confirmLoseChanges()) return;
-  if (navigator.userAgent.includes('Electron')) window.close();
+  if (DISK) DISK.quit();
   else menuMessage(TR('Nella versione web chiudi la scheda del browser per uscire.'));
 }
 

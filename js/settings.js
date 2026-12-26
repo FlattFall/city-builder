@@ -26,7 +26,7 @@ let keyListening = null;   // azione che aspetta il nuovo tasto
 
 function loadSettings() {
   try {
-    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    const s = JSON.parse(gameStore().getItem(SETTINGS_KEY) || '{}');
     if (s.keys) settings.keys = s.keys;
     if (s.volume) Object.assign(settings.volume, s.volume);
     if (s.musicOn === false) settings.musicOn = false;
@@ -40,7 +40,7 @@ function loadSettings() {
   } catch (e) { /* niente memoria: valori di base */ }
 }
 function saveSettings() {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* vale solo per questa volta */ }
+  try { gameStore().setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* vale solo per questa volta */ }
 }
 function keyOf(id) { return settings.keys[id] ?? KEY_ACTIONS.find(a => a.id === id).def; }
 // quale azione fa questo tasto (e.key in minuscolo)

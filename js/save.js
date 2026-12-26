@@ -1,15 +1,17 @@
 // ---------- Salvataggi ----------
-// Le partite sono salvate nello spazio dati dell'app (localStorage): nella versione
-// programma restano sul PC, nella versione web restano in quel browser.
+// Nella versione web le partite stanno nel localStorage di quel browser; nel programma per Windows in file veri,
+// uno per partita (desktop.js).
 // Formato 3: il terreno si ricrea dal seed e si salvano solo le differenze (terreno
 // modificato, percorsi, campi, edifici), così anche le mappe 1024x1024 occupano poco.
 const SAVE_KEY = 'citybuilder.saves.v1';
 
 function readSaves() {
+  if (DISK) return diskReadSaves();
   try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || []; } catch (e) { return []; }
 }
 
 function writeSaves(list) {
+  if (DISK) return diskWriteSaves(list);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
 }
 
