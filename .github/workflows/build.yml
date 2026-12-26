@@ -34,6 +34,10 @@ jobs:
       - name: File creati
         shell: bash
         run: ls -la dist dist/win-unpacked
+      - name: Schermo 1920x1080
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Prova del programma
         shell: bash
         run: |
@@ -66,6 +70,13 @@ jobs:
           path: |
             prova/**/*.png
             prova/*.png
+      - name: Foto in un ramo temporaneo
+        if: always()
+        shell: bash
+        run: |
+          mkdir ../foto && (cd prova && find . -name '*.png' | while read f; do cp "$f" "../../foto/$(echo "${f#./}" | tr / _)"; done)
+          cd ../foto && git init -q && git config user.name foto && git config user.email foto@supplyville.com && git add -A && git commit -qm foto
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/win-foto
       - name: Versione
         id: ver
         shell: bash
